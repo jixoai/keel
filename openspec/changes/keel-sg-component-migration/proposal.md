@@ -3,16 +3,41 @@
 Refs: #528, #485, #519. Planning only; no product code, no sg pin change, no
 issue edit, no upstream issue/PR.
 
-> **Current status (2026-12-29; B0/B1/B2/B3/B4 landed, and the separate
-> `chore/sg-v2.11.0-bump` PR now pins `sg-v2.11.0`):** the pinned
-> `third_party/nsh-solid-glass` is **`sg-v2.11.0`** (`84603cc7…`, 1 upstream tag
-> after `sg-v2.10.0`, theme sha unchanged: `sg-v2.11.0` — `Collapsible`
-> framed/bare faces (`fix-sg-collapsible-bare` PR #186, jixoai/keel#713 Q7):
-> optional `variant?: "framed" | "bare"` (default `framed`: one `panel()` face
-> + row inset 6 pt at `concentric(R.card, 6)` = 8; `bare`: no root
-> panel/padding/ring, row `R.control` = 11 for embedding in a caller
-> `Card`/dialog), props/a11y/content mount/motion unchanged, preview variants
-> `framed`/`bare`; `CollapsibleVariant` exported via the existing
+> **Current status (2026-12-30; B0/B1/B2/B3/B4 landed, and the separate
+> `chore/sg-v2.12.0-bump` PR now pins `sg-v2.12.0`):** the pinned
+> `third_party/nsh-solid-glass` is **`sg-v2.12.0`** (`fd32d9d7…`, 1 upstream tag
+> after `sg-v2.11.0`, theme sha unchanged: `sg-v2.12.0` — PR #191
+> `fix-sg-preview-bay-scroll-and-scoped-dialog` (jixoai/keel#737 / nsh-solid-glass#189):
+> PreviewPanel bounded bay scroll (`BAY_MIN_HEIGHT` 170 / `BAY_MAX_HEIGHT` 420,
+> `${prefix}-bay-scroll`, bounded flex chain, natural rail height) + additive
+> `layer?: DialogLayer` (`"window" | "container"`, default unchanged;
+> `"container"` in-tree `ScopedDialog`/`ScopedSheet`; nsh 0.11.1 has no scoped
+> modal host — Tab trap/focus restore stay upstream), and PR #192
+> `feat-sg-chart-stat-card` (39th module `src/sg/kit/stats.tsx` `ChartStatCard`
+> + pure UTC-day window helpers/types); `SG_VERSION` `"2.11.0"` → `"2.12.0"`;
+> delta 9 commits / 47 files +3166/−214; 731 tests / 78 files; contract gate
+> 782 self-checks (rule (z) 749 + rule (aa) 782); catalog 140 Preview entries /
+> 280 components / 39 modules; state matrix 61/99/160; ai-parity 114
+> unchanged; contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs`
+> diffs empty; Keel wiring: kit `Dialog`/`AlertDialog`/`Sheet` adapters forward
+> `layer`; ComponentsPreview canvas Dialog/AlertDialog/Sheet cards render
+> `layer="container"` inside their positioned card stage, main-canvas layer
+> specimens use real adapters, canvas card bodies scroll, PreviewPanel bay
+> scroll needs no call-site change; smoke test asserts `ChartStatCard` + pure
+> helpers; Keel's own nsh pin is untouched (`nsh-extra ^0.11.0` in
+> `web/nsh.json`/`web/kit/nsh.json`, both `nsh.lock` files resolve `0.11.0`,
+> CI/release setup-nsh `v0.11.0`); §9.9.20). No component migrated in the bump;
+> disposition partition unchanged (consumed=46/migrating=1/retained=0/waiting=0)
+> — the 5 retained modules were migrated in the separate
+> `keel-sg-retained-migration` PR (#611). The prior current state was the
+> separate `chore/sg-v2.11.0-bump` PR pinning
+> **`sg-v2.11.0`** (`84603cc7…`, 1 upstream tag after `sg-v2.10.0`, theme sha
+> unchanged: `sg-v2.11.0` — `Collapsible` framed/bare faces (`fix-sg-collapsible-bare`
+> PR #186, jixoai/keel#713 Q7): optional `variant?: "framed" | "bare"` (default
+> `framed`: one `panel()` face + row inset 6 pt at `concentric(R.card, 6)` = 8;
+> `bare`: no root panel/padding/ring, row `R.control` = 11 for embedding in a
+> caller `Card`/dialog), props/a11y/content mount/motion unchanged, preview
+> variants `framed`/`bare`; `CollapsibleVariant` exported via the existing
 > `export * from "./kit/navigation"`; `src/sg/index.ts` diff empty;
 > `SG_VERSION` `"2.10.0"` → `"2.11.0"`; delta 11 commits / 53 files +884/−154;
 > 717 tests / 77 files; contract gate 724 self-checks (rule (y)); catalog 139
@@ -23,13 +48,8 @@ issue edit, no upstream issue/PR.
 > (`settings-advanced`, `settings-models-diagnostics`,
 > `settings-plugin-diagnostics`, `settings-update-advanced`),
 > `ModelMetadataDialog` `model-advanced` (FieldGroup, no outer Card) keeps the
-> default `framed`; smoke test renders both faces; Keel's own nsh pin is
-> untouched (`nsh-extra ^0.11.0` in `web/nsh.json`/`web/kit/nsh.json`, both
-> `nsh.lock` files resolve `0.11.0`, CI/release setup-nsh `v0.11.0`); §9.9.19).
-> No component migrated in the bump; disposition partition unchanged
-> (consumed=46/migrating=1/retained=0/waiting=0) — the 5 retained modules were
-> migrated in the separate `keel-sg-retained-migration` PR (#611). The prior
-> current state was the separate `chore/sg-v2.10.0-bump` PR pinning
+> default `framed`; smoke test renders both faces; §9.9.19). Before that the
+> separate `chore/sg-v2.10.0-bump` PR pinned
 > **`sg-v2.10.0`** (`f751dba6…` → `33a7d74c…`, 1 upstream tag after
 > `sg-v2.9.13`, theme sha unchanged: `sg-v2.10.0` — progressive-blur
 > regression fix (removes injected band-base Views + breaking `rampBaseStyle`

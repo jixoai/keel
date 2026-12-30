@@ -1682,3 +1682,45 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   compatibility inventory `design.md` §9.9.19. No component migrated (no
   disposition change); no new evidence dir. Not merged; independent review
   follows.
+- [x] X.30 `sg-v2.12.0` PreviewPanel bay scroll + container-layer modals +
+  `ChartStatCard` minor bump (separate PR `chore/sg-v2.12.0-bump`, 2026-12-30,
+  on base `8fddb2c8b`): pinned the released tag `sg-v2.12.0` (annotated tag
+  object `88ed0b9cc0a36e8656052305aae4533211626601` → commit
+  `fd32d9d7fefdae4096f728d504c0e00458bce9db4`; tagger 2026-12-30T12:02:43Z;
+  GitHub release published 2026-12-30T12:08:33Z; assets macos 20753754 sha256
+  `00516c48…`, web 20137175 sha256 `3ef1bd16…`, SHA256SUMS 188 sha256
+  `78a19dc6…`) from `sg-v2.11.0` (`84603cc7…`), landing 1 upstream tag,
+  delta 9 commits / 47 files +3166/−214 (PR #191
+  `fix-sg-preview-bay-scroll-and-scoped-dialog` — PreviewPanel bay bounded
+  scroll (`BAY_MIN_HEIGHT` 170 / `BAY_MAX_HEIGHT` 420, `${prefix}-bay-scroll`,
+  bounded flex chain, natural rail height) + additive `layer?: DialogLayer`
+  (`"window" | "container"`, `"container"` in-tree `ScopedDialog`/`ScopedSheet`
+  over the nearest positioned ancestor; nsh 0.11.1 has no scoped modal host —
+  Tab trap/focus restore/aria-modal inerting stay upstream, tracked on
+  nsh-solid-glass#189); PR #192 `feat-sg-chart-stat-card` — 39th module
+  `src/sg/kit/stats.tsx` `ChartStatCard` + pure UTC-day window helpers/types).
+  **Keel #737 wiring:** kit `Dialog`/`AlertDialog`/`Sheet` adapters add and
+  forward `layer?: DialogLayer` (default `"window"` unchanged);
+  `web/kit/preview/components-canvas.tsx` renders real Dialog/AlertDialog/Sheet
+  with `layer="container"` inside `canvas-overlay-stage-<entry>` (positioned,
+  220 pt bounded when open, 0 while closed; forced-open URL/toolbar focuses the
+  owning card; taller-than-view modal card aligns bottom), `CanvasCard` body is
+  a bounded `Scroll` (`canvas-card-body-<entry>`, 420 pt);
+  `web/kit/preview/canvas/layer-specimens.tsx` main-canvas Dialog/AlertDialog/
+  Sheet cards render the real adapters (`layer="container"`,
+  `layer-specimen-*-stage`) instead of the hand-drawn look-alikes. Default
+  review keeps `preview-panel-scroll` for the panel + metadata overflow while
+  the sg bay owns specimen overflow. Not in this bump: product page modal
+  wrappers (`DeleteDialog`/`FreezeDialog`/`ShareDialog`/`CommandPalette`/
+  `SessionModelPicker`) stay on the default window layer; `ChartStatCard` has
+  no Keel call site. Tests: smoke (`SG_VERSION`/`sgVersion` 2.12.0,
+  `ChartStatCard` + pure helpers), `ComponentsCanvas.test.tsx`,
+  `overlay-control.test.ts`, new `layer-specimens.test.tsx` + harness, new
+  `world-app.test.tsx`, `overlay.test.tsx` + `harness-overlay.tsx`; evidence
+  `openspec/changes/keel-sg-v2.12.0-bump/evidence/20261230-sg-v2.12.0/`
+  (138/138 checks, 28 screenshots, 1280/390 dark/light). Version refs ->
+  `sg-v2.12.0`: NOTICE, PRODUCT-DESIGN, web/README, smoke, kit comment pin
+  wording, `scripts/kit-disposition.mjs`, `s3-b0-form-contract.ts`, OpenSpec
+  current-pin text, `openspec/specs/app-shell/spec.md`; inventory `design.md`
+  §9.9.20. `web/nsh.lock`/`web/kit/nsh.lock` untouched. Not merged;
+  independent review follows.

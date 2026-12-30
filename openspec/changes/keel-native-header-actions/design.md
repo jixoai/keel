@@ -58,7 +58,14 @@ TitleBar (nsh/base, Rust component host)
 - 上游修复已随 **`sg-v2.3.0`**（annotated tag `053c2298…` → commit `eaa9a674…`，
   2026-12-23T13:29:33Z 发布；issue #141 / PR #144：三个 shell 与 kit `TitleBar` 在
   mount 时一次性快照原生标题栏高度 `barHeightInitial`）与运行时 **nsh 0.11.0**
-  （`02c8f4f`）交付；当前 pin 为 **`sg-v2.11.0`**（`84603cc7…`，1 个 tag 在
+  （`02c8f4f`）交付；当前 pin 为 **`sg-v2.12.0`**（`fd32d9d7…`，1 个 tag 在
+  `sg-v2.11.0` 之后：`sg-v2.12.0` — PR #191 PreviewPanel bay 有界滚动 + additive
+  `layer?: DialogLayer` 容器层（`"window" | "container"`，默认不变；nsh 0.11.1
+  无 scoped modal host）与 PR #192 `ChartStatCard`（第 39 个 module）；`SG_VERSION`
+  `"2.11.0"` → `"2.12.0"`，delta 9 commits / 47 files +3166/−214；731 tests / 78
+  files；contract gate 782 self-checks；140 Preview entries / 280 components / 39
+  modules；state matrix 61/99/160；theme/ 与 `scripts/lint-solid-glass.mjs` diff
+  为空）；前一个 pin：**`sg-v2.11.0`**（`84603cc7…`，1 个 tag 在
   `sg-v2.10.0` 之后：`sg-v2.11.0` — `Collapsible` framed/bare faces（PR #186，
   jixoai/keel#713 Q7）：可选 `variant?: "framed" | "bare"`（默认 `framed`：单
   `panel()` 卡面 + row inset 6pt、concentric `concentric(R.card, 6)` = 8、icon tile 7；
@@ -208,7 +215,7 @@ TitleBar (nsh/base, Rust component host)
 ## 风险 / 未覆盖
 
 - 旧 pin（`sg-v2.2.0` + nsh 0.10.1）下该测试是**红的**（真实反映 #603）；这不是
-  回归，是上游当时未修复的事实。当前 pin（`sg-v2.11.0` + Keel runtime nsh 0.11.0；自
+  回归，是上游当时未修复的事实。当前 pin（`sg-v2.12.0` + Keel runtime nsh 0.11.0；自
   `sg-v2.3.0` 起转绿）下已转绿。
   CI 不跑 `--target macos`（#199），因此不会把 main 变红。
 - 快照 workaround 的语义：全屏切入/切出时系统标题栏 area 变化不再跟随；上游

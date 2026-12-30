@@ -12,8 +12,40 @@
 > bump + the `sg-v2.9.13` SearchField accessible-name fallback patch bump +
 > the `sg-v2.10.0` progressive-blur removal, SmallWindow material + drag,
 > Android blur-less + onBack, demo GitHub link minor bump + the `sg-v2.11.0`
-> Collapsible framed/bare faces minor bump):**
-> the `chore/sg-v2.11.0-bump` PR pins **`sg-v2.11.0`** (`84603cc7…`, published
+> Collapsible framed/bare faces minor bump + the `sg-v2.12.0` PreviewPanel bay
+> scroll + container-layer modals + ChartStatCard minor bump):**
+> the `chore/sg-v2.12.0-bump` PR pins **`sg-v2.12.0`** (`fd32d9d7…`, published
+> 2026-12-30T12:08:33Z; 1 upstream tag after `sg-v2.11.0`: PR #191
+> `fix-sg-preview-bay-scroll-and-scoped-dialog` (jixoai/keel#737 /
+> nsh-solid-glass#189) — PreviewPanel bounded bay scroll (`BAY_MIN_HEIGHT` 170 /
+> `BAY_MAX_HEIGHT` 420, `${prefix}-bay-scroll`, bounded root/mid-row/right-column
+> flex chain, wide rail natural height up to 540) and additive
+> `layer?: DialogLayer` (`"window" | "container"`, default unchanged;
+> `"container"` renders in-tree `ScopedDialog`/`ScopedSheet` over the nearest
+> positioned ancestor — focus Close/Cancel, Escape keymap, backdrop press, no
+> desktop title-bar band, `animation` ignored; nsh 0.11.1 has no scoped modal
+> host — Tab trap/focus restore/aria-modal inerting stay upstream) — and PR
+> #192 `feat-sg-chart-stat-card` (issue #190: 39th public module
+> `src/sg/kit/stats.tsx` `ChartStatCard` + `buildUsageSeriesWindow`/
+> `usagePointsFromSeries`/`utcDayKey`/`utcDayStartMs` + types
+> `ChartStatCardProps`/`ChartStatCardLabels`/`UsageSeriesBucket`/
+> `UsageSeriesPoint`); `SG_VERSION` `"2.11.0"` → `"2.12.0"`; `src/sg/index.ts`
+> adds the `stats` exports (the existing `export * from "./kit/overlays"`
+> already carried the `DialogLayer` type); delta 9 commits / 47 files
+> +3166/−214; 731 tests / 78 files; contract gate 782 self-checks (rule (z) 32
+> probes + 25 self-test cases → 749; rule (aa) 46 probes + 33 cases → 782);
+> catalog 140 Preview entries / 280 components / 39 modules; state matrix
+> 61/99/160; ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and
+> `scripts/lint-solid-glass.mjs` diffs empty; Keel wiring: kit
+> `Dialog`/`AlertDialog`/`Sheet` adapters forward `layer`; ComponentsPreview
+> canvas Dialog/AlertDialog/Sheet cards render `layer="container"` inside their
+> positioned card stage (`canvas-overlay-stage-*`, first-paint forced open
+> focuses the owning card), main-canvas layer specimens use the real adapters
+> (`layer-specimen-*-stage`), canvas card bodies are bounded scrolls; the
+> PreviewPanel bay scroll needs no call-site change; smoke test asserts
+> `ChartStatCard` + pure helpers; Keel's own nsh pin is untouched; §9.9.20).
+> The prior current state is the `chore/sg-v2.11.0-bump` PR, which pins
+> **`sg-v2.11.0`** (`84603cc7…`, published
 > 2026-12-29T15:06:30Z; 1 upstream tag after `sg-v2.10.0`: `sg-v2.11.0` — PR
 > #186 `fix-sg-collapsible-bare` (jixoai/keel#713 Q7): `Collapsible` gains
 > optional `variant?: "framed" | "bare"` (type `CollapsibleVariant`,
@@ -1128,7 +1160,7 @@ Shared/hot files and protocol:
   `toolbar` is already published (originally in upstream PR #81), so no
   duplicate family proposal is allowed; only a priority/folding/overflow
   extension may be proposed if the released family lacks it. `nav-stack` left
-  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.11.0`)
+  the retained list with the `sg-v1.10.1` pin (current pin: `sg-v2.12.0`)
   (`NavStack`/`NavPage`/`createNavStack` exported; `PageHeader` shipped in
   `sg-v2.2.0`, not yet adopted) — register in
   `s3-b0-retained-upstream-register.md`.
@@ -1140,7 +1172,7 @@ Shared/hot files and protocol:
 
 ### 9.1 Recommended upstream contribution list
 
-**Current coverage status (pinned `sg-v2.11.0`, also latest released at verification; `sg-v2.11.0` — `Collapsible` framed/bare faces (`fix-sg-collapsible-bare` PR #186, jixoai/keel#713 Q7): optional `variant?: "framed" | "bare"` (default `framed`: one `panel()` face + row inset 6 pt at `concentric(R.card, 6)` = 8; `bare`: no root panel/padding/ring, row `R.control` = 11 for embedding in a caller `Card`/dialog); `SG_VERSION` `"2.10.0"` → `"2.11.0"`; `src/sg/index.ts` diff empty (no new export; `CollapsibleVariant` via existing kit/navigation barrel); delta 11 commits / 53 files +884/−154; 717 tests / 77 files · 139 Preview entries / 279 components / 38 modules · state matrix 60/98/158 · contract gate 724 self-checks (rule (y)) · ai-parity 114 · contrast gate 85 · theme/ and `scripts/lint-solid-glass.mjs` diffs empty; Keel migrates settings.tsx 4 Card-hosted disclosures to `variant="bare"` and keeps ModelMetadataDialog model-advanced framed; smoke test renders both faces (§9.9.19); before that `sg-v2.10.0` — progressive-blur regression fix (removes injected band-base Views + breaking `rampBaseStyle` removal; host grounding via internal `src/sg/ground.tsx`), SmallWindow floating-canvas material + whole-surface `windowDrag`, Android always blur-less in nsh 0.11.1 (longbridge/nsh#8715) + opaque non-native drawer/overlay fallback + `onBack` on all three shells, public type change `SmallWindowTier` drops `"android"`, demo GitHub link + additive `IconName` `github`; `SG_VERSION` `"2.9.13"` → `"2.10.0"`; `src/sg/index.ts` diff empty (no new export); delta 22 commits / 113 files +3563/−993; 715 tests / 77 files · 139 Preview entries / 279 components / 38 modules · state matrix 60/98/158 · contract gate 705 self-checks · ai-parity 114 · contrast gate 85 · theme/ and `scripts/lint-solid-glass.mjs` diffs empty; Keel has no product call site for removed/changed symbols (grep 0; smoke test updated) and Keel's own nsh pin untouched (§9.9.18); before that `sg-v2.9.13` — SearchField accessible-name fallback for empty label/placeholder (PR #174), patch: `src/sg/kit/consumer.tsx` (+6/−2) computes `SearchField`'s accessible name with a new `fieldLabel()` helper (`props.accessibilityLabel?.trim() || props.placeholder?.trim() || "Search"`), so an empty-string or whitespace-only `accessibilityLabel`/`placeholder` counts as absent and falls through to `"Search"` instead of producing an empty accessible name; no new prop, no public API/theme/motion/runtime change; `SG_VERSION` `"2.9.12"` → `"2.9.13"`; `src/sg/index.ts` diff empty (no new export); release delta 5 commits / 23 files +138/−56; archived upstream OpenSpec `2026-12-28-fix-sg-search-label-fallback`; contract gate rule (v) probe tightened to require `fieldLabel()` + the trim chain and self-test negative extended with an `??` chain (rule (v) stays 12 probes + 12 self-test cases → 640 self-checks); new fixture cases `search-empty-placeholder` / `search-blank-placeholder` and live assertions in `src/sg/kit/search-field.test.tsx` (+5/0; suite stays 715 tests / 77 files · 139 Preview entries / 279 components / 38 modules · state matrix 60/98/158 · ai-parity 114 unchanged · contrast gate 85 unchanged · theme/ and `scripts/lint-solid-glass.mjs` diffs empty; sg dev tree still requires nsh 0.11.1+ (Keel's own nsh pin untouched); Keel has no new call-site and `SearchField` is unused in Keel product code; before that `sg-v2.9.12` — SearchField + progressive-blur ramps (band masks, scroll-driven reveal, opaque bases), patch: new public consumer `SearchField` (`src/sg/kit/consumer.tsx`, barrel `SearchField` + `SearchFieldProps` + `SearchFieldLabels`, glass search field with clear/Escape/submit/loading on kit `Input`, `role="search"`/`textbox`, `accessibilityState.busy`); progressive-blur rework — `buildRows` MagicUI four-stop band masks (last layer `transparent (N-1)/N%, black 100%`), `ProgressiveBlur` gains optional `reveal?: () => number` + `dir?` (translate reveal driven by scroll, root opacity 1), new pure exports `rampMounted` / `rampProgress` / `rampBaseStyle` (opaque band underlay on token-fill + in-app blur hosts only; skipped on floating/Mica/native/blur-less fallback), host adaptation in `shell-core.tsx` (`SidebarBlurBase`/`SidebarBlurRamps`/`useSidebarBlur` mounted+progress), `layout.tsx`, `native-shell.tsx`, `unified-shell.tsx`, `preview/panel.tsx`; `SG_VERSION` `"2.9.11"` → `"2.9.12"`; release delta 11 commits / 68 files +2197/−284; archived upstream OpenSpec `feat-sg-search-field` + `fix-sg-progressive-blur-ramps`; catalog 139 Preview entries / 279 components / 38 modules; 715 tests / 77 files; state matrix 60/98/158; contract gate 640 (rule (v) SearchField 598; rule (w) ramps 640); ai-parity 114; contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; sg dev tree still requires nsh 0.11.1+ (Keel's own nsh pin untouched); Keel has no new call-site; existing `NativeShell`/`AppShell`/`UnifiedShell`/`ProgressiveBlur` call sites receive the reworked ramp from pinned source; before that `sg-v2.9.11` — nsh 0.11.1 runtime pin bump (docs/CI/chips-only), patch: no production code, no public API, no theme/motion change, no test-count change; the sg tree's runtime pin moves to nsh 0.11.1 (`9b9260c`) across `.github/workflows/ci.yml`, `scripts/check-nsh-release.mjs`, README×12, AGENTS, INTEGRATION, runtime chips, current-runtime locales, research notes and `src/sg/**` comments only; `SG_VERSION` `"2.9.10"` → `"2.9.11"` is the only runtime-visible export change; `src/sg/index.ts` diff empty; no new export (`src/sg/window.ts` diff is a comment-only nsh 0.11.0 → 0.11.1 line); release delta 5 commits / 51 files +295/−133; archived upstream OpenSpec `2026-12-27-nsh-0111-runtime-pin`; catalog 138 Preview entries / 278 components / 38 modules; 701 tests / 76 files unchanged; contract gate 586 unchanged; ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; Keel has no call-site change and Keel's own nsh pin is untouched; before that `sg-v2.9.10` — BubbleReactions in-flow pill row + Sheet on the native Dialog layer (two Owner-reported fixes, #167/#657), patch: new named export `sheetWindowInset` in `src/sg/window.ts` (+29, re-exported through the existing `export * from "./window"` in `src/sg/index.ts`; barrel module already exported, one new named export); `SG_VERSION` `"2.9.9"` → `"2.9.10"`; Sheet renders on `nsh/base` Dialog (`BaseDialog`) with a desktop title-bar band inset for every top-edge panel (fullscreen/top/left/right; bottom none) and `SheetProps` unchanged (Drawer inherits); BubbleReactions is an in-flow flat glass pill row (no absolute overlay; 13pt labels, min 28px, px 8/py 4, active selected pane inside 2pt inset, pills wrap) and `BubbleContent` alignment defaults from `Bubble` (`BubbleAlignContext`); release delta 8 commits / 39 files +1519/−181; new tests `src/sg/kit/sheet-native.test.tsx` (11) + `sheet-native.fixture.tsx`, `window.test.ts` +1; catalog 138 Preview entries / 278 components / 38 modules; 701 tests / 76 files; contract gate 586 self-checks (rule (t) Sheet 42 probes + 28 self-test negatives → 567; rule (u) BubbleReactions → 586); ai-parity 114; contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; no breaking change, no public API prop removal; Keel has no call-site change; before that `sg-v2.9.9` — NativeShell Windows-strip and phone-bottom-bar intent tests, test/docs-only patch: no production code, no public API, no new barrel export, no theme/motion/runtime change; `SG_VERSION` `"2.9.8"` → `"2.9.9"` is the only runtime-visible export change; 3 new live headless `onItemIntent` tests in `src/sg/intent.test.tsx` (+109/−4; fixture +15/−2 with an `NSH_SG_INTENT_MOBILE=1` `forceMobile` switch): NativeShell Windows nav strip hover + Tab focus + press (first Tab stop is the appearance toggle), phone bottom bar hover + Tab focus + press with the phone layout forced via `forceMobile` on a desktop engine, and phone-idiom press-only navigation; mutation-checked; catalog 138 Preview entries / 278 components / 38 modules; 688 tests / 75 files; contract gate 539 self-checks unchanged; contrast gate 85 unchanged; does NOT contain the #167 Sheet/drawer fix — a later upstream fix release will follow; before that `sg-v2.9.8` — lazy page/specimen loading, preload-on-intent and Solid Glass boot spinner, additive minor: new optional props (`onItemIntent` on `AppShell`/`NativeShell`/`UnifiedShell`, `onEntryIntent` on `PreviewPanel`, `onMouseEnter`/`onFocusIn`/`testID` on `Btn`), demo lazy page/specimen loading + web bundle split (main wasm 12.23 MB → 4.76 MB, app JS 1.70 MB → 0.75 MB / 60 chunks), Solid Glass web boot spinner, contract gate rule (s) adds 6 probes + 6 self-test cases for `onEntryIntent` (45 negatives + 2 positives; 533 → 539 self-checks); 685 tests / 75 files; version metadata 2.9.7→2.9.8; no new barrel export, no breaking change, theme sha unchanged, lint script unchanged, nsh runtime unchanged; before that `sg-v2.9.7` — public PreviewPanel over host-owned private catalog, additive minor: new 38th public module `src/sg/preview/` exporting `PreviewPanel` + catalog helpers/types (15 new value exports, 11 new type exports), demo adaptation, contract gate rule (s) 59 probes + 41 self-test cases → 533 self-checks; catalog 138 Preview entries / 278 components / 38 modules; 669 tests / 72 files; version metadata 2.9.6→2.9.7; no breaking change, no public API prop change, theme sha unchanged, lint script unchanged, motion/runtime unchanged; before that `sg-v2.9.6` — consumer lint edges, lint/docs-only: `scripts/lint-solid-glass.mjs` `standard-select` hardening + docs; version metadata 2.9.5→2.9.6, no new barrel export, no `src/sg` source change beyond `src/sg/version.ts`; before that `sg-v2.9.4` — Segmented radio semantics, behaviour-only inside `Segmented` — and `sg-v2.9.5` — recorded sg-v1.7.0 P3 test gaps closed, test/contract/docs-only + SpotlightCard `-light` derived testID; version metadata 2.9.3→2.9.5; before that the 2 patch tags after `sg-v2.9.1`: `sg-v2.9.2` — field/OTP contrast gate script/docs only — and `sg-v2.9.3` — Submenu keyboard verification test/docs-only):**
+**Current coverage status (pinned `sg-v2.12.0`, also latest released at verification; `sg-v2.12.0` — PR #191 PreviewPanel bounded bay scroll + additive `layer?: DialogLayer` container layer, PR #192 `ChartStatCard` (39th module `src/sg/kit/stats.tsx` + pure UTC-day helpers); delta 9 commits / 47 files +3166/−214; `SG_VERSION` `"2.11.0"` → `"2.12.0"`; 731 tests / 78 files · 140 Preview entries / 280 components / 39 modules · state matrix 61/99/160 · contract gate 782 self-checks · ai-parity 114 · contrast gate 85 · theme/ and `scripts/lint-solid-glass.mjs` diffs empty; Keel wiring for jixoai/keel#737: kit Dialog/AlertDialog/Sheet forward `layer`, ComponentsPreview canvas cards contain modal layers via `layer="container"`, main-canvas layer specimens use real adapters, canvas card bodies scroll; Keel own nsh pin untouched (§9.9.20); before that `sg-v2.11.0` — `Collapsible` framed/bare faces (`fix-sg-collapsible-bare` PR #186, jixoai/keel#713 Q7): optional `variant?: "framed" | "bare"` (default `framed`: one `panel()` face + row inset 6 pt at `concentric(R.card, 6)` = 8; `bare`: no root panel/padding/ring, row `R.control` = 11 for embedding in a caller `Card`/dialog); `SG_VERSION` `"2.10.0"` → `"2.11.0"`; `src/sg/index.ts` diff empty (no new export; `CollapsibleVariant` via existing kit/navigation barrel); delta 11 commits / 53 files +884/−154; 717 tests / 77 files · 139 Preview entries / 279 components / 38 modules · state matrix 60/98/158 · contract gate 724 self-checks (rule (y)) · ai-parity 114 · contrast gate 85 · theme/ and `scripts/lint-solid-glass.mjs` diffs empty; Keel migrates settings.tsx 4 Card-hosted disclosures to `variant="bare"` and keeps ModelMetadataDialog model-advanced framed; smoke test renders both faces (§9.9.19); before that `sg-v2.10.0` — progressive-blur regression fix (removes injected band-base Views + breaking `rampBaseStyle` removal; host grounding via internal `src/sg/ground.tsx`), SmallWindow floating-canvas material + whole-surface `windowDrag`, Android always blur-less in nsh 0.11.1 (longbridge/nsh#8715) + opaque non-native drawer/overlay fallback + `onBack` on all three shells, public type change `SmallWindowTier` drops `"android"`, demo GitHub link + additive `IconName` `github`; `SG_VERSION` `"2.9.13"` → `"2.10.0"`; `src/sg/index.ts` diff empty (no new export); delta 22 commits / 113 files +3563/−993; 715 tests / 77 files · 139 Preview entries / 279 components / 38 modules · state matrix 60/98/158 · contract gate 705 self-checks · ai-parity 114 · contrast gate 85 · theme/ and `scripts/lint-solid-glass.mjs` diffs empty; Keel has no product call site for removed/changed symbols (grep 0; smoke test updated) and Keel's own nsh pin untouched (§9.9.18); before that `sg-v2.9.13` — SearchField accessible-name fallback for empty label/placeholder (PR #174), patch: `src/sg/kit/consumer.tsx` (+6/−2) computes `SearchField`'s accessible name with a new `fieldLabel()` helper (`props.accessibilityLabel?.trim() || props.placeholder?.trim() || "Search"`), so an empty-string or whitespace-only `accessibilityLabel`/`placeholder` counts as absent and falls through to `"Search"` instead of producing an empty accessible name; no new prop, no public API/theme/motion/runtime change; `SG_VERSION` `"2.9.12"` → `"2.9.13"`; `src/sg/index.ts` diff empty (no new export); release delta 5 commits / 23 files +138/−56; archived upstream OpenSpec `2026-12-28-fix-sg-search-label-fallback`; contract gate rule (v) probe tightened to require `fieldLabel()` + the trim chain and self-test negative extended with an `??` chain (rule (v) stays 12 probes + 12 self-test cases → 640 self-checks); new fixture cases `search-empty-placeholder` / `search-blank-placeholder` and live assertions in `src/sg/kit/search-field.test.tsx` (+5/0; suite stays 715 tests / 77 files · 139 Preview entries / 279 components / 38 modules · state matrix 60/98/158 · ai-parity 114 unchanged · contrast gate 85 unchanged · theme/ and `scripts/lint-solid-glass.mjs` diffs empty; sg dev tree still requires nsh 0.11.1+ (Keel's own nsh pin untouched); Keel has no new call-site and `SearchField` is unused in Keel product code; before that `sg-v2.9.12` — SearchField + progressive-blur ramps (band masks, scroll-driven reveal, opaque bases), patch: new public consumer `SearchField` (`src/sg/kit/consumer.tsx`, barrel `SearchField` + `SearchFieldProps` + `SearchFieldLabels`, glass search field with clear/Escape/submit/loading on kit `Input`, `role="search"`/`textbox`, `accessibilityState.busy`); progressive-blur rework — `buildRows` MagicUI four-stop band masks (last layer `transparent (N-1)/N%, black 100%`), `ProgressiveBlur` gains optional `reveal?: () => number` + `dir?` (translate reveal driven by scroll, root opacity 1), new pure exports `rampMounted` / `rampProgress` / `rampBaseStyle` (opaque band underlay on token-fill + in-app blur hosts only; skipped on floating/Mica/native/blur-less fallback), host adaptation in `shell-core.tsx` (`SidebarBlurBase`/`SidebarBlurRamps`/`useSidebarBlur` mounted+progress), `layout.tsx`, `native-shell.tsx`, `unified-shell.tsx`, `preview/panel.tsx`; `SG_VERSION` `"2.9.11"` → `"2.9.12"`; release delta 11 commits / 68 files +2197/−284; archived upstream OpenSpec `feat-sg-search-field` + `fix-sg-progressive-blur-ramps`; catalog 139 Preview entries / 279 components / 38 modules; 715 tests / 77 files; state matrix 60/98/158; contract gate 640 (rule (v) SearchField 598; rule (w) ramps 640); ai-parity 114; contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; sg dev tree still requires nsh 0.11.1+ (Keel's own nsh pin untouched); Keel has no new call-site; existing `NativeShell`/`AppShell`/`UnifiedShell`/`ProgressiveBlur` call sites receive the reworked ramp from pinned source; before that `sg-v2.9.11` — nsh 0.11.1 runtime pin bump (docs/CI/chips-only), patch: no production code, no public API, no theme/motion change, no test-count change; the sg tree's runtime pin moves to nsh 0.11.1 (`9b9260c`) across `.github/workflows/ci.yml`, `scripts/check-nsh-release.mjs`, README×12, AGENTS, INTEGRATION, runtime chips, current-runtime locales, research notes and `src/sg/**` comments only; `SG_VERSION` `"2.9.10"` → `"2.9.11"` is the only runtime-visible export change; `src/sg/index.ts` diff empty; no new export (`src/sg/window.ts` diff is a comment-only nsh 0.11.0 → 0.11.1 line); release delta 5 commits / 51 files +295/−133; archived upstream OpenSpec `2026-12-27-nsh-0111-runtime-pin`; catalog 138 Preview entries / 278 components / 38 modules; 701 tests / 76 files unchanged; contract gate 586 unchanged; ai-parity 114 unchanged; contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; Keel has no call-site change and Keel's own nsh pin is untouched; before that `sg-v2.9.10` — BubbleReactions in-flow pill row + Sheet on the native Dialog layer (two Owner-reported fixes, #167/#657), patch: new named export `sheetWindowInset` in `src/sg/window.ts` (+29, re-exported through the existing `export * from "./window"` in `src/sg/index.ts`; barrel module already exported, one new named export); `SG_VERSION` `"2.9.9"` → `"2.9.10"`; Sheet renders on `nsh/base` Dialog (`BaseDialog`) with a desktop title-bar band inset for every top-edge panel (fullscreen/top/left/right; bottom none) and `SheetProps` unchanged (Drawer inherits); BubbleReactions is an in-flow flat glass pill row (no absolute overlay; 13pt labels, min 28px, px 8/py 4, active selected pane inside 2pt inset, pills wrap) and `BubbleContent` alignment defaults from `Bubble` (`BubbleAlignContext`); release delta 8 commits / 39 files +1519/−181; new tests `src/sg/kit/sheet-native.test.tsx` (11) + `sheet-native.fixture.tsx`, `window.test.ts` +1; catalog 138 Preview entries / 278 components / 38 modules; 701 tests / 76 files; contract gate 586 self-checks (rule (t) Sheet 42 probes + 28 self-test negatives → 567; rule (u) BubbleReactions → 586); ai-parity 114; contrast gate 85 unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; no breaking change, no public API prop removal; Keel has no call-site change; before that `sg-v2.9.9` — NativeShell Windows-strip and phone-bottom-bar intent tests, test/docs-only patch: no production code, no public API, no new barrel export, no theme/motion/runtime change; `SG_VERSION` `"2.9.8"` → `"2.9.9"` is the only runtime-visible export change; 3 new live headless `onItemIntent` tests in `src/sg/intent.test.tsx` (+109/−4; fixture +15/−2 with an `NSH_SG_INTENT_MOBILE=1` `forceMobile` switch): NativeShell Windows nav strip hover + Tab focus + press (first Tab stop is the appearance toggle), phone bottom bar hover + Tab focus + press with the phone layout forced via `forceMobile` on a desktop engine, and phone-idiom press-only navigation; mutation-checked; catalog 138 Preview entries / 278 components / 38 modules; 688 tests / 75 files; contract gate 539 self-checks unchanged; contrast gate 85 unchanged; does NOT contain the #167 Sheet/drawer fix — a later upstream fix release will follow; before that `sg-v2.9.8` — lazy page/specimen loading, preload-on-intent and Solid Glass boot spinner, additive minor: new optional props (`onItemIntent` on `AppShell`/`NativeShell`/`UnifiedShell`, `onEntryIntent` on `PreviewPanel`, `onMouseEnter`/`onFocusIn`/`testID` on `Btn`), demo lazy page/specimen loading + web bundle split (main wasm 12.23 MB → 4.76 MB, app JS 1.70 MB → 0.75 MB / 60 chunks), Solid Glass web boot spinner, contract gate rule (s) adds 6 probes + 6 self-test cases for `onEntryIntent` (45 negatives + 2 positives; 533 → 539 self-checks); 685 tests / 75 files; version metadata 2.9.7→2.9.8; no new barrel export, no breaking change, theme sha unchanged, lint script unchanged, nsh runtime unchanged; before that `sg-v2.9.7` — public PreviewPanel over host-owned private catalog, additive minor: new 38th public module `src/sg/preview/` exporting `PreviewPanel` + catalog helpers/types (15 new value exports, 11 new type exports), demo adaptation, contract gate rule (s) 59 probes + 41 self-test cases → 533 self-checks; catalog 138 Preview entries / 278 components / 38 modules; 669 tests / 72 files; version metadata 2.9.6→2.9.7; no breaking change, no public API prop change, theme sha unchanged, lint script unchanged, motion/runtime unchanged; before that `sg-v2.9.6` — consumer lint edges, lint/docs-only: `scripts/lint-solid-glass.mjs` `standard-select` hardening + docs; version metadata 2.9.5→2.9.6, no new barrel export, no `src/sg` source change beyond `src/sg/version.ts`; before that `sg-v2.9.4` — Segmented radio semantics, behaviour-only inside `Segmented` — and `sg-v2.9.5` — recorded sg-v1.7.0 P3 test gaps closed, test/contract/docs-only + SpotlightCard `-light` derived testID; version metadata 2.9.3→2.9.5; before that the 2 patch tags after `sg-v2.9.1`: `sg-v2.9.2` — field/OTP contrast gate script/docs only — and `sg-v2.9.3` — Submenu keyboard verification test/docs-only):**
 `sg-v1.8.0` released `Toolbar`/`DataTable`/`Scrollbar`/`Drawer` (so
 `toolbar` is consumable, no duplicate); `sg-v1.10.0`/`sg-v1.10.1` added
 `NavStack`/`NavPage`/`createNavStack` (so `nav-stack` left the retained list
@@ -3793,6 +3825,140 @@ re-export), `scripts/kit-disposition.mjs` pin wording, kit comment current-pin
 wording, `s3-b0-*`/proposal/tasks/spec current-pin text, `openspec/specs/app-shell/spec.md`
 (1 line), `keel-native-header-actions/design.md` (current pin), plus the new
 change `keel-sg-v2.11.0-bump`. Not merged; independent review follows.
+
+### 9.9.20 `sg-v2.12.0` PreviewPanel bay scroll + container-layer modals + ChartStatCard minor bump — compatibility/visual-risk inventory (executed by `chore/sg-v2.12.0-bump`, jixoai/keel#737)
+
+**Pin:** `third_party/nsh-solid-glass` gitlink
+`84603cc74ee7eaf14e57a190e3c4c388d7f6b813` (`sg-v2.11.0`, annotated tag object
+`d1cde3bec1d0fba44b95d57261a3842a4d49ebfb`) →
+**`fd32d9d7fefdae4096f728d504c0e00458bce9db4`** (`sg-v2.12.0`, annotated tag
+object `88ed0b9cc0a36e8656052305aae4533211626601`; `git cat-file -t` = `tag` →
+commit `fd32d9d7fefdae4096f728d504c0e00458bce9db4`; tagger
+`Gaubee <GaubeeBangeel@Gmail.com> 1798632163 +0800` = 2026-12-30T12:02:43Z;
+tag message `sg-v2.12.0 — PreviewPanel bounded bay scroll + container-layer
+modals (#189, PR #191); ChartStatCard traceable statistics card (#190, PR
+#192)`). One tag lands:
+
+- `sg-v2.12.0` (published 2026-12-30T12:08:33Z; GitHub release; 3 assets):
+  `nsh-solid-glass-macos-arm64.zip` 20753754 B sha256
+  `00516c48098f03e48d6c5e5709ca0f079b4562d77060ec97ae435387814f15d9`,
+  `nsh-solid-glass-web.zip` 20137175 B sha256
+  `3ef1bd169bb69703509eab8545147b71fca39bee906089cf929c1303d9fea48d`,
+  `SHA256SUMS.txt` 188 B sha256
+  `78a19dc691bf2ac436a0574cebd4997862028111916d8fa316219035802b0836`.
+
+**Upstream delta `sg-v2.11.0..sg-v2.12.0`:** 9 commits / **47 files
++3166/−214** (PR #191 `fix-sg-preview-bay-scroll-and-scoped-dialog`, PR #192
+`feat-sg-chart-stat-card`, release pin commit `fd32d9d`). `src/sg/version.ts`
+`SG_VERSION` `"2.11.0"` → `"2.12.0"`; `src/sg/index.ts` adds
+`ChartStatCard`/`buildUsageSeriesWindow`/`usagePointsFromSeries`/`utcDayKey`/
+`utcDayStartMs` + 4 types (`DialogLayer` already exported through the existing
+`export * from "./kit/overlays"`); `theme/` and
+`scripts/lint-solid-glass.mjs` diffs **empty**; `nsh.json` only bumps version
+`2.11.0` → `2.12.0`; sg dev tree nsh 0.11.1 (`9b9260c`) unchanged.
+
+- **PreviewPanel bounded bay scroll (PR #191, issue #189):** `BAY_MIN_HEIGHT =
+  170` / `BAY_MAX_HEIGHT = 420`; the `well()` View clamps `minHeight:
+  BAY_MIN_HEIGHT` and caps `maxHeight: BAY_MAX_HEIGHT` with `overflow:
+  "hidden"`, holds an inner `Scroll` `${prefix}-bay-scroll` (content `minHeight:
+  BAY_MIN_HEIGHT`, padding 24); root/mid row/right column bounded flex chain
+  (`flexGrow: 1, flexShrink: 1, minHeight: 0`); wide rail natural height (no
+  `alignSelf: stretch` / inner `flex: 1`, `maxHeight: 540`). Short hosts floor
+  the bay at 170 pt; tall hosts (764–900 pt pages) scroll inside the well.
+- **Additive `layer?: DialogLayer` (`"window" | "container"`, default
+  `"window"`)** on `Dialog`/`ConfirmDialog`/`AlertDialog`/`Sheet` (PR #191):
+  `"container"` renders `ScopedDialog`/`ScopedSheet` as an in-tree absolute
+  layer filling the nearest positioned ancestor (`position: "relative"` host),
+  same pane/backdrop/role/name/description/close/testIDs, focus header
+  Close/Cancel, Escape keymap while open, backdrop press reports
+  `onOpenChange(false)`, `ScopedSheet` `insetWindow={false}` (no desktop
+  title-bar band), container layer ignores `animation`. Boundary: nsh 0.11.1
+  has no scoped modal host (`crates/nsh-core/src/core/focus.rs`
+  `focus_opened_modals`/`tab_neighbor`, web `scopeFocus`; no focused-node
+  accessor) — no Tab trap/focus restore/aria-modal inerting; upstream follow-up
+  tracked on nsh-solid-glass#189 (no issue filed in `longbridge/nsh`).
+- **`ChartStatCard` (PR #192, issue #190):** 39th public module
+  `src/sg/kit/stats.tsx`; whole-card `role="button"`, 40 pt no-axis Canvas mini
+  stacked bars, read-only detail `Dialog`, `points === undefined` renders
+  nothing, all-zero window shows the empty hint; pure UTC-day helpers
+  (`buildUsageSeriesWindow` zero-fills omitted days, duplicate days merge by
+  summing, non-finite clamps; `usagePointsFromSeries`; `utcDayKey`/
+  `utcDayStartMs`); types `ChartStatCardProps`/`ChartStatCardLabels`/
+  `UsageSeriesBucket`/`UsageSeriesPoint`.
+- **Counts:** 731 tests / 78 files · 140 Preview entries / 280 components / 39
+  modules · state matrix 61/99/160 · contract gate **782** self-checks (rule
+  (z) 32 probes + 25 self-test cases → 749; rule (aa) 46 probes + 33 self-test
+  cases → 782) · ai-parity 114 · contrast gate 85.
+
+**Keel wiring (issue #737):**
+
+- `web/src/ui/kit/components/{dialog,alert-dialog,sheet}.tsx` add the additive
+  `layer?: DialogLayer` prop (type imported from `../../solid-glass`), forwarded
+  to the sg component; default `"window"` unchanged; docs in each header.
+- `web/kit/preview/components-canvas.tsx`: `PreviewWindowOverlay` renders the
+  real Dialog/AlertDialog/Sheet with `layer="container"` in
+  `canvas-overlay-stage-<entry>` (`position: "relative"`, 220 pt bounded when
+  open, 0 while closed, `overflow: "hidden"`, Sheet width 248) **only for the
+  canvas card path** (`EntryScenarioOptions.modalLayer = "container"`, passed
+  by `CanvasCard`); the default `PreviewPanel` review and the isolated
+  Presentation World keep `modalLayer = "window"` (sg default) and open the
+  real native window-layer modal (no canvas stage). The legacy
+  `windowPopupRequest` callback is still reported by the canvas card; a
+  first-paint forced modal (`?overlay=Dialog|AlertDialog|Sheet:open`) and the
+  toolbar 打开 action focus the owning card, and `centerOnCard(..., modal=true)`
+  aligns a taller-than-view modal card's bottom (bounded re-centering while the
+  stage grows the card). `CanvasCard` body is a bounded `Scroll`
+  (`canvas-card-body-<entry>`, 420 pt).
+- `web/kit/preview/canvas/layer-specimens.tsx`: main-canvas Dialog/AlertDialog/
+  Sheet cards render the real adapters with `layer="container"` in
+  `layer-specimen-{dialog,alert,sheet}-stage` (220 pt, matching the overlay
+  stage; hand-drawn look-alikes removed); non-modal layer entries keep result
+  specimens.
+- Default review keeps the host's `preview-panel-scroll` outer scroll while the
+  sg bay owns specimen overflow; verified on packaged `web/preview-app.tsx`,
+  the canonical World player and the canonical five-player page at 1280/390
+  dark/light (`openspec/changes/keel-sg-v2.12.0-bump/evidence/20261230-sg-v2.12.0/`,
+  188/188 checks, 36 screenshots; canvas modal checks scoped to
+  `section=components` because the full eight-group world hits a pre-existing
+  base nsh reactive-update limit; protocol timers replace the previous
+  layoutTick reactive loop).
+- Tests: `web/kit/ComponentsCanvas.test.tsx` (all three contained + close),
+  `web/kit/preview/overlay-control.test.ts` (toolbar open → stage grows/panel
+  inside), `web/kit/preview/canvas/layer-specimens.test.tsx` +
+  `layer-specimens.harness.tsx` (new), `web/kit/preview/canvas/world-app.test.tsx`
+  (new), `web/src/ui/kit/components/overlay.test.tsx` + `harness-overlay.tsx`
+  (Keel adapter `layer="container"` for all three inside a positioned host),
+  `web/src/ui/solid-glass.smoke.test.tsx` (`SG_VERSION`/`sgVersion` `2.12.0`,
+  `ChartStatCard` + pure helper assertions).
+
+**Visual risk / honest assessment:** default `PreviewPanel` short-host layout
+keeps the well's 170 pt floor and natural rail height; tall pages now scroll
+inside the 420 pt bay (before they overflowed the panel or were clipped). The
+ComponentsPreview canvas cards for Dialog/AlertDialog/Sheet render the real
+contained layer inside a 220 pt stage (closed card height unchanged via a
+0-height stage); the default PreviewPanel specimen and the Presentation World
+keep the native window-layer modal; main-canvas layer cards use the real
+contained layer in the 220 pt stage instead of the hand-drawn specimen; canvas
+page cards taller than 420 pt scroll inside the card body. Product screens are
+unchanged (default `"window"` layer). No theme/motion/runtime change; no
+`nsh.lock` change.
+
+**Gates run (this bump):** recorded in the bump PR body (not duplicated here):
+`cd web && nsh check`, `nsh test --target tui src/ui/solid-glass.smoke.test.tsx`,
+targeted kit/preview tests, kit lints, disposition, `ui-doctrine-lint`,
+`ui-composition-lint`, `i18n-lint`, `gen-weight-registry --check`,
+`gen-weight-renderers --check`, `pages-coverage --check`,
+`site/scripts/check-citations.mjs`, `web-tests-shards --check`, `git diff
+--check`, `openspec validate keel-sg-v2.12.0-bump --strict`.
+
+**Version refs updated to `sg-v2.12.0`:** `NOTICE` (tag `sg-v2.12.0`, commit
+`fd32d9d7fefdae4096f728d504c0e00458bce9db4`), `design/PRODUCT-DESIGN.md`,
+`web/README.md`, `web/src/ui/solid-glass.smoke.test.tsx`,
+`scripts/kit-disposition.mjs` pin wording, kit comment current-pin wording,
+`web/src/ui/kit/test/s3-b0-form-contract.ts`, `s3-b0-*`/proposal/tasks/spec
+current-pin text, `openspec/specs/app-shell/spec.md` (1 line),
+`keel-native-header-actions/design.md` (current pin), plus the new change
+`keel-sg-v2.12.0-bump`. Not merged; independent review follows.
 
 ## 10. Explicit non-goals and residuals
 

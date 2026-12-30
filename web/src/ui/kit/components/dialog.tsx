@@ -24,8 +24,10 @@
 // - `showClose`: sg always renders its own close control (`closeLabel` names it).
 // - `onClose`: `onOpenChange(false)` is the close notification.
 // - `closeOnEscape` / `closeOnBackdropPress`: sg keeps nsh's native defaults.
-//   A caller that must refuse a close while a flow is busy passes the optional
-//   `closeGuard?: () => boolean`: a refused close keeps the sg component and
+// - `layer?: DialogLayer`: additive sg-v2.12.0 opt-in (default `"window"` on
+//   the native dialog layer; `"container"` draws the same glass pane as an
+//   in-tree absolute layer inside the caller's positioned container).
+// - `closeGuard?: () => boolean`: a refused close keeps the sg component and
 //   re-opens its controlled layer (`open` false -> true) so the flow, draft and
 //   dialog stay in sync (no sg fork, no paint). Only the provider-add flow uses
 //   it (the base dialog's `closeOnEscape={!busy}` guard).
@@ -34,7 +36,7 @@
 //   model-picker, MCP app view) are recorded Owner residuals.
 // - `style`: no Keel surface/geometry override on an sg component.
 import { cleanup, signal, type JSX, type ViewStyle } from "nsh";
-import { Dialog as GlassDialog } from "../../solid-glass";
+import { Dialog as GlassDialog, type DialogLayer } from "../../solid-glass";
 import { glassIconName } from "./icon-alias";
 import type { IconName } from "../../icons";
 
@@ -59,6 +61,7 @@ export function Dialog(props: {
   maxWidth?: ViewStyle["maxWidth"];
   maxHeight?: number;
   closeLabel?: string;
+  layer?: DialogLayer;
   testID?: string;
 }) {
   // nsh's controlled Dialog closes its native layer on onOpenChange(false)
@@ -95,6 +98,7 @@ export function Dialog(props: {
       maxWidth={props.maxWidth}
       maxHeight={props.maxHeight}
       closeLabel={props.closeLabel ?? "关闭"}
+      layer={props.layer}
       testID={props.testID}
       footer={props.footer}
     >

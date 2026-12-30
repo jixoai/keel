@@ -729,7 +729,7 @@ export const KIT_MANIFEST: KitEntry[] = [
     group: "overlay",
     base: { open: false, title: "对话框", description: "说明文字", children: text("对话框内容") },
     states: closedStates({}),
-    note: "窗口层对话框：主画布展示结果图层，可在“展示”中查看真实交互。",
+    note: "对话框：主画布卡片用容器层（layer=container）渲染真实组件，展示页为独立窗口层展示。",
   },
   {
     name: "AlertDialog",
@@ -743,14 +743,14 @@ export const KIT_MANIFEST: KitEntry[] = [
       destructive: true,
     },
     states: closedStates({}),
-    note: "确认型窗口浮层：destructive 确认与取消操作。",
+    note: "确认型浮层：主画布卡片用容器层（layer=container）渲染真实 AlertDialog；展示页可体验窗口层。",
   },
   {
     name: "Sheet",
     group: "overlay",
     base: { open: false, side: "right", title: "筛选", children: text("抽屉内容") },
     states: closedStates({}),
-    note: "边界抽屉：支持 top / bottom / left / right 方位。",
+    note: "边界抽屉：主画布卡片用容器层（layer=container）渲染真实 Sheet；支持 top / bottom / left / right。",
   },
   {
     name: "Popover",

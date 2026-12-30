@@ -30,7 +30,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect([STOCK_BRAND.dark, `${STOCK_BRAND.dark}ff`].some((hex) => brand === `brand=${hex}`)).toBe(true);
   // Solid Glass's own radii (14 card / 11 control).
   expect(texts.find((text) => text.startsWith("radii="))).toBe("radii=14/11");
-  // `sg-v2.11.0` publishes the three layout entries, the generic kit, the
+  // `sg-v2.12.0` publishes the three layout entries, the generic kit, the
   // Batch 1 families (date/time, color, emoji, data collections, toolbar,
   // drawer/scrollbar) and the Batch 2 families (editors; split/dock/nav/title
   // bar; menu): the barrel must forward them; the smoke checks one
@@ -50,7 +50,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect(texts).toContain("scrollbar=function");
   expect(texts).toContain("accordionTrigger=function");
   expect(texts).toContain("accordionPanel=function");
-  expect(texts).toContain("sgVersion=2.11.0");
+  expect(texts).toContain("sgVersion=2.12.0");
   // sg-v2.1.0 additive surface (HUD primitives, HUD material, frameless
   // Windows caption helpers): absent on sg-v1.11.1, so these fail there.
   // sg-v2.1.0 GlassSwitch accessibilityLabel prop: names a bare/visible row by
@@ -137,7 +137,7 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // Assert one representative per group (not an exhaustive name list) so a
   // dropped public re-export fails without tying the test to every upstream
   // symbol.
-  expect(solidGlass.SG_VERSION).toBe("2.11.0");
+  expect(solidGlass.SG_VERSION).toBe("2.12.0");
   expect(solidGlass.SG_RELEASE).toBe(`sg-v${solidGlass.SG_VERSION}`);
   expect(typeof solidGlass.SG_RELEASES_URL).toBe("string");
   expect(typeof solidGlass.Bubble).toBe("function");
@@ -410,6 +410,35 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // product call site (`web/src` product hits 0), so the accessible-name
   // fallback changes nothing in Keel's product code or tests; the fallback is
   // documented here (component function not rendered in this smoke test).
+  // sg-v2.12.0 is an additive minor on top of sg-v2.11.0 (PR #193 release;
+  // delta 9 commits / 47 files +3166/−214; no breaking change, no
+  // theme/motion/runtime change; theme/ and scripts/lint-solid-glass.mjs
+  // diffs empty). Two upstream changes: (a) PR #191 (#189)
+  // `fix-sg-preview-bay-scroll-and-scoped-dialog`: PreviewPanel's specimen bay
+  // is a bounded scroll (`BAY_MIN_HEIGHT` 170 / `BAY_MAX_HEIGHT` 420, inner
+  // `Scroll` `${prefix}-bay-scroll`, bounded root/mid-row/right-column flex
+  // chain, wide rail natural height up to 540) and Dialog/ConfirmDialog/
+  // AlertDialog/Sheet gain the additive `layer?: DialogLayer` (`"window" |
+  // "container"`, default `"window"` unchanged; `"container"` renders
+  // `ScopedDialog`/`ScopedSheet` in-tree over the nearest positioned ancestor,
+  // focus Close/Cancel, Escape keymap, backdrop press, no desktop title-bar
+  // band; container layer ignores `animation`; nsh 0.11.1 has no scoped modal
+  // host — Tab trap/focus restore/aria-modal inerting stay upstream, tracked
+  // on nsh-solid-glass#189); (b) PR #192 (#190) `feat-sg-chart-stat-card`: the
+  // 39th public module `src/sg/kit/stats.tsx` `ChartStatCard` (whole-card
+  // button, 40 pt Canvas mini bars, read-only detail Dialog, no-series renders
+  // nothing, empty window hint), with `utcDayStartMs`/`utcDayKey`/
+  // `usagePointsFromSeries`/`buildUsageSeriesWindow` and types
+  // `ChartStatCardProps`/`ChartStatCardLabels`/`UsageSeriesBucket`/
+  // `UsageSeriesPoint` exported from the barrel. Upstream counts: 731 tests /
+  // 78 files, contract gate 782 self-checks (rule (z) 32 probes + 25 self-test
+  // cases → 749 at the PR; rule (aa) 46 probes + 33 self-test cases → 782),
+  // 140 Preview entries / 280 components / 39 modules, state matrix 61/99/160.
+  // Keel call sites: PreviewPanel bay scroll requires no change; Keel adapters
+  // Dialog/AlertDialog/Sheet forward `layer`; ComponentsPreview canvas cards
+  // pass `layer="container"` inside a positioned stage (see the canvas tests).
+  // `ChartStatCard` has no Keel product call site yet (the pure helpers are
+  // asserted below).
   // sg-v2.11.0 is an additive minor on top of sg-v2.10.0: `Collapsible` (PR
   // #186, `fix-sg-collapsible-bare`) gains optional `variant?: "framed" |
   // "bare"` (type `CollapsibleVariant`, re-exported through the existing
@@ -503,4 +532,24 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // runtime export — `CollapsibleVariant` is a type, not runtime-inspectable).
   // The rendered behaviour is asserted in the first test above.
   expect(typeof solidGlass.Collapsible).toBe("function");
+  // sg-v2.12.0 additive surface (PR #192 `ChartStatCard` + its pure series
+  // helpers): absent on sg-v2.11.0, so these fail on the previous pin. The
+  // helpers are non-vacuously exercised here; the card itself has no Keel
+  // harness (no product call site yet), so it is asserted by export identity
+  // only.
+  expect(typeof solidGlass.ChartStatCard).toBe("function");
+  expect(typeof solidGlass.utcDayStartMs).toBe("function");
+  expect(typeof solidGlass.utcDayKey).toBe("function");
+  expect(typeof solidGlass.usagePointsFromSeries).toBe("function");
+  expect(typeof solidGlass.buildUsageSeriesWindow).toBe("function");
+  expect(solidGlass.buildUsageSeriesWindow(undefined, 7, new Date("2026-12-30T12:00:00Z"))).toBe(undefined);
+  const seriesWindow = solidGlass.buildUsageSeriesWindow([{ day: "2026-12-29", total: 3, delivered: 2, failed: 1, deliveryFailed: 1, segments: 4 }], 2, new Date("2026-12-30T12:00:00Z"));
+  expect(seriesWindow?.map((point) => point.day).join(",")).toBe("2026-12-29,2026-12-30");
+  expect(seriesWindow?.[0]?.failed).toBe(2);
+  expect(seriesWindow?.[1]?.total).toBe(0);
+  const points = solidGlass.usagePointsFromSeries([{ day: "2026-12-29", total: -1, delivered: 2, failed: 0, deliveryFailed: 1, segments: 4 }]);
+  expect(points[0].total).toBe(0);
+  expect(points[0].failed).toBe(1);
+  expect(solidGlass.utcDayKey(new Date("2026-12-30T23:59:59Z"))).toBe("2026-12-30");
+  expect(solidGlass.utcDayStartMs(new Date("2026-12-30T23:59:59Z"))).toBe(Date.UTC(2026, 11, 30));
 });
