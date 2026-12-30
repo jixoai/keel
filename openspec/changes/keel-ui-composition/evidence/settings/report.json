@@ -4,7 +4,7 @@
   "domain": "settings",
   "issue": "jixoai/keel#717",
   "codeCommit": "798bf0fc57d9e5de34273f8a52b7a40d63ee3c33",
-  "baseCommit": "b34185218",
+  "baseCommit": "93f0a3894fa3aa35e6d6b09262de29660e00fffa",
   "branch": "refactor/weights-settings",
   "generatedAt": "2026-12-30",
   "weights": [
@@ -342,8 +342,8 @@
   ],
   "cleanup": {
     "branch": "task/weights-settings-cleanup",
-    "baseCommit": "b34185218",
-    "codeCommit": "64ccbaa75",
+    "baseCommit": "ba7283af6",
+    "codeCommit": "b88a015e5",
     "movedFiles": [
       {
         "from": "web/src/screens/settings.tsx",
@@ -544,88 +544,65 @@
     },
     "baselines": {
       "uiComposition": {
-        "before": 256,
-        "after": 115,
-        "delta": "main 256 (after #739) → 115: removed only the 141 settings entries (100+13+10+7+7+2+1+1), +0 added; main books deletions kept; 72 other-lane resolved entries kept"
+        "before": 213,
+        "after": 72,
+        "delta": "main 213 → 72: removed only the 141 settings entries (100+13+10+7+7+2+1+1), +0 added; other lanes entries kept; scannedFiles 299"
       },
       "uiDoctrine": {
         "before": 570,
         "after": 570,
-        "delta": "parity: 35 settings entries path-swapped; main books path moves kept; 2 pre-resolved kept"
+        "delta": "parity: 35 settings entries path-swapped; main moves kept; scannedFiles 510"
       },
       "i18n": {
         "before": 2881,
         "after": 2881,
-        "delta": "parity: main 450 files + settings path moves (screen/checkpoints-panel/skills-panel/storage-panel = 736 entries); scannedFiles 474; inline exemptions 0"
+        "delta": "parity: main files + settings path moves; scannedFiles 499; inline exemptions 0"
       }
     },
     "citations": {
-      "repointed": "screens/settings.tsx:7178 → weights/settings/screen.tsx:7198 (then PluginDiagnostics line moved to 7198 after edits; lock refreshed)",
-      "gate": "CITATIONS OK (1669)"
+      "gate": "CITATIONS OK (1669)",
+      "note": "lock refreshed after screen.tsx edits (PluginDiagnostics line; Picker.pickFiles moved by team refactor); shadcn-nsh-coverage.md file-input row repointed to drop :5717, picker block :5723-5733 (testID :5724), Picker.pickFiles :4544"
     },
     "tests": {
-      "machines": {
-        "result": "15 passed, 0 failed (action idle/busy errors via notice; helper machines split)"
-      },
-      "weightsTui": {
-        "result": "6 passed, 0 failed (manifest lists only 18 component Weights; 18/18 state markers)"
-      },
-      "settingsIa": {
-        "result": "21 passed, 0 failed"
-      },
-      "settingsAboutSecretsGateDevices": {
-        "result": "56 passed, 0 failed (about 3 + secrets 7 + page-gate 3 + devices 22 + ia 21)"
-      },
-      "settingsSkillsCheckpoints": {
-        "result": "15 passed, 0 failed"
-      },
-      "settingsStorageStorageLive": {
-        "result": "18 passed, 0 failed"
-      },
-      "settingsModels": {
-        "result": "33 passed, 0 failed"
-      },
-      "settingsProviderAdd": {
-        "result": "38 passed, 0 failed"
-      },
-      "settingsProviderLogo": {
-        "result": "12 passed, 0 failed"
-      },
-      "settingsAccountCapabilitiesTeamNav": {
-        "result": "32 passed, 0 failed"
-      },
-      "settingsNavFloatingWeb": {
-        "result": "14 passed, 0 failed"
-      },
-      "nshCheck": "No type errors in ."
+      "machines": "15 passed, 0 failed",
+      "weightsTui": "6 passed, 0 failed",
+      "teamAndTeamSwitch": "12 passed, 0 failed",
+      "settingsIaAboutCapabilities": "33 passed, 0 failed",
+      "settingsCheckpointsCredentialDevicesNavGate": "56 passed, 0 failed",
+      "settingsModelsProviderAddProviderLogoSecrets": "77 passed, 0 failed",
+      "settingsSkillsStorageStorageLive": "15+18 passed (52 incl books machines)",
+      "libsMachines": "26 passed, 0 failed",
+      "kitPreviewCanvasFull": "1 passed, 0 failed x3 (no potential-infinite error)",
+      "kitPreviewPages": "32 passed, 0 failed",
+      "nshCheck": "No type errors in . (web and kit)"
     },
     "gates": {
-      "uiCompositionLint": "0 新增违例 (baseline 115; 274 files = 69 screens + 205 Weight files; 95 Weights; 37 exemptions)",
-      "uiCompositionSelfTest": "PASS (11 rules, 19 bad findings)",
-      "uiDoctrineLint": "0 fresh (baseline 570; 485 files; 12 exemptions)",
-      "uiDoctrineSelfTest": "PASS (11 rules)",
-      "i18nLint": "violations 2881 (baseline 2881, fresh 0, resolved 0, structural 0), scanned 474 files, inline exemptions 0",
+      "uiCompositionLint": "0 新增违例 (baseline 72; 299 files = 69 screens + 230 Weight files; 110 Weights; 37 exemptions)",
+      "uiCompositionSelfTest": "PASS (12 rules, 22 bad findings)",
+      "uiDoctrineLint": "0 fresh (baseline 570; 510 files; 12 exemptions)",
+      "i18nLint": "violations 2881 (baseline 2881, fresh 0, resolved 0, structural 0), scanned 499 files, inline exemptions 0",
       "i18nLintTest": "35 passed, 0 failed",
-      "genWeightRegistry": "up to date (6 domains: board, books, example, settings, workspace-chat, workspace-nav)",
+      "genWeightRegistry": "up to date (6 domains)",
       "genWeightRenderers": "up to date (1 domain: example)",
       "pagesCoverage": "PASS",
       "uiAlignment": "clean",
-      "kitSizeLint": "clean (scan surface includes web/src/weights/**)",
-      "kitImports": "clean (scan surface includes web/src/weights/**)",
-      "kitIconLint": "clean (scan surface includes web/src/weights/**)",
+      "kitSizeLint": "clean",
+      "kitIconLint": "clean",
+      "kitImports": "clean",
       "tableColumns": "clean",
       "citations": "CITATIONS OK (1669)",
       "gitDiffCheck": "clean"
     },
     "residuals": [
       "devices-panel composes screens/sandbox-tree.tsx (misc cleanup lane) with one reasoned ui-composition: allow-weights-reverse-import exemption; move once that lane lands.",
-      "createCell in weights/settings/ui-state.ts is the one allow-weight-bare-signal exemption, narrowed to transient payloads only (drafts/queries/row lists/keyed payloads/error text read through machine state); no rendered-face flag lives in a cell. 62 createCell declarations remain in screen.tsx, all draft/payload fields.",
+      "createCell in weights/settings/ui-state.ts is the one allow-weight-bare-signal exemption, narrowed to transient payloads only (drafts/queries/row lists/keyed payloads/error text read through machine state, plus the two team guard cells). 62 createCell declarations remain in screen.tsx (draft/query/payload fields; the team requestedFor/failure cells are guard records read through the settings.team state gate, not faces).",
       "Helper machines (12) are store-level controllers, not manifest entries; they have no standalone preview component. ComponentsPreview catalog/renderer remains the preview lane (#733).",
-      "No browser screenshots produced; TUI fixture tests cover the 18 component Weight states; settings-nav-floating.web.test.tsx 14/14 passes.",
+      "No browser screenshots produced; TUI fixture tests cover the 18 component Weight states; settings-nav-floating.web.test.tsx 14/14 passes (ran before rebase; web target hangs locally under the headless host on this machine).",
+      "weights/shared/atoms.tsx + management.ts still duplicate books common.tsx/management.ts helpers (follow-up lane; not blocking).",
       "Pre-existing settings-frame no-selected-weight-change and settings.tsx secrets.rowTimes doctrine entries were already resolved on main and remain in the baseline untouched."
     ],
-    "baselineMetadataCommit": "6611b8ee9",
-    "rebase": "Rebased onto origin/main b34185218 (includes #733 preview panel 8fddb2c8b and #739 books cleanup); baseline conflicts resolved by keeping main's books deletions + applying only settings deletions/path moves.",
+    "baselineMetadataCommit": "48a4eeb0b",
+    "rebase": "Rebased onto origin/main ba7283af6 (after #733 preview panel 8fddb2c8b, #739 books cleanup b34185218, #740 misc screens ba7283af6). Baseline conflicts resolved by keeping main entries and applying only the settings deletions/path moves; scannedFiles updated to 299 (composition) / 510 (doctrine) / 499 (i18n).",
     "removedHelper": "settings.nav-expanded machine deleted (decorative); expanded folders are settings.fold machines via createFoldRegistry.",
     "shared": "weights/settings/atoms.tsx + doors.ts deleted → weights/shared/atoms.tsx + weights/shared/management.ts; LiveBadge uses t(settings.about.state.offline / board.live.reconnecting / board.live.live), inline i18n-lint-ignore removed (inline exemptions 0); credential.tsx uses shared isMobile + kit touchHeightProp; storage/secrets/devices breakpoints use shared isMobile / named constants.",
     "reviewFixes": [
@@ -639,14 +616,22 @@
       "P2-4: settings-nav-tree-evidence reads weights/settings/nav.ts; sandbox-ui-evidence, keel-notify-e2e, keel-creation-e2e and shadcn-nsh-coverage paths repointed; citation lock refreshed for moved PluginDiagnostics line.",
       "P2-5: devices-panel reverse-import exemption for screens/sandbox-tree.tsx kept and explained (misc cleanup lane).",
       "P3: createWeightInput error face in about gated by machine state; update advanced/native facts moved to machine-backed stores; devices add busy/error use settings.action/settings.notice."
+    ],
+    "kitselfloop": "Kit preview-canvas-full self-loop root cause: books createChecks() in web/src/weights/books/runtime.ts read its cells tracked from LedgerSheet's effect (weights/books/groups.tsx:1150 required(high().map(...))) and required() wrote requiredKeys every run; the effect therefore subscribed to its own write and nsh's flush ran away (potential infinite loop, thrown at store.go from BooksChapterRoute's preview wrapper). The canvas full host mounts IdentityChapter + BooksChapterRoute together; createdAt each render derived required keys only after data landed, so every full canvas run produced the runaway flush and CI's slower first render missed the 5 s headless budget. Fix: createChecks reads untracked and required()/reset() write only when the key list/map actually changes; preview-canvas-full passes repeatedly (3 runs) with no unhandled rejection.",
+    "reviewFixes2": [
+      "P1-1 residual: TeamAccessSection now takes the settings.team machine state from SettingsTeamWeight (<TeamAccessSection state={controller.state()} />); loading/permission/error/success faces come from state(); teamAccessFacts() is the shared facts source for both the Weight and the standalone harness; the team failure sentence is read only while state()===\"error\". Standalone harness tests (12) pass unchanged.",
+      "P2-1 wording: report/body/ui-state.ts header no longer claim \"no rendered-face flag in a cell\"; 62 createCell declarations in screen.tsx are drafts/queries/payloads/guard records, with the two team guard cells read through the settings.team state gate.",
+      "P2-2: dead export setCapabilitiesState removed (zero callers); createKeyedTarget removed (unused).",
+      "P3: providerAddImportFile.cancel() added to picker catch early-return; shadcn-nsh-coverage.md file-input row repointed to live lines; top-level report baseCommit restored to historical 93f0a3894 with provenance note; weights/shared/{atoms,management} vs books common/management duplication recorded as follow-up (not blocking).",
+      "Kit CI block: books createChecks() self-subscription loop fixed (untracked reads + write-on-change); canvas full preview test green locally and no unhandled rejection."
     ]
   },
   "provenance": {
-    "note": "Top-level weights/tests/gates/existingFileChanges/doctrineNotes/wiredVsLegacy describe the pre-cleanup base snapshot 93f0a3894 / code 798bf0fc5 (18 Weights, baseline 418/583/2894) and are kept as historical data. The current cleanup state is the `cleanup` section below (code commit 64ccbaa75, rebased onto origin/main b34185218 after #733 and #739 merged).",
+    "note": "Top-level weights/tests/gates/existingFileChanges/doctrineNotes/wiredVsLegacy describe the pre-cleanup base snapshot 93f0a3894 / code 798bf0fc5 (18 Weights, baseline 418/583/2894) and are kept as historical data. The current cleanup state is the `cleanup` section below (round-3 code commit b88a015e5, rebased onto origin/main ba7283af6 after #733/#739/#740 and the misc lane).",
     "historicalBaseCommit": "93f0a3894fa3aa35e6d6b09262de29660e00fffa",
     "historicalCodeCommit": "798bf0fc57d9e5de34273f8a52b7a40d63ee3c33",
-    "currentBaseCommit": "b34185218",
-    "currentCodeCommit": "64ccbaa75",
-    "baselineMetadataCommit": "6611b8ee9"
+    "currentBaseCommit": "ba7283af6",
+    "currentCodeCommit": "b88a015e5",
+    "baselineMetadataCommit": "48a4eeb0b"
   }
 }
