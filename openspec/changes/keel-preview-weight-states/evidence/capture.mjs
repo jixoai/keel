@@ -142,7 +142,7 @@ function catalogSummary() {
   const weightIds = [];
   for (const domain of domains) {
     const manifest = fs.readFileSync(path.join(WEB, `src/weights/${domain}/manifest.ts`), "utf8");
-    for (const match of manifest.matchAll(/id:\s*"([^"]+)"/g)) weightIds.push(match[1]);
+    for (const match of manifest.matchAll(/^\s+id:\s*"([^"]+)",$/gm)) weightIds.push(match[1]);
   }
   const manifestSource = fs.readFileSync(path.join(WEB, "kit/preview/preview-manifest.tsx"), "utf8");
   const manifestEntries = [...manifestSource.matchAll(/^\s+name:\s+"([^"]+)",$/gm)].map((match) => match[1]);
