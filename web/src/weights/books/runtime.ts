@@ -346,9 +346,11 @@ export function createChecks(): ChecksStore {
   const map = createCell<Record<string, boolean>>({});
   const requiredKeys = createCell<readonly string[]>([]);
   const controller = createWeightController<ChecksState, ChecksEvent>(checksMachine);
-  // Reads here are untracked: `required` runs from an effect, and a tracked
-  // read of the cells this store writes would resubscribe that effect to its
-  // own write (the high-risk ledger checklist's required keys never change).
+  // Reads here are untracked: `required` runs from an effect (the ledger
+  // sheets), and a tracked read of the cells this store writes would
+  // resubscribe that effect to its own write (potential infinite loop).
+  // `required`/`reset` keep writing and dispatching facts every call so the
+  // checklist state still reacts to every change of the required keys/map.
   const sync = () => {
     const keys = untracked(() => requiredKeys());
     const checked = keys.filter((key) => untracked(() => map())[key] === true).length;
@@ -361,8 +363,7 @@ export function createChecks(): ChecksStore {
       sync();
     },
     required: (keys) => {
-      const current = untracked(() => requiredKeys());
-      if (current.length !== keys.length || current.some((key, index) => key !== keys[index])) requiredKeys.set(keys);
+      requiredKeys.set(keys);
       sync();
     },
     all: () => {
@@ -371,7 +372,6 @@ export function createChecks(): ChecksStore {
     },
     reset: () => {
       map.set({});
-      if (untracked(() => requiredKeys()).length > 0) requiredKeys.set([]);
       sync();
     },
   };
