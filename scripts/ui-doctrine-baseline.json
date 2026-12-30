@@ -1,7 +1,7 @@
 {
   "$comment": "UI 设计圣杯静态 lint 存量基线（issue #609 / change keel-ui-doctrine-gate）。只降不升：新增违例失败，修复后跑 --update-baseline 收紧。fingerprint 不含行号（file+rule+detail hash）。",
   "generatedAt": "2026-12-30",
-  "scannedFiles": 461,
+  "scannedFiles": 485,
   "counts": {
     "total": 570,
     "byRule": {
