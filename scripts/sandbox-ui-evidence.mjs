@@ -93,6 +93,7 @@ const CHANGED_FILES = [
   { file: "web/src/data/fixture-identity.ts", before: "absent", after: "shot:settings-sandboxes" },
   { file: "web/src/data/store.ts", before: "absent", after: "shot:settings-sandboxes-permission" },
   { file: "web/src/screens/settings-devices.tsx", before: "shot:settings-devices", after: "shot:settings-devices" },
+  { file: "web/src/weights/settings/devices-panel.tsx", before: "shot:settings-devices", after: "shot:settings-devices" },
   { file: "web/src/screens/sandbox-tree.tsx", before: "absent", after: "shot:settings-sandboxes + test:src/screens/settings-devices.tui.test.tsx" },
   { file: "web/src/screens/sandbox-grants.tsx", before: "absent", after: "shot:project-sandboxes + test:src/screens/sandbox-grants.tui.test.tsx" },
   { file: "web/src/screens/work-navigation.tsx", before: "shot:work-session-menu", after: "shot:session-sandboxes" },

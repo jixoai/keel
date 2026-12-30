@@ -354,7 +354,7 @@ try {
     { testIDs: pageState.devicelike.slice(0, 8) });
   exempt(
     "the Web Push subscription rows render on the settings devices page",
-    "the shipped devices screen is the SSH-device surface (web/src/screens/settings-devices.tsx); " +
+    "the shipped devices screen is the SSH-device surface (web/src/weights/settings/devices-panel.tsx); " +
       "the notification-device management face is the HTTP API this lane drives directly " +
       "(GET /v1/notifications/devices). Rendering push rows in this page is a product UI change outside #349's scope.",
   );

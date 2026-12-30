@@ -1,7 +1,8 @@
 // SettingsModelsWeight — the 模型接入 Weight (issue #717). State is derived
 // from real store facts through the Models machine; the optional `facts`
 // prop is the fixture seam (the harness feeds typed facts, never a state
-// value). No local signal and no copied UI.
+// value); the Models panel itself lives in `./screen.tsx`. No local signal and
+// no copied UI.
 import { cleanup, effect } from "nsh";
 import { store } from "../../data/store";
 import { registerWeightDispatch } from "../../data/settings-weight-dispatch";
@@ -18,7 +19,7 @@ import {
   saveAttempted,
   saveFailure,
   saveRawDocument,
-} from "./sections";
+} from "./screen";
 
 const storeFacts = (): ModelsFacts => ({
   denied: permissionsLoaded() && !can("model.read"),

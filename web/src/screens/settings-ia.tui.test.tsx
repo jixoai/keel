@@ -28,7 +28,7 @@ import type { SettingsSection } from "./settings-nav";
 import { contrastRatio } from "../ui/kit";
 import { setLocale } from "nsh/i18n";
 import appSourceUrl from "../../App.tsx?url";
-import settingsSourceUrl from "./settings.tsx?url";
+import settingsSourceUrl from "../weights/settings/screen.tsx?url";
 import updatePanelSourceUrl from "../weights/settings/update-panel.tsx?url";
 
 /** The real shell with no embedding handlers. The TUI host cannot play an
@@ -691,8 +691,9 @@ test("TUI: 直接目的地分组行在选中时带 aria-selected（团队与权�
 test("TUI: 四个 Card 内折叠行使用 Collapsible variant=bare（Q7 单层边框）", async () => {
   const response = await fetch(settingsSourceUrl);
   const panelResponse = await fetch(updatePanelSourceUrl);
-  // The update card moved to its Weight panel (#717); the public screen source
-  // no longer carries it, so read both layers for the Card-hosted disclosure.
+  // The settings page moved into the settings Weight domain (`weights/settings/screen.tsx`)
+  // and the update card into its Weight panel (#717); read both layers for the
+  // Card-hosted disclosure.
   const source = `${await response.text()}\n${await panelResponse.text()}`;
   expect(source.length).toBeGreaterThan(1000);
   // The four Card-hosted disclosures pass `variant="bare"` so the host Card is

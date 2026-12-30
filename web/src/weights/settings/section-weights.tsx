@@ -1,10 +1,10 @@
-// Section Weights — each composes the production settings section through the
-// domain bridge (`./sections.ts`) and projects its pure machine state from the
-// store's real facts (issue #717). No local signal, no copied UI: the machine
-// owns the state derivation, the component only reads `state()`.
+// Section Weights — each composes the production settings section (the moved
+// `./screen.tsx` / `./*-panel.tsx` panels inside this domain) and projects its
+// pure machine state from the store's real facts (issue #717). No local signal,
+// no copied UI: the machine owns the state derivation, the component only
+// reads `state()`.
 import { store } from "../../data/store";
 import { can, canAny, permissionsLoaded } from "../../data/permissions";
-import { botAccess } from "../../data/bots";
 import { StateMarker, WeightRoot } from "./faces";
 import { createDerivedWeightController } from "./runtime";
 import { machine as accountMachine, resolveAccountState, type AccountEvent, type AccountFacts, type AccountState } from "./account.machine";
@@ -19,19 +19,17 @@ import {
   AccountSection,
   AppearanceSection,
   CapabilitiesSection,
-  CheckpointsSection,
-  DevicesSection,
   GeneralSection,
   PluginsSection,
   ShortcutsSection,
-  SkillsSection,
-  StorageSection,
   TeamAccessSection,
   capabilitiesState,
-  devicesState,
-  teamAccessRequestedFor,
-  teamPageFailure,
-} from "./sections";
+  teamAccessFacts,
+} from "./screen";
+import { CheckpointsSection } from "./checkpoints-panel";
+import { DevicesSection, devicesState } from "./devices-panel";
+import { SkillsSection } from "./skills-panel";
+import { StorageSection } from "./storage-panel";
 
 const STATE_MARKER = (weight: string, state: string) => (
   <StateMarker testID={`weight-settings-${weight}-state-${state}`} state={state} />
@@ -54,29 +52,15 @@ export function SettingsAccountWeight(props: { facts?: AccountFacts } = {}) {
 }
 
 export function SettingsTeamWeight(props: { facts?: TeamFacts } = {}) {
-  const botDoor = () => canAny(["bot.read", "bot.manage"]);
-  const teamDoor = () => canAny(["team_bot.read", "team_bot.manage"]);
-  const anyDoor = () => botDoor() || teamDoor();
-  const principal = () => `${botAccess.sessionGeneration()}:${permissionsLoaded() ? `${botDoor() ? "b" : "-"}${teamDoor() ? "t" : "-"}` : "pending"}`;
-  const record = () => {
-    const current = teamPageFailure();
-    return current && current.principal === principal() ? current : null;
-  };
-  const storeFacts = (): TeamFacts => ({
-    permissionsLoaded: permissionsLoaded(),
-    anyDoor: anyDoor(),
-    pending:
-      permissionsLoaded() && anyDoor() && teamAccessRequestedFor() !== principal() ||
-      (botDoor() && botAccess.botsLoading()) ||
-      (teamDoor() && botAccess.teamsLoading()),
-    failure: !!((botDoor() ? record()?.bot : null) ?? (teamDoor() ? record()?.team : null)),
-  });
-  const derived = (): TeamState => resolveTeamState(props.facts ?? storeFacts());
+  // Facts come from the page's read guard (or the preview fixture); the
+  // machine's state is the one source of every rendered face, passed down to
+  // the section (no parallel face flags).
+  const derived = (): TeamState => resolveTeamState(props.facts ?? teamAccessFacts());
   const controller = createDerivedWeightController<TeamState, TeamEvent>(teamMachine, derived);
   return (
     <WeightRoot testID="weight-settings-team" title="SettingsTeam" state={controller.state()}>
       {STATE_MARKER("team", controller.state())}
-      <TeamAccessSection />
+      <TeamAccessSection state={controller.state} />
     </WeightRoot>
   );
 }

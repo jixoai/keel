@@ -9,7 +9,7 @@ import { updateBusy, updateError, updateStatus } from "../../data/update";
 import { checkUpdateCard, installUpdateCard, loadUpdateCard, saveUpdateCardSettings } from "../../data/update-card";
 import { machine as updateMachine, resolveUpdateState, type UpdateEvent, type UpdateStateName } from "./update.machine";
 import { StateMarker, WeightRoot } from "./faces";
-import { createDerivedWeightController, createWeightInput } from "./runtime";
+import { createDerivedWeightController, createFold, createToggle } from "./runtime";
 import { UpdatePanel } from "./update-panel";
 
 export type UpdateFacts = {
@@ -31,13 +31,16 @@ const storeFacts = (): UpdateFacts => ({
 export function SettingsUpdateWeight(
   props: { facts?: UpdateFacts; hostVersion?: () => string | undefined } = {},
 ) {
-  const nativeInput = createWeightInput(false);
-  const advancedInput = createWeightInput(false);
+  // Host capability fact (native updater in charge) and the mirror
+  // disclosure face are machine-backed stores: the disclosure is
+  // `settings.fold`'s expanded/collapsed state; the native fact is a toggle.
+  const nativeInput = createToggle(false);
+  const advancedInput = createFold(false);
   const port = {
-    "load-update": () => void loadUpdateCard(nativeInput),
-    "check-update": () => checkUpdateCard(nativeInput),
-    "apply-update": () => installUpdateCard(nativeInput),
-    "save-settings": () => saveUpdateCardSettings(nativeInput),
+    "load-update": () => void loadUpdateCard({ get: () => nativeInput(), set: (value: boolean) => nativeInput.set(value) }),
+    "check-update": () => checkUpdateCard({ get: () => nativeInput(), set: (value: boolean) => nativeInput.set(value) }),
+    "apply-update": () => installUpdateCard({ get: () => nativeInput(), set: (value: boolean) => nativeInput.set(value) }),
+    "save-settings": () => saveUpdateCardSettings({ get: () => nativeInput(), set: (value: boolean) => nativeInput.set(value) }),
   };
   const controller = createDerivedWeightController<UpdateStateName, UpdateEvent>(
     updateMachine,
@@ -61,9 +64,9 @@ export function SettingsUpdateWeight(
       <StateMarker testID={`weight-settings-update-state-${state()}`} state={state()} />
       <UpdatePanel
         state={state}
-        native={() => nativeInput.get()}
+        native={() => nativeInput()}
         hostVersion={() => props.hostVersion?.()}
-        advancedOpen={() => advancedInput.get()}
+        advancedOpen={() => advancedInput()}
         onAdvancedChange={(open) => advancedInput.set(open)}
         onCheck={() => {
           controller.dispatch({ type: "check" });

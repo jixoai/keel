@@ -34,7 +34,6 @@ import {
   touchTargetStyle,
   typeScale as kitTypeScale,
 } from "../../ui/kit";
-import { windowSize } from "nsh";
 import { Icon } from "../../ui/icons";
 import { store } from "../../data/store";
 import { secretPreviewLabel } from "../../data/model-catalog";
@@ -42,7 +41,8 @@ import { formatTime } from "../../data/wire";
 import type { SecretMeta } from "../../data/contract";
 import type { SecretsState } from "./secrets.machine";
 
-const mobile = (): boolean => windowSize().width <= 767;
+import { isMobile } from "../shared/atoms";
+const mobile = (): boolean => isMobile();
 const touchSquare = () => (mobile() ? touchTargetStyle(true) : null);
 const touchStyle = () => kitTouchStyle(mobile());
 

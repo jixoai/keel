@@ -59,7 +59,7 @@ export function SettingsAboutWeight(props: { facts?: AboutFacts } = {}) {
   return (
     <WeightRoot testID="weight-settings-about" title="SettingsAbout" state={state()}>
       <StateMarker testID={`weight-settings-about-state-${state()}`} state={state()} />
-      <AboutPanel info={() => infoInput.get()} error={() => errorInput.get()} />
+      <AboutPanel info={() => infoInput.get()} error={() => (state() === "error" ? errorInput.get() : null)} />
       <SettingsUpdateWeight hostVersion={() => infoInput.get()?.version} />
     </WeightRoot>
   );

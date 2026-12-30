@@ -6,6 +6,14 @@
 // PreviewStateId (default / hover / focus / disabled / loading / empty / error).
 // The ComponentsPreview lane consumes this list; components resolve separately
 // from `web/src/weights/settings/*-weight.tsx`.
+//
+// Only the 18 production Weight components are listed here (the same count as
+// the base). Runtime helper machines (sheet/fold/toggle/action/notice
+// and the selection/flow machines: skills-pane, devices-tab, provider-add-step,
+// provider-add-mode, provider-import, provider-import-file, device-removal) are
+// store-level machines consumed inside the components; they are not standalone
+// preview components and are documented in machines.test.ts, not inflated into
+// the manifest count.
 import type { WeightMeta } from "../types";
 
 export const domainWeights: WeightMeta[] = [

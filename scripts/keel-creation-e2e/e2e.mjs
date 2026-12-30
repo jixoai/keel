@@ -1074,7 +1074,7 @@ function coverageRule(file) {
     'internal/store/rls.go', 'internal/store/schema.sql', 'internal/store/store.go',
     'internal/harnessapi/compact', 'internal/harnessapi/checkpoint', 'internal/harnessapi/api.go',
     'cmd/keel/manual_compact', 'cmd/keel/checkpoint_routes_test.go', 'scripts/keel-checkpoint-e2e/',
-    'web/src/screens/settings-checkpoints', 'web/src/screens/settings.tsx', 'web/src/data/contract.ts',
+    'web/src/weights/settings/checkpoints-panel.tsx', 'web/src/weights/settings/screen.tsx', 'web/src/screens/settings-checkpoints.tsx', 'web/src/screens/settings.tsx', 'web/src/data/contract.ts',
     'web/src/data/fixture.ts', 'web/App.tui.test.tsx', 'docs/',
   ];
   if (checkpointSurface.some((prefix) => file === prefix || file.startsWith(prefix))) {

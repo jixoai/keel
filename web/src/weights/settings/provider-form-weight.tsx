@@ -27,7 +27,7 @@ import {
   saveAttempted,
   saveFailure,
   saveProvider,
-} from "./sections";
+} from "./screen";
 
 const storeFacts = (): ProviderFormFacts => {
   const editingError = !!(editorIdError() ?? editorBaseUrlError() ?? editorCredentialError() ?? editorDocumentError());

@@ -113,14 +113,16 @@ function sourceDirtyAtStart() {
 }
 const dirtyAtCapture = sourceDirtyAtStart();
 
-/** The board's IA map is derived from the one table in settings-nav.ts and
- * the zh-CN locale (no second list in this generator). */
+/** The board's IA map is derived from the one table in
+ * `weights/settings/nav.ts` (the compatibility shim at
+ * `screens/settings-nav.ts` only re-exports it) and the zh-CN locale (no
+ * second list in this generator). */
 function readSettingsIa() {
-  const source = readFileSync(path.join(REPO, "web/src/screens/settings-nav.ts"), "utf8");
+  const source = readFileSync(path.join(REPO, "web/src/weights/settings/nav.ts"), "utf8");
   const locale = JSON.parse(readFileSync(path.join(REPO, "web/locales/zh-CN.json"), "utf8"));
   const groupsBlock = source.match(/export const SETTINGS_GROUPS[^=]*=\s*\[([\s\S]*?)\];/);
   const sectionsBlock = source.match(/export const SETTINGS_SECTIONS[^=]*=\s*\[([\s\S]*?)\];/);
-  if (!groupsBlock || !sectionsBlock) throw new Error("settings-nav.ts: could not locate SETTINGS_GROUPS / SETTINGS_SECTIONS");
+  if (!groupsBlock || !sectionsBlock) throw new Error("weights/settings/nav.ts: could not locate SETTINGS_GROUPS / SETTINGS_SECTIONS");
   const groups = [];
   const groupPattern = /id:\s*"([^"]+)",\s*labelKey:\s*"([^"]+)"/g;
   for (const match of groupsBlock[1].matchAll(groupPattern)) {
@@ -129,11 +131,11 @@ function readSettingsIa() {
   const sectionPattern = /id:\s*"([^"]+)",\s*group:\s*"([^"]+)",\s*labelKey:\s*"([^"]+)"/g;
   for (const match of sectionsBlock[1].matchAll(sectionPattern)) {
     const owner = groups.find((group) => group.id === match[2]);
-    if (!owner) throw new Error(`settings-nav.ts: section ${match[1]} names unknown group ${match[2]}`);
+    if (!owner) throw new Error(`weights/settings/nav.ts: section ${match[1]} names unknown group ${match[2]}`);
     owner.sections.push({ id: match[1], label: locale[match[3]] ?? match[3] });
   }
   if (groups.length === 0 || groups.some((group) => group.sections.length === 0)) {
-    throw new Error("settings-nav.ts: IA parse produced an empty group");
+    throw new Error("weights/settings/nav.ts: IA parse produced an empty group");
   }
   return groups;
 }

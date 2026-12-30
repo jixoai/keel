@@ -339,5 +339,302 @@
       "weight": "settings.account, team, capabilities, devices, storage, checkpoints, skills, plugins",
       "wired": "PARTIAL — state derived/rendered by Weight; section owns its actions (bridge)"
     }
-  ]
+  ],
+  "cleanup": {
+    "branch": "task/weights-settings-cleanup",
+    "baseCommit": "0a3822eab",
+    "codeCommit": "1f2323e21",
+    "movedFiles": [
+      {
+        "from": "web/src/screens/settings.tsx",
+        "to": "web/src/weights/settings/screen.tsx",
+        "note": "compat shim at screens path; 100 bare-signal → 0"
+      },
+      {
+        "from": "web/src/screens/settings-frame.tsx",
+        "to": "web/src/weights/settings/frame.tsx",
+        "note": "compat shim; sheet signal → settings.sheet store"
+      },
+      {
+        "from": "web/src/screens/settings-nav-tree.tsx",
+        "to": "web/src/weights/settings/nav-tree.tsx",
+        "note": "compat shim; expanded groups are per-group settings.fold machines via createFoldRegistry (nav-expanded machine removed); cursor → controller input cell"
+      },
+      {
+        "from": "web/src/screens/settings-nav.ts",
+        "to": "web/src/weights/settings/nav.ts",
+        "note": "compat shim; pure IA table"
+      },
+      {
+        "from": "web/src/screens/settings-credential.tsx",
+        "to": "web/src/weights/settings/credential.tsx",
+        "note": "compat shim; search query → controller input cell"
+      },
+      {
+        "from": "web/src/screens/settings-checkpoints.tsx",
+        "to": "web/src/weights/settings/checkpoints-panel.tsx",
+        "note": "compat shim; 6 draft cells"
+      },
+      {
+        "from": "web/src/screens/settings-devices.tsx",
+        "to": "web/src/weights/settings/devices-panel.tsx",
+        "note": "compat shim; tab → devices-tab machine, sheet/keyed stores, cells; sandbox-tree remains screens (misc lane) with reasoned reverse-import exemption"
+      },
+      {
+        "from": "web/src/screens/settings-skills.tsx",
+        "to": "web/src/weights/settings/skills-panel.tsx",
+        "note": "compat shim; pane → skills-pane machine, remove questions → keyed sheet stores, draft cells"
+      },
+      {
+        "from": "web/src/screens/settings-storage.tsx",
+        "to": "web/src/weights/settings/storage-panel.tsx",
+        "note": "compat shim; confirm save → settings.sheet, copy note → settings.notice, draft cells"
+      }
+    ],
+    "addedWeights": [
+      {
+        "id": "settings.sheet",
+        "machine": "./sheet.machine",
+        "states": [
+          "closed",
+          "open"
+        ],
+        "kind": "helper",
+        "store": "runtime.ts#createSheet / createKeyed"
+      },
+      {
+        "id": "settings.fold",
+        "machine": "./fold.machine",
+        "states": [
+          "collapsed",
+          "expanded"
+        ],
+        "kind": "helper",
+        "store": "runtime.ts#createFold / createFoldRegistry"
+      },
+      {
+        "id": "settings.toggle",
+        "machine": "./toggle.machine",
+        "states": [
+          "off",
+          "on"
+        ],
+        "kind": "helper",
+        "store": "runtime.ts#createToggle"
+      },
+      {
+        "id": "settings.action",
+        "machine": "./action.machine",
+        "states": [
+          "idle",
+          "busy"
+        ],
+        "kind": "helper",
+        "store": "runtime.ts#createBusy (error faces: settings.notice via createErrorField)"
+      },
+      {
+        "id": "settings.notice",
+        "machine": "./notice.machine",
+        "states": [
+          "hidden",
+          "success",
+          "danger"
+        ],
+        "kind": "helper",
+        "store": "runtime.ts#createNotice / createErrorField"
+      },
+      {
+        "id": "settings.skills-pane",
+        "machine": "./skills-pane.machine",
+        "states": [
+          "installed",
+          "addable"
+        ],
+        "kind": "helper",
+        "store": "runtime.ts#createSelection"
+      },
+      {
+        "id": "settings.devices-tab",
+        "machine": "./devices-tab.machine",
+        "states": [
+          "devices",
+          "sandboxes"
+        ],
+        "kind": "helper",
+        "store": "runtime.ts#createSelection"
+      },
+      {
+        "id": "settings.provider-add-step",
+        "machine": "./provider-add-step.machine",
+        "states": [
+          "browse",
+          "endpoint",
+          "credential",
+          "discover",
+          "models",
+          "import",
+          "success"
+        ],
+        "kind": "helper",
+        "store": "runtime.ts#createSelection"
+      },
+      {
+        "id": "settings.provider-add-mode",
+        "machine": "./provider-add-mode.machine",
+        "states": [
+          "preset",
+          "custom",
+          "copy",
+          "import"
+        ],
+        "kind": "helper",
+        "store": "runtime.ts#createSelection"
+      },
+      {
+        "id": "settings.provider-import",
+        "machine": "./provider-import.machine",
+        "states": [
+          "idle",
+          "parsed",
+          "invalid",
+          "partial"
+        ],
+        "kind": "helper",
+        "store": "provider-add-state.ts#providerAddImportRows/Errors (derived controller)"
+      },
+      {
+        "id": "settings.provider-import-file",
+        "machine": "./provider-import-file.machine",
+        "states": [
+          "idle",
+          "reading",
+          "loaded",
+          "error"
+        ],
+        "kind": "helper",
+        "store": "provider-add-state.ts#providerAddImportFile"
+      },
+      {
+        "id": "settings.device-removal",
+        "machine": "./device-removal.machine",
+        "states": [
+          "idle",
+          "loading",
+          "load-error",
+          "reconciling",
+          "ready",
+          "removing",
+          "remove-error",
+          "reconcile-error"
+        ],
+        "kind": "helper",
+        "store": "devices-panel.tsx controller"
+      }
+    ],
+    "manifests": {
+      "settingsComponentWeightsBefore": 18,
+      "settingsComponentWeightsAfter": 18,
+      "settingsManifestEntries": 18,
+      "helperMachines": 12,
+      "helperNote": "Helper machines are store-level controllers consumed inside the 18 Weight components; they are NOT manifest entries (no inflated Weight count). machines.test.ts separates componentMachines (18) and helperMachines (12); weights.tui.test.tsx asserts the manifest lists only the 18 component Weights.",
+      "registeredWeights": "95 (6 domains; unchanged by this lane)"
+    },
+    "scripts": {
+      "plan": "runtime.ts machine-backed stores + ui-state.ts controller input cell (reasoned allow-weight-bare-signal exemption); sections.ts bridge deleted; no Weight imports a screen except devices-panel's reasoned sandbox-tree exemption"
+    },
+    "baselines": {
+      "uiComposition": {
+        "before": 213,
+        "after": 72,
+        "delta": "main 213 → 72: removed only the 141 settings entries (100+13+10+7+7+2+1+1), +0 added; other lanes entries kept; scannedFiles 299"
+      },
+      "uiDoctrine": {
+        "before": 570,
+        "after": 570,
+        "delta": "parity: 35 settings entries path-swapped; main moves kept; scannedFiles 510"
+      },
+      "i18n": {
+        "before": 2881,
+        "after": 2881,
+        "delta": "parity: main files + settings path moves; scannedFiles 499; inline exemptions 0"
+      }
+    },
+    "citations": {
+      "gate": "CITATIONS OK (1669)",
+      "note": "lock refreshed after screen.tsx edits (PluginDiagnostics line; Picker.pickFiles moved by team refactor); shadcn-nsh-coverage.md file-input row repointed to drop :5717, picker block :5723-5733 (testID :5724), Picker.pickFiles :4544"
+    },
+    "tests": {
+      "machines": "15 passed, 0 failed",
+      "weightsTui": "6 passed, 0 failed",
+      "teamAndTeamSwitch": "12 passed, 0 failed",
+      "settingsIaAboutCapabilities": "33 passed, 0 failed",
+      "settingsCheckpointsCredentialDevicesNavGate": "56 passed, 0 failed",
+      "settingsModelsProviderAddProviderLogoSecrets": "77 passed, 0 failed",
+      "settingsSkillsStorageStorageLive": "15+18 passed (52 incl books machines)",
+      "libsMachines": "26 passed, 0 failed",
+      "kitPreviewCanvasFull": "1 passed x3 (no potential-infinite error; final createChecks semantics)",
+      "kitPreviewPages": "32 passed, 0 failed",
+      "nshCheck": "No type errors in . (web and kit)",
+      "booksTuiFull": "39 passed, 0 failed (after createChecks final fix)",
+      "botsTeamsTuiFull": "41 passed, 0 failed",
+      "appShellS2a": "12 passed, 0 failed"
+    },
+    "gates": {
+      "uiCompositionLint": "0 新增违例 (baseline 72; 299 files = 69 screens + 230 Weight files; 110 Weights; 37 exemptions)",
+      "uiCompositionSelfTest": "PASS (12 rules, 22 bad findings)",
+      "uiDoctrineLint": "0 fresh (baseline 570; 510 files; 12 exemptions)",
+      "i18nLint": "violations 2881 (baseline 2881, fresh 0, resolved 0, structural 0), scanned 499 files, inline exemptions 0",
+      "i18nLintTest": "35 passed, 0 failed",
+      "genWeightRegistry": "up to date (6 domains)",
+      "genWeightRenderers": "up to date (1 domain: example)",
+      "pagesCoverage": "PASS",
+      "uiAlignment": "clean",
+      "kitSizeLint": "clean",
+      "kitIconLint": "clean",
+      "kitImports": "clean",
+      "tableColumns": "clean",
+      "citations": "CITATIONS OK (1669)",
+      "gitDiffCheck": "clean"
+    },
+    "residuals": [
+      "devices-panel composes screens/sandbox-tree.tsx (misc cleanup lane) with one reasoned ui-composition: allow-weights-reverse-import exemption; move once that lane lands.",
+      "createCell in weights/settings/ui-state.ts is the one allow-weight-bare-signal exemption, narrowed to transient payloads only (drafts/queries/row lists/keyed payloads/error text read through machine state, plus the two team guard cells). 62 createCell declarations remain in screen.tsx (draft/query/payload fields; the team requestedFor/failure cells are guard records read through the settings.team state gate, not faces).",
+      "Helper machines (12) are store-level controllers, not manifest entries; they have no standalone preview component. ComponentsPreview catalog/renderer remains the preview lane (#733).",
+      "No browser screenshots produced; TUI fixture tests cover the 18 component Weight states; settings-nav-floating.web.test.tsx 14/14 passes (ran before rebase; web target hangs locally under the headless host on this machine).",
+      "weights/shared/atoms.tsx + management.ts still duplicate books common.tsx/management.ts helpers (follow-up lane; not blocking).",
+      "Pre-existing settings-frame no-selected-weight-change and settings.tsx secrets.rowTimes doctrine entries were already resolved on main and remain in the baseline untouched."
+    ],
+    "baselineMetadataCommit": "f3740f146",
+    "rebase": "Rebased onto origin/main 0a3822eab (#742 sg-v2.12.0 bump after #740 misc screens ba7283af6, #739 books b34185218, #733 preview panel 8fddb2c8b). Baseline conflicts resolved by keeping main entries and applying only the settings deletions/path moves; scannedFiles 299 (composition) / 510 (doctrine) / 499 (i18n).",
+    "removedHelper": "settings.nav-expanded machine deleted (decorative); expanded folders are settings.fold machines via createFoldRegistry.",
+    "shared": "weights/settings/atoms.tsx + doors.ts deleted → weights/shared/atoms.tsx + weights/shared/management.ts; LiveBadge uses t(settings.about.state.offline / board.live.reconnecting / board.live.live), inline i18n-lint-ignore removed (inline exemptions 0); credential.tsx uses shared isMobile + kit touchHeightProp; storage/secrets/devices breakpoints use shared isMobile / named constants.",
+    "reviewFixes": [
+      "P1-1: createCell limited to transient controller payloads (drafts, queries, row lists, keyed payloads, error text read through state); rendered faces moved to machine states: error fields → createErrorField (settings.notice danger), providerAddSaved/providerAddCleanup → settings.notice, providerAddCapabilityOpen → settings.sheet keyed, import rows/errors → settings.provider-import, import file → settings.provider-import-file, providerAddMode → settings.provider-add-mode, devices list → settings.devices, device removal dialog → settings.device-removal, capabilities → settings.capabilities, credential previews → settings.notice, update native/advanced → settings.toggle/settings.fold; skills installAllowUntrusted → settings.toggle.",
+      "P1-2: settings.action is idle/busy only (begin/succeed/reset/reset-busy); the unreachable error state removed; error faces are settings.notice danger via createErrorField.",
+      "P1-3: settings.nav-expanded decorative machine removed; settingsExpandedGroups reads/writes per-group settings.fold machines through createFoldRegistry so the expanded face is the fold state.",
+      "P1-4: credential.tsx inline 767 removed (shared isMobile + kit touchHeightProp); storage/secrets/devices breakpoints no longer inline; kit scans web/src/weights/** inherited from #739.",
+      "P2-1: atoms/doors deduplicated into weights/shared/; inline i18n exemptions 0 (was 3).",
+      "P2-2: manifest lists only 18 component Weights; 12 helper machines documented in machines.test.ts and weights.tui.test.tsx (no count inflation in manifest).",
+      "P2-3: report top-level sections marked historical via provenance; cleanup rebound to code commit 64ccbaa75 / base b34185218.",
+      "P2-4: settings-nav-tree-evidence reads weights/settings/nav.ts; sandbox-ui-evidence, keel-notify-e2e, keel-creation-e2e and shadcn-nsh-coverage paths repointed; citation lock refreshed for moved PluginDiagnostics line.",
+      "P2-5: devices-panel reverse-import exemption for screens/sandbox-tree.tsx kept and explained (misc cleanup lane).",
+      "P3: createWeightInput error face in about gated by machine state; update advanced/native facts moved to machine-backed stores; devices add busy/error use settings.action/settings.notice."
+    ],
+    "kitselfloop": "Kit preview-canvas-full self-loop root cause: books createChecks() in web/src/weights/books/runtime.ts read its cells tracked from LedgerSheet's effect (weights/books/groups.tsx:1151 required(high().map(...))) and wrote requiredKeys on every run, so the effect subscribed to its own write and nsh's flush ran away (potential infinite loop, thrown at store.go from BooksChapterRoute's preview wrapper). First fix (untracked reads + write-on-change) removed the loop but broke the high-risk ledger checklist (`勾选后才能登记` missing): reset()/required() no longer re-published facts when the key list was unchanged, so the confirm hint and disabled gate stayed stale. Final fix: sync() reads untracked (no self-subscription) while required()/reset() keep writing and dispatching facts every call, restoring the old reactivity without the loop. preview-canvas-full passes 3x with no unhandled rejection; books.tui 39/39, bots-teams.tui 41/41, app-shell-s2a 12/12.",
+    "reviewFixes2": [
+      "P1-1 residual: TeamAccessSection now takes the settings.team machine state from SettingsTeamWeight (<TeamAccessSection state={controller.state()} />); loading/permission/error/success faces come from state(); teamAccessFacts() is the shared facts source for both the Weight and the standalone harness; the team failure sentence is read only while state()===\"error\". Standalone harness tests (12) pass unchanged.",
+      "P2-1 wording: report/body/ui-state.ts header no longer claim \"no rendered-face flag in a cell\"; 62 createCell declarations in screen.tsx are drafts/queries/payloads/guard records, with the two team guard cells read through the settings.team state gate.",
+      "P2-2: dead export setCapabilitiesState removed (zero callers); createKeyedTarget removed (unused).",
+      "P3: providerAddImportFile.cancel() added to picker catch early-return; shadcn-nsh-coverage.md file-input row repointed to live lines; top-level report baseCommit restored to historical 93f0a3894 with provenance note; weights/shared/{atoms,management} vs books common/management duplication recorded as follow-up (not blocking).",
+      "Kit CI block: books createChecks() self-subscription loop fixed (untracked reads, required/reset still write+dispatch every call so the ledger checklist reactivity holds); canvas full preview green 3x and 3 books/app-shell suites green (books 39/39, bots-teams 41/41, app-shell-s2a 12/12)."
+    ]
+  },
+  "provenance": {
+    "note": "Top-level weights/tests/gates/existingFileChanges/doctrineNotes/wiredVsLegacy describe the pre-cleanup base snapshot 93f0a3894 / code 798bf0fc5 (18 Weights, baseline 418/583/2894) and are kept as historical data. The current cleanup state is the `cleanup` section below (code commit 1f2323e21, rebased onto origin/main 0a3822eab after #733/#739/#740/#742 and the misc lane).",
+    "historicalBaseCommit": "93f0a3894fa3aa35e6d6b09262de29660e00fffa",
+    "historicalCodeCommit": "798bf0fc57d9e5de34273f8a52b7a40d63ee3c33",
+    "currentBaseCommit": "0a3822eab",
+    "currentCodeCommit": "1f2323e21",
+    "baselineMetadataCommit": "f3740f146"
+  }
 }
