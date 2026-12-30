@@ -1,7 +1,7 @@
 {
   "$comment": "Keel-Weight 组合规范 lint 存量基线（issue #717 / change keel-ui-composition）。只降不升：新增违例失败，修复后跑 --update-baseline 收紧。fingerprint 不含行号（file+rule+detail hash）。只收录 bare-signal / scattered-atoms；结构规则永不入基线。",
   "generatedAt": "2026-12-30",
-  "scannedFiles": 274,
+  "scannedFiles": 299,
   "counts": {
     "total": 72,
     "byRule": {

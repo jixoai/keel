@@ -1,7 +1,7 @@
 {
   "$comment": "i18n lint baseline (issue #671 / change keel-i18n-lint). Only hardcoded-zh/hardcoded-en findings are baselined; catalog parity and unknown-key findings are never baselined. Ratchet only shrinks: a new fingerprint fails, fix and run --update-baseline to tighten. maxViolations equals entries.length and is the ceiling --max-violations cannot raise.",
   "generatedAt": "2026-12-30",
-  "scannedFiles": 474,
+  "scannedFiles": 499,
   "maxViolations": 2881,
   "counts": {
     "total": 2881,
