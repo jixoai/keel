@@ -1,0 +1,212 @@
+{
+  "domain": "workspace-nav",
+  "change": "keel-ui-composition",
+  "issue": 717,
+  "codeCommit": "d5fad0758",
+  "branch": "refactor/weights-workspace-nav",
+  "machines": [
+    {
+      "weight": "workspace-nav.work-navigation",
+      "file": "web/src/weights/workspace-nav/work-navigation.machine.ts",
+      "states": [
+        "denied",
+        "loading",
+        "unavailable",
+        "error",
+        "empty",
+        "ready"
+      ]
+    },
+    {
+      "weight": "workspace-nav.work-mode",
+      "file": "web/src/weights/workspace-nav/work-mode.machine.ts",
+      "states": [
+        "bots",
+        "projects",
+        "sessions"
+      ]
+    },
+    {
+      "weight": "workspace-nav.roster",
+      "file": "web/src/weights/workspace-nav/roster.machine.ts",
+      "states": [
+        "denied",
+        "error",
+        "loading",
+        "teams-unreadable",
+        "teams-failed",
+        "teams-slow",
+        "empty",
+        "ready"
+      ]
+    },
+    {
+      "weight": "workspace-nav.roster-entry",
+      "file": "web/src/weights/workspace-nav/roster-entry.machine.ts",
+      "states": [
+        "collapsed",
+        "permission",
+        "loading",
+        "error",
+        "empty",
+        "ready"
+      ]
+    },
+    {
+      "weight": "workspace-nav.project-create",
+      "file": "web/src/weights/workspace-nav/project-create.machine.ts",
+      "states": [
+        "closed",
+        "open",
+        "submitting",
+        "error",
+        "icon-unavailable"
+      ]
+    },
+    {
+      "weight": "workspace-nav.work-draft-panel",
+      "file": "web/src/weights/workspace-nav/work-draft-panel.machine.ts",
+      "states": [
+        "closed",
+        "open",
+        "submitting",
+        "error",
+        "created-retry",
+        "denied",
+        "abandon-confirm"
+      ]
+    },
+    {
+      "weight": "workspace-nav.session-list",
+      "file": "web/src/weights/workspace-nav/session-list.machine.ts",
+      "states": [
+        "loading",
+        "ready",
+        "empty",
+        "search-empty",
+        "error",
+        "denied",
+        "refreshing"
+      ]
+    },
+    {
+      "weight": "workspace-nav.session-source",
+      "file": "web/src/weights/workspace-nav/session-source.machine.ts",
+      "states": [
+        "all",
+        "mine",
+        "shared"
+      ]
+    },
+    {
+      "weight": "workspace-nav.session-status-pane",
+      "file": "web/src/weights/workspace-nav/session-status-pane.machine.ts",
+      "states": [
+        "empty",
+        "ready",
+        "plugins-loading",
+        "plugins-denied",
+        "plugins-error",
+        "deliverables-loading",
+        "deliverables-denied",
+        "deliverables-error",
+        "deliverables-empty",
+        "preview-open"
+      ]
+    },
+    {
+      "weight": "workspace-nav.workspace-columns",
+      "file": "web/src/weights/workspace-nav/workspace-columns.machine.ts",
+      "states": [
+        "single-column",
+        "split",
+        "split-with-side-pane"
+      ]
+    },
+    {
+      "weight": "workspace-nav.row-interaction",
+      "file": "web/src/weights/workspace-nav/row-interaction.machine.ts",
+      "states": [
+        "rest",
+        "hover",
+        "focus",
+        "menu-open"
+      ]
+    },
+    {
+      "weight": "workspace-nav.project-bot-group",
+      "file": "web/src/weights/workspace-nav/project-bot-group.machine.ts",
+      "states": [
+        "collapsed",
+        "expanded",
+        "auto-expanded"
+      ]
+    }
+  ],
+  "components": {
+    "faces": "web/src/weights/workspace-nav/faces.tsx",
+    "screens": [
+      "web/src/screens/work-navigation.tsx",
+      "web/src/screens/work-draft-panel.tsx",
+      "web/src/screens/session-list.tsx",
+      "web/src/screens/session-status-pane.tsx",
+      "web/src/screens/workspace-columns.tsx"
+    ],
+    "runtimeSeam": "web/src/weights/workspace-nav/runtime.ts",
+    "fixtures": "web/src/weights/workspace-nav/fixtures.ts"
+  },
+  "tests": {
+    "machines": {
+      "file": "web/src/weights/workspace-nav/machines.test.ts",
+      "cases": 18,
+      "result": "18 passed"
+    },
+    "weightFaces": {
+      "file": "web/src/weights/workspace-nav/weights.tui.test.tsx",
+      "cases": 8,
+      "result": "8 passed"
+    },
+    "appShellSuite": {
+      "file": "web/App.tui.test.tsx",
+      "cases": 37,
+      "result": "37 passed (incl. Projects fixture navigation failure retries successfully)"
+    },
+    "domainScreen": {
+      "file": "web/src/screens/work-navigation.test.tsx",
+      "cases": 18,
+      "result": "18 passed"
+    },
+    "workspaceColumns": {
+      "file": "web/src/screens/workspace-s2c.web.test.tsx",
+      "cases": 10,
+      "result": "10 passed"
+    },
+    "sessionList": {
+      "files": [
+        "web/src/screens/session-freeze.tui.test.tsx",
+        "web/src/screens/share.tui.test.tsx"
+      ],
+      "cases": 8,
+      "result": "8 passed"
+    }
+  },
+  "gates": {
+    "nshCheck": "pass — No type errors",
+    "uiCompositionLint": "0 new violations (baseline 418; 72 resolved; 66 weights registered across 5 domains; 118 weight files)",
+    "genWeightRegistryCheck": "up to date (5 domains: books, example, settings, workspace-chat, workspace-nav)",
+    "i18nLint": "fresh 0, structural 0 (baseline 2881, tightened; 0 resolved)",
+    "uiDoctrineLint": "0 new violations (baseline 576; 2 resolved)",
+    "uiAlignment": "clean",
+    "gitDiffCheck": "clean"
+  },
+  "uncovered": [
+    "session-status-pane.tsx deliverables section still renders its own rows/preview; the pane's visible phase is derived from the SessionStatusPaneMachine (deliverables-loading/denied/error/empty/preview-open) and the TUI fixtures cover empty/plugins-loading/deliverables-loading; deliverables-denied/error/empty branches are covered by the machine table and SessionStatusPaneFace branches, not by a fresh per-state TUI fixture.",
+    "workspace-columns.tsx keeps four per-instance layout signals (shell/sidebar/side-pane width + restore flag) because layout measurement is per-mount; the layout phase and width-persist effect are machine-derived. The composition baseline (418 entries) was not tightened for workspace-nav rows to avoid cross-lane conflicts (72 entries resolved across the merged domains).",
+    "Non-enumerable view values live in the sanctioned domain runtime seam weights/workspace-nav/runtime.ts: expanded employee id, roster paging limits, session-list query/source/refreshing, project-create submitting flag, sandbox target id, teamsSlow grace flag. Row/group interaction facts and the draft abandon flag are per-mount controller signals created through createRowInteractionController/createProjectBotGroupController/createDraftAbandonState (they end with the component's unmount; no module-level per-key maps).",
+    "ensure-data only kicks an unresolved read (no re-fetch when the read already resolved with an error or is in flight), so a failed Projects/sessions read keeps its error face until the reader presses retry.",
+    "tasks.md 1.1 is not ticked here because it is a shared cross-lane file owned by the doctrine/merge lane."
+  ],
+  "baseCommit": "c9b6e552a",
+  "contract": "PR #720 Keel-Weight contract (WeightMeta + *.machine.ts import type + createWeightController)",
+  "generatedAt": "2026-12-29T22:35:42Z"
+}

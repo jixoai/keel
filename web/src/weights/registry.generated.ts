@@ -9,6 +9,7 @@ import { domainWeights as domainWeights0 } from "./books/manifest";
 import { domainWeights as domainWeights1 } from "./example/manifest";
 import { domainWeights as domainWeights2 } from "./settings/manifest";
 import { domainWeights as domainWeights3 } from "./workspace-chat/manifest";
+import { domainWeights as domainWeights4 } from "./workspace-nav/manifest";
 
 export type WeightDomainEntry = {
   readonly module: string;
@@ -20,4 +21,5 @@ export const weightDomainModules: readonly WeightDomainEntry[] = [
   { module: "./example/manifest", weights: domainWeights1 },
   { module: "./settings/manifest", weights: domainWeights2 },
   { module: "./workspace-chat/manifest", weights: domainWeights3 },
+  { module: "./workspace-nav/manifest", weights: domainWeights4 },
 ];

@@ -3,7 +3,7 @@
 // The reader can think, type and attach before a single byte is recorded. The
 // page owns only the shell; `workDraft` owns the per-Bot text and the create +
 // first-message lifecycle, and `Composer` stays the one editor.
-import { cleanup, effect, signal, Text, untracked, View } from "nsh";
+import { cleanup, effect, Text, untracked, View } from "nsh";
 import { t } from "nsh/i18n";
 import { botAccess } from "../data/bots";
 import { can } from "../data/permissions";
@@ -29,6 +29,10 @@ import { Composer, clearComposerForAccount, composerAttachments, composerDraft, 
 import { EmptyConversation } from "./messages";
 import { BotMark } from "./books/bot-mark";
 import { StateNote, isMobile, touchStyle } from "./books/common";
+import { createDerivedWeightController, createDraftAbandonState } from "../weights/workspace-nav/runtime";
+import { machine as draftMachine, workDraftPanelStateOf, type WorkDraftPanelFacts, type WorkDraftPanelState } from "../weights/workspace-nav/work-draft-panel.machine";
+import { WorkDraftPanelFace } from "../weights/workspace-nav/faces";
+import type { WeightPort } from "../weights/types";
 
 // Logout/account switch clears the draft store; the one shared composer must
 // leave with it, or the next account could reopen the old words.
@@ -40,16 +44,64 @@ export function WorkDraftPanel(props: {
   botId: string;
   onOpenSession: (sessionId: string) => void;
 }) {
+  // The abandon-confirm flag is per-mount (the base signal was component-local):
+  // an unmounted draft never reopens with a stale dialog flag.
+  const abandonOpenState = createDraftAbandonState();
   const bot = () => botAccess.bots().find((row) => row.botId === props.botId);
   // Neutral "Bot" fallback, the same as App.tsx's shell title: an unloaded or
   // permission-gated Bot row must not name the draft「未命名会话」while the
   // toolbar says「新对话 · Bot」(B-axis follow-up).
   const name = () => bot()?.name ?? "Bot";
   const entry = () => workDraft.entry(props.botId);
-  const busy = () => workDraft.submitting() === props.botId;
+  // The draft page's phase (open / submitting / error / created-retry / denied
+  // / abandon-confirm / closed) is the WorkDraftPanelMachine's; its facts are
+  // synced from the store + the abandon dialog flag below.
+  const draftFacts = (): WorkDraftPanelFacts => ({
+    botId: workDraft.botId(),
+    submitting: workDraft.submitting() === props.botId,
+    error: entry().error !== null,
+    createdSessionId: entry().createdSessionId,
+    denyReason:
+      bot()?.archived === true
+        ? "archived"
+        : bot()?.modelKind === "decision"
+          ? "decision"
+          : !can("session.write") || !can("bot.invoke", { archived: bot()?.archived === true })
+            ? "permission"
+            : null,
+    abandonOpen: abandonOpenState(),
+  });
+  const draftPort: WeightPort = {
+    "open-abandon": () => abandonOpenState.set(true),
+    "close-abandon": () => abandonOpenState.set(false),
+    abandon: () => {
+      abandonOpenState.set(false);
+      void workDraft.abandon(props.botId).then((ok) => {
+        if (!ok) return;
+        const prior = workDraft.takeSuspendedComposer();
+        if (prior) prefillComposer(prior.text, prior.pending);
+        else clearComposerForAccount();
+      });
+    },
+  };
+  const draftController = createDerivedWeightController(draftMachine, () => workDraftPanelStateOf(draftFacts()), draftPort);
+  // The dialog's cancel must land back on the state the page was in before
+  // the dialog opened (not on `created-retry`): the derived facts know that
+  // pre-dialog phase and pass it as `resume`.
+  let preDialogPhase: WorkDraftPanelState = "open";
+  const draftPhase = () => draftController.state();
+  const busy = () => draftPhase() === "submitting" || workDraft.submitting() === props.botId;
   // The detail row's real state decides: an archived row or a decision model
   // never gets an input, no matter what the capability gate would say.
-  const abandonOpen = signal(false);
+  const abandonOpen = () => draftPhase() === "abandon-confirm";
+  const setAbandonOpen = (open: boolean) => {
+    if (open) {
+      preDialogPhase = draftPhase() === "abandon-confirm" ? preDialogPhase : draftPhase();
+      draftController.dispatch({ type: "abandon-open" });
+    } else {
+      draftController.dispatch({ type: "abandon-cancel", resume: preDialogPhase });
+    }
+  };
   const writable = () =>
     bot()?.archived !== true &&
     bot()?.modelKind !== "decision" &&
@@ -108,6 +160,7 @@ export function WorkDraftPanel(props: {
   };
   return (
     <View testID="work-draft-page" style={{ flex: 1, minWidth: 0, minHeight: 0, flexDirection: "column" }}>
+      <WorkDraftPanelFace facts={draftFacts} markerOnly />
       <View
         style={{
           height: isMobile() ? rowHeight.band : WORKSPACE_SHELL_HEADER_HEIGHT_PX,
@@ -205,7 +258,7 @@ export function WorkDraftPanel(props: {
                     icon="trash"
                     label={t("work.draft.abandon")}
                     accessibilityLabel={t("work.draft.abandonA11y")}
-                    onPress={() => abandonOpen.set(true)}
+                    onPress={() => setAbandonOpen(true)}
                   />
                 </If>
               </View>
@@ -256,16 +309,9 @@ export function WorkDraftPanel(props: {
         cancelLabel={t("common.cancel")}
         destructive
         onConfirm={() => {
-          const botId = props.botId;
-          abandonOpen.set(false);
-          void workDraft.abandon(botId).then((ok) => {
-            if (!ok) return;
-            const prior = workDraft.takeSuspendedComposer();
-            if (prior) prefillComposer(prior.text, prior.pending);
-            else clearComposerForAccount();
-          });
+          draftController.dispatch({ type: "abandon-confirm" });
         }}
-        onCancel={() => abandonOpen.set(false)}
+        onCancel={() => setAbandonOpen(false)}
       />
     </View>
   );

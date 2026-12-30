@@ -47,7 +47,7 @@
 //     competing cards that starved the titles.
 //   · the panel header names the list only (会话 / AI 员工会话): the product
 //     brand lives in the global system bar, not twice on one screen.
-import { Clipboard, cleanup, effect, signal, Text, type TextStyle, View } from "nsh";
+import { cleanup, Clipboard, Text, type TextStyle, View } from "nsh";
 import type { SessionSummary } from "../data/contract";
 import { store } from "../data/store";
 import { formatTime, plainPreview } from "../data/wire";
@@ -87,17 +87,83 @@ import {
 } from "../ui/run-state";
 import { sessionTitle } from "../ui/session-title";
 import { exportSummary, searchAvailable, sessionQueryAccess } from "../data/session-query";
+import { can, permissionsLoaded } from "../data/permissions";
 import { PluginSidebarSlot } from "../plugins/slots";
 import { canDeleteSession, requestDelete } from "./delete-dialog";
 import { canFreezeSession, openSessionFreeze } from "./session-freeze";
 import { isMobile } from "./books/common";
+import {
+  createDerivedWeightController,
+  createRowInteractionController,
+  sessionListQuery,
+  sessionListRefreshing,
+  sessionListSource,
+} from "../weights/workspace-nav/runtime";
+import { machine as sessionListMachine, sessionListStateOf, type SessionListFacts } from "../weights/workspace-nav/session-list.machine";
+import { machine as sessionSourceMachine, sessionSourceStateOf } from "../weights/workspace-nav/session-source.machine";
+import { RowInteractionFace, SessionListFace, SessionSourceFace } from "../weights/workspace-nav/faces";
+import type { WeightPort } from "../weights/types";
 
-const query = signal("");
-const refreshing = signal(false);
+// The list's query / source filter / refreshing live in the domain runtime
+// (`weights/workspace-nav/runtime.ts`); the SessionListMachine derives the
+// visible phase and the SessionSourceMachine owns the source filter (#717).
+const query = () => sessionListQuery();
+const refreshing = () => sessionListRefreshing();
 /** The list's source filter: every visible session, only mine, or the ones
  * shared with me (direct, group or team — the server's `sharedWithMe` already
  * folds those into one caller relative fact). */
-const source = signal<"all" | "mine" | "shared">("all");
+const source = () => sessionSourceStateOf({ source: sessionListSource() });
+// The server-backed message search stays debounced here (the timer is an
+// effect, not state); the machine's `search`/`clear-search` effects carry the
+// intent through this port.
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+const clearSearchTimer = (): void => {
+  if (searchTimer !== undefined) {
+    clearTimeout(searchTimer);
+    searchTimer = undefined;
+  }
+};
+const sessionListPort: WeightPort = {
+  "set-query": (effect) => {
+    const value = String(effect.detail ?? "");
+    sessionListQuery.set(value);
+  },
+  search: (effect) => {
+    const text = String(effect.detail ?? "");
+    clearSearchTimer();
+    searchTimer = setTimeout(() => {
+      searchTimer = undefined;
+      if (searchAvailable() && text.length >= 2) void sessionQueryAccess.search(text);
+    }, 250);
+  },
+  "clear-search": () => {
+    clearSearchTimer();
+    sessionQueryAccess.clear();
+  },
+  refresh: () => {
+    if (refreshing()) return;
+    sessionListRefreshing.set(true);
+    void store.refreshSessions().finally(() => sessionListRefreshing.set(false));
+  },
+};
+// Fact functions over the live store/runtime signals: the derived controllers
+// read them while rendering, so facts drive the machine state and every render
+// branch reads `controller.state()`.
+const sessionListFacts = (): SessionListFacts => {
+  const rows = rowsOf();
+  return {
+    loading: store.sessionsLoading(),
+    error: store.sessionsError() !== null,
+    denied: store.sessionsError() !== null && permissionsLoaded() && !can("session.read"),
+    count: rows.length,
+    query: query(),
+    refreshing: refreshing(),
+  };
+};
+const sessionListController = createDerivedWeightController(sessionListMachine, () => sessionListStateOf(sessionListFacts()), sessionListPort);
+const sessionSourceController = createDerivedWeightController(sessionSourceMachine, () => sessionSourceStateOf({ source: sessionListSource() }), {
+  "set-source": (effect) => sessionListSource.set(String(effect.detail ?? "all") as "all" | "mine" | "shared"),
+});
 
 /** A row is 「我的」 when I own it OR I created it (a human-created Bot
  * session is owned by the Bot's Profile Account while its creator stays
@@ -117,6 +183,16 @@ const summaryOf = (row: SessionSummary): string => {
   const preview = plainPreview(row.lastMessage) || "还没有消息";
   if (row.sharedWithMe && row.ownerDisplayName) return `由 ${row.ownerDisplayName} 共享 · ${preview}`;
   return preview;
+};
+
+const rowsOf = (): SessionSummary[] => {
+  const needle = query().trim().toLowerCase();
+  const filter = source();
+  const all = store.sessions().filter((row) =>
+    filter === "mine" ? isMine(row) : filter === "shared" ? row.sharedWithMe === true : true,
+  );
+  if (!needle) return all;
+  return all.filter((row) => `${sessionTitle(row)} ${summaryOf(row)}`.toLowerCase().includes(needle));
 };
 
 /** The one-word state of a row: the server's queued status wins (the
@@ -213,7 +289,17 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
   };
   /** The pointer is on the row: the wide layout's overflow action only shows
    * then (or while the row is the open one — a terminal has no hover). */
-  const hovered = signal(false);
+  // Per-mount row interaction controller: a row's hover/focus/menu facts
+  // end with the row's unmount instead of leaking across remounts.
+  const rowController = createRowInteractionController();
+  const rowFacts = () => rowController.facts();
+  const hovered = () => rowFacts().hovered;
+  /** The keyboard focus is on (or inside) the row. The overflow action is
+   * pointer-only unless this is tracked too: a row is `focusable`, so Tab
+   * lands on it, and without this the one control that reaches 「删除会话」
+   * would stay unmounted for every keyboard user (2.1.1: a pointer path with
+   * no keyboard path). */
+  const focused = () => rowFacts().focused;
   /** The row menu's rows, shared by the wide overflow button and the narrow
    * context menu (design §3.1: one data source, sg renders the rows). */
   const rowMenuItems = (): MenuAction[] => [
@@ -232,12 +318,6 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
       ? [{ id: "session:delete", label: "删除会话", icon: "trash" as const, destructive: true, onSelect: openDelete }]
       : []),
   ];
-  /** The keyboard focus is on (or inside) the row. The overflow action is
-   * pointer-only unless this is tracked too: a row is `focusable`, so Tab
-   * lands on it, and without this the one control that reaches 「删除会话」
-   * would stay unmounted for every keyboard user (2.1.1: a pointer path with
-   * no keyboard path). */
-  const focused = signal(false);
   const feedback = useMotion();
 
   const trigger = (
@@ -247,6 +327,7 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
     // reconciles), so the row keeps its own name (`打开会话 <标题>`), role and
     // press handler on a node of its own.
     <View style={{ flexDirection: "column" }}>
+      <RowInteractionFace facts={rowController.facts} markerOnly />
       <View
         testID={`session-row-${row().sessionId}`}
         role="button"
@@ -254,11 +335,11 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
         onPress={props.onSelect}
         accessibilityLabel={`打开会话 ${title()}`}
         accessibilityState={{ selected: props.active }}
-        onMouseEnter={() => hovered.set(true)}
-        onMouseLeave={() => hovered.set(false)}
+        onMouseEnter={() => rowController.dispatch({ type: "hover-enter" })}
+        onMouseLeave={() => rowController.dispatch({ type: "hover-leave" })}
         // Tabbing onto the row reveals the same action the pointer does.
-        onFocus={() => focused.set(true)}
-        onBlur={() => focused.set(false)}
+        onFocus={() => rowController.dispatch({ type: "focus-in" })}
+        onBlur={() => rowController.dispatch({ type: "focus-out" })}
         // The selected state is a restrained jade wash plus a 3px rail. The
         // row stays flat: no outline, card face or shadow competes with titles.
         selectedStyle={{ backgroundColor: alpha(color.primary, 0.03) }}
@@ -381,48 +462,6 @@ function SessionRow(props: { row: () => SessionSummary; active: boolean; wide: b
   );
 }
 
-/** The list while the first load runs: the kit's pulsing blocks, one per row. */
-function SessionListSkeleton() {
-  return (
-    <View style={{ flexDirection: "column", gap: space.lg, padding: space.md }}>
-      <Skeleton lines={2} accessibilityLabel="正在加载会话" />
-      <Skeleton lines={2} />
-      <Skeleton lines={2} />
-      <Skeleton lines={2} />
-    </View>
-  );
-}
-
-/** A list that could not be read: the reason the store kept, and one retry. */
-function SessionListError(props: { message: string; retrying: boolean; onRetry: () => void }) {
-  return (
-    <View style={{ padding: space.md }}>
-      <Empty accessibilityLabel="会话列表加载失败" testID="session-list-error" icon="alert" title="会话列表加载失败" description={props.message} action={<><Button
-            variant="outline"
-            icon="refresh"
-            label="重试"
-            loading={props.retrying}
-            onPress={props.onRetry}
-            testID="session-list-retry"
-          /></>} />
-    </View>
-  );
-}
-
-/** No rows at all, or none left after the search: the kit's empty state, with
- * the one action that makes sense in each case. */
-function SessionListEmpty(props: { searching: boolean; onNew: () => void }) {
-  return (
-    <Empty accessibilityLabel={props.searching ? "没有匹配的会话" : "还没有会话"}
-      testID="session-list-empty" icon="message" title={props.searching ? "没有匹配的会话" : "还没有会话"} description={props.searching ? "换个关键词，或者清除搜索看看全部会话。" : "新建一个会话，Keel 会从第一条消息开始。"} action={<><If
-          when={props.searching}
-          else={<Button icon="plus" label="新建会话" onPress={props.onNew} />}
-        >
-          <Button variant="outline" icon="x" label="清除搜索" onPress={() => query.set("")} />
-        </If></>} />
-  );
-}
-
 /** The server-backed message hits for the search box. It sits above the
  * session rows because it can reach sessions the first list page does not
  * hold; a deployment without the read renders nothing here and the local
@@ -492,38 +531,20 @@ function MessageHits(props: { onSelect: (id: string) => void }) {
 }
 
 export function SessionList(props: { onSelect: (id: string) => void; activeId: string | null; wide: boolean }) {
+  // The debounced message-search timer ends with the screen (no late request
+  // after unmount/account switch).
+  cleanup(() => clearSearchTimer());
   // A Session belongs to a Bot's draft: the retired global 「新建」 must never
   // create a bot-less Session. This screen now only points at Work's roster.
   const newSession = () => store.flash({ tone: "info", text: "在工作名单里选择一位员工，用「新会话」开始。" });
-  // The store's order, filtered only by the search box (never re-sorted, never
-  // re-created): a refresh that changes state must not move a row (C5). The
-  // search reads what the rows show — title and preview, never the id — so a
-  // match is always visible in the row it keeps.
-  // The local filter is instant; the server read is debounced so typing does
-  // not scan the transcript for every keystroke. It is the one entry into
-  // bounded message search.
-  effect(() => {
-    const text = query().trim();
-    if (!searchAvailable() || text.length < 2) {
-      sessionQueryAccess.clear();
-      return;
-    }
-    const timer = setTimeout(() => void sessionQueryAccess.search(text), 250);
-    cleanup(() => clearTimeout(timer));
-  });
-  const rows = () => {
-    const needle = query().trim().toLowerCase();
-    const filter = source();
-    const all = store.sessions().filter((row) =>
-      filter === "mine" ? isMine(row) : filter === "shared" ? row.sharedWithMe === true : true,
-    );
-    if (!needle) return all;
-    return all.filter((row) => `${sessionTitle(row)} ${summaryOf(row)}`.toLowerCase().includes(needle));
-  };
-  const refresh = async () => {
-    refreshing.set(true);
-    await store.refreshSessions();
-    refreshing.set(false);
+  // The list machine's phase is derived from live facts; every render branch
+  // reads `sessionListController.state()` (loading / error / denied / empty /
+  // search-empty / refreshing / ready).
+  const rows = () => rowsOf();
+  const facts = sessionListFacts;
+  const phase = () => sessionListController.state();
+  const refresh = () => {
+    sessionListController.dispatch({ type: "refresh-start" });
   };
   return (
     <View testID="session-list" style={{ flexDirection: "column", flex: 1, minWidth: 0 }}>
@@ -544,7 +565,9 @@ export function SessionList(props: { onSelect: (id: string) => void; activeId: s
       <View style={{ paddingHorizontal: space.md, paddingVertical: space.md }}>
         <Input
           value={query()}
-          onChange={(value) => query.set(value)}
+          onChange={(value) => {
+            sessionListController.dispatch({ type: "query-change", query: value });
+          }}
           placeholder={searchAvailable() ? "搜索会话或消息" : "搜索会话"}
           accessibilityLabel="搜索会话"
           testID="session-search"
@@ -556,11 +579,14 @@ export function SessionList(props: { onSelect: (id: string) => void; activeId: s
           `sharedWithMe` against this account, so these are projections of one
           list, never three reads. */}
       <View style={{ paddingHorizontal: space.xl, paddingBottom: space.lg }}>
+        <SessionSourceFace facts={() => ({ source: sessionSourceController.state() })} markerOnly />
         <Tabs
           testID="session-source-filter"
           accessibilityLabel="会话来源"
-          value={source()}
-          onChange={(id) => source.set(id as "all" | "mine" | "shared")}
+          value={sessionSourceController.state()}
+          onChange={(id) => {
+            sessionSourceController.dispatch({ type: "select", source: id as "all" | "mine" | "shared" });
+          }}
           items={[
             { id: "all", label: "全部", testID: "session-filter-all" },
             { id: "mine", label: "我的", testID: "session-filter-mine" },
@@ -583,20 +609,15 @@ export function SessionList(props: { onSelect: (id: string) => void; activeId: s
         <If when={searchAvailable() && query().trim().length >= 2}>
           <MessageHits onSelect={props.onSelect} />
         </If>
-        <If when={store.sessionsLoading()}>
-          <SessionListSkeleton />
-        </If>
-        <If when={!store.sessionsLoading() && store.sessionsError() !== null}>
-          <SessionListError
-            message={store.sessionsError() ?? ""}
-            retrying={refreshing()}
-            onRetry={() => void refresh()}
-          />
-        </If>
-        <If when={!store.sessionsLoading() && store.sessionsError() === null && rows().length === 0}>
-          <SessionListEmpty searching={query().trim().length > 0} onNew={newSession} />
-        </If>
-        <If when={!store.sessionsLoading() && store.sessionsError() === null && rows().length > 0}>
+        <SessionListFace
+          facts={facts}
+          errorMessage={store.sessionsError() ?? ""}
+          retrying={refreshing()}
+          onRetry={() => void refresh()}
+          onNew={newSession}
+          onClearSearch={() => sessionListController.dispatch({ type: "query-clear" })}
+        />
+        <If when={phase() === "ready" || phase() === "refreshing"}>
           <View style={{ flexDirection: "column", gap: space.none, padding: space.md }}>
             <Each of={rows()} key={(row) => row.sessionId}>
               {(row) => (

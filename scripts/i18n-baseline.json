@@ -1,13 +1,13 @@
 {
   "$comment": "i18n lint baseline (issue #671 / change keel-i18n-lint). Only hardcoded-zh/hardcoded-en findings are baselined; catalog parity and unknown-key findings are never baselined. Ratchet only shrinks: a new fingerprint fails, fix and run --update-baseline to tighten. maxViolations equals entries.length and is the ceiling --max-violations cannot raise.",
   "generatedAt": "2026-12-29",
-  "scannedFiles": 371,
-  "maxViolations": 2894,
+  "scannedFiles": 387,
+  "maxViolations": 2881,
   "counts": {
-    "total": 2894,
+    "total": 2881,
     "byRule": {
       "hardcoded-en": 16,
-      "hardcoded-zh": 2878
+      "hardcoded-zh": 2865
     }
   },
   "entries": [
@@ -1330,18 +1330,6 @@
     ["hardcoded-zh|web/src/screens/session-list.tsx|c9455804ff28-2","会话操作"],
     ["hardcoded-zh|web/src/screens/session-list.tsx|c9455804ff28-3","会话操作"],
     ["hardcoded-zh|web/src/screens/session-list.tsx|c9455804ff28-4","会话操作"],
-    ["hardcoded-zh|web/src/screens/session-list.tsx|d7207b0b0c35","正在加载会话"],
-    ["hardcoded-zh|web/src/screens/session-list.tsx|de6131b80fb7","会话列表加载失败"],
-    ["hardcoded-zh|web/src/screens/session-list.tsx|de6131b80fb7-2","会话列表加载失败"],
-    ["hardcoded-zh|web/src/screens/session-list.tsx|e2d53a6d3a6a","重试"],
-    ["hardcoded-zh|web/src/screens/session-list.tsx|e44ab4cb0494","没有匹配的会话"],
-    ["hardcoded-zh|web/src/screens/session-list.tsx|3c453f9a2e2f","还没有会话"],
-    ["hardcoded-zh|web/src/screens/session-list.tsx|e44ab4cb0494-2","没有匹配的会话"],
-    ["hardcoded-zh|web/src/screens/session-list.tsx|3c453f9a2e2f-2","还没有会话"],
-    ["hardcoded-zh|web/src/screens/session-list.tsx|aba3026e227e","换个关键词，或者清除搜索看看全部会话。"],
-    ["hardcoded-zh|web/src/screens/session-list.tsx|3ba46f3d5622","新建一个会话，Keel 会从第一条消息开始。"],
-    ["hardcoded-zh|web/src/screens/session-list.tsx|3da224c43d41","新建会话"],
-    ["hardcoded-zh|web/src/screens/session-list.tsx|318ea18eede5","清除搜索"],
     ["hardcoded-zh|web/src/screens/session-list.tsx|6d6796130515","消息结果"],
     ["hardcoded-zh|web/src/screens/session-list.tsx|1441ba8bb404","· 条"],
     ["hardcoded-zh|web/src/screens/session-list.tsx|8a88cdc40e68","搜索中…"],
@@ -1352,7 +1340,7 @@
     ["hardcoded-zh|web/src/screens/session-list.tsx|8810e35cdc0c","在工作名单里选择一位员工，用「新会话」开始。"],
     ["hardcoded-zh|web/src/screens/session-list.tsx|836ffe0e1083","会话"],
     ["hardcoded-zh|web/src/screens/session-list.tsx|0cda8d1c7182","新建"],
-    ["hardcoded-zh|web/src/screens/session-list.tsx|3da224c43d41-2","新建会话"],
+    ["hardcoded-zh|web/src/screens/session-list.tsx|3da224c43d41","新建会话"],
     ["hardcoded-zh|web/src/screens/session-list.tsx|42cc24251b6a","搜索会话或消息"],
     ["hardcoded-zh|web/src/screens/session-list.tsx|11b93c0d829d","搜索会话"],
     ["hardcoded-zh|web/src/screens/session-list.tsx|11b93c0d829d-2","搜索会话"],
@@ -2185,7 +2173,6 @@
     ["hardcoded-zh|web/src/screens/work-navigation.tsx|7f4900fee189","标志文字"],
     ["hardcoded-zh|web/src/screens/work-navigation.tsx|8c2e630f3fb3","字号 8–48"],
     ["hardcoded-zh|web/src/screens/work-navigation.tsx|a97c310bf126","标志字号"],
-    ["hardcoded-zh|web/src/screens/work-navigation.tsx|ac7d3e0d4fab-2","当前宿主不支持生成图片图标；请在网页或桌面端创建项目。"],
     ["hardcoded-zh|web/src/screens/work-navigation.tsx|d5b2aeac0692","图案"],
     ["hardcoded-zh|web/src/screens/work-navigation.tsx|d8069ea4e306","标志背景图案"],
     ["hardcoded-zh|web/src/screens/work-navigation.tsx|72077749f794","无"],

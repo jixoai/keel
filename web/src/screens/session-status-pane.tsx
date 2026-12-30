@@ -61,6 +61,66 @@ import {
   type DeliverablePreview,
 } from "../data/deliverables";
 import type { DeliverableView } from "../data/contract";
+import { createDerivedWeightController } from "../weights/workspace-nav/runtime";
+import { SessionStatusPaneFace } from "../weights/workspace-nav/faces";
+import {
+  machine as statusPaneMachine,
+  statusPaneStateOf,
+  type DeliverablesPhase,
+  type PluginsPhase,
+  type StatusPaneFacts,
+} from "../weights/workspace-nav/session-status-pane.machine";
+import type { WeightPort } from "../weights/types";
+
+// The pane's visible phase is the SessionStatusPaneMachine's (#717); the pane's
+// controller derives it from live facts (active session, plugin/deliverables
+// reads, preview). Only the active-session change (`session-activated`) asks
+// for the plugin/deliverables reads, so facts syncing never refetches in a loop.
+const statusPanePort: WeightPort = {
+  "load-plugins": (effect) => {
+    // A plugin retry is an explicit refresh; the initial load runs once per
+    // active session (see session-activated).
+    if (store.mode() !== "http") return;
+    if (effect.detail === "retry") {
+      void store.loadPlugins();
+      return;
+    }
+    if (!store.plugins() && !store.pluginsLoading()) void store.loadPlugins();
+  },
+  "ensure-deliverables": (effect) => {
+    const sessionId = String(effect.detail ?? store.activeId() ?? "");
+    if (sessionId && deliverablesAccess.available() && store.mode() === "http") deliverablesAccess.ensure(sessionId);
+  },
+  "refresh-deliverables": (effect) => {
+    const sessionId = String(effect.detail ?? store.activeId() ?? "");
+    if (sessionId && deliverablesAccess.available() && store.mode() === "http") void deliverablesAccess.refresh(sessionId);
+  },
+  "open-preview": (effect) => {
+    const path = String(effect.detail ?? "");
+    const row = deliverablesAccess.rows().find((item) => item.path === path);
+    if (row) void deliverablesAccess.openPreview(row);
+  },
+  "close-preview": () => deliverablesAccess.closePreview(),
+};
+const statusPaneFacts = (): StatusPaneFacts => ({
+  activeSessionId: store.activeId(),
+  pluginsPhase: pluginsPhaseOf(),
+  deliverablesPhase: deliverablesPhaseOf(),
+  previewOpen: deliverablesAccess.preview() !== null,
+});
+const statusPaneController = createDerivedWeightController(statusPaneMachine, () => statusPaneStateOf(statusPaneFacts()), statusPanePort);
+const pluginsPhaseOf = (): PluginsPhase => {
+  if (store.pluginsError() !== null) return store.pluginsErrorStatus() === 403 ? "denied" : "error";
+  if (store.pluginsLoading() && !store.plugins()) return "loading";
+  if (store.plugins()) return "ready";
+  return "idle";
+};
+const deliverablesPhaseOf = (): DeliverablesPhase => {
+  if (!deliverablesAccess.available()) return "unavailable";
+  const own = deliverablesAccess.phase();
+  return own === "permission" ? "denied" : own === "loading" ? "loading" : own === "empty" ? "empty" : own === "error" ? "error" : "ready";
+};
+const statusPanePhase = () => statusPaneController.state();
 
 const stateBadge: Record<RunTone, BadgeVariant> = {
   neutral: "secondary",
@@ -258,9 +318,18 @@ function DeliverablePreviewCard(props: { preview: DeliverablePreview; onClose: (
 
 /** The workspace-changes / deliverables section: the session manifest's rows,
  * five states, and one bounded preview at a time. */
-function DeliverablesSection() {
+function DeliverablesSection(props: { phase: () => string }) {
   const rows = () => deliverablesAccess.rows();
-  const phase = () => deliverablesAccess.phase();
+  const phase = (): "loading" | "denied" | "error" | "empty" | "ready" => {
+    const machinePhase = props.phase();
+    if (machinePhase === "deliverables-loading") return "loading";
+    if (machinePhase === "deliverables-denied") return "denied";
+    if (machinePhase === "deliverables-error") return "error";
+    if (machinePhase === "deliverables-empty") return "empty";
+    if (machinePhase === "preview-open" || machinePhase === "ready" || machinePhase === "plugins-loading" || machinePhase === "plugins-denied" || machinePhase === "plugins-error") return "ready";
+    const own = deliverablesAccess.phase();
+    return own === "permission" ? "denied" : own === "loading" ? "loading" : own === "empty" ? "empty" : own === "error" ? "error" : "ready";
+  };
   return (
     <View testID="deliverables-section" style={{ flexDirection: "column", gap: space.sm }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
@@ -279,10 +348,7 @@ function DeliverablesSection() {
           icon="refresh"
           label={t("deliverable.refresh")}
           accessibilityLabel={t("deliverable.refresh")}
-          onPress={() => {
-            const sessionId = store.activeId();
-            if (sessionId) void deliverablesAccess.refresh(sessionId);
-          }}
+          onPress={() => statusPaneController.dispatch({ type: "refresh-deliverables" })}
         />
       </View>
       <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
@@ -291,7 +357,7 @@ function DeliverablesSection() {
       <If when={phase() === "loading"}>
         <Skeleton testID="deliverables-loading" lines={3} accessibilityLabel={t("deliverable.loading")} />
       </If>
-      <If when={phase() === "permission"}>
+      <If when={phase() === "denied"}>
         <Alert
           testID="deliverables-permission"
           variant="destructive"
@@ -325,10 +391,10 @@ function DeliverablesSection() {
           {t("deliverable.empty")}
         </Text>
       </If>
-      <If when={phase() === "success"}>
+      <If when={phase() === "ready"}>
         <View testID="deliverables-list" style={{ flexDirection: "column" }}>
           <Each of={rows()} key={(row) => row.path}>
-            {(row) => <DeliverableRow row={row()} onOpen={() => void deliverablesAccess.openPreview(row())} />}
+            {(row) => <DeliverableRow row={row()} onOpen={() => statusPaneController.dispatch({ type: "preview-open", path: row().path })} />}
           </Each>
         </View>
       </If>
@@ -358,7 +424,7 @@ function DeliverablesSection() {
       <If when={deliverablesAccess.preview() !== null}>
         <DeliverablePreviewCard
           preview={deliverablesAccess.preview()!}
-          onClose={() => deliverablesAccess.closePreview()}
+          onClose={() => statusPaneController.dispatch({ type: "preview-close" })}
         />
       </If>
     </View>
@@ -366,29 +432,33 @@ function DeliverablesSection() {
 }
 
 export function SessionStatusPane() {
-  // The plugin surface is part of this pane's facts; ask for it when the pane
-  // opens (the store's own guard keeps this to one request while it is in
-  // flight, and the settings page shares the same load).
-  effect(() => {
-    if (store.mode() !== "http") return;
-    const timer = setTimeout(() => void store.loadPlugins(), 0);
-    cleanup(() => clearTimeout(timer));
-  });
-  // The workspace-changes projection follows the open session. The read is a
-  // bounded first page; the section's 继续加载 asks for the next one.
+  // The reads follow the active session: one `session-activated` dispatch per
+  // session id asks the machine's port for the plugin surface and the
+  // deliverables page. The machine emits `load-plugins`/`ensure-deliverables`
+  // only on this event, never on every facts sync (no refetch loop).
   effect(() => {
     const sessionId = store.activeId();
-    const mode = store.mode();
-    if (mode !== "http" || !sessionId || !deliverablesAccess.available()) return;
-    const timer = setTimeout(() => deliverablesAccess.ensure(sessionId), 0);
+    if (store.mode() !== "http" || !sessionId) return;
+    const timer = setTimeout(() => {
+      statusPaneController.dispatch({ type: "session-activated", sessionId });
+    }, 0);
     cleanup(() => clearTimeout(timer));
   });
+  // Every render branch below reads the machine's derived state from live
+  // facts (`statusPaneController.state()`).
+  const phase = () => statusPanePhase();
 
   return (
     <View
       testID="session-status-pane"
       style={{ flex: 1, minHeight: 0, flexDirection: "column" }}
     >
+      <SessionStatusPaneFace
+        facts={statusPaneFacts}
+        markerOnly
+        onRetry={() => statusPaneController.dispatch({ type: "plugins-retry" })}
+        onRefreshDeliverables={() => statusPaneController.dispatch({ type: "refresh-deliverables" })}
+      />
       <View
         style={{
           flexShrink: 0,
@@ -491,38 +561,38 @@ export function SessionStatusPane() {
           <If when={toolCallCount() > 0}>
             <StatusFact label={t("status.fact.tools")} value={tCount("status.tools.value", "status.tools.valueOne", toolCallCount())} />
           </If>
-          <If when={store.pluginsLoading() && !store.plugins()}>
+          <If when={phase() === "plugins-loading"}>
             <Skeleton testID="session-status-plugins-loading" lines={2} accessibilityLabel={t("status.plugins.loading")} />
           </If>
           {/* The error owns the row whenever the last read failed, even if an
               earlier read left a cache: a stale count would suppress the 403
               explanation or the 503 retry. The store clears plugins() with the
               failure too, so this and the count never disagree. */}
-          <If when={!!store.pluginsError()}>
+          <If when={phase() === "plugins-denied" || phase() === "plugins-error"}>
             <Alert
               testID="session-status-plugins-error"
-              variant={store.pluginsErrorStatus() === 403 ? "destructive" : "default"}
-              icon={store.pluginsErrorStatus() === 403 ? "lock" : "alert"}
-              title={store.pluginsErrorStatus() === 403 ? t("status.plugins.deniedTitle") : t("status.plugins.errorTitle")}
+              variant={phase() === "plugins-denied" ? "destructive" : "default"}
+              icon={phase() === "plugins-denied" ? "lock" : "alert"}
+              title={phase() === "plugins-denied" ? t("status.plugins.deniedTitle") : t("status.plugins.errorTitle")}
               description={
-                store.pluginsErrorStatus() === 403
+                phase() === "plugins-denied"
                   ? t("status.plugins.deniedDescription")
                   : t("status.plugins.errorDescription")
               }
               action={
-                store.pluginsErrorStatus() === 403 ? undefined : (
+                phase() === "plugins-denied" ? undefined : (
                   <Button
                     testID="session-status-plugins-retry"
                     variant="outline"
                     size="sm"
                     label={t("status.plugins.retry")}
-                    onPress={() => void store.loadPlugins()}
+                    onPress={() => statusPaneController.dispatch({ type: "plugins-retry" })}
                   />
                 )
               }
             />
           </If>
-          <If when={!store.pluginsError() && !!store.plugins()}>
+          <If when={phase() !== "plugins-loading" && phase() !== "plugins-denied" && phase() !== "plugins-error" && !!store.plugins()}>
             <StatusFact
               label={t("status.fact.plugins")}
               value={t("status.plugins.combined", {
@@ -541,7 +611,7 @@ export function SessionStatusPane() {
           </If>
         </If>
         <If when={!!store.activeId() && deliverablesAccess.available()}>
-          <DeliverablesSection />
+          <DeliverablesSection phase={phase} />
         </If>
       </ScrollArea>
     </View>
