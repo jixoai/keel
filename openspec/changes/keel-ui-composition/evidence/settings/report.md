@@ -1,5 +1,11 @@
 # Settings domain Weight decomposition — evidence (#717)
 
+> **Historical base-commit snapshot.** Sections before "Cleanup lane" (base `93f0a3894`,
+> code `798bf0fc5`, 18 Weights, baseline 418/583/2894) describe the pre-cleanup state and are
+> kept as history. The current state is the "Cleanup lane" section below: code commit `64ccbaa75`,
+> rebased onto origin/main `b34185218` (includes #733 preview and #739 books cleanup).
+
+
 - Branch: `refactor/weights-settings`
 - Base commit: `93f0a3894fa3aa35e6d6b09262de29660e00fffa` (#713 visual cleanup merged)
 - Code commit: `798bf0fc57d9e5de34273f8a52b7a40d63ee3c33` (rebased onto #713; carries About/Update visual cleanup into Weight panels)
@@ -69,7 +75,7 @@
 3. 7 sections + models body still own local actions (PARTIAL rows above); they keep working via the bridge.
 4. Language preference radio is not modeled as an appearance state.
 
-## Cleanup lane — remaining settings states → Weight machines (#717)
+## Cleanup lane round 1 (superseded by review round 2 below — kept as history)
 
 - Base commit: `779a9bb498caa866ec9df1a4af8e2eb5ac3d7434` (board domain Weight decomposition on main)
 - Branch: `task/weights-settings-cleanup`
@@ -178,3 +184,96 @@
 - The 2 pre-existing resolved doctrine entries (`settings-frame.tsx`
   `no-selected-weight-change` and `settings.tsx` secrets `rowTimes` middot) were
   already resolved on main, not by this lane, and stay in the baseline unchanged.
+
+## Cleanup lane — remaining settings states → Weight machines (#717) — review round 2
+
+- Base commit: `b34185218` (origin/main after #733 preview panel `8fddb2c8b` and #739 books cleanup `b34185218`)
+- Branch: `task/weights-settings-cleanup`
+- Code commit: `64ccbaa75` (round-2 fixes); baseline metadata follow-up `6611b8ee9`
+- Domain: `settings` 18 component Weights (manifest unchanged count); 12 store-level helper machines (not manifest entries)
+
+### Review round-2 fixes (PR #741 NO-MERGE at bb30f4d01)
+
+- **P1-1 createCell narrowed**: rendered faces moved to machine states:
+  - error fields (`rawParseError`, `editorIdError`/`editorBaseUrlError`/`editorCredentialError`/`editorDocumentError`,
+    `providerAddIdError`/`BaseUrlError`/`CredentialError`/`providerAddError`, `modelEditorError`, `replaceError`,
+    `saveFailure`) → `createErrorField()` over `settings.notice` danger state (text read only in error state);
+  - `providerAddSaved` / `providerAddCleanup` → `settings.notice` (`provider-add-state.ts`);
+  - `providerAddCapabilityOpen` → `settings.sheet` keyed face (`createKeyed`);
+  - `providerAddImportRows/Errors` → `settings.provider-import` derived controller (rows/errors gated by parsed/invalid/partial);
+  - import file name/error/busy → `settings.provider-import-file` machine (`providerAddImportFile`);
+  - `providerAddMode` → `settings.provider-add-mode` selection machine;
+  - `devicesState` → `settings.devices` (explicit load/permission/loaded/failed/reset events; rows payload read ready/empty only);
+  - removal dialog → `settings.device-removal` machine; probe failure → keyed sheet store; add-device busy/error → `settings.action` / `settings.notice`;
+  - capabilities → `settings.capabilities` controller with `load`/`facts` events; row payload gated by non-loading state;
+  - credential previews → `settings.notice`; update native/advanced → `settings.toggle` / `settings.fold`; skills installAllowUntrusted → `settings.toggle`;
+  - `createCell` remains only for transient drafts/queries/row lists/keyed payloads (single reasoned `allow-weight-bare-signal` exemption in `ui-state.ts`).
+- **P1-2 settings.action**: `idle`/`busy` only (`begin`/`succeed`/`reset`); unreachable `error` state removed; error text via `createErrorField` (notice danger).
+- **P1-3 nav-expanded**: decorative `settings.nav-expanded` machine deleted; `settingsExpandedGroups` reads/writes per-group `settings.fold` machines through `createFoldRegistry`; expanded face is the fold state.
+- **P1-4 breakpoints**: `credential.tsx` inline 767 removed (shared `isMobile` + kit `touchHeightProp`); storage/secrets/devices use shared `isMobile`/named constants; kit scans `weights/**` inherited from #739.
+- **P2-1 dedupe + i18n**: `settings/atoms.tsx` + `doors.ts` → `weights/shared/atoms.tsx` + `weights/shared/management.ts`; LiveBadge uses `t(settings.about.state.offline | board.live.reconnecting | board.live.live)`; inline i18n exemptions 3 → 0.
+- **P2-2 manifest count**: only 18 component Weights in `domainWeights`; helper machines documented in `machines.test.ts` (`componentMachines` 18 vs `helperMachines` 12) and `weights.tui.test.tsx` asserts manifest == 18.
+- **P2-3 evidence**: top-level report sections marked historical via `provenance`; cleanup rebound to code `64ccbaa75` / base `b34185218`.
+- **P2-4 paths**: `scripts/settings-nav-tree-evidence.mjs` reads `weights/settings/nav.ts`; `sandbox-ui-evidence.mjs`, `keel-notify-e2e/e2e.mjs`, `keel-creation-e2e/e2e.mjs`, `web/kit/preview/shadcn-nsh-coverage.md` repointed; citation lock refreshed for moved PluginDiagnostics line.
+- **P2-5 residual**: `devices-panel.tsx` reverse-import exemption for `screens/sandbox-tree.tsx` kept (misc cleanup lane).
+
+### New/changed machines (store-level helpers; manifest stays 18)
+
+| Machine | States | Store |
+|---|---|---|
+| `settings.sheet` | closed, open | `createSheet` / `createKeyed` |
+| `settings.fold` | collapsed, expanded | `createFold` / `createFoldRegistry` |
+| `settings.toggle` | off, on | `createToggle` |
+| `settings.action` | idle, busy | `createBusy` |
+| `settings.notice` | hidden, success, danger | `createNotice` / `createErrorField` |
+| `settings.skills-pane` | installed, addable | `createSelection` |
+| `settings.devices-tab` | devices, sandboxes | `createSelection` |
+| `settings.provider-add-step` | browse..success | `createSelection` |
+| `settings.provider-add-mode` | preset, custom, copy, import | `createSelection` |
+| `settings.provider-import` | idle, parsed, invalid, partial | `provider-add-state.ts` derived controller |
+| `settings.provider-import-file` | idle, reading, loaded, error | `provider-add-state.ts` |
+| `settings.device-removal` | idle, loading, load-error, reconciling, ready, removing, remove-error, reconcile-error | `devices-panel.tsx` controller |
+
+### Baselines (own entries only; main #739 deletions kept)
+
+- `scripts/ui-composition-baseline.json`: **256 → 115** (main 256 after #739; removed only the 141 settings entries; +0 added; 72 other-lane resolved entries untouched; scannedFiles 274)
+- `scripts/ui-doctrine-baseline.json`: **570 → 570 parity** (35 settings path-swaps; main books moves kept; scannedFiles 485)
+- `scripts/i18n-baseline.json`: **2881 → 2881 parity** (main 450 files + 736 settings path moves; scannedFiles 474; inline exemptions 0)
+
+### Tests (real outputs after rebase)
+
+- `nsh check` → No type errors in .
+- `nsh test --target tui src/weights/settings/machines.test.ts src/weights/settings/weights.tui.test.tsx` → **21 passed, 0 failed**
+- `nsh test --target tui src/screens/settings-ia.tui.test.tsx src/screens/settings-about.tui.test.tsx src/screens/settings-secrets.test.tsx src/screens/settings-page-gate.test.tsx src/screens/settings-devices.tui.test.tsx` → **56 passed, 0 failed**
+- `nsh test --target tui src/screens/settings-storage.test.tsx src/screens/settings-storage-live.test.tsx src/screens/settings-skills.test.tsx src/screens/settings-checkpoints-states.test.tsx` → **33 passed, 0 failed**
+- `nsh test --target tui src/screens/settings-models.test.tsx` → **33 passed, 0 failed**
+- `nsh test --target tui src/screens/settings-provider-add.test.tsx` → **38 passed, 0 failed**
+- `nsh test --target tui src/screens/settings-provider-logo.test.ts src/screens/settings-provider-logo.tui.test.tsx` → **12 passed, 0 failed**
+- `nsh test --target tui src/screens/settings-account.test.tsx src/screens/settings-capabilities.test.tsx src/screens/settings-team.test.tsx src/screens/settings-team-switch.test.tsx src/screens/settings-nav.test.ts` → **32 passed, 0 failed**
+- `nsh test --target web src/screens/settings-nav-floating.web.test.tsx` → **14 passed, 0 failed**
+
+### Gates (real outputs after rebase)
+
+- `node scripts/ui-composition-lint.mjs --self-test` → PASS (11 rules, 19 bad findings)
+- `node scripts/ui-composition-lint.mjs --web web` → `0 新增违例（基线 115 条，扫描 274 文件 = 69 屏幕 + 205 Weight 文件；已注册 95 个 Weight；说明豁免 37 条）`
+- `node scripts/ui-doctrine-lint.mjs --self-test` → PASS (11 rules)
+- `node scripts/ui-doctrine-lint.mjs --web web` → `0 新增违例（基线 570 条，扫描 485 文件；说明豁免 12 条）`
+- `node scripts/i18n-lint.mjs --web web` → `violations 2881 (baseline 2881, fresh 0, resolved 0, structural 0), scanned 474 files, inline exemptions 0`
+- `node scripts/i18n-lint.test.mjs` → 35 passed, 0 failed
+- `node scripts/ui-alignment.mjs --web web` → clean
+- `node scripts/kit-imports.mjs --web web` → clean (weights scanned)
+- `node scripts/kit-size-lint.mjs --web web` → clean (weights scanned)
+- `node scripts/kit-icon-lint.mjs --web web` → clean (weights scanned)
+- `node scripts/table-columns.mjs --web web` → clean
+- `node scripts/gen-weight-registry.mjs --check` → up to date (6 domains)
+- `node web/kit/gen-weight-renderers.mjs --check` → up to date (1 domain: example)
+- `node scripts/pages-coverage.mjs --check` → PASS
+- `node site/scripts/check-citations.mjs` → CITATIONS OK (1669)
+- `git diff --check` → clean
+
+### Residuals
+
+- `devices-panel.tsx` reverse-import exemption for `screens/sandbox-tree.tsx` (misc cleanup lane) kept.
+- `createCell` in `weights/settings/ui-state.ts` is the one allow-weight-bare-signal exemption, narrowed to transient payloads only.
+- 12 helper machines are store-level (not manifest entries, no standalone preview component); ComponentsPreview catalog/renderer is the preview lane (#733).
+- No browser screenshots; TUI fixture tests cover 18 component Weight states + settings suites; nav-floating web 14/14.

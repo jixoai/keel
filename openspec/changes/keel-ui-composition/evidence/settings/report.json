@@ -4,7 +4,7 @@
   "domain": "settings",
   "issue": "jixoai/keel#717",
   "codeCommit": "798bf0fc57d9e5de34273f8a52b7a40d63ee3c33",
-  "baseCommit": "93f0a3894fa3aa35e6d6b09262de29660e00fffa",
+  "baseCommit": "b34185218",
   "branch": "refactor/weights-settings",
   "generatedAt": "2026-12-30",
   "weights": [
@@ -342,8 +342,8 @@
   ],
   "cleanup": {
     "branch": "task/weights-settings-cleanup",
-    "baseCommit": "779a9bb498caa866ec9df1a4af8e2eb5ac3d7434",
-    "codeCommit": "ca0751d930c8374f86b83899d8ffccf85b53f95b",
+    "baseCommit": "b34185218",
+    "codeCommit": "64ccbaa75",
     "movedFiles": [
       {
         "from": "web/src/screens/settings.tsx",
@@ -358,7 +358,7 @@
       {
         "from": "web/src/screens/settings-nav-tree.tsx",
         "to": "web/src/weights/settings/nav-tree.tsx",
-        "note": "compat shim; expanded groups → settings.nav-expanded + input cell; cursor → input cell"
+        "note": "compat shim; expanded groups are per-group settings.fold machines via createFoldRegistry (nav-expanded machine removed); cursor → controller input cell"
       },
       {
         "from": "web/src/screens/settings-nav.ts",
@@ -399,7 +399,8 @@
           "closed",
           "open"
         ],
-        "component": "runtime.ts#createSheet"
+        "kind": "helper",
+        "store": "runtime.ts#createSheet / createKeyed"
       },
       {
         "id": "settings.fold",
@@ -408,7 +409,8 @@
           "collapsed",
           "expanded"
         ],
-        "component": "runtime.ts#createFold"
+        "kind": "helper",
+        "store": "runtime.ts#createFold / createFoldRegistry"
       },
       {
         "id": "settings.toggle",
@@ -417,17 +419,18 @@
           "off",
           "on"
         ],
-        "component": "runtime.ts#createToggle"
+        "kind": "helper",
+        "store": "runtime.ts#createToggle"
       },
       {
         "id": "settings.action",
         "machine": "./action.machine",
         "states": [
           "idle",
-          "busy",
-          "error"
+          "busy"
         ],
-        "component": "runtime.ts#createBusy"
+        "kind": "helper",
+        "store": "runtime.ts#createBusy (error faces: settings.notice via createErrorField)"
       },
       {
         "id": "settings.notice",
@@ -437,7 +440,8 @@
           "success",
           "danger"
         ],
-        "component": "runtime.ts#createNotice"
+        "kind": "helper",
+        "store": "runtime.ts#createNotice / createErrorField"
       },
       {
         "id": "settings.skills-pane",
@@ -446,7 +450,8 @@
           "installed",
           "addable"
         ],
-        "component": "runtime.ts#createSelection"
+        "kind": "helper",
+        "store": "runtime.ts#createSelection"
       },
       {
         "id": "settings.devices-tab",
@@ -455,7 +460,8 @@
           "devices",
           "sandboxes"
         ],
-        "component": "runtime.ts#createSelection"
+        "kind": "helper",
+        "store": "runtime.ts#createSelection"
       },
       {
         "id": "settings.provider-add-step",
@@ -469,66 +475,109 @@
           "import",
           "success"
         ],
-        "component": "runtime.ts#createSelection"
+        "kind": "helper",
+        "store": "runtime.ts#createSelection"
       },
       {
-        "id": "settings.nav-expanded",
-        "machine": "./nav-expanded.machine",
+        "id": "settings.provider-add-mode",
+        "machine": "./provider-add-mode.machine",
         "states": [
-          "collapsed",
-          "expanded"
+          "preset",
+          "custom",
+          "copy",
+          "import"
         ],
-        "component": "nav-tree.tsx#settingsExpandedGroups"
+        "kind": "helper",
+        "store": "runtime.ts#createSelection"
+      },
+      {
+        "id": "settings.provider-import",
+        "machine": "./provider-import.machine",
+        "states": [
+          "idle",
+          "parsed",
+          "invalid",
+          "partial"
+        ],
+        "kind": "helper",
+        "store": "provider-add-state.ts#providerAddImportRows/Errors (derived controller)"
+      },
+      {
+        "id": "settings.provider-import-file",
+        "machine": "./provider-import-file.machine",
+        "states": [
+          "idle",
+          "reading",
+          "loaded",
+          "error"
+        ],
+        "kind": "helper",
+        "store": "provider-add-state.ts#providerAddImportFile"
+      },
+      {
+        "id": "settings.device-removal",
+        "machine": "./device-removal.machine",
+        "states": [
+          "idle",
+          "loading",
+          "load-error",
+          "reconciling",
+          "ready",
+          "removing",
+          "remove-error",
+          "reconcile-error"
+        ],
+        "kind": "helper",
+        "store": "devices-panel.tsx controller"
       }
     ],
     "manifests": {
-      "settingsWeightsBefore": 18,
-      "settingsWeightsAfter": 27,
-      "registeredWeightsBefore": 80,
-      "registeredWeightsAfter": 89
+      "settingsComponentWeightsBefore": 18,
+      "settingsComponentWeightsAfter": 18,
+      "settingsManifestEntries": 18,
+      "helperMachines": 12,
+      "helperNote": "Helper machines are store-level controllers consumed inside the 18 Weight components; they are NOT manifest entries (no inflated Weight count). machines.test.ts separates componentMachines (18) and helperMachines (12); weights.tui.test.tsx asserts the manifest lists only the 18 component Weights.",
+      "registeredWeights": "95 (6 domains; unchanged by this lane)"
     },
     "scripts": {
       "plan": "runtime.ts machine-backed stores + ui-state.ts controller input cell (reasoned allow-weight-bare-signal exemption); sections.ts bridge deleted; no Weight imports a screen except devices-panel's reasoned sandbox-tree exemption"
     },
     "baselines": {
       "uiComposition": {
-        "before": 360,
-        "after": 219,
-        "delta": "-141 settings entries, +0 added; 72 already-resolved other-lane entries kept untouched"
+        "before": 256,
+        "after": 115,
+        "delta": "main 256 (after #739) → 115: removed only the 141 settings entries (100+13+10+7+7+2+1+1), +0 added; main books deletions kept; 72 other-lane resolved entries kept"
       },
       "uiDoctrine": {
         "before": 570,
         "after": 570,
-        "delta": "path-move parity (35 entries path-swapped; same rule/message multiset); 2 pre-resolved entries kept"
+        "delta": "parity: 35 settings entries path-swapped; main books path moves kept; 2 pre-resolved kept"
       },
       "i18n": {
         "before": 2881,
         "after": 2881,
-        "delta": "+736/−736 path-move parity, same text set; i18n-lint.test.mjs 35/35"
+        "delta": "parity: main 450 files + settings path moves (screen/checkpoints-panel/skills-panel/storage-panel = 736 entries); scannedFiles 474; inline exemptions 0"
       }
     },
     "citations": {
-      "repointed": "web/src/screens/settings.tsx:7178 → web/src/weights/settings/screen.tsx:7198",
+      "repointed": "screens/settings.tsx:7178 → weights/settings/screen.tsx:7198 (then PluginDiagnostics line moved to 7198 after edits; lock refreshed)",
       "gate": "CITATIONS OK (1669)"
     },
     "tests": {
       "machines": {
-        "result": "15 passed, 0 failed (added sheet/fold/toggle/action/notice, selection machines, runtime stores)"
+        "result": "15 passed, 0 failed (action idle/busy errors via notice; helper machines split)"
       },
       "weightsTui": {
-        "result": "6 passed, 0 failed (helper machines excluded from 18 component marker loop; 18/18 component states covered)"
+        "result": "6 passed, 0 failed (manifest lists only 18 component Weights; 18/18 state markers)"
       },
       "settingsIa": {
         "result": "21 passed, 0 failed"
       },
-      "settingsAboutSecretsGateAccountCapabilities": {
-        "result": "22 passed, 0 failed"
+      "settingsAboutSecretsGateDevices": {
+        "result": "56 passed, 0 failed (about 3 + secrets 7 + page-gate 3 + devices 22 + ia 21)"
       },
       "settingsSkillsCheckpoints": {
         "result": "15 passed, 0 failed"
-      },
-      "settingsDevices": {
-        "result": "22 passed, 0 failed"
       },
       "settingsStorageStorageLive": {
         "result": "18 passed, 0 failed"
@@ -540,44 +589,64 @@
         "result": "38 passed, 0 failed"
       },
       "settingsProviderLogo": {
-        "result": "9 passed, 0 failed"
+        "result": "12 passed, 0 failed"
       },
-      "settingsTeamTeamSwitchNativeSettingsI18nEnglish": {
-        "result": "25 passed, 0 failed, 1 skipped"
-      },
-      "settingsPluginsSlotsPageGate": {
-        "result": "7 passed, 0 failed"
+      "settingsAccountCapabilitiesTeamNav": {
+        "result": "32 passed, 0 failed"
       },
       "settingsNavFloatingWeb": {
         "result": "14 passed, 0 failed"
       },
-      "settingsNavCredentialCheckpointsPure": {
-        "result": "17 passed, 0 failed"
-      },
       "nshCheck": "No type errors in ."
     },
     "gates": {
-      "uiCompositionLint": "0 新增违例 (baseline 219; 234 files = 69 screens + 165 Weight files; 89 Weights; 36 exemptions)",
+      "uiCompositionLint": "0 新增违例 (baseline 115; 274 files = 69 screens + 205 Weight files; 95 Weights; 37 exemptions)",
       "uiCompositionSelfTest": "PASS (11 rules, 19 bad findings)",
-      "uiDoctrineLint": "0 fresh (baseline 570; 2 pre-resolved entries kept, 11 exemptions)",
+      "uiDoctrineLint": "0 fresh (baseline 570; 485 files; 12 exemptions)",
       "uiDoctrineSelfTest": "PASS (11 rules)",
-      "i18nLint": "violations 2881 (baseline 2881, fresh 0, resolved 0, structural 0)",
+      "i18nLint": "violations 2881 (baseline 2881, fresh 0, resolved 0, structural 0), scanned 474 files, inline exemptions 0",
       "i18nLintTest": "35 passed, 0 failed",
-      "genWeightRegistry": "up to date (6 domains; 89 Weights)",
+      "genWeightRegistry": "up to date (6 domains: board, books, example, settings, workspace-chat, workspace-nav)",
+      "genWeightRenderers": "up to date (1 domain: example)",
+      "pagesCoverage": "PASS",
       "uiAlignment": "clean",
-      "kitSizeLint": "clean",
-      "kitImports": "clean",
-      "kitIconLint": "clean",
+      "kitSizeLint": "clean (scan surface includes web/src/weights/**)",
+      "kitImports": "clean (scan surface includes web/src/weights/**)",
+      "kitIconLint": "clean (scan surface includes web/src/weights/**)",
       "tableColumns": "clean",
       "citations": "CITATIONS OK (1669)",
       "gitDiffCheck": "clean"
     },
     "residuals": [
-      "devices-panel composes screens/sandbox-tree.tsx (outside this lane's scope; misc cleanup lane is moving it) with a reasoned ui-composition: allow-weights-reverse-import exemption; move it once that lane lands.",
-      "Model picker helper source lives in weights/workspace-chat/model-picker-weight.tsx (sibling Weight); the settings Models screen imports it directly.",
-      "Controller-owned draft/input payload text lives in weights/settings/ui-state.ts createCell (one reasoned allow-weight-bare-signal exemption); every visible open/closed/fold/tab/step/notice face is a machine state.",
-      "No browser screenshots produced; TUI fixture tests cover the 18 component Weight states + existing settings suites; settings-nav-floating.web.test.tsx 14/14 passes.",
-      "Pre-existing settings-frame no-selected-weight-change and settings.tsx secrets.rowTimes doctrine entries were already resolved on main (not by this lane) and remain in the baseline untouched."
+      "devices-panel composes screens/sandbox-tree.tsx (misc cleanup lane) with one reasoned ui-composition: allow-weights-reverse-import exemption; move once that lane lands.",
+      "createCell in weights/settings/ui-state.ts is the one allow-weight-bare-signal exemption, narrowed to transient payloads only (drafts/queries/row lists/keyed payloads/error text read through machine state); no rendered-face flag lives in a cell. 62 createCell declarations remain in screen.tsx, all draft/payload fields.",
+      "Helper machines (12) are store-level controllers, not manifest entries; they have no standalone preview component. ComponentsPreview catalog/renderer remains the preview lane (#733).",
+      "No browser screenshots produced; TUI fixture tests cover the 18 component Weight states; settings-nav-floating.web.test.tsx 14/14 passes.",
+      "Pre-existing settings-frame no-selected-weight-change and settings.tsx secrets.rowTimes doctrine entries were already resolved on main and remain in the baseline untouched."
+    ],
+    "baselineMetadataCommit": "6611b8ee9",
+    "rebase": "Rebased onto origin/main b34185218 (includes #733 preview panel 8fddb2c8b and #739 books cleanup); baseline conflicts resolved by keeping main's books deletions + applying only settings deletions/path moves.",
+    "removedHelper": "settings.nav-expanded machine deleted (decorative); expanded folders are settings.fold machines via createFoldRegistry.",
+    "shared": "weights/settings/atoms.tsx + doors.ts deleted → weights/shared/atoms.tsx + weights/shared/management.ts; LiveBadge uses t(settings.about.state.offline / board.live.reconnecting / board.live.live), inline i18n-lint-ignore removed (inline exemptions 0); credential.tsx uses shared isMobile + kit touchHeightProp; storage/secrets/devices breakpoints use shared isMobile / named constants.",
+    "reviewFixes": [
+      "P1-1: createCell limited to transient controller payloads (drafts, queries, row lists, keyed payloads, error text read through state); rendered faces moved to machine states: error fields → createErrorField (settings.notice danger), providerAddSaved/providerAddCleanup → settings.notice, providerAddCapabilityOpen → settings.sheet keyed, import rows/errors → settings.provider-import, import file → settings.provider-import-file, providerAddMode → settings.provider-add-mode, devices list → settings.devices, device removal dialog → settings.device-removal, capabilities → settings.capabilities, credential previews → settings.notice, update native/advanced → settings.toggle/settings.fold; skills installAllowUntrusted → settings.toggle.",
+      "P1-2: settings.action is idle/busy only (begin/succeed/reset/reset-busy); the unreachable error state removed; error faces are settings.notice danger via createErrorField.",
+      "P1-3: settings.nav-expanded decorative machine removed; settingsExpandedGroups reads/writes per-group settings.fold machines through createFoldRegistry so the expanded face is the fold state.",
+      "P1-4: credential.tsx inline 767 removed (shared isMobile + kit touchHeightProp); storage/secrets/devices breakpoints no longer inline; kit scans web/src/weights/** inherited from #739.",
+      "P2-1: atoms/doors deduplicated into weights/shared/; inline i18n exemptions 0 (was 3).",
+      "P2-2: manifest lists only 18 component Weights; 12 helper machines documented in machines.test.ts and weights.tui.test.tsx (no count inflation in manifest).",
+      "P2-3: report top-level sections marked historical via provenance; cleanup rebound to code commit 64ccbaa75 / base b34185218.",
+      "P2-4: settings-nav-tree-evidence reads weights/settings/nav.ts; sandbox-ui-evidence, keel-notify-e2e, keel-creation-e2e and shadcn-nsh-coverage paths repointed; citation lock refreshed for moved PluginDiagnostics line.",
+      "P2-5: devices-panel reverse-import exemption for screens/sandbox-tree.tsx kept and explained (misc cleanup lane).",
+      "P3: createWeightInput error face in about gated by machine state; update advanced/native facts moved to machine-backed stores; devices add busy/error use settings.action/settings.notice."
     ]
+  },
+  "provenance": {
+    "note": "Top-level weights/tests/gates/existingFileChanges/doctrineNotes/wiredVsLegacy describe the pre-cleanup base snapshot 93f0a3894 / code 798bf0fc5 (18 Weights, baseline 418/583/2894) and are kept as historical data. The current cleanup state is the `cleanup` section below (code commit 64ccbaa75, rebased onto origin/main b34185218 after #733 and #739 merged).",
+    "historicalBaseCommit": "93f0a3894fa3aa35e6d6b09262de29660e00fffa",
+    "historicalCodeCommit": "798bf0fc57d9e5de34273f8a52b7a40d63ee3c33",
+    "currentBaseCommit": "b34185218",
+    "currentCodeCommit": "64ccbaa75",
+    "baselineMetadataCommit": "6611b8ee9"
   }
 }
