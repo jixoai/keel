@@ -1,0 +1,235 @@
+{
+  "domain": "misc (books + workspace-nav misc screens)",
+  "change": "keel-ui-composition",
+  "issue": 717,
+  "pr": 740,
+  "branch": "task/weights-misc-cleanup",
+  "codeCommit": "16ad8de79a3477b0389c555b2b1861ae2807addf",
+  "baseCommit": "876166eff4c5b5cc84452ee9e47fbe8c1288e1e2",
+  "weights": {
+    "books": [
+      {
+        "id": "books.login",
+        "machine": "./login.machine",
+        "states": [
+          "checking",
+          "offline",
+          "idle",
+          "local-entry",
+          "required",
+          "bootstrap",
+          "must-change",
+          "submitting",
+          "error"
+        ]
+      },
+      {
+        "id": "books.action-outcome",
+        "machine": "./action-outcome.machine",
+        "states": [
+          "hidden",
+          "ok",
+          "failed"
+        ]
+      },
+      {
+        "id": "books.panel",
+        "machine": "./panel.machine",
+        "states": [
+          "closed",
+          "open"
+        ]
+      },
+      {
+        "id": "books.notice-feed",
+        "machine": "./notice-feed.machine",
+        "states": [
+          "empty",
+          "items"
+        ]
+      },
+      {
+        "id": "books.confirm-question",
+        "machine": "./confirm-question.machine",
+        "states": [
+          "closed",
+          "session",
+          "generic"
+        ]
+      },
+      {
+        "id": "books.plugin-view",
+        "machine": "./plugin-view.machine",
+        "states": [
+          "inventory",
+          "route",
+          "native",
+          "probing",
+          "page-ready",
+          "page-missing",
+          "webview-error"
+        ]
+      },
+      {
+        "id": "books.plugin-builtin",
+        "machine": "./plugin-builtin.machine",
+        "states": [
+          "ready",
+          "registration-failed",
+          "route-failed",
+          "unavailable",
+          "missing"
+        ]
+      },
+      {
+        "id": "books.sandbox-tree",
+        "machine": "./sandbox-tree.machine",
+        "states": [
+          "loading",
+          "permission",
+          "error",
+          "empty",
+          "ready"
+        ]
+      },
+      {
+        "id": "books.sandbox-detail",
+        "machine": "./sandbox-detail.machine",
+        "states": [
+          "closed",
+          "loading",
+          "permission",
+          "error",
+          "notfound",
+          "ready"
+        ]
+      },
+      {
+        "id": "books.sandbox-grants",
+        "machine": "./sandbox-grants.machine",
+        "states": [
+          "idle",
+          "loading",
+          "permission",
+          "error",
+          "empty",
+          "ready"
+        ]
+      }
+    ],
+    "workspace-nav": [
+      {
+        "id": "workspace-nav.app-shell",
+        "machine": "./app-shell.machine",
+        "states": [
+          "wide",
+          "single-list",
+          "single-chat",
+          "wide-side-pane"
+        ]
+      },
+      {
+        "id": "workspace-nav.single-screen",
+        "machine": "./single-screen.machine",
+        "states": [
+          "list",
+          "chat"
+        ]
+      },
+      {
+        "id": "workspace-nav.side-pane",
+        "machine": "./side-pane.machine",
+        "states": [
+          "closed",
+          "open"
+        ]
+      },
+      {
+        "id": "workspace-nav.toasts",
+        "machine": "./toasts.machine",
+        "states": [
+          "empty",
+          "items"
+        ]
+      },
+      {
+        "id": "workspace-nav.workspace-widths",
+        "machine": "./workspace-widths.machine",
+        "states": [
+          "unmeasured",
+          "measuring",
+          "restored"
+        ]
+      }
+    ]
+  },
+  "weightComponents": {
+    "books": "web/src/weights/books/*-state.ts (controller inputs) + screens consuming derived machine states",
+    "workspaceNav": "web/src/weights/workspace-nav/faces.tsx (5 new faces), shell-state.ts, widths-state.ts",
+    "harness": "web/src/weights/workspace-nav/weights.harness.tsx (fixture facts for all 17 workspace-nav weights)"
+  },
+  "tests": {
+    "booksMachines": {
+      "file": "web/src/weights/books/misc.machines.test.ts",
+      "cases": 12,
+      "result": "12 passed (with books/machines.test.ts + workspace-nav/machines.test.ts: 50 passed, 0 failed)"
+    },
+    "workspaceNavTui": {
+      "file": "web/src/weights/workspace-nav/weights.tui.test.tsx",
+      "cases": 8,
+      "result": "8 passed, 0 failed; every declared Weight state derives its marker from fixture facts (17 weights incl. 5 new)"
+    },
+    "screensTui": {
+      "login": "src/screens/login.harness.test.ts 12 passed",
+      "systemBar": "src/screens/system-bar.test.tsx 2 passed",
+      "commandPalette": "src/screens/command-palette.tui.test.tsx 3 passed + command-palette-states.test.tsx 2 passed",
+      "plugins": "plugins-403.test.tsx 2 passed + plugins-page.test.ts 5 passed + open-intelligent.tui.test.tsx 7 passed",
+      "sandbox": "sandbox-grants.tui.test.tsx 10 passed + settings-devices.tui.test.tsx 22 passed",
+      "books": "books/books.tui.test.tsx 39 passed",
+      "commands": "commands.tui.test.tsx 8 passed",
+      "appShell": "app-shell-s2a.tui.test.tsx 12 passed"
+    }
+  },
+  "gates": {
+    "nshCheck": "pass — No type errors",
+    "uiCompositionLint": "0 fresh, 0 structural (baseline 360 -> 317; +0 / -43 removed, own entries only; 72 other-lane resolved kept; 95 weights registered; 238 scanned = 69 screens + 169 weight files)",
+    "genWeightRegistryCheck": "up to date (6 domains: board, books, example, settings, workspace-chat, workspace-nav)",
+    "i18nLint": "fresh 0, resolved 0, structural 0 (baseline 2881; keys 3288/3288); i18n-lint.test.mjs 35/35",
+    "uiDoctrineLint": "0 fresh (baseline 570; 2 pre-existing resolved kept)",
+    "uiAlignment": "clean",
+    "kitLints": "kit-size-lint clean; kit-icon-lint clean; kit-imports clean",
+    "gitDiffCheck": "clean",
+    "previewBoundarySelfTest": "PASS"
+  },
+  "dataAudit": {
+    "note": "findings only; no code moved into web/src/data/",
+    "filesWithSignals": 15,
+    "declareCount": 318,
+    "classFieldStores": {
+      "store.ts": 118,
+      "bots.ts": 66,
+      "board.ts": 50,
+      "identity-access.ts": 49,
+      "work-navigation.ts": 27,
+      "shares.ts": 17,
+      "tasks.ts": 17,
+      "deliverables.ts": 9,
+      "session-query.ts": 7,
+      "identity-stream.ts": 2,
+      "work-draft.ts": 2
+    },
+    "moduleLevelCells": {
+      "update.ts": 5,
+      "permissions.ts": 2,
+      "sound.ts": 2,
+      "capabilities.ts": 1
+    }
+  },
+  "uncovered": [
+    "App.tsx keeps plain non-reactive boot bookkeeping flags (appearanceApplied, soundRestored, pluginsRequested, lastPluginView, toastSeq/lastNotice/noticeSeq); out of bare-signal scope.",
+    "workspace-columns.tsx keeps plain per-mount guards (lastSidePaneFits, lastViewportWidthPx, mountPolicyRan); widths are controller inputs.",
+    "sandbox-tree.tsx/plugins.tsx keep module-level token counters and fetch/ticket effects unchanged in behavior.",
+    "ui-doctrine reports 2 pre-existing resolved entries elsewhere; untouched."
+  ],
+  "generatedAt": "2026-12-30"
+}
