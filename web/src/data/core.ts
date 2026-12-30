@@ -41,13 +41,19 @@ export interface CoreEngineOptions {
   pageTurns?: number;
 }
 
+/** Where a tapped event came from: a snapshot page replay (`snapshot`) or the
+ * live committed stream (`live`). Snapshot replay carries control facts the
+ * store must apply, but it is a read of existing history: it must not schedule
+ * the background session-list refresh a new commit does. */
+export type TapOrigin = "snapshot" | "live";
+
 export interface CoreEngine extends UiEngine {
   /** Snapshot then subscribe; the core resyncs after every reconnect.
    * In windowed mode the snapshot is one tail page (default 100 turns). */
   attach(
     source: EventSource,
     partials: boolean,
-    onEvent?: (event: WireEvent) => void,
+    onEvent?: (event: WireEvent, origin: TapOrigin) => void,
   ): Promise<() => void>;
   detach(): void;
   /** Apply a host-synthesized decision journal row; never moves the event seq. */
@@ -146,12 +152,12 @@ export function createCoreEngine(sessionId: string, options: CoreEngineOptions =
   // notification and the journal read after attach. Live stream frames keep the
   // per-event tap below.
   const SNAPSHOT_CONTROL_KINDS = new Set(["decision", "session.frozen", "session.unfrozen"]);
-  const tapped = (source: EventSource, onEvent?: (event: WireEvent) => void): EventSource => {
+  const tapped = (source: EventSource, onEvent?: (event: WireEvent, origin: TapOrigin) => void): EventSource => {
     const tapList = async (after: number, limit?: number) => {
       const events = await source.list(after, limit);
       for (const event of events) {
         index(event);
-        if (SNAPSHOT_CONTROL_KINDS.has(event.kind)) onEvent?.(event);
+        if (SNAPSHOT_CONTROL_KINDS.has(event.kind)) onEvent?.(event, "snapshot");
       }
       return events;
     };
@@ -165,7 +171,7 @@ export function createCoreEngine(sessionId: string, options: CoreEngineOptions =
           const page = await source.range(req);
           for (const event of page.events) {
             index(event);
-            if (SNAPSHOT_CONTROL_KINDS.has(event.kind)) onEvent?.(event);
+            if (SNAPSHOT_CONTROL_KINDS.has(event.kind)) onEvent?.(event, "snapshot");
           }
           return page;
         },
@@ -174,7 +180,7 @@ export function createCoreEngine(sessionId: string, options: CoreEngineOptions =
             ...opts,
             onEvent: (event) => {
               index(event);
-              onEvent?.(event);
+              onEvent?.(event, "live");
               opts.onEvent(event);
             },
           }),
@@ -189,7 +195,7 @@ export function createCoreEngine(sessionId: string, options: CoreEngineOptions =
           ...opts,
           onEvent: (event) => {
             index(event);
-            onEvent?.(event);
+            onEvent?.(event, "live");
             opts.onEvent(event);
           },
         }),
