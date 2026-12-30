@@ -137,6 +137,7 @@ test("every machine: total transition — every state × event type yields a dec
       { type: "restored", value: true },
       { type: "invalid", detail: "x" },
       { type: "finish" },
+      { type: "reject", detail: "x" },
       factful[machine.id] as Record<string, unknown>,
     ];
     for (const state of machine.states) {
@@ -378,6 +379,11 @@ test("sheet, toggle, action, notice: machine states and rejected paths", () => {
   expect(actionMachine.transition("busy", { type: "succeed" }).state).toBe("idle");
   expect(actionMachine.transition("busy", { type: "fail" }).state).toBe("error");
   expect(actionMachine.transition("idle", { type: "fail" }).error).toBe("not-busy");
+  // `reject` is the pre-flight refusal (avatar save without an icon/empty text,
+  // group create without a readable preset): idle/error -> error, busy refuses.
+  expect(actionMachine.transition("idle", { type: "reject" })).toEqual({ state: "error" });
+  expect(actionMachine.transition("error", { type: "reject" })).toEqual({ state: "error" });
+  expect(actionMachine.transition("busy", { type: "reject" })).toEqual({ state: "busy", error: "busy" });
 
   expect(noticeStateOf(null)).toBe("hidden");
   expect(noticeStateOf("success")).toBe("success");
