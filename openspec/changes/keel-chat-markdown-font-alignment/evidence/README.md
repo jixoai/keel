@@ -12,17 +12,24 @@
 - Measured computed style of the assistant Markdown body paragraph:
   - before (all 4 variants): `17px / 29px` (`typeScale.prose` × `lineHeight.prose`)
   - after (all 4 variants): `15px / 24px` (`typeScale.base` × `lineHeight.normal`)
-  - user bubble (unchanged): `15px / 24px`; inline code: mono `13px`/`24px`.
+  - user bubble (unchanged): `15px / 24px`; inline code: mono `13px` whose
+    line box inherits the body leading (`29px` before → `24px` after).
 - `report.json` holds every measurement, the provenance fields
   (`baseCommit`, `codeCommit`, `sourceCommit`, `sourceDirtyAtCapture`,
-  `worktreeDirtyAtReport`, `packages.{before,after}.indexSha256`, `followUps`)
-  and the 8/8 checks; `report.html` is the pair table.
-- Provenance: the `before` package was built from the clean `origin/main`
-  `ba7283af6` tree; the `after` package was built from the clean branch head
-  recorded as `codeCommit` (`6d6dc844e`). `sourceCommit` records that code
-  commit, `sourceDirtyAtCapture` is false (both packages came from clean
-  trees; `worktreeDirtyAtReport` is true only because this report was
-  regenerated after the docs/comment fixes in the review follow-up commit).
+  `worktreeDirtyAtReport`, `builtFromWorkingTree`, `rebuiltCleanFrom`,
+  `rebuiltCleanSha256Match`, `packages.{before,after}.indexSha256`,
+  `followUps`) and the 8/8 checks; `report.html` is the pair table.
+- Provenance (all derived in `capture.mjs` from git and the packaged files, not
+  hardcoded): `baseCommit` `ba7283af6`, `codeCommit` `6d6dc844e` (the commit
+  that introduced `message-markdown-typography.ts`, the package's code input),
+  `sourceCommit` = `git rev-parse HEAD` at report time, `sourceDirtyAtCapture`
+  = `git status --porcelain` at report time. The `before` package was built
+  from the clean `origin/main` tree; the `after` package was built from the
+  uncommitted working tree before `6d6dc844e` existed
+  (`builtFromWorkingTree: true` — its `index.html` mtime 03:40:14+0800 precedes
+  the commit 03:46:57+0800). Content is hash-identical to a clean rebuild from
+  the recorded head: `rebuiltCleanSha256Match: true` (same `index.html`
+  sha256 `7110f610…`, `rebuiltCleanFrom` = the commit rebuilt).
 
 ## Not covered
 

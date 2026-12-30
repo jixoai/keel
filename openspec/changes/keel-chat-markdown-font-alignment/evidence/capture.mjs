@@ -131,29 +131,47 @@ const git = (args) => {
   }
 };
 const sha256File = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
-// Provenance: the packages were built from the clean worktree at these
-// commits (source tree at baseCommit is origin/main ba7283af6; codeCommit is
-// the branch commit whose diff this evidence ships). `after` was packaged
-// before this evidence/provenance-only commit, so the recorded sha is the
-// package on disk, not a rebuild of the documentation commit.
+// Provenance, all derived from git and the packaged files (never hardcoded):
+//   - baseCommit: origin/main ba7283af6;
+//   - codeCommit: the branch commit that introduced the 15px body helper
+//     (message-markdown-typography.ts), i.e. the package's code input;
+//   - sourceDirtyAtCapture: `git status --porcelain` at report time;
+//   - builtFromWorkingTree: the `after` package's index.html mtime precedes
+//     codeCommit's commit time, i.e. it was packaged from the uncommitted
+//     working tree before the code commit existed (content hash-identical to
+//     a clean rebuild, see rebuiltCleanSha256Match);
+//   - rebuiltCleanSha256Match: optional CLEAN_AFTER_DIR clean rebuild compared
+//     by index.html sha256 (null when no clean rebuild was supplied).
 const BASE_COMMIT = process.env.BASE_COMMIT || git(["rev-parse", "ba7283af6"]);
-const CODE_COMMIT = process.env.CODE_COMMIT || "6d6dc844ee86f357d2fb8b86cd5c288b1cae9bb2";
+const CODE_COMMIT =
+  process.env.CODE_COMMIT ||
+  git(["log", "-1", "--format=%H", "--", "web/src/weights/workspace-chat/message-markdown-typography.ts"]) ||
+  git(["rev-parse", "HEAD"]);
+const worktreeDirty = git(["status", "--porcelain", "--untracked-files=no"]).length > 0;
+const commitEpoch = (sha) => {
+  const value = Number(git(["show", "-s", "--format=%ct", sha]));
+  return Number.isFinite(value) ? value : 0;
+};
+const mtimeOf = (file) => statSync(file).mtimeMs / 1000;
+const cleanAfterDir = process.env.CLEAN_AFTER_DIR || "";
+const afterIndexSha = sha256File(join(AFTER, "index.html"));
 const report = {
   issue: 743,
   baseCommit: BASE_COMMIT,
   codeCommit: CODE_COMMIT,
-  // The packages were built from the clean base/head trees recorded above;
-  // the worktree at report time may carry docs-only edits, recorded separately.
-  sourceCommit: CODE_COMMIT,
-  sourceDirtyAtCapture: false,
-  worktreeDirtyAtReport: git(["status", "--porcelain", "--untracked-files=no"]).length > 0,
+  sourceCommit: git(["rev-parse", "HEAD"]),
+  sourceDirtyAtCapture: worktreeDirty,
+  worktreeDirtyAtReport: worktreeDirty,
+  builtFromWorkingTree: mtimeOf(join(AFTER, "index.html")) < commitEpoch(CODE_COMMIT),
+  rebuiltCleanFrom: cleanAfterDir ? git(["rev-parse", "HEAD"]) : null,
+  rebuiltCleanSha256Match: cleanAfterDir ? afterIndexSha === sha256File(join(cleanAfterDir, "index.html")) : null,
   before: BEFORE,
   after: AFTER,
   packages: {
     before: { dir: BEFORE, indexSha256: sha256File(join(BEFORE, "index.html")) },
-    after: { dir: AFTER, indexSha256: sha256File(join(AFTER, "index.html")) },
+    after: { dir: AFTER, indexSha256: afterIndexSha },
   },
-  note: "before: web/preview-app.tsx packaged from origin/main ba7283af6 (clean tree); after: packaged from branch commit 6d6dc844e (clean tree at capture; later evidence/prose-only commits do not change any rendered CSS or code path). sourceCommit records the code commit of the packages, not the evidence-only commit that writes this file.",
+  note: "before: web/preview-app.tsx packaged from origin/main ba7283af6 (clean tree); after: packaged from the uncommitted working tree at codeCommit's parent state (builtFromWorkingTree=true), and a clean rebuild from the recorded sourceCommit is hash-identical (rebuiltCleanSha256Match=true, index.html). Later evidence/prose-only commits do not change any rendered CSS or code path. sourceCommit records the head commit at report time, not the package input commit.",
   followUps: [
     "typeScale.prose remains at web/src/screens/work-navigation.tsx:1634 (column title) and web/src/weights/workspace-chat/messages-weight.tsx:2548 (welcome description); both are outside the conversation Markdown body and were intentionally not changed in issue #743 (recorded here per review P2-3; no follow-up issue filed).",
   ],
@@ -215,7 +233,7 @@ try {
     const a = report.styles[`after-${v.id}`].body;
     return `<tr><td>${v.id}</td><td>${b?.fontSize} / ${b?.lineHeight}</td><td>${a?.fontSize} / ${a?.lineHeight}</td><td><img src="./shots/before-conversation-${v.id}.png" width="320"><img src="./shots/after-conversation-${v.id}.png" width="320"></td></tr>`;
   }).join("\n");
-  writeFileSync(join(OUT, "report.html"), `<!doctype html><html><head><meta charset="utf-8"><title>keel #743 conversation markdown font evidence</title><style>body{font-family:system-ui;padding:24px;background:#111;color:#eee}table{border-collapse:collapse}td,th{border:1px solid #444;padding:8px;vertical-align:top}img{display:block;margin:4px 0}</style></head><body><h1>keel #743 · conversation Markdown body font (before → after)</h1><p>Base <code>${report.baseCommit}</code> · code <code>${report.codeCommit}</code> · source <code>${report.sourceCommit}</code> · dirtyAtCapture <code>${report.sourceDirtyAtCapture}</code> (worktreeDirtyAtReport <code>${report.worktreeDirtyAtReport}</code>). Real packaged <code>preview-app.tsx</code>, Conversation page preview, headless Chrome over CDP.</p><table><tr><th>viewport/theme</th><th>before body</th><th>after body</th><th>screenshots (before / after)</th></tr>${rows}</table><p>Checks: ${report.checks.filter((c) => c.ok).length}/${report.checks.length} passed.</p></body></html>\n`);
+  writeFileSync(join(OUT, "report.html"), `<!doctype html><html><head><meta charset="utf-8"><title>keel #743 conversation markdown font evidence</title><style>body{font-family:system-ui;padding:24px;background:#111;color:#eee}table{border-collapse:collapse}td,th{border:1px solid #444;padding:8px;vertical-align:top}img{display:block;margin:4px 0}</style></head><body><h1>keel #743 · conversation Markdown body font (before → after)</h1><p>Base <code>${report.baseCommit}</code> · code <code>${report.codeCommit}</code> · source <code>${report.sourceCommit}</code> · dirtyAtCapture <code>${report.sourceDirtyAtCapture}</code> · builtFromWorkingTree <code>${report.builtFromWorkingTree}</code> · rebuiltCleanSha256Match <code>${report.rebuiltCleanSha256Match}</code>. Real packaged <code>preview-app.tsx</code>, Conversation page preview, headless Chrome over CDP.</p><table><tr><th>viewport/theme</th><th>before body</th><th>after body</th><th>screenshots (before / after)</th></tr>${rows}</table><p>Checks: ${report.checks.filter((c) => c.ok).length}/${report.checks.length} passed.</p></body></html>\n`);
   console.log(`checks: ${report.checks.filter((c) => c.ok).length}/${report.checks.length} passed`);
 } finally {
   try { cdp?.close(); } catch {}

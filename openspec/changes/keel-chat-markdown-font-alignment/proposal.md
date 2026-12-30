@@ -69,5 +69,6 @@ conversation body: the conversation markdown MUST align to the standard body
   `typeScale.base * lineHeight.normal`), for both streaming and settled.
 - Reasoning (`compact`) remains `typeScale.caption` 13.
 - Headings remain 28/20/18/15/15/13 (h4/h5 equal the body, h6 below it); table
-  cells, fenced code blocks and inline code remain 13px.
+  cells, fenced code blocks and inline code remain 13px (inline code inherits
+  the 24px body line height, line box 29→24).
 - No i18n or layout regression in conversation/message TUI suites.

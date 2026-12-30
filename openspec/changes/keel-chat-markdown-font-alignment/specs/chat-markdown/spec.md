@@ -36,17 +36,18 @@ render at `typeScale.base` (15px) with rounded leading
 ### Requirement: Other Markdown block ranks keep their existing scale
 
 This change MUST NOT alter the heading, table, or code styles of
-`MessageResponse`. Headings keep the existing ladder — h1 28px, h2 20px,
-h3 18px, h4/h5 15px (equal to the body), h6 13px (below the body) — with the
-surface hierarchy carried by weight/size above h3 rather than by every rank
-exceeding the body. Table cells and fenced code blocks keep
-`typeScale.caption` (13px); inline code stays 13px monospace.
+`MessageResponse`. Headings keep the existing ladder (h1 28, h2 20, h3 18,
+h4/h5 15, h6 13); table cells and fenced code blocks keep
+`typeScale.caption` (13px); inline code stays 13px monospace. Inline code
+inherits the body line height (line box 29px → 24px).
 
 #### Scenario: Existing block styles are preserved
 
 - **WHEN** an answer contains headings, a table, inline code and a fenced code
   block
-- **THEN** the headings compute to 28/20/18/15/15/13px, table cells and code
-  blocks to 13px, and inline code stays 13px mono
+- **THEN** the headings compute to 28/20/18/15/15/13px (h4/h5 equal the body,
+  h6 below it; hierarchy is carried by h1–h3), table cells and code blocks to
+  13px, and inline code stays 13px mono with its line box inheriting the 24px
+  body leading
 - **AND** the heading/table/code style block equals the base commit's
   (`ba7283af6`) unchanged; only root and paragraph use the 15px body helper
