@@ -305,13 +305,15 @@ function EntryCard(props: { entry: BoardSyncEntryView; data: BoardSyncData }) {
         <If when={lagKnown()}>
           <View style={{ flexDirection: "column", gap: space.xxs, minWidth: column.metric, maxWidth: "100%", flexShrink: 1 }}>
             <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("board.sync.entry.lag")}</Text>
-            <Each of={lag().lines} key={(line) => line}>
-              {(line) => (
-                <Text testID={`board-sync-lag-${props.entry.key}`} style={{ fontFamily: font.mono, fontSize: typeScale.base, color: lag().tone ?? color.foreground, minWidth: 0, flexShrink: 1 }}>
-                  {line()}
-                </Text>
-              )}
-            </Each>
+            <View testID={`board-sync-lag-${props.entry.key}`} style={{ flexDirection: "column", gap: space.xxs, minWidth: 0, maxWidth: "100%", flexShrink: 1 }}>
+              <Each of={lag().lines} key={(line) => line}>
+                {(line) => (
+                  <Text style={{ fontFamily: font.mono, fontSize: typeScale.base, color: lag().tone ?? color.foreground, minWidth: 0, maxWidth: "100%", flexShrink: 1 }}>
+                    {line()}
+                  </Text>
+                )}
+              </Each>
+            </View>
           </View>
         </If>
         <If when={props.entry.failures24h !== undefined}>
