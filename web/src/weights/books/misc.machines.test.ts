@@ -100,6 +100,18 @@ test("login: facts derive every face in priority order incl. per-form submitting
   expect(loginMachine.transition("bootstrap", { type: "submit", form: "required" }).error).toBe("wrong-form");
   expect(loginMachine.transition("local-entry", { type: "submit", form: "local" }).effects?.[0]?.detail).toBe("local");
   expect(loginMachine.transition("local-entry", { type: "submit", form: "local" }).state).toBe("local-submitting");
+  // Local mode offers both the passwordless entry and the credential form:
+  // the credential form's submit is accepted from every local face, including
+  // its own error face (retry after a wrong password), never `wrong-form`.
+  expect(loginMachine.transition("local-entry", { type: "submit", form: "required" }).state).toBe("required-submitting");
+  expect(loginMachine.transition("local-entry", { type: "submit", form: "required" }).effects?.[0]).toEqual({
+    type: "run-submit",
+    detail: "required",
+  });
+  expect(loginMachine.transition("local-error", { type: "submit", form: "required" }).state).toBe("required-submitting");
+  expect(loginMachine.transition("local-error", { type: "submit", form: "required" }).error).toBeUndefined();
+  expect(loginMachine.transition("local-error", { type: "submit", form: "local" }).state).toBe("local-submitting");
+  expect(loginMachine.transition("local-entry", { type: "submit", form: "bootstrap" }).error).toBe("wrong-form");
   expect(loginMachine.transition("bootstrap-error", { type: "submit", form: "bootstrap" }).state).toBe("bootstrap-submitting");
   expect(loginMachine.transition("must-change-error", { type: "submit", form: "must-change" }).state).toBe("must-change-submitting");
   expect([...LOGIN_STATES].sort()).toEqual([

@@ -2,7 +2,7 @@
 // signal-backed controller for components. The machine module stays pure
 // (types.ts); this module is the only place a Weight touches NSH reactivity and
 // it forwards emitted effects to the injected port. No UI imports here.
-import { signal } from "nsh";
+import { signal, untracked } from "nsh";
 import type {
   WeightEffect,
   WeightMachine,
@@ -75,7 +75,9 @@ export function createWeightController<State extends WeightStateId, Event>(
   const current = signal<State>(machine.initial);
   const lastError = signal<string | undefined>(undefined);
   const dispatch = (event: Event): WeightStep<State> => {
-    const step = machine.transition(current(), event);
+    // An action reads the current state untracked: calling it from an effect
+    // must not subscribe that effect to the state it writes.
+    const step = machine.transition(untracked(() => current()), event);
     current.set(step.state);
     lastError.set(step.error);
     runWeightEffects(step.effects, port);
@@ -104,9 +106,11 @@ export function createWeightInput<T>(initial: T): WeightCell<T> {
   const current = signal<T>(initial);
   const read = (() => current()) as WeightCell<T>;
   return Object.assign(read, {
-    get: () => current(),
+    get: () => untracked(() => current()),
     set: (value: T) => current.set(value),
-    update: (updater: (value: T) => T) => current.set(updater(current())),
+    // Read the previous value untracked: native `Signal.update` does the same,
+    // so an effect that updates a cell it wrote does not subscribe to it.
+    update: (updater: (value: T) => T) => current.set(untracked(() => updater(current()))),
   });
 }
 
@@ -134,7 +138,7 @@ export function createDerivedWeightController<State extends WeightStateId, Event
 ): DerivedWeightController<State, Event> {
   const lastError = signal<string | undefined>(undefined);
   const dispatch = (event: Event): WeightStep<State> => {
-    const step = stepWeight(machine, read(), event);
+    const step = stepWeight(machine, untracked(read), event);
     lastError.set(step.error);
     runWeightEffects(step.effects, port);
     return step;

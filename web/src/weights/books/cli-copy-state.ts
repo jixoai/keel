@@ -17,9 +17,6 @@ const controller = createDerivedWeightController<ActionOutcomeState, ActionOutco
   return actionOutcomeStateOf(current === null ? null : current.ok);
 });
 
-/** The visible tone face of the last copy attempt. */
-export const copyOutcomeState = () => controller.state();
-
 /** The last outcome for one capability command key, if it is the latest one;
  * the visible tone is the machine state (`ok`/`failed`), never the raw cell. */
 export const copyOutcomeOf = (key: string): CopyOutcome | null => {

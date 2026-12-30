@@ -96,7 +96,12 @@ const rejected = (state: LoginState, error: string): WeightStep<LoginState> => (
 function submitAllowed(state: LoginState, form: LoginForm): boolean {
   if (state === "checking" || state === "offline" || state === "idle") return false;
   if (state.endsWith("-submitting")) return false;
-  if (state === "local-entry") return form === "local" || form === "required";
+  // Local mode renders both the passwordless entry and the credential form
+  // side by side: whichever button is pressed may submit from any local face
+  // (entry, or the refused/retry face of the credential form).
+  if (state === "local-entry" || state === "local-submitting" || state === "local-error") {
+    return form === "local" || form === "required";
+  }
   return state === form || state === errorState(form);
 }
 

@@ -21,8 +21,6 @@ const singleColumn = (): boolean => windowSize().width <= SINGLE_COLUMN_MAX_PX;
 
 // ---- the single column screen ---------------------------------------------
 const screenController = createWeightController<SingleScreenState, SingleScreenEvent>(singleScreenMachine);
-/** Which screen the single column shows: the session list or the conversation. */
-export const singleColumnScreen = () => screenController.state();
 export const showSingleColumnChat = (): void => {
   if (screenController.state() !== "chat") screenController.dispatch({ type: "select", screen: "chat" });
 };
@@ -89,8 +87,6 @@ const shellController = createDerivedWeightController<AppShellState, AppShellEve
     }),
 );
 
-/** The app root's derived shell face. */
-export const appShellState = () => shellController.state();
 /** The reader's stored/toggled right-pane intent (the stored choice face). */
 export const sidePaneIntentOpen = () => sidePaneController.state() === "open";
 /** Whether the measured card-content page can hold the right status pane. */

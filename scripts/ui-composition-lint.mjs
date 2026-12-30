@@ -48,7 +48,7 @@
 //
 // Exemption: an inline `ui-composition: allow-<rule> <reason>` on the
 // violating line or the line above exempts a finding; a reason is mandatory.
-// The structural rules (3–10) are never baselined; only `bare-signal` and
+// The structural rules (3–11) are never baselined; only `bare-signal` and
 // `scattered-atoms` are.
 //
 // Baseline ratchet (`scripts/ui-composition-baseline.json`): entries are
@@ -345,6 +345,44 @@ function usesWeight(source, relFile) {
   return false;
 }
 
+/** Call sites of `callee`, with a balanced `<...>` generic argument list
+ * (nested generics like `Record<string, boolean>` or `Array<string>` included)
+ * before the opening `(`. */
+function callSites(masked, callee) {
+  const out = [];
+  const nameRe = new RegExp(`\\b${callee}\\b`, "g");
+  let match;
+  while ((match = nameRe.exec(masked))) {
+    let i = match.index + match[0].length;
+    while (i < masked.length && /\s/.test(masked[i])) i++;
+    if (masked[i] === "<") {
+      let angle = 0;
+      let paren = 0;
+      let ok = false;
+      for (let j = i; j < masked.length; j++) {
+        const ch = masked[j];
+        if (ch === "<") angle++;
+        else if (ch === ">" && paren === 0) {
+          angle--;
+          if (angle === 0) {
+            i = j + 1;
+            ok = true;
+            break;
+          }
+        } else if (ch === "(") paren++;
+        else if (ch === ")") {
+          paren--;
+          if (paren < 0) break;
+        } else if (ch === ";" && paren === 0) break;
+      }
+      if (!ok) continue;
+      while (i < masked.length && /\s/.test(masked[i])) i++;
+    }
+    if (masked[i] === "(") out.push(match.index);
+  }
+  return out;
+}
+
 /** Findings for one screen surface. */
 function scanScreen(rel, rawSource) {
   const findings = [];
@@ -370,12 +408,12 @@ function scanScreen(rel, rawSource) {
     push("bare-signal", match.index, `signal:${name}`, `屏幕内裸状态 signal「${name}」不属于任何 Weight 状态机`);
   }
 
-  // 1b. screen-side weight-runtime input creation bypass.
-  const inputRe = /\bcreateWeightInput\s*(?:<[^<>()]*>)?\s*\(/g;
-  while ((match = inputRe.exec(masked))) {
+  // 1b. screen-side weight-runtime input creation bypass (balanced generic
+  // arguments so nested `Record<string, ...>` / `Array<...>` are caught too).
+  for (const index of callSites(masked, "createWeightInput")) {
     push(
       "screen-weight-input",
-      match.index,
+      index,
       `createWeightInput:${rel}`,
       "屏幕直接调用 createWeightInput()——控制器输入应归属领域 state 模块或 Weight 组件",
     );
@@ -799,6 +837,8 @@ import { Alert, Badge, Button, Card, CardContent, CardHeader, Empty, Field, Inpu
 const open = signal(false);
 const query = signal("");
 const draft = createWeightInput("");
+const flags = createWeightInput<Record<string, boolean>>({});
+const list = createWeightInput<Array<string>>([]);
 
 export function BadScreen() {
   return (
@@ -978,6 +1018,11 @@ export * from "../../screens/bad";
       problems.push(`bad screen: expected 2 bare-signal findings, got ${bad.entries.filter((f) => f.rule === "bare-signal").length}`);
     }
     if (!bad.entries.some((f) => f.rule === "scattered-atoms")) problems.push("bad screen: scattered-atoms did not fire");
+    if (bad.entries.filter((f) => f.rule === "screen-weight-input").length !== 3) {
+      problems.push(
+        `bad screen: expected 3 screen-weight-input findings (flat + nested generics), got ${bad.entries.filter((f) => f.rule === "screen-weight-input").length}`,
+      );
+    }
     if (!bad.entries.some((f) => f.rule === "weights-reverse-import")) problems.push("bad weight: reverse import did not fire");
     if (!bad.entries.some((f) => f.rule === "weights-reverse-import" && f.file === "web/src/weights/bad/reverse-export.tsx")) {
       problems.push("bad weight: export-from reverse import did not fire");

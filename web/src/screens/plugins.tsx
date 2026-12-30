@@ -1067,7 +1067,6 @@ function PluginPage(props: { id: string }) {
   });
   const ticket = () => pluginTicketOf(props.id);
   const url = () => appendWebTicket(pluginUrl(props.id), ticket());
-  const state = () => pluginViewState();
   const pageFace = () => pluginPageFace();
   const detail = () => {
     const probe = pageProbe();

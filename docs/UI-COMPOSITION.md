@@ -126,6 +126,7 @@ export const domainWeights: WeightMeta[] = [
 | `weight-machine-missing` | ❌ | `machine` 指向的文件不存在或未导出合法 `machine` |
 | `weight-state-unmapped` | ❌ | 状态机 states 与 meta.states 不一致，或映射值不是 `PreviewStateId` |
 | `weight-registry-stale` | ❌ | 存在未进 `registry.generated.ts` 的 manifest（或生成文件过期） |
+| `screen-weight-input` | ❌ | 屏幕直接调用 `createWeightInput(...)`（控制器输入应归属领域 state 模块 / Weight 组件） |
 | `exemption-without-reason` | ❌ | `ui-composition: allow-<rule>` 标记缺理由 |
 
 - **基线段（只降不升）**：`bare-signal` 与 `scattered-atoms` 的存量写入

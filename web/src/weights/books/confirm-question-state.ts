@@ -86,13 +86,3 @@ export const setSessionDeleteTarget = (target: SessionDeleteTarget | null, reque
   else controller.dispatch({ type: "cancel" });
   sync();
 };
-
-/** The session delete instance — a list row's delete entry. */
-export const setDeleteRequest = (value: SessionDeleteTarget | null): void => {
-  if (value === null) {
-    cancelConfirm();
-    return;
-  }
-  sessionTarget.set(value);
-  sync();
-};
