@@ -2,53 +2,12 @@
   "change": "keel-sg-v2.12.0-bump",
   "issue": "jixoai/keel#737",
   "runId": "20261230-sg-v2.12.0",
-  "generatedAt": "2026-12-30T14:41:18.643Z",
-  "sourceCommit": "8fddb2c8b308ae33f15669a16f151004079eaec5",
-  "sourceDirty": [
-    "M NOTICE",
-    " M design/PRODUCT-DESIGN.md",
-    " M openspec/changes/keel-native-header-actions/design.md",
-    " M openspec/changes/keel-sg-component-migration/design.md",
-    " M openspec/changes/keel-sg-component-migration/proposal.md",
-    " M openspec/changes/keel-sg-component-migration/s3-b0-evidence-runbook.md",
-    " M openspec/changes/keel-sg-component-migration/s3-b0-lint-baseline.md",
-    " M openspec/changes/keel-sg-component-migration/s3-b0-selector-a11y-touch.md",
-    " M openspec/changes/keel-sg-component-migration/specs/solid-glass-component-migration/spec.md",
-    " M openspec/changes/keel-sg-component-migration/tasks.md",
-    " M openspec/specs/app-shell/spec.md",
-    " M scripts/kit-disposition.mjs",
-    " M scripts/web-tests-shards.json",
-    " M third_party/nsh-solid-glass",
-    " M web/README.md",
-    " M web/kit/ComponentsCanvas.test.tsx",
-    " M web/kit/kit-manifest.tsx",
-    " A web/kit/preview/canvas/layer-specimens.harness.tsx",
-    " A web/kit/preview/canvas/layer-specimens.test.tsx",
-    " M web/kit/preview/canvas/layer-specimens.tsx",
-    " A web/kit/preview/canvas/world-app.test.tsx",
-    " M web/kit/preview/components-canvas.tsx",
-    " M web/kit/preview/overlay-control.test.ts",
-    " M web/nsh.lock",
-    " M web/src/ui/kit/components/alert-dialog.tsx",
-    " M web/src/ui/kit/components/breadcrumb.tsx",
-    " M web/src/ui/kit/components/collapsible.tsx",
-    " M web/src/ui/kit/components/command.tsx",
-    " M web/src/ui/kit/components/dialog.tsx",
-    " M web/src/ui/kit/components/harness-overlay.tsx",
-    " M web/src/ui/kit/components/harness-s3-b0-prereq.tsx",
-    " M web/src/ui/kit/components/overlay.test.tsx",
-    " M web/src/ui/kit/components/s3-b0-prereq.test.tsx",
-    " M web/src/ui/kit/components/scroll-area.tsx",
-    " M web/src/ui/kit/components/segmented.tsx",
-    " M web/src/ui/kit/components/sheet.tsx",
-    " M web/src/ui/kit/components/tabs.tsx",
-    " M web/src/ui/kit/test/s3-b0-form-contract.ts",
-    " M web/src/ui/solid-glass.smoke.test.tsx",
-    "?? openspec/changes/keel-sg-v2.12.0-bump/"
-  ],
+  "generatedAt": "2026-12-30T17:50:10.989Z",
+  "sourceCommit": "9f99205b9046efcea6d647713cefc4032fa5decf",
+  "sourceDirty": [],
   "dist": {
-    "path": "/tmp/keel-preview-v212/Keel",
-    "indexSha256": "d8373989758865bab35f8cf8b5b15a5a00023009408fe322f84b1c257e8e3ec2"
+    "path": "/tmp/keel-preview-v212-final/Keel",
+    "indexSha256": "2dfc11004b366628af9c159cc2d33d09001342ea04f3d7bbfd894067c28a4143"
   },
   "sgPin": "fd32d9d7fefdae4096f28d504c0e00458bce9db4",
   "checks": [
@@ -86,7 +45,7 @@
       }
     },
     {
-      "name": "BoardPage/1280/dark: bay scroll viewport matches bay",
+      "name": "BoardPage/1280/dark: tall bay overflows its scroll viewport",
       "ok": true,
       "detail": {
         "bayScrollHeight": 764,
@@ -151,7 +110,7 @@
       }
     },
     {
-      "name": "BoardPage/1280/light: bay scroll viewport matches bay",
+      "name": "BoardPage/1280/light: tall bay overflows its scroll viewport",
       "ok": true,
       "detail": {
         "bayScrollHeight": 764,
@@ -216,7 +175,7 @@
       }
     },
     {
-      "name": "BoardPage/390/dark: bay scroll viewport matches bay",
+      "name": "BoardPage/390/dark: tall bay overflows its scroll viewport",
       "ok": true,
       "detail": {
         "bayScrollHeight": 967,
@@ -281,7 +240,7 @@
       }
     },
     {
-      "name": "BoardPage/390/light: bay scroll viewport matches bay",
+      "name": "BoardPage/390/light: tall bay overflows its scroll viewport",
       "ok": true,
       "detail": {
         "bayScrollHeight": 967,
@@ -346,11 +305,12 @@
       }
     },
     {
-      "name": "SettingsScreen/1280/dark: bay scroll viewport matches bay",
+      "name": "SettingsScreen/1280/dark: natural bay does not overflow",
       "ok": true,
       "detail": {
         "bayScrollHeight": 376,
-        "bayClientHeight": 376
+        "bayClientHeight": 376,
+        "height": 376
       }
     },
     {
@@ -403,11 +363,12 @@
       }
     },
     {
-      "name": "SettingsScreen/1280/light: bay scroll viewport matches bay",
+      "name": "SettingsScreen/1280/light: natural bay does not overflow",
       "ok": true,
       "detail": {
         "bayScrollHeight": 376,
-        "bayClientHeight": 376
+        "bayClientHeight": 376,
+        "height": 376
       }
     },
     {
@@ -460,11 +421,12 @@
       }
     },
     {
-      "name": "SettingsScreen/390/dark: bay scroll viewport matches bay",
+      "name": "SettingsScreen/390/dark: natural bay does not overflow",
       "ok": true,
       "detail": {
         "bayScrollHeight": 170,
-        "bayClientHeight": 170
+        "bayClientHeight": 170,
+        "height": 170
       }
     },
     {
@@ -517,11 +479,12 @@
       }
     },
     {
-      "name": "SettingsScreen/390/light: bay scroll viewport matches bay",
+      "name": "SettingsScreen/390/light: natural bay does not overflow",
       "ok": true,
       "detail": {
         "bayScrollHeight": 170,
-        "bayClientHeight": 170
+        "bayClientHeight": 170,
+        "height": 170
       }
     },
     {
@@ -574,7 +537,7 @@
       }
     },
     {
-      "name": "Conversation/1280/dark: bay scroll viewport matches bay",
+      "name": "Conversation/1280/dark: tall bay overflows its scroll viewport",
       "ok": true,
       "detail": {
         "bayScrollHeight": 548,
@@ -639,7 +602,7 @@
       }
     },
     {
-      "name": "Conversation/1280/light: bay scroll viewport matches bay",
+      "name": "Conversation/1280/light: tall bay overflows its scroll viewport",
       "ok": true,
       "detail": {
         "bayScrollHeight": 548,
@@ -704,7 +667,7 @@
       }
     },
     {
-      "name": "Conversation/390/dark: bay scroll viewport matches bay",
+      "name": "Conversation/390/dark: tall bay overflows its scroll viewport",
       "ok": true,
       "detail": {
         "bayScrollHeight": 592,
@@ -769,7 +732,7 @@
       }
     },
     {
-      "name": "Conversation/390/light: bay scroll viewport matches bay",
+      "name": "Conversation/390/light: tall bay overflows its scroll viewport",
       "ok": true,
       "detail": {
         "bayScrollHeight": 592,
@@ -816,7 +779,7 @@
       "detail": {
         "rect": {
           "x": 611,
-          "y": 474.5,
+          "y": 458.5,
           "width": 290,
           "height": 218
         },
@@ -849,16 +812,16 @@
       "detail": {
         "rect": {
           "x": 611,
-          "y": 474.5,
+          "y": 458.5,
           "width": 290,
           "height": 218
         },
         "view": {
           "x": 244,
-          "y": 285,
+          "y": 253,
           "width": 1024,
-          "height": 479,
-          "top": 285,
+          "height": 511,
+          "top": 253,
           "right": 1268,
           "bottom": 764,
           "left": 244
@@ -881,7 +844,7 @@
       "detail": {
         "rect": {
           "x": 611,
-          "y": 474.5,
+          "y": 458.5,
           "width": 290,
           "height": 218
         },
@@ -914,16 +877,16 @@
       "detail": {
         "rect": {
           "x": 611,
-          "y": 474.5,
+          "y": 458.5,
           "width": 290,
           "height": 218
         },
         "view": {
           "x": 244,
-          "y": 285,
+          "y": 253,
           "width": 1024,
-          "height": 479,
-          "top": 285,
+          "height": 511,
+          "top": 253,
           "right": 1268,
           "bottom": 764,
           "left": 244
@@ -985,10 +948,10 @@
         },
         "view": {
           "x": 8,
-          "y": 447,
+          "y": 415,
           "width": 374,
-          "height": 350,
-          "top": 447,
+          "height": 382,
+          "top": 415,
           "right": 382,
           "bottom": 797,
           "left": 8
@@ -1050,10 +1013,10 @@
         },
         "view": {
           "x": 8,
-          "y": 447,
+          "y": 415,
           "width": 374,
-          "height": 350,
-          "top": 447,
+          "height": 382,
+          "top": 415,
           "right": 382,
           "bottom": 797,
           "left": 8
@@ -1076,7 +1039,7 @@
       "detail": {
         "rect": {
           "x": 611,
-          "y": 474.5,
+          "y": 458.5,
           "width": 290,
           "height": 218
         },
@@ -1109,16 +1072,16 @@
       "detail": {
         "rect": {
           "x": 611,
-          "y": 474.5,
+          "y": 458.5,
           "width": 290,
           "height": 218
         },
         "view": {
           "x": 244,
-          "y": 285,
+          "y": 253,
           "width": 1024,
-          "height": 479,
-          "top": 285,
+          "height": 511,
+          "top": 253,
           "right": 1268,
           "bottom": 764,
           "left": 244
@@ -1141,7 +1104,7 @@
       "detail": {
         "rect": {
           "x": 611,
-          "y": 474.5,
+          "y": 458.5,
           "width": 290,
           "height": 218
         },
@@ -1174,16 +1137,16 @@
       "detail": {
         "rect": {
           "x": 611,
-          "y": 474.5,
+          "y": 458.5,
           "width": 290,
           "height": 218
         },
         "view": {
           "x": 244,
-          "y": 285,
+          "y": 253,
           "width": 1024,
-          "height": 479,
-          "top": 285,
+          "height": 511,
+          "top": 253,
           "right": 1268,
           "bottom": 764,
           "left": 244
@@ -1245,10 +1208,10 @@
         },
         "view": {
           "x": 8,
-          "y": 462,
+          "y": 430,
           "width": 374,
-          "height": 335,
-          "top": 462,
+          "height": 367,
+          "top": 430,
           "right": 382,
           "bottom": 797,
           "left": 8
@@ -1310,10 +1273,10 @@
         },
         "view": {
           "x": 8,
-          "y": 462,
+          "y": 430,
           "width": 374,
-          "height": 335,
-          "top": 462,
+          "height": 367,
+          "top": 430,
           "right": 382,
           "bottom": 797,
           "left": 8
@@ -1336,7 +1299,7 @@
       "detail": {
         "rect": {
           "x": 611,
-          "y": 474.5,
+          "y": 458.5,
           "width": 290,
           "height": 218
         },
@@ -1369,16 +1332,16 @@
       "detail": {
         "rect": {
           "x": 611,
-          "y": 474.5,
+          "y": 458.5,
           "width": 290,
           "height": 218
         },
         "view": {
           "x": 244,
-          "y": 285,
+          "y": 253,
           "width": 1024,
-          "height": 479,
-          "top": 285,
+          "height": 511,
+          "top": 253,
           "right": 1268,
           "bottom": 764,
           "left": 244
@@ -1401,7 +1364,7 @@
       "detail": {
         "rect": {
           "x": 611,
-          "y": 474.5,
+          "y": 458.5,
           "width": 290,
           "height": 218
         },
@@ -1434,16 +1397,16 @@
       "detail": {
         "rect": {
           "x": 611,
-          "y": 474.5,
+          "y": 458.5,
           "width": 290,
           "height": 218
         },
         "view": {
           "x": 244,
-          "y": 285,
+          "y": 253,
           "width": 1024,
-          "height": 479,
-          "top": 285,
+          "height": 511,
+          "top": 253,
           "right": 1268,
           "bottom": 764,
           "left": 244
@@ -1505,10 +1468,10 @@
         },
         "view": {
           "x": 8,
-          "y": 447,
+          "y": 415,
           "width": 374,
-          "height": 350,
-          "top": 447,
+          "height": 382,
+          "top": 415,
           "right": 382,
           "bottom": 797,
           "left": 8
@@ -1570,10 +1533,10 @@
         },
         "view": {
           "x": 8,
-          "y": 447,
+          "y": 415,
           "width": 374,
-          "height": 350,
-          "top": 447,
+          "height": 382,
+          "top": 415,
           "right": 382,
           "bottom": 797,
           "left": 8
@@ -1689,11 +1652,733 @@
         "before": 0,
         "after": 157
       }
+    },
+    {
+      "name": "world/dialog/1280: layer stage 220 pt",
+      "ok": true,
+      "detail": {
+        "stage": {
+          "x": 417,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 743,
+          "bottom": 7362,
+          "left": 417
+        },
+        "stageHeight": "220px"
+      }
+    },
+    {
+      "name": "world/dialog/1280: role node inside stage (not clipped)",
+      "ok": true,
+      "detail": {
+        "role": {
+          "x": 418,
+          "y": 7143,
+          "width": 324,
+          "height": 218,
+          "top": 7143,
+          "right": 742,
+          "bottom": 7361,
+          "left": 418
+        },
+        "stage": {
+          "x": 417,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 743,
+          "bottom": 7362,
+          "left": 417
+        }
+      }
+    },
+    {
+      "name": "world/dialog/1280: real panel inside stage (footer not clipped)",
+      "ok": true,
+      "detail": {
+        "panel": {
+          "x": 431,
+          "y": 7198,
+          "width": 298,
+          "height": 109,
+          "top": 7198,
+          "right": 729,
+          "bottom": 7307,
+          "left": 431
+        },
+        "stage": {
+          "x": 417,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 743,
+          "bottom": 7362,
+          "left": 417
+        }
+      }
+    },
+    {
+      "name": "world/dialog/1280: role accessible name",
+      "ok": true,
+      "detail": {
+        "a11yName": "对话框",
+        "title": "对话框"
+      }
+    },
+    {
+      "name": "world/alert/1280: layer stage 220 pt",
+      "ok": true,
+      "detail": {
+        "stage": {
+          "x": 793,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 1119,
+          "bottom": 7362,
+          "left": 793
+        },
+        "stageHeight": "220px"
+      }
+    },
+    {
+      "name": "world/alert/1280: role node inside stage (not clipped)",
+      "ok": true,
+      "detail": {
+        "role": {
+          "x": 794,
+          "y": 7143,
+          "width": 324,
+          "height": 218,
+          "top": 7143,
+          "right": 1118,
+          "bottom": 7361,
+          "left": 794
+        },
+        "stage": {
+          "x": 793,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 1119,
+          "bottom": 7362,
+          "left": 793
+        }
+      }
+    },
+    {
+      "name": "world/alert/1280: real panel inside stage (footer not clipped)",
+      "ok": true,
+      "detail": {
+        "panel": {
+          "x": 807,
+          "y": 7164,
+          "width": 298,
+          "height": 176,
+          "top": 7164,
+          "right": 1105,
+          "bottom": 7340,
+          "left": 807
+        },
+        "stage": {
+          "x": 793,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 1119,
+          "bottom": 7362,
+          "left": 793
+        }
+      }
+    },
+    {
+      "name": "world/alert/1280: role accessible name",
+      "ok": true,
+      "detail": {
+        "a11yName": "删除这个会话？",
+        "title": "删除这个会话？"
+      }
+    },
+    {
+      "name": "world/sheet/1280: layer stage 220 pt",
+      "ok": true,
+      "detail": {
+        "stage": {
+          "x": 1169,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 1495,
+          "bottom": 7362,
+          "left": 1169
+        },
+        "stageHeight": "220px"
+      }
+    },
+    {
+      "name": "world/sheet/1280: role node inside stage (not clipped)",
+      "ok": true,
+      "detail": {
+        "role": {
+          "x": 1170,
+          "y": 7143,
+          "width": 324,
+          "height": 218,
+          "top": 7143,
+          "right": 1494,
+          "bottom": 7361,
+          "left": 1170
+        },
+        "stage": {
+          "x": 1169,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 1495,
+          "bottom": 7362,
+          "left": 1169
+        }
+      }
+    },
+    {
+      "name": "world/sheet/1280: real panel inside stage (footer not clipped)",
+      "ok": true,
+      "detail": {
+        "panel": {
+          "x": 1316,
+          "y": 7143,
+          "width": 178,
+          "height": 218,
+          "top": 7143,
+          "right": 1494,
+          "bottom": 7361,
+          "left": 1316
+        },
+        "stage": {
+          "x": 1169,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 1495,
+          "bottom": 7362,
+          "left": 1169
+        }
+      }
+    },
+    {
+      "name": "world/sheet/1280: role accessible name",
+      "ok": true,
+      "detail": {
+        "a11yName": "筛选",
+        "title": "筛选"
+      }
+    },
+    {
+      "name": "world/1280: no .nsh-modal window layer mounts",
+      "ok": true,
+      "detail": {
+        "modalCount": 0
+      }
+    },
+    {
+      "name": "world/dialog/390: layer stage 220 pt",
+      "ok": true,
+      "detail": {
+        "stage": {
+          "x": 417,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 743,
+          "bottom": 7362,
+          "left": 417
+        },
+        "stageHeight": "220px"
+      }
+    },
+    {
+      "name": "world/dialog/390: role node inside stage (not clipped)",
+      "ok": true,
+      "detail": {
+        "role": {
+          "x": 418,
+          "y": 7143,
+          "width": 324,
+          "height": 218,
+          "top": 7143,
+          "right": 742,
+          "bottom": 7361,
+          "left": 418
+        },
+        "stage": {
+          "x": 417,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 743,
+          "bottom": 7362,
+          "left": 417
+        }
+      }
+    },
+    {
+      "name": "world/dialog/390: real panel inside stage (footer not clipped)",
+      "ok": true,
+      "detail": {
+        "panel": {
+          "x": 431,
+          "y": 7198,
+          "width": 298,
+          "height": 109,
+          "top": 7198,
+          "right": 729,
+          "bottom": 7307,
+          "left": 431
+        },
+        "stage": {
+          "x": 417,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 743,
+          "bottom": 7362,
+          "left": 417
+        }
+      }
+    },
+    {
+      "name": "world/dialog/390: role accessible name",
+      "ok": true,
+      "detail": {
+        "a11yName": "对话框",
+        "title": "对话框"
+      }
+    },
+    {
+      "name": "world/alert/390: layer stage 220 pt",
+      "ok": true,
+      "detail": {
+        "stage": {
+          "x": 793,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 1119,
+          "bottom": 7362,
+          "left": 793
+        },
+        "stageHeight": "220px"
+      }
+    },
+    {
+      "name": "world/alert/390: role node inside stage (not clipped)",
+      "ok": true,
+      "detail": {
+        "role": {
+          "x": 794,
+          "y": 7143,
+          "width": 324,
+          "height": 218,
+          "top": 7143,
+          "right": 1118,
+          "bottom": 7361,
+          "left": 794
+        },
+        "stage": {
+          "x": 793,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 1119,
+          "bottom": 7362,
+          "left": 793
+        }
+      }
+    },
+    {
+      "name": "world/alert/390: real panel inside stage (footer not clipped)",
+      "ok": true,
+      "detail": {
+        "panel": {
+          "x": 807,
+          "y": 7164,
+          "width": 298,
+          "height": 176,
+          "top": 7164,
+          "right": 1105,
+          "bottom": 7340,
+          "left": 807
+        },
+        "stage": {
+          "x": 793,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 1119,
+          "bottom": 7362,
+          "left": 793
+        }
+      }
+    },
+    {
+      "name": "world/alert/390: role accessible name",
+      "ok": true,
+      "detail": {
+        "a11yName": "删除这个会话？",
+        "title": "删除这个会话？"
+      }
+    },
+    {
+      "name": "world/sheet/390: layer stage 220 pt",
+      "ok": true,
+      "detail": {
+        "stage": {
+          "x": 1169,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 1495,
+          "bottom": 7362,
+          "left": 1169
+        },
+        "stageHeight": "220px"
+      }
+    },
+    {
+      "name": "world/sheet/390: role node inside stage (not clipped)",
+      "ok": true,
+      "detail": {
+        "role": {
+          "x": 1170,
+          "y": 7143,
+          "width": 324,
+          "height": 218,
+          "top": 7143,
+          "right": 1494,
+          "bottom": 7361,
+          "left": 1170
+        },
+        "stage": {
+          "x": 1169,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 1495,
+          "bottom": 7362,
+          "left": 1169
+        }
+      }
+    },
+    {
+      "name": "world/sheet/390: real panel inside stage (footer not clipped)",
+      "ok": true,
+      "detail": {
+        "panel": {
+          "x": 1316,
+          "y": 7143,
+          "width": 178,
+          "height": 218,
+          "top": 7143,
+          "right": 1494,
+          "bottom": 7361,
+          "left": 1316
+        },
+        "stage": {
+          "x": 1169,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 1495,
+          "bottom": 7362,
+          "left": 1169
+        }
+      }
+    },
+    {
+      "name": "world/sheet/390: role accessible name",
+      "ok": true,
+      "detail": {
+        "a11yName": "筛选",
+        "title": "筛选"
+      }
+    },
+    {
+      "name": "world/390: no .nsh-modal window layer mounts",
+      "ok": true,
+      "detail": {
+        "modalCount": 0
+      }
+    },
+    {
+      "name": "Dialog/1280: Presentation World layer open",
+      "ok": true,
+      "detail": {
+        "presLayerOpen": true,
+        "presTitle": "Dialog"
+      }
+    },
+    {
+      "name": "Dialog/1280: real window-layer .nsh-modal hosts the dialog role",
+      "ok": true,
+      "detail": {
+        "modal": true,
+        "modalRoles": [
+          {
+            "role": "dialog",
+            "name": "对话框"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Dialog/1280: Presentation World modal role matches overlay",
+      "ok": true,
+      "detail": {
+        "modalRoles": [
+          {
+            "role": "dialog",
+            "name": "对话框"
+          }
+        ],
+        "expectedRole": "dialog"
+      }
+    },
+    {
+      "name": "Dialog/1280: no canvas container stage in Presentation World",
+      "ok": true,
+      "detail": {
+        "overlayStages": 0
+      }
+    },
+    {
+      "name": "Dialog/390: Presentation World layer open",
+      "ok": true,
+      "detail": {
+        "presLayerOpen": true,
+        "presTitle": "Dialog"
+      }
+    },
+    {
+      "name": "Dialog/390: real window-layer .nsh-modal hosts the dialog role",
+      "ok": true,
+      "detail": {
+        "modal": true,
+        "modalRoles": [
+          {
+            "role": "dialog",
+            "name": "对话框"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Dialog/390: Presentation World modal role matches overlay",
+      "ok": true,
+      "detail": {
+        "modalRoles": [
+          {
+            "role": "dialog",
+            "name": "对话框"
+          }
+        ],
+        "expectedRole": "dialog"
+      }
+    },
+    {
+      "name": "Dialog/390: no canvas container stage in Presentation World",
+      "ok": true,
+      "detail": {
+        "overlayStages": 0
+      }
+    },
+    {
+      "name": "AlertDialog/1280: Presentation World layer open",
+      "ok": true,
+      "detail": {
+        "presLayerOpen": true,
+        "presTitle": "AlertDialog"
+      }
+    },
+    {
+      "name": "AlertDialog/1280: real window-layer .nsh-modal hosts the dialog role",
+      "ok": true,
+      "detail": {
+        "modal": true,
+        "modalRoles": [
+          {
+            "role": "alertdialog",
+            "name": "删除这个会话？"
+          }
+        ]
+      }
+    },
+    {
+      "name": "AlertDialog/1280: Presentation World modal role matches overlay",
+      "ok": true,
+      "detail": {
+        "modalRoles": [
+          {
+            "role": "alertdialog",
+            "name": "删除这个会话？"
+          }
+        ],
+        "expectedRole": "alertdialog"
+      }
+    },
+    {
+      "name": "AlertDialog/1280: no canvas container stage in Presentation World",
+      "ok": true,
+      "detail": {
+        "overlayStages": 0
+      }
+    },
+    {
+      "name": "AlertDialog/390: Presentation World layer open",
+      "ok": true,
+      "detail": {
+        "presLayerOpen": true,
+        "presTitle": "AlertDialog"
+      }
+    },
+    {
+      "name": "AlertDialog/390: real window-layer .nsh-modal hosts the dialog role",
+      "ok": true,
+      "detail": {
+        "modal": true,
+        "modalRoles": [
+          {
+            "role": "alertdialog",
+            "name": "删除这个会话？"
+          }
+        ]
+      }
+    },
+    {
+      "name": "AlertDialog/390: Presentation World modal role matches overlay",
+      "ok": true,
+      "detail": {
+        "modalRoles": [
+          {
+            "role": "alertdialog",
+            "name": "删除这个会话？"
+          }
+        ],
+        "expectedRole": "alertdialog"
+      }
+    },
+    {
+      "name": "AlertDialog/390: no canvas container stage in Presentation World",
+      "ok": true,
+      "detail": {
+        "overlayStages": 0
+      }
+    },
+    {
+      "name": "Sheet/1280: Presentation World layer open",
+      "ok": true,
+      "detail": {
+        "presLayerOpen": true,
+        "presTitle": "Sheet"
+      }
+    },
+    {
+      "name": "Sheet/1280: real window-layer .nsh-modal hosts the dialog role",
+      "ok": true,
+      "detail": {
+        "modal": true,
+        "modalRoles": [
+          {
+            "role": "dialog",
+            "name": "筛选"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Sheet/1280: Presentation World modal role matches overlay",
+      "ok": true,
+      "detail": {
+        "modalRoles": [
+          {
+            "role": "dialog",
+            "name": "筛选"
+          }
+        ],
+        "expectedRole": "dialog"
+      }
+    },
+    {
+      "name": "Sheet/1280: no canvas container stage in Presentation World",
+      "ok": true,
+      "detail": {
+        "overlayStages": 0
+      }
+    },
+    {
+      "name": "Sheet/390: Presentation World layer open",
+      "ok": true,
+      "detail": {
+        "presLayerOpen": true,
+        "presTitle": "Sheet"
+      }
+    },
+    {
+      "name": "Sheet/390: real window-layer .nsh-modal hosts the dialog role",
+      "ok": true,
+      "detail": {
+        "modal": true,
+        "modalRoles": [
+          {
+            "role": "dialog",
+            "name": "筛选"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Sheet/390: Presentation World modal role matches overlay",
+      "ok": true,
+      "detail": {
+        "modalRoles": [
+          {
+            "role": "dialog",
+            "name": "筛选"
+          }
+        ],
+        "expectedRole": "dialog"
+      }
+    },
+    {
+      "name": "Sheet/390: no canvas container stage in Presentation World",
+      "ok": true,
+      "detail": {
+        "overlayStages": 0
+      }
     }
   ],
   "summary": {
-    "total": 138,
-    "passed": 138,
+    "total": 188,
+    "passed": 188,
     "failed": 0,
     "errors": []
   },
@@ -1868,7 +2553,7 @@
           "insideModal": false,
           "rect": {
             "x": 611,
-            "y": 474.5,
+            "y": 458.5,
             "width": 290,
             "height": 218
           }
@@ -1887,7 +2572,7 @@
           "insideModal": false,
           "rect": {
             "x": 611,
-            "y": 474.5,
+            "y": 458.5,
             "width": 290,
             "height": 218
           }
@@ -1944,7 +2629,7 @@
           "insideModal": false,
           "rect": {
             "x": 611,
-            "y": 474.5,
+            "y": 458.5,
             "width": 290,
             "height": 218
           }
@@ -1963,7 +2648,7 @@
           "insideModal": false,
           "rect": {
             "x": 611,
-            "y": 474.5,
+            "y": 458.5,
             "width": 290,
             "height": 218
           }
@@ -2020,7 +2705,7 @@
           "insideModal": false,
           "rect": {
             "x": 611,
-            "y": 474.5,
+            "y": 458.5,
             "width": 290,
             "height": 218
           }
@@ -2039,7 +2724,7 @@
           "insideModal": false,
           "rect": {
             "x": 611,
-            "y": 474.5,
+            "y": 458.5,
             "width": 290,
             "height": 218
           }
@@ -2140,5 +2825,328 @@
       "before": 0,
       "after": 157
     }
-  ]
+  ],
+  "worldLayerResults": [
+    {
+      "width": 1280,
+      "dialog": {
+        "stage": {
+          "x": 417,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 743,
+          "bottom": 7362,
+          "left": 417
+        },
+        "role": {
+          "x": 418,
+          "y": 7143,
+          "width": 324,
+          "height": 218,
+          "top": 7143,
+          "right": 742,
+          "bottom": 7361,
+          "left": 418
+        },
+        "panel": {
+          "x": 431,
+          "y": 7198,
+          "width": 298,
+          "height": 109,
+          "top": 7198,
+          "right": 729,
+          "bottom": 7307,
+          "left": 431
+        },
+        "stageHeight": "220px",
+        "roleInside": true,
+        "panelInside": true
+      },
+      "alert": {
+        "stage": {
+          "x": 793,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 1119,
+          "bottom": 7362,
+          "left": 793
+        },
+        "role": {
+          "x": 794,
+          "y": 7143,
+          "width": 324,
+          "height": 218,
+          "top": 7143,
+          "right": 1118,
+          "bottom": 7361,
+          "left": 794
+        },
+        "panel": {
+          "x": 807,
+          "y": 7164,
+          "width": 298,
+          "height": 176,
+          "top": 7164,
+          "right": 1105,
+          "bottom": 7340,
+          "left": 807
+        },
+        "stageHeight": "220px",
+        "roleInside": true,
+        "panelInside": true
+      },
+      "sheet": {
+        "stage": {
+          "x": 1169,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 1495,
+          "bottom": 7362,
+          "left": 1169
+        },
+        "role": {
+          "x": 1170,
+          "y": 7143,
+          "width": 324,
+          "height": 218,
+          "top": 7143,
+          "right": 1494,
+          "bottom": 7361,
+          "left": 1170
+        },
+        "panel": {
+          "x": 1316,
+          "y": 7143,
+          "width": 178,
+          "height": 218,
+          "top": 7143,
+          "right": 1494,
+          "bottom": 7361,
+          "left": 1316
+        },
+        "stageHeight": "220px",
+        "roleInside": true,
+        "panelInside": true
+      },
+      "modalCount": 0
+    },
+    {
+      "width": 390,
+      "dialog": {
+        "stage": {
+          "x": 417,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 743,
+          "bottom": 7362,
+          "left": 417
+        },
+        "role": {
+          "x": 418,
+          "y": 7143,
+          "width": 324,
+          "height": 218,
+          "top": 7143,
+          "right": 742,
+          "bottom": 7361,
+          "left": 418
+        },
+        "panel": {
+          "x": 431,
+          "y": 7198,
+          "width": 298,
+          "height": 109,
+          "top": 7198,
+          "right": 729,
+          "bottom": 7307,
+          "left": 431
+        },
+        "stageHeight": "220px",
+        "roleInside": true,
+        "panelInside": true
+      },
+      "alert": {
+        "stage": {
+          "x": 793,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 1119,
+          "bottom": 7362,
+          "left": 793
+        },
+        "role": {
+          "x": 794,
+          "y": 7143,
+          "width": 324,
+          "height": 218,
+          "top": 7143,
+          "right": 1118,
+          "bottom": 7361,
+          "left": 794
+        },
+        "panel": {
+          "x": 807,
+          "y": 7164,
+          "width": 298,
+          "height": 176,
+          "top": 7164,
+          "right": 1105,
+          "bottom": 7340,
+          "left": 807
+        },
+        "stageHeight": "220px",
+        "roleInside": true,
+        "panelInside": true
+      },
+      "sheet": {
+        "stage": {
+          "x": 1169,
+          "y": 7142,
+          "width": 326,
+          "height": 220,
+          "top": 7142,
+          "right": 1495,
+          "bottom": 7362,
+          "left": 1169
+        },
+        "role": {
+          "x": 1170,
+          "y": 7143,
+          "width": 324,
+          "height": 218,
+          "top": 7143,
+          "right": 1494,
+          "bottom": 7361,
+          "left": 1170
+        },
+        "panel": {
+          "x": 1316,
+          "y": 7143,
+          "width": 178,
+          "height": 218,
+          "top": 7143,
+          "right": 1494,
+          "bottom": 7361,
+          "left": 1316
+        },
+        "stageHeight": "220px",
+        "roleInside": true,
+        "panelInside": true
+      },
+      "modalCount": 0
+    }
+  ],
+  "presentationWindowResults": [
+    {
+      "overlay": "Dialog",
+      "width": 1280,
+      "height": 800,
+      "presLayerOpen": true,
+      "presTitle": "Dialog",
+      "modal": true,
+      "modalRoles": [
+        {
+          "role": "dialog",
+          "name": "对话框"
+        }
+      ],
+      "overlayStages": 0,
+      "expectedRole": "dialog"
+    },
+    {
+      "overlay": "Dialog",
+      "width": 390,
+      "height": 844,
+      "presLayerOpen": true,
+      "presTitle": "Dialog",
+      "modal": true,
+      "modalRoles": [
+        {
+          "role": "dialog",
+          "name": "对话框"
+        }
+      ],
+      "overlayStages": 0,
+      "expectedRole": "dialog"
+    },
+    {
+      "overlay": "AlertDialog",
+      "width": 1280,
+      "height": 800,
+      "presLayerOpen": true,
+      "presTitle": "AlertDialog",
+      "modal": true,
+      "modalRoles": [
+        {
+          "role": "alertdialog",
+          "name": "删除这个会话？"
+        }
+      ],
+      "overlayStages": 0,
+      "expectedRole": "alertdialog"
+    },
+    {
+      "overlay": "AlertDialog",
+      "width": 390,
+      "height": 844,
+      "presLayerOpen": true,
+      "presTitle": "AlertDialog",
+      "modal": true,
+      "modalRoles": [
+        {
+          "role": "alertdialog",
+          "name": "删除这个会话？"
+        }
+      ],
+      "overlayStages": 0,
+      "expectedRole": "alertdialog"
+    },
+    {
+      "overlay": "Sheet",
+      "width": 1280,
+      "height": 800,
+      "presLayerOpen": true,
+      "presTitle": "Sheet",
+      "modal": true,
+      "modalRoles": [
+        {
+          "role": "dialog",
+          "name": "筛选"
+        }
+      ],
+      "overlayStages": 0,
+      "expectedRole": "dialog"
+    },
+    {
+      "overlay": "Sheet",
+      "width": 390,
+      "height": 844,
+      "presLayerOpen": true,
+      "presTitle": "Sheet",
+      "modal": true,
+      "modalRoles": [
+        {
+          "role": "dialog",
+          "name": "筛选"
+        }
+      ],
+      "overlayStages": 0,
+      "expectedRole": "dialog"
+    }
+  ],
+  "cleanup": {
+    "serverClosed": true,
+    "browserClosed": true,
+    "extraServersClosed": true
+  }
 }
