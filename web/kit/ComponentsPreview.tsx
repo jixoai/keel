@@ -40,6 +40,15 @@ const deepLinkedEntry = (() => {
   if (manifestEntry) return requested;
   return weightRegistry().some((meta) => meta.id === requested) ? requested : undefined;
 })();
+/** A `?entry=` id the catalog does not know: shown as a visible notice next to
+ * the controls instead of silently pretending the first entry was requested. */
+const unknownEntryId = (() => {
+  const requested = params.get("entry");
+  if (!requested) return null;
+  if (COMPONENTS_MANIFEST.some((item) => item.id === requested)) return null;
+  if (weightRegistry().some((meta) => meta.id === requested)) return null;
+  return requested;
+})();
 const scheme = signal<"dark" | "light">(params.get("theme") === "light" ? "light" : "dark");
 const singleOverlayControl = parseOverlayControl(params.toString());
 const buildCatalog = (previewRegistry?: Record<string, unknown>) => buildPreviewCatalog({
@@ -145,8 +154,10 @@ const panelLabels = {
   search: "搜索页面、复合组件、组件或 Weight",
   searchShort: "搜索",
   component: "组件",
-  variant: (count: number) => `State / 状态 (${count})`,
-  state: (count: number) => `映射状态 (${count})`,
+  // Left is the variant axis (kit variants, or a Weight's machine states);
+  // right is the seven-state PreviewPanel tab. The two are not both "state".
+  variant: (count: number) => `Variant / 变体 (${count})`,
+  state: (count: number) => `State / 映射状态 (${count})`,
   metadata: "元数据",
   statesDeclared: (count: number) => `声明状态 ${count}`,
   source: "来源",
@@ -205,17 +216,25 @@ function DefaultReview(props: { previewRegistry?: Record<string, unknown>; previ
           <Choice label="主题" value={scheme()} values={["dark", "light"]} onChange={(value) => { const next = value as "dark" | "light"; scheme.set(next); setColorScheme(next); }} />
           <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{`深链 ?entry=&variant=&state=&theme= · 权重分组 ${catalog.categories.filter((category) => category.id.startsWith("weight:")).length} 个域`}</Text>
         </View>
+        <If when={unknownEntryId !== null}>
+          <Text testID="preview-entry-unknown" style={{ fontSize: typeScale.xs, color: color.warning }}>{`深链 ?entry=${unknownEntryId} 未找到对应条目，已回退到首项。`}</Text>
+        </If>
       </View>
       <View style={{ flex: 1, minHeight: 0, flexDirection: "column" }}>
-        <PreviewPanel
-          entries={entries()}
-          renderers={localCatalog.renderers}
-          categories={categories()}
-          labels={panelLabels}
-          testID="preview-panel"
-          style={{ flex: 1, minHeight: 0 }}
-          onEntryIntent={(id) => selectedId.set(id)}
-        />
+        {/* The panel's bay + metadata can exceed a short viewport (tall pages,
+            390px, 800px windows). It owns one vertical Scroll inside the card so
+            its content never paints over the anchor strip above the dock. */}
+        <Scroll testID="preview-panel-scroll" style={{ flex: 1, minHeight: 0 }} contentStyle={{ paddingBottom: space.sm }}>
+          <PreviewPanel
+            entries={entries()}
+            renderers={localCatalog.renderers}
+            categories={categories()}
+            labels={panelLabels}
+            testID="preview-panel"
+            style={{ width: "100%" }}
+            onEntryIntent={(id) => selectedId.set(id)}
+          />
+        </Scroll>
         <SelectedEntryAnchor entries={entries()} selectedId={selectedId()} />
       </View>
     </View>

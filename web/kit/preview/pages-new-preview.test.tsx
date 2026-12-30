@@ -70,11 +70,11 @@ test("page preview: PluginsScreen renders real plugins and the empty/error/403 f
 
 test("page preview: AuthGate renders real login states (default/loading/empty/disabled/error/denied)", async () => {
   for (const state of ["default", "loading", "empty", "disabled", "error", "permission-denied"]) {
-    const app = await page("AuthGate", state, "login");
+    const app = await page("AuthGate", state, "no-variants");
     await app.waitFor("id:preview-page-auth-gate", { timeout: 30_000 });
     expect(`${state}:${app.shows("id:preview-page-auth-gate")}`).toBe(`${state}:true`);
   }
-  const offline = await page("AuthGate", "error", "login");
+  const offline = await page("AuthGate", "error", "no-variants");
   await offline.waitFor("id:preview-page-auth-gate", { timeout: 30_000 });
   expect(offline.texts().join("\n")).toContain("无法连接 Keel 服务（示例错误）");
 });

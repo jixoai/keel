@@ -338,6 +338,15 @@ const closePlugin = () => {
   navigate("/plugins");
 };
 
+/** Test/preview seam: open one plugin page (or close it with null) directly,
+ * the same state the card's open action sets for an in-app route. */
+export function selectPluginPage(id: string | null): void {
+  openId.set(id);
+  pageProbe.set({ state: "checking" });
+  webviewError.set(null);
+  browserOutcome.set(null);
+}
+
 // ---- creation -------------------------------------------------------------
 
 /** The request the creation entry fills into the composer. It asks for the

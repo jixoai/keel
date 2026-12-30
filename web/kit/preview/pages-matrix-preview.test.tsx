@@ -15,7 +15,7 @@ const page = (previewEntry: string, previewState = "default", previewVariant?: s
     host: { params: { previewEntry, previewState, ...(previewVariant ? { previewVariant } : {}) } },
   });
 
-type Marker = { readonly id?: string; readonly text?: string; readonly absentId?: string };
+type Marker = { readonly id?: string; readonly text?: string; readonly absentId?: string; readonly absentText?: string };
 type StateCase = { readonly entry: string; readonly state: string; readonly variant?: string; readonly markers: readonly Marker[] };
 
 const CASES: readonly StateCase[] = [
@@ -105,15 +105,15 @@ const CASES: readonly StateCase[] = [
   { entry: "WorkspacePage", state: "error", variant: "workspace", markers: [{ id: "work-load-error" }] },
   { entry: "WorkspacePage", state: "permission-denied", variant: "workspace", markers: [{ text: "暂无访问权限" }, { id: "work-permission" }] },
   // AuthGate
-  { entry: "AuthGate", state: "default", variant: "login", markers: [{ id: "auth-notice" }, { text: "已退出登录（示例提示）" }, { id: "login-submit" }] },
-  { entry: "AuthGate", state: "loading", variant: "login", markers: [{ id: "auth-loading" }, { text: "正在连接 Keel 服务…" }] },
-  { entry: "AuthGate", state: "empty", variant: "login", markers: [{ id: "bootstrap-token" }, { text: "初始化部署" }] },
-  { entry: "AuthGate", state: "disabled", variant: "login", markers: [{ id: "change-new" }, { text: "新密码" }] },
-  { entry: "AuthGate", state: "error", variant: "login", markers: [{ id: "auth-offline" }, { text: "无法连接 Keel 服务（示例错误）" }] },
-  { entry: "AuthGate", state: "permission-denied", variant: "login", markers: [{ id: "auth-denied" }, { text: "权限不足：这个账号不能使用网页登录" }] },
+  { entry: "AuthGate", state: "default", variant: "no-variants", markers: [{ id: "auth-notice" }, { text: "已退出登录（示例提示）" }, { id: "login-submit" }] },
+  { entry: "AuthGate", state: "loading", variant: "no-variants", markers: [{ id: "auth-loading" }, { text: "正在连接 Keel 服务…" }] },
+  { entry: "AuthGate", state: "empty", variant: "no-variants", markers: [{ id: "bootstrap-token" }, { text: "初始化部署" }] },
+  { entry: "AuthGate", state: "disabled", variant: "no-variants", markers: [{ id: "change-new" }, { text: "新密码" }] },
+  { entry: "AuthGate", state: "error", variant: "no-variants", markers: [{ id: "auth-offline" }, { text: "无法连接 Keel 服务（示例错误）" }] },
+  { entry: "AuthGate", state: "permission-denied", variant: "no-variants", markers: [{ id: "auth-denied" }, { text: "权限不足：这个账号不能使用网页登录" }] },
   // Default-variant surface for the route-only entries
   { entry: "SettingsFrame", state: "default", variant: "home", markers: [{ id: "settings-home" }] },
-  { entry: "GonePage", state: "default", variant: "superagent", markers: [{ id: "board-gone" }] },
+  { entry: "GonePage", state: "default", variant: "no-variants", markers: [{ id: "board-gone" }] },
   { entry: "BooksChapterRoute", state: "default", variant: "identity", markers: [{ id: "identity-chapter" }] },
   { entry: "SessionStatusPane", state: "default", variant: "ready", markers: [{ id: "session-status-pane" }, { id: "session-status-state" }] },
   { entry: "SessionStatusPane", state: "loading", variant: "ready", markers: [{ id: "session-status-plugins-loading" }] },
@@ -121,10 +121,59 @@ const CASES: readonly StateCase[] = [
   { entry: "SessionStatusPane", state: "error", variant: "ready", markers: [{ id: "session-status-plugins-error" }, { text: "插件信息暂不可用" }] },
   { entry: "AttachmentRow", state: "default", variant: "image", markers: [{ id: "preview-page-attachment" }, { id: "attachment-11111111-1111-4111-8111-111111111111" }] },
   { entry: "AttachmentRow", state: "loading", variant: "image", markers: [{ id: "attachment-state-loading" }] },
-  { entry: "AttachmentRow", state: "empty", variant: "file", markers: [{ id: "attachment-11111111-1111-4111-8111-111111111111" }, { absentId: "attachment-state-loading" }] },
+  { entry: "AttachmentRow", state: "empty", variant: "image", markers: [{ text: "图片附件 · 没有缩略图" }, { absentId: "attachment-state-loading" }] },
   { entry: "AttachmentRow", state: "error", variant: "image", markers: [{ id: "attachment-state-error" }, { text: "投影读取失败（示例错误）" }] },
   { entry: "AttachmentRow", state: "permission-denied", variant: "image", markers: [{ id: "attachment-state-forbidden" }] },
   { entry: "AttachmentRow", state: "disabled", variant: "image", markers: [{ id: "attachment-state-file-forbidden" }] },
+
+  // ---- variant axis: every declared variant renders its own real face ------
+  // Each case asserts a marker that the entry's default/first variant does not
+  // have, so an ignored variant id fails here.
+  { entry: "SettingsScreen", state: "default", variant: "secrets", markers: [{ id: "weight-settings-secrets" }, { id: "secret-preview-s2api" }, { absentId: "provider-card-s2api" }] },
+  { entry: "SettingsFrame", state: "default", variant: "home", markers: [{ id: "settings-home" }, { absentId: "settings-section-body" }] },
+  { entry: "SettingsFrame", state: "default", variant: "section", markers: [{ id: "settings-section-body" }, { absentId: "settings-home" }] },
+  { entry: "BoardPage", state: "default", variant: "queue", markers: [{ id: "board-queue" }, { text: "上线新的渠道对账任务" }] },
+  { entry: "BoardPage", state: "default", variant: "task", markers: [{ id: "board-task-page" }, { id: "board-task-card" }, { absentId: "board-queue" }] },
+  { entry: "BoardPage", state: "default", variant: "sync", markers: [{ id: "board-sync" }, { id: "board-sync-entry-slack" }, { absentId: "board-queue" }] },
+  { entry: "BoardPage", state: "default", variant: "automation", markers: [{ id: "board-automation" }, { id: "board-watcher-triage-inbox" }, { absentId: "board-queue" }] },
+  { entry: "GonePage", state: "default", variant: "no-variants", markers: [{ id: "board-gone" }, { text: "这个地址已经下线" }] },
+  { entry: "PluginsScreen", state: "default", variant: "single", markers: [{ id: "plugins-back" }, { text: "原生路由 · chunk" }, { absentId: "plugin-demo.plugin" }] },
+  { entry: "PluginsScreen", state: "default", variant: "aggregate", markers: [{ id: "plugin-demo.plugin" }, { absentId: "plugins-back" }] },
+  { entry: "IdentityChapter", state: "default", variant: "accounts", markers: [{ id: "accounts-table" }, { absentId: "groups-table" }] },
+  { entry: "IdentityChapter", state: "default", variant: "groups", markers: [{ id: "groups-table" }, { absentId: "accounts-table" }] },
+  { entry: "RecordsChapter", state: "default", variant: "ledger", markers: [{ id: "record-row-selected-ev-1" }, { id: "record-open-object" }, { absentId: "record-row-selected-ev-9" }] },
+  { entry: "RecordsChapter", state: "default", variant: "record", markers: [{ id: "record-row-selected-ev-9" }, { text: "共享会话" }, { absentId: "record-row-selected-ev-1" }] },
+  { entry: "TeamsChapter", state: "default", variant: "index", markers: [{ id: "teams-index" }, { text: "客服一队" }, { absentId: "team-page" }] },
+  { entry: "TeamsChapter", state: "default", variant: "team", markers: [{ id: "team-page" }, { text: "队长 客服一号" }, { absentId: "teams-index" }] },
+  { entry: "BooksChapterRoute", state: "default", variant: "identity", markers: [{ id: "identity-chapter" }, { absentId: "records-table" }] },
+  { entry: "BooksChapterRoute", state: "default", variant: "records", markers: [{ id: "records-table" }, { absentId: "identity-chapter" }] },
+  { entry: "BooksChapterRoute", state: "default", variant: "teams", markers: [{ id: "teams-index" }, { absentId: "identity-chapter" }] },
+  { entry: "BooksChapterRoute", state: "default", variant: "board", markers: [{ id: "board-queue" }, { absentId: "identity-chapter" }] },
+  { entry: "BooksChapterRoute", state: "default", variant: "gone", markers: [{ id: "board-gone" }, { absentId: "identity-chapter" }] },
+  { entry: "EmployeeDetailPanel", state: "default", variant: "identity", markers: [{ id: "bot-identity" }, { text: "归属者" }, { absentId: "bot-capabilities" }] },
+  { entry: "EmployeeDetailPanel", state: "default", variant: "capabilities", markers: [{ id: "bot-capabilities" }, { text: "Bot 授权是允许名单" }, { absentId: "bot-identity" }] },
+  { entry: "TeamRunPage", state: "default", variant: "run", markers: [{ id: "run-lanes" }, { absentId: "run-task-panel-band" }] },
+  { entry: "TeamRunPage", state: "default", variant: "task", markers: [{ id: "run-task-panel-band" }, { id: "task-panel" }, { text: "任务卡、事件流与资源引用都是这次会话账本的投影" }] },
+  { entry: "SessionStatusPane", state: "default", variant: "ready", markers: [{ id: "session-status-state" }, { text: "就绪" }, { absentText: "运行中" }] },
+  { entry: "SessionStatusPane", state: "default", variant: "streaming", markers: [{ id: "session-status-state" }, { text: "运行中" }, { absentText: "就绪" }] },
+  { entry: "SystemBarOverlays", state: "default", variant: "closed", markers: [{ id: "preview-page-system-bar" }, { absentId: "notifications-panel" }, { absentText: "最近提示" }] },
+  { entry: "SystemBarOverlays", state: "default", variant: "warning", markers: [{ id: "notifications-panel" }, { text: "待审批 · 4" }, { text: "最近提示" }, { text: "连接波动（示例提示）" }] },
+  { entry: "CommandPalette", state: "default", variant: "default", markers: [{ id: "command-palette" }, { text: "发布准备周报" }, { text: "/compact" }] },
+  { entry: "CommandPalette", state: "default", variant: "results", markers: [{ id: "command-palette" }, { text: "/compact" }, { absentText: "发布准备周报" }] },
+  { entry: "SessionModelPicker", state: "default", variant: "open", markers: [{ id: "picker-model-row-s2api-deepseek-v4.1-flash" }, { absentId: "surface-switch-confirm" }] },
+  { entry: "SessionModelPicker", state: "default", variant: "edit", markers: [{ id: "surface-switch-confirm" }, { text: "需要新建会话" }, { text: "当前模型只支持文本，新模型支持图片，需要新建会话。" }] },
+  { entry: "ShareDialog", state: "default", variant: "session", markers: [{ text: "共享「发布准备周报」" }, { text: "还没有共享给任何人" }, { absentId: "share-list" }] },
+  { entry: "ShareDialog", state: "default", variant: "bot", markers: [{ text: "共享「客服一号」" }, { id: "share-list" }, { text: "陈墨" }, { absentText: "发布准备周报" }] },
+  { entry: "FreezeDialog", state: "default", variant: "freeze", markers: [{ id: "session-freeze-dialog" }, { text: "冻结后，会话保留历史并保持可见" }, { absentText: "解除后，会话恢复写入" }] },
+  { entry: "FreezeDialog", state: "default", variant: "unfreeze", markers: [{ id: "session-freeze-dialog" }, { text: "解除后，会话恢复写入" }, { absentText: "冻结后，会话保留历史并保持可见" }] },
+  { entry: "DeleteDialog", state: "default", variant: "no-variants", markers: [{ id: "delete-session-dialog" }, { text: "删除会话？" }] },
+  { entry: "SandboxesSection", state: "default", variant: "tree", markers: [{ id: "settings-sandboxes-tree" }, { text: "设备 local" }, { absentId: "sandbox-detail-panel" }] },
+  { entry: "SandboxesSection", state: "default", variant: "detail", markers: [{ id: "sandbox-detail-panel" }, { id: "sandbox-detail-address" }, { text: "项目授权组 · 1" }] },
+  { entry: "AttachmentRow", state: "default", variant: "image", markers: [{ text: "图片附件 · 缩略图已就绪" }, { absentText: "application/pdf" }] },
+  { entry: "AttachmentRow", state: "default", variant: "file", markers: [{ text: "application/pdf（终端按文本展示）" }, { text: "release-notes.pdf" }, { absentText: "图片附件 · 缩略图已就绪" }] },
+  { entry: "WorkspacePage", state: "default", variant: "workspace", markers: [{ id: "work-navigation-scroll" }, { text: "置顶" }, { absentId: "work-projects-list" }] },
+  { entry: "WorkspacePage", state: "default", variant: "grouped", markers: [{ id: "work-projects-list" }, { text: "2 Bot" }, { absentText: "置顶" }] },
+  { entry: "AuthGate", state: "default", variant: "no-variants", markers: [{ id: "login-submit" }, { text: "登录 Keel" }] },
 ];
 
 test("page matrix: every declared state renders its own real face (copy/testIDs, no look-alike default)", async () => {
@@ -139,6 +188,7 @@ test("page matrix: every declared state renders its own real face (copy/testIDs,
       if (marker.id && !app.shows(`id:${marker.id}`)) failures.push(`${item.entry}.${item.state}: missing id:${marker.id}`);
       if (marker.absentId && app.shows(`id:${marker.absentId}`)) failures.push(`${item.entry}.${item.state}: id:${marker.absentId} should not render`);
       if (marker.text && !texts.includes(marker.text)) failures.push(`${item.entry}.${item.state}: missing text ${JSON.stringify(marker.text)} (saw ${texts.slice(0, 140).replace(/\n/g, "|")})`);
+      if (marker.absentText && texts.includes(marker.absentText)) failures.push(`${item.entry}.${item.state}: text ${JSON.stringify(marker.absentText)} should not render`);
     }
   }
   expect(failures.join("\n")).toBe("");

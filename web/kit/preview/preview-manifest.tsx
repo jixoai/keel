@@ -527,7 +527,7 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
       source: "page",
       wide: true,
       note: "真实 GonePage：已退役 /superagent 地址的 404 占位页（无独立数据读取）。",
-      variants: [{ id: "superagent" }, { id: "unknown" }],
+      variants: [{ id: "no-variants" }],
       states: [{ id: "default" }],
       unsupported: {
         disabled: "disabled: GonePage 没有禁用态。",
@@ -547,7 +547,7 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
       source: "page",
       wide: true,
       note: "真实 PluginsScreen：插件清单、详情折叠、触发器；状态由真实 store.loadPlugins + fixture 传输驱动（loading / empty / error / 403 permission）。",
-      variants: [{ id: "aggregate", props: {} }, { id: "single", props: {} }],
+      variants: [{ id: "aggregate", props: { pluginView: "aggregate" } }, { id: "single", props: { pluginView: "single" } }],
       states: [{ id: "default" }, { id: "loading" }, { id: "empty" }, { id: "error" }, { id: "permission-denied" }],
       unsupported: {
         disabled: "disabled: PluginsScreen 没有整页禁用态；不可写由卡片按权限隐藏。",
@@ -579,7 +579,7 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
       source: "page",
       wide: true,
       note: "真实 RecordsChapter：审计台账列表 + 详情；状态由真实 identityAccess + fixture 身份传输驱动（loading / empty / error / 403 / unavailable）。",
-      variants: [{ id: "ledger", props: {} }, { id: "record", props: {} }],
+      variants: [{ id: "ledger", props: { recordsView: "ledger" } }, { id: "record", props: { recordsView: "record" } }],
       states: [{ id: "default" }, { id: "loading" }, { id: "empty" }, { id: "error" }, { id: "permission-denied" }, { id: "disabled" }],
       unsupported: {
         expired: "expired: 无过期场景。",
@@ -637,7 +637,7 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
       source: "composite",
       wide: true,
       note: "真实 EmployeeDetailPanel：工作区主列的 Bot 详情（身份/能力/密钥/会话 tab）；状态由真实 botAccess + fixture 身份传输驱动。",
-      variants: [{ id: "identity", props: {} }, { id: "capabilities", props: {} }],
+      variants: [{ id: "identity", props: { variant: "identity" } }, { id: "capabilities", props: { variant: "capabilities" } }],
       states: [{ id: "default" }, { id: "loading" }, { id: "error" }, { id: "permission-denied" }],
       unsupported: {
         disabled: "disabled: 详情面板没有整页禁用态；归档 Bot 的写操作按权限隐藏。",
@@ -654,7 +654,7 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
       source: "composite",
       wide: true,
       note: "真实 TeamRunPage：团队运行拓扑（队长/成员/事件/任务面板）；状态由真实 botAccess + fixture 运行投影驱动（loading=账本读取未决，empty=无摘要/事件/任务/子会话，error=500 账本读取）。",
-      variants: [{ id: "run", props: {} }, { id: "task", props: {} }],
+      variants: [{ id: "run", props: { variant: "run" } }, { id: "task", props: { variant: "task" } }],
       states: [{ id: "default" }, { id: "loading" }, { id: "empty" }, { id: "error" }],
       unsupported: {
         "permission-denied": "permission-denied: 运行页把被拒的关系降级为 gaps（显示已读部分），没有独立的整页权限态；403 权限面由团队/员工章节呈现。",
@@ -671,7 +671,7 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
       source: "composite",
       wide: true,
       note: "真实 SessionStatusPane：打开会话的模型/用量/连接/工具/插件/交付物；状态由真实 store + fixture 驱动。",
-      variants: [{ id: "ready", props: {} }, { id: "streaming", props: {} }],
+      variants: [{ id: "ready", props: { runView: "ready" } }, { id: "streaming", props: { runView: "streaming" } }],
       states: [{ id: "default" }, { id: "loading" }, { id: "empty" }, { id: "error" }],
       unsupported: {
         disabled: "disabled: 状态栏没有整页禁用态；插件/交付物 403 以资源行错误呈现。",
@@ -688,7 +688,7 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
       source: "composite",
       wide: true,
       note: "真实 SystemBarOverlays：应用根层通知面板与声音设置浮层；默认关闭。",
-      variants: [{ id: "closed", props: {} }, { id: "warning", props: {} }],
+      variants: [{ id: "closed", props: { overlayView: "closed" } }, { id: "warning", props: { overlayView: "warning" } }],
       states: [{ id: "default" }],
       unsupported: {
         disabled: "disabled: 浮层宿主没有禁用态。",
@@ -708,7 +708,7 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
       source: "composite",
       wide: true,
       note: "真实 CommandPalette：Mod+K 全局命令面板（会话/任务/命令/模型/设置/插件）；状态由真实 store.commandCatalog + fixture 传输驱动。",
-      variants: [{ id: "default", props: {} }, { id: "results", props: {} }],
+      variants: [{ id: "default", props: { variant: "default" } }, { id: "results", props: { variant: "results" } }],
       states: [{ id: "default" }, { id: "loading" }, { id: "empty" }, { id: "error" }, { id: "disabled" }],
       unsupported: {
         "permission-denied": "permission-denied: 命令可用性按行标注原因，不做整面板权限拒绝。",
@@ -724,7 +724,7 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
       source: "composite",
       wide: true,
       note: "真实 SessionModelPicker：会话模型选择 Dialog（当前选择 / 租户默认 / 可执行模型列表）；状态由真实 registry + fixture 驱动。",
-      variants: [{ id: "open", props: {} }, { id: "edit", props: {} }],
+      variants: [{ id: "open", props: { variant: "open" } }, { id: "edit", props: { variant: "edit" } }],
       states: [{ id: "default" }, { id: "loading" }, { id: "empty" }, { id: "error" }, { id: "disabled" }],
       unsupported: {
         "permission-denied": "permission-denied: 选择器读取失败以 error 呈现；model.read 权限门在设置页。",
@@ -740,7 +740,7 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
       source: "composite",
       wide: true,
       note: "真实 ShareDialog：资源共享 Dialog（共享列表 + 添加候选 + 撤销确认）；状态由真实 shares store + fixture 身份传输驱动。",
-      variants: [{ id: "session", props: {} }, { id: "run", props: {} }],
+      variants: [{ id: "session", props: { shareTarget: "session" } }, { id: "bot", props: { shareTarget: "bot" } }],
       states: [{ id: "default" }, { id: "loading" }, { id: "empty" }, { id: "error" }, { id: "permission-denied" }],
       unsupported: {
         disabled: "disabled: ShareDialog 没有整页禁用态；添加区在缺目录权限时降级说明。",
@@ -756,7 +756,7 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
       source: "composite",
       wide: true,
       note: "真实 FreezeDialog：会话冻结/解除冻结原因 Dialog；状态由生产 openSessionFreeze 打开。",
-      variants: [{ id: "freeze", props: {} }, { id: "unfreeze", props: {} }],
+      variants: [{ id: "freeze", props: { variant: "freeze" } }, { id: "unfreeze", props: { variant: "unfreeze" } }],
       states: [{ id: "default" }],
       unsupported: {
         disabled: "disabled: 对话框没有整页禁用态；提交中由按钮 loading 呈现。",
@@ -776,7 +776,7 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
       source: "composite",
       wide: true,
       note: "真实 DeleteDialog：删除会话确认（kit AlertDialog）；由生产 requestDelete 打开。",
-      variants: [{ id: "delete", props: {} }, { id: "bulk", props: {} }],
+      variants: [{ id: "no-variants" }],
       states: [{ id: "default" }],
       unsupported: {
         disabled: "disabled: 确认框没有整页禁用态。",
@@ -796,7 +796,7 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
       source: "composite",
       wide: true,
       note: "真实 SandboxesSection：设备 Sandbox 树 + 详情面板；状态由真实 store + sandbox 传输 stub 驱动（loading/empty/error/403）。",
-      variants: [{ id: "tree", props: {} }, { id: "detail", props: {} }],
+      variants: [{ id: "tree", props: { sandboxView: "tree" } }, { id: "detail", props: { sandboxView: "detail" } }],
       states: [{ id: "default" }, { id: "loading" }, { id: "empty" }, { id: "error" }, { id: "permission-denied" }],
       unsupported: {
         disabled: "disabled: Sandbox 树没有整页禁用态；写操作按 sandbox.manage 隐藏。",
@@ -812,7 +812,7 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
       source: "composite",
       wide: true,
       note: "真实 AttachmentRow：附件行（缩略图生命周期 + 事实行 + 预览槽）；状态通过真实 source 注入。",
-      variants: [{ id: "image", props: {} }, { id: "file", props: {} }],
+      variants: [{ id: "image", props: { attachmentKind: "image" } }, { id: "file", props: { attachmentKind: "file" } }],
       states: [{ id: "default" }, { id: "loading" }, { id: "empty" }, { id: "error" }, { id: "permission-denied" }, { id: "disabled" }],
       unsupported: {
         expired: "expired: 附件行没有过期场景。",
@@ -843,7 +843,7 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
       source: "page",
       wide: true,
       note: "真实工作区内容列：WorkspaceColumns（WorkNavigation + KeelHarnessChatView + SessionStatusPane）；由真实 store + fixture 驱动。",
-      variants: [{ id: "workspace", props: {} }, { id: "grouped", props: {} }],
+      variants: [{ id: "workspace", props: { workspaceView: "workspace" } }, { id: "grouped", props: { workspaceView: "grouped" } }],
       states: [{ id: "default" }, { id: "loading" }, { id: "empty" }, { id: "error" }, { id: "permission-denied" }],
       unsupported: {
         disabled: "disabled: 工作区没有整页禁用态；冻结会话由 Conversation 的 disabled 态呈现。",
@@ -859,7 +859,7 @@ export const PREVIEW_MANIFEST: PreviewEntry[] = [
       source: "page",
       wide: true,
       note: "真实 AuthGate / LoginScreen：required / bootstrap / must-change / 检查中 / 离线 / 403 权限 / 成功提示；只用真实 store 状态渲染，不提交假登录。",
-      variants: [{ id: "login", props: {} }, { id: "bootstrap", props: {} }],
+      variants: [{ id: "no-variants" }],
       states: [{ id: "default" }, { id: "loading" }, { id: "empty" }, { id: "error" }, { id: "permission-denied" }, { id: "disabled" }],
       unsupported: {
         expired: "expired: 会话过期提示由同时到达的 login gate 状态呈现（authNotice），不单独设 expired。",

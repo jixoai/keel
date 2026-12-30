@@ -29,8 +29,12 @@ import { paletteOpen, closePalette } from "../../../src/screens/command-palette"
 import { pickerOpen } from "../../../src/screens/model-picker";
 import { cancelConfirm } from "../../../src/screens/delete-dialog";
 import { resetTeamsUi } from "../../../src/screens/books/teams";
-
+import { resetRunUi } from "../../../src/screens/books/run";
 import { resetBotsUi } from "../../../src/screens/books/bots";
+import { notificationPanelOpen, soundSettingsOpen } from "../../../src/screens/system-bar";
+import { selectPluginPage } from "../../../src/screens/plugins";
+import { installPluginRuntime } from "../../../src/plugins";
+import { modelPickerPendingSwitch } from "../../../src/weights/workspace-chat/runtime";
 
 export const APP_PREVIEW_SESSION_ID = "demo-chat";
 export const APP_PREVIEW_RUN_ID = fixtureRunSessionId;
@@ -194,6 +198,10 @@ export function bootAppFixture(): Promise<FixtureClient> {
     });
     setDeploymentCapabilities(await client.capabilities());
     setEffectivePermissions(me.permissions as Record<string, PermissionScope>, me.isSuperAdmin);
+    // The app root installs the first-party plugin runtime (builtin Open
+    // Intelligent route, OAR renderer, base slots) before first render; the
+    // standalone preview host has no App root, so install it here too.
+    installPluginRuntime();
     store.mode.set("http");
     store.sessionsLoading.set(false);
     await store.refreshSessions();
@@ -234,7 +242,12 @@ export function resetAppPreview(): void {
   identityAccess.resetForTest();
   botAccess.resetForTest();
   resetTeamsUi();
+  resetRunUi();
   resetBotsUi();
+  selectPluginPage(null);
+  notificationPanelOpen.set(false);
+  soundSettingsOpen.set(false);
+  modelPickerPendingSwitch.set(null);
   boardStore.reset();
   resetSandboxesForTest();
   workNavigation.clearSession();

@@ -63,7 +63,18 @@ test("pages: every page/composite entry declares real variants and an honest sup
     const variantIds = entry.variants.map((variant) => variant.id);
     if (variantIds.length === 0) problems.push(`${entry.id}: no variants`);
     if (new Set(variantIds).size !== variantIds.length) problems.push(`${entry.id}: duplicate variants`);
-    if (variantIds.length === 1 && variantIds[0] === "no-variants" && entry.source !== "preview") problems.push(`${entry.id}: page/composite entry hides its axis`);
+    // A single-variant entry must say `no-variants` (the manifest contract):
+    // it is a genuinely single-surface screen (GonePage's fixed 404, the one
+    // DeleteDialog question, AuthGate's one form whose faces are states), not
+    // a dead second variant. Entries with a real axis declare >= 2 variants.
+    if (variantIds.length === 1 && variantIds[0] !== "no-variants") problems.push(`${entry.id}: single variant must be no-variants`);
+    // A variant axis must be real: every variant carries its own distinct props
+    // (the same variant id also reaches the wrapper). Two variants with
+    // identical/empty props would render the same face.
+    const variantProps = entry.variants.map((variant) => JSON.stringify(variant.props ?? {}));
+    if (new Set(variantProps).size !== variantProps.length) {
+      problems.push(`${entry.id}: variants do not carry distinct props (${entry.variants.map((variant, index) => `${variant.id}=${variantProps[index]}`).join(", ")})`);
+    }
     for (const state of PREVIEW_STATES) {
       const support = entry.support[state];
       if (!support) { problems.push(`${entry.id}.${state}: no support declaration`); continue; }

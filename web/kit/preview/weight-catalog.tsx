@@ -75,7 +75,15 @@ function weightEntry(meta: WeightMeta): PreviewCatalogEntry {
     explanations[state] = `${state} · 状态机（${machineStates.join("/") || "无"}）没有状态映射到 ${state}；不渲染替代状态。`;
   }
   const adapted = Boolean(domainWeightRenderers[meta.id]);
-  const variants: PreviewCatalogVariant[] = machineStates.map((machineState) => ({
+  // Order variants so the machine state mapped to the default tab comes first:
+  // the panel selects the first variant and the `default` tab on mount, and
+  // `resolveWeightMachineState` keeps a variant only when it maps to that tab.
+  // With the default-mapped state first, the picker and the rendered face
+  // agree on first paint (no `loading → loading` picker over a
+  // `provider-editing → default` face).
+  const defaultMapped = machineStates.filter((machineState) => meta.states[machineState] === "default");
+  const orderedStates = [...defaultMapped, ...machineStates.filter((machineState) => !defaultMapped.includes(machineState))];
+  const variants: PreviewCatalogVariant[] = orderedStates.map((machineState) => ({
     id: machineState,
     label: `${machineState} → ${meta.states[machineState]}`,
     props: { previewState: meta.states[machineState] },

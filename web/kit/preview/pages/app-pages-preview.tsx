@@ -3,8 +3,8 @@
 // manifest entries so the generated page registry imports them; each wrapper
 // mounts the REAL production screen over the fixture store (app-fixture.ts)
 // and drives the state the manifest declares through the real store seams.
-import { cleanup, effect, View, type ViewStyle } from "nsh";
-import { color, space } from "../../../src/ui/kit";
+import { cleanup, effect, signal, Text, View, windowSize, type ViewStyle } from "nsh";
+import { Button, color, space, typeScale } from "../../../src/ui/kit";
 import { store } from "../../../src/data/store";
 import { boardStore } from "../../../src/data/board";
 import { workNavigation } from "../../../src/data/work-navigation";
@@ -14,23 +14,24 @@ import { appFixtureClient, applyFixturePermissions, APP_PREVIEW_RUN_ID, APP_PREV
 import { PreviewGate, usePreviewReady } from "./state-ready";
 import { paletteOpen, setPaletteQuery, CommandPalette as ProdCommandPalette } from "../../../src/screens/command-palette";
 import { SessionModelPicker as ProdSessionModelPicker, pickerOpen } from "../../../src/screens/model-picker";
-import { openSessionShare, shares } from "../../../src/data/shares";
+import { openBotShare, openSessionShare, shares } from "../../../src/data/shares";
 import { ShareDialog as ProdShareDialog } from "../../../src/screens/share-dialog";
 import { openSessionFreeze, FreezeDialog as ProdFreezeDialog } from "../../../src/screens/session-freeze";
-import { requestDelete, DeleteDialog as ProdDeleteDialog } from "../../../src/screens/delete-dialog";
-import { SandboxesSection as ProdSandboxesSection, loadSandboxTree } from "../../../src/screens/sandbox-tree";
+import { modelPickerPendingSwitch, sessionFreezeRequest } from "../../../src/weights/workspace-chat/runtime";
+import { cancelConfirm, requestDelete, DeleteDialog as ProdDeleteDialog } from "../../../src/screens/delete-dialog";
+import { SandboxDetailPanel as ProdSandboxDetailPanel, SandboxesSection as ProdSandboxesSection, loadSandboxTree, openSandboxDetail } from "../../../src/screens/sandbox-tree";
 import { AttachmentRow as ProdAttachmentRow, type AttachmentRowSource } from "../../../src/screens/attachment-row";
 import { KeelHarnessChatView } from "../../../src/embed/chat-view";
-import { PluginsScreen as ProductionPluginsScreen } from "../../../src/screens/plugins";
+import { PluginsScreen as ProductionPluginsScreen, selectPluginPage } from "../../../src/screens/plugins";
 import { IdentityChapter as ProdIdentityChapter } from "../../../src/screens/books/identity";
 import { RecordsChapter as ProdRecordsChapter } from "../../../src/screens/books/records";
 import { TeamsChapter as ProdTeamsChapter } from "../../../src/screens/books/teams";
-import { EmployeeDetailPanel as ProdEmployeeDetailPanel, selectBotSection } from "../../../src/screens/books/bots";
+import { EmployeeDetailPanel as ProdEmployeeDetailPanel, selectBotSectionForBot } from "../../../src/screens/books/bots";
 import { BooksChapterRoute as ProdBooksChapterRoute } from "../../../src/screens/books/chapters";
-import { TeamRunPage as ProdTeamRunPage } from "../../../src/screens/books/run";
+import { TeamRunPage as ProdTeamRunPage, setRunTaskPanelOpen } from "../../../src/screens/books/run";
 import { GonePage as ProdGonePage, BoardPage as ProdBoardPage } from "../../../src/screens/board/page";
 import { SessionStatusPane as ProdSessionStatusPane } from "../../../src/screens/session-status-pane";
-import { SystemBarOverlays as ProdSystemBarOverlays } from "../../../src/screens/system-bar";
+import { notificationPanelOpen, SystemBarOverlays as ProdSystemBarOverlays } from "../../../src/screens/system-bar";
 import { LoginScreen } from "../../../src/screens/login";
 import { WorkspaceColumns } from "../../../src/screens/workspace-columns";
 import { Conversation } from "../../../src/screens/conversation";
@@ -43,6 +44,25 @@ import { setEffectivePermissions } from "../../../src/data/permissions";
 import { KeelApiError } from "../../../src/data/http";
 
 const frame = (): ViewStyle => ({ width: "100%", flex: 1, minHeight: 0, overflow: "hidden", backgroundColor: color.background });
+
+/** Canvas stage gate for wrappers whose default preview is a global modal
+ * dialog: on a canvas card the dialog stays closed (a grid of every entry must
+ * not stack modals over the window) and a trigger opens the real dialog in
+ * place. The panel stage returns true so the panel preview is unchanged. */
+function useCanvasModal(props: { previewStage?: string }): { closed: () => boolean; open: () => void } {
+  const open = signal(false);
+  const closed = () => props.previewStage === "canvas" && !open();
+  return { closed, open: () => open.set(true) };
+}
+
+function CanvasModalTrigger(props: { testID: string; label: string; onOpen: () => void }) {
+  return (
+    <View testID={props.testID} style={{ width: "100%", alignItems: "center", justifyContent: "center", padding: 24, gap: 12 }}>
+      <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{props.label}</Text>
+      <Button testID={`${props.testID}-open`} variant="outline" size="sm" label="打开预览" onPress={props.onOpen} />
+    </View>
+  );
+}
 
 /** Run `apply` after the fixture boot settles; restore base permissions and UI
  * state on cleanup. */
@@ -75,6 +95,20 @@ const boardFixture = (state: string) => {
     boardChannels: (after?: string, limit?: number) => client.boardChannels(after, limit),
     boardActors: (limit?: number) => client.boardActors(limit),
     boardStream: () => () => {},
+    // The sync and automation tabs read the fixture's own sync rows,
+    // watchers and schedules (the failure states stay scripted per state).
+    boardSyncStatus: () => client.boardSyncStatus(),
+    boardSyncEntries: () => client.boardSyncEntries(),
+    boardSyncInbox: (key?: string) => client.boardSyncInbox(key),
+    boardSyncFailures: (key?: string) => client.boardSyncFailures(key),
+    boardSyncCredentials: () => client.boardSyncCredentials(),
+    boardWatchers: () => client.boardWatchers(),
+    boardWatcherEnable: (id: string, enabled: boolean) => client.boardWatcherEnable(id, enabled),
+    boardWatcherDeliveries: (id: string) => client.boardWatcherDeliveries(id),
+    boardWatcherRetryDelivery: (id: string, seq: string) => client.boardWatcherRetryDelivery(id, seq),
+    boardSchedules: () => client.boardSchedules(),
+    boardScheduleEnable: (id: string, enabled: boolean) => client.boardScheduleEnable(id, enabled),
+    boardScheduleCancel: (id: string, opts?: { reason?: string; status?: string }) => client.boardScheduleCancel(id, opts),
   };
   if (state === "loading") return { ...base, boardTasks: () => new Promise<never>(() => {}) };
   if (state === "empty") return { ...base, boardTasks: async () => ({ tasks: [], cursor: "0" }) };
@@ -124,9 +158,10 @@ export function GonePage(props: { state?: string }) {
 
 /** PluginsScreen: real plugin page over the fixture plugin transport with the
  * declared state (loading / empty / error / 403 permission). */
-export function PluginsScreen(props: { state?: string }) {
+export function PluginsScreen(props: { state?: string; variant?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
+  const pluginView = () => (props.variant === "single" ? "single" : "aggregate");
   usePreviewState(state, async (current) => {
     await applyFixturePermissions(current === "permission-denied" ? ["plugin.read"] : []);
     const base = {
@@ -139,10 +174,11 @@ export function PluginsScreen(props: { state?: string }) {
     else if (current === "permission-denied") { await applyFixturePermissions(["plugin.read", "plugin.lifecycle.install", "plugin.invoke"]); store.setPluginTransport({ ...base, plugins: async () => { throw new KeelApiError(403, "没有权限读取插件（示例）", [], undefined, "forbidden"); } }); }
     else store.setPluginTransport(base as never);
     store.route.set("plugins");
+    selectPluginPage(pluginView() === "single" ? "keel.open-intelligent" : null);
     void store.loadPlugins();
   });
   return (
-    <View testID="preview-page-plugins" accessibilityLabel={`PluginsScreen 页面预览 · ${state()}`} style={frame()}>
+    <View testID="preview-page-plugins" accessibilityLabel={`PluginsScreen 页面预览 · ${pluginView()} · ${state()}`} style={frame()}>
       <ProductionPluginsScreen />
     </View>
   );
@@ -179,13 +215,18 @@ export function IdentityChapter(props: { state?: string; section?: string }) {
  * transport. loading/empty/error/permission/disabled are all real faces of the
  * chapter's RecordsPageMachine: a pending ledger read, an empty ledger, a 500
  * read, a stripped audit.read, and a 404/405/501 route ("待接入" disabled). */
-export function RecordsChapter(props: { state?: string }) {
+export function RecordsChapter(props: { state?: string; variant?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
+  const recordsView = () => (props.variant === "record" ? "record" : "ledger");
   const ready = usePreviewReady(state, (current) => {
     applyFixturePermissions(current === "permission-denied" ? ["audit.read"] : []);
     identityAccess.resetForTest();
     store.openChapter("records");
+    // The "record" variant opens one specific record (ev-9 共享会话): the
+    // detail pane names it and shows its open-object action instead of the
+    // newest row the ledger opens by default.
+    if (recordsView() === "record") store.openRecord("ev-9");
     if (current === "loading") {
       store.setIdentityTransport(scriptedIdentityClient({ listAuditEvents: () => new Promise<never>(() => {}) }));
     } else if (current === "empty") {
@@ -197,7 +238,7 @@ export function RecordsChapter(props: { state?: string }) {
     }
   });
   return (
-    <View testID="preview-page-records" accessibilityLabel={`RecordsChapter 页面预览 · ${state()}`} style={frame()}>
+    <View testID="preview-page-records" accessibilityLabel={`RecordsChapter 页面预览 · ${recordsView()} · ${state()}`} style={frame()}>
       <PreviewGate ready={ready}><View style={{ flex: 1, minHeight: 0, flexDirection: "column" }}><ProdRecordsChapter /></View></PreviewGate>
     </View>
   );
@@ -260,9 +301,14 @@ export function EmployeeDetailPanel(props: { state?: string; variant?: string })
   bootAppFixture();
   const botId = fixtureBotId("support");
   const state = () => props.state ?? "default";
+  const detailSection = () => (props.variant === "capabilities" ? "capabilities" : "identity");
   const ready = usePreviewReady(state, (current) => {
     applyFixturePermissions(current === "permission-denied" ? ["bot.read"] : []);
     store.openBot(botId);
+    // Record this Bot's tab before the detail mounts: the page's own effect
+    // resets the tab to identity when the Bot id changes, so only a plain
+    // selectBotSection would be overwritten back to identity on first paint.
+    selectBotSectionForBot(botId, detailSection());
     if (current === "loading") {
       store.setIdentityTransport(scriptedIdentityClient({ getBot: () => new Promise<never>(() => {}), listBotKeys: () => new Promise<never>(() => {}) }));
     } else if (current === "error") {
@@ -271,11 +317,10 @@ export function EmployeeDetailPanel(props: { state?: string; variant?: string })
       store.setIdentityTransport(scriptedIdentityClient({ getBot: async () => { throw new KeelApiError(403, "permission denied", [], undefined, "missing_relation", { requiredKey: "bot.read" }); } }));
     } else {
       store.setIdentityTransport(appFixtureClient() as never);
-      if (props.variant === "capabilities") selectBotSection("capabilities");
     }
   });
   return (
-    <View testID="preview-page-bot-detail" accessibilityLabel={`EmployeeDetailPanel 预览 · ${state()}`} style={frame()}>
+    <View testID="preview-page-bot-detail" accessibilityLabel={`EmployeeDetailPanel 预览 · ${detailSection()} · ${state()}`} style={frame()}>
       <PreviewGate ready={ready}>
         <View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}>
           <ProdEmployeeDetailPanel botId={botId} onClose={() => {}} onOpenSession={() => {}} />
@@ -291,12 +336,14 @@ export function EmployeeDetailPanel(props: { state?: string; variant?: string })
  * 403 permission face is an honest UNSUPPORTED tab: the run's own read is
  * deliberately degraded to gaps on a refused relation, so this wrapper does
  * not claim a dedicated permission state. */
-export function TeamRunPage(props: { state?: string }) {
+export function TeamRunPage(props: { state?: string; variant?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
+  const runView = () => (props.variant === "task" ? "task" : "run");
   const ready = usePreviewReady(state, (current) => {
     applyFixturePermissions();
     store.openTeamRun(APP_PREVIEW_TEAM_ID, APP_PREVIEW_RUN_ID);
+    setRunTaskPanelOpen(runView() === "task");
     if (current === "loading") {
       store.setIdentityTransport(scriptedIdentityClient({ sessionEvents: () => new Promise<never>(() => {}) }));
     } else if (current === "empty") {
@@ -316,36 +363,55 @@ export function TeamRunPage(props: { state?: string }) {
     }
   });
   return (
-    <View testID="preview-page-run" accessibilityLabel={`TeamRunPage 预览 · ${state()}`} style={frame()}>
+    <View testID="preview-page-run" accessibilityLabel={`TeamRunPage 预览 · ${runView()} · ${state()}`} style={frame()}>
       <PreviewGate ready={ready}><View style={{ flex: 1, minHeight: 0, flexDirection: "row" }}><ProdTeamRunPage teamId={APP_PREVIEW_TEAM_ID} runId={APP_PREVIEW_RUN_ID} /></View></PreviewGate>
     </View>
   );
 }
 
 /** SessionStatusPane: the real status pane for the fixture session. */
-export function SessionStatusPane(props: { state?: string }) {
+export function SessionStatusPane(props: { state?: string; variant?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
+  const run = () => (props.variant === "streaming" ? "streaming" : "ready");
   usePreviewState(state, async (current) => {
     await applyFixturePermissions(current === "permission-denied" ? ["session.read"] : []);
     if (current === "empty") { store.activeId.set(null); return; }
     store.activeId.set(APP_PREVIEW_SESSION_ID);
+    // ready = the completed fixture transcript (就绪); streaming = the same
+    // projection with a run in flight (运行中), so the header badge and the
+    // run-state line differ by the real run-state vocabulary.
+    if (current === "default" || current === "disabled") {
+      store.conversation.set(run() === "streaming" ? { ...CHAT_DEFAULT_VIEW, busy: true } : CHAT_DEFAULT_VIEW);
+    }
     if (current === "loading") store.setPluginTransport({ plugins: () => new Promise<never>(() => {}), triggers: () => new Promise<never>(() => {}) });
     if (current === "error") store.setPluginTransport({ plugins: async () => { throw new Error("插件读取失败（示例错误）"); }, triggers: async () => ({ triggers: [] }) });
   });
   return (
-    <View testID="preview-page-status-pane" accessibilityLabel={`SessionStatusPane 预览 · ${state()}`} style={{ flex: 1, minHeight: 0, flexDirection: "row", backgroundColor: color.background }}>
+    <View testID="preview-page-status-pane" accessibilityLabel={`SessionStatusPane 预览 · ${run()} · ${state()}`} style={{ flex: 1, minHeight: 0, flexDirection: "row", backgroundColor: color.background }}>
       <View style={{ flex: 1, maxWidth: 420, minWidth: 0, minHeight: 0, flexDirection: "column", borderWidth: 1, borderColor: color.border }}><ProdSessionStatusPane /></View>
     </View>
   );
 }
 
 /** SystemBarOverlays: the root overlays (closed by default). */
-export function SystemBarOverlays(_props: { state?: string }) {
+export function SystemBarOverlays(props: { state?: string; variant?: string }) {
   bootAppFixture();
-  effect(() => { cleanup(() => resetAppPreview()); });
+  const overlayView = () => (props.variant === "warning" ? "warning" : "closed");
+  effect(() => {
+    const warning = overlayView() === "warning";
+    notificationPanelOpen.set(warning);
+    // warning = an open notification panel carrying a real in-app notice
+    // (the recent-notices list reads store.notice); closed = nothing mounted.
+    store.notice.set(warning ? { tone: "warn", text: "连接波动（示例提示）：重连后提示会继续到达。" } : null);
+    cleanup(() => {
+      notificationPanelOpen.set(false);
+      store.notice.set(null);
+      resetAppPreview();
+    });
+  });
   return (
-    <View testID="preview-page-system-bar" accessibilityLabel="SystemBarOverlays 预览" style={frame()}>
+    <View testID="preview-page-system-bar" accessibilityLabel={`SystemBarOverlays 预览 · ${overlayView()}`} style={frame()}>
       <ProdSystemBarOverlays />
     </View>
   );
@@ -358,10 +424,14 @@ export function SystemBarOverlays(_props: { state?: string }) {
  * disabled (清空可输入状态) = closed palette, no dialog mounted (the only
  * "disabled" face the palette has: an unopened command surface, not a fake
  * enabled look-alike). */
-export function CommandPalette(props: { state?: string; variant?: string }) {
+export function CommandPalette(props: { state?: string; variant?: string; previewStage?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
-  const ready = usePreviewReady(state, (current) => {
+  const modal = useCanvasModal(props);
+  const effectiveState = () => (modal.closed() ? "canvas-closed" : state());
+  const effectiveVariant = () => (props.variant === "results" ? "results" : props.variant === "disabled" ? "disabled" : "default");
+  const ready = usePreviewReady(effectiveState, (current) => {
+    if (current === "canvas-closed") { paletteOpen.set(false); return; }
     applyFixturePermissions();
     store.openChapter("workspace");
     store.activeId.set(APP_PREVIEW_SESSION_ID);
@@ -369,44 +439,65 @@ export function CommandPalette(props: { state?: string; variant?: string }) {
     if (current === "loading") store.setCommandTransport({ commandCatalog: () => new Promise<never>(() => {}), executeCommand: async () => ({ requestId: "noop", command: "compact", source: "builtin", status: "ok" }) });
     else if (current === "error") store.setCommandTransport({ commandCatalog: async () => { throw new KeelApiError(500, "命令目录读取失败（示例错误）"); }, executeCommand: async () => ({ requestId: "noop", command: "compact", source: "builtin", status: "ok" }) });
     else store.setCommandTransport({ commandCatalog: async () => ({ commands, truncated: false, generation: 1 }), executeCommand: async () => ({ requestId: "noop", command: "compact", source: "builtin", status: "ok" }) });
-    setPaletteQuery("");
-    paletteOpen.set(current !== "disabled" && props.variant !== "results");
+    // default = open on an empty query (all groups); results = open with a
+    // query that matches only the /compact command (session rows filtered out).
+    setPaletteQuery(effectiveVariant() === "results" ? "compact" : "");
+    paletteOpen.set(current !== "disabled" && effectiveVariant() !== "disabled");
     void store.loadCommands({ force: true });
   });
   return (
-    <View testID="preview-page-palette" accessibilityLabel={`CommandPalette 预览 · ${state()}`} style={frame()}>
-      <PreviewGate ready={ready}><ProdCommandPalette /></PreviewGate>
+    <View testID="preview-page-palette" accessibilityLabel={`CommandPalette 预览 · ${effectiveVariant()} · ${state()}`} style={frame()}>
+      <If when={modal.closed()} else={<PreviewGate ready={ready}><ProdCommandPalette /></PreviewGate>}>
+        <CanvasModalTrigger testID="preview-page-palette-closed" label="全局命令面板（画布卡片默认关闭，点击打开真实对话框）" onOpen={modal.open} />
+      </If>
     </View>
   );
 }
 
 /** SessionModelPicker: the real model picker dialog opened over the fixture
  * registry, driven to the declared state. */
-export function SessionModelPicker(props: { state?: string }) {
+export function SessionModelPicker(props: { state?: string; variant?: string; previewStage?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
-  usePreviewState(state, async (current) => {
+  const modal = useCanvasModal(props);
+  const effectiveState = () => (modal.closed() ? "canvas-closed" : state());
+  const pickerView = () => (props.variant === "edit" ? "edit" : "open");
+  usePreviewState(effectiveState, async (current) => {
+    if (current === "canvas-closed") { pickerOpen.set(false); modelPickerPendingSwitch.set(null); return; }
     store.activeId.set(APP_PREVIEW_SESSION_ID);
     pickerOpen.set(current !== "disabled");
     store.sessionSelection.set(current === "empty" || current === "error" ? null : { providerId: "s2api", modelId: "deepseek-v4.1-flash" });
+    // edit = the dialog with the real cross-surface switch confirmation
+    // pending (the picker's own surface-confirm face); open = the plain list.
+    modelPickerPendingSwitch.set(
+      pickerView() === "edit" && current !== "disabled"
+        ? { providerId: "s2api", modelId: "deepseek-v4.1-flash", reason: "当前模型只支持文本，新模型支持图片，需要新建会话。", surface: "文本 + 图片" }
+        : null,
+    );
     if (current === "loading") { store.registryLoaded.set(false); store.models.set([]); store.providers.set([]); store.modelsError.set(null); }
     else if (current === "empty") { store.registryLoaded.set(true); store.models.set([]); store.providers.set([]); store.modelsError.set(null); }
     else if (current === "error") { store.registryLoaded.set(true); store.models.set([]); store.providers.set([]); store.modelsError.set("model registry unavailable (preview)"); }
     else if (current === "default") { store.registryLoaded.set(true); void store.loadRegistry(); }
   });
   return (
-    <View testID="preview-page-model-picker" accessibilityLabel={`SessionModelPicker 预览 · ${state()}`} style={frame()}>
-      <ProdSessionModelPicker />
+    <View testID="preview-page-model-picker" accessibilityLabel={`SessionModelPicker 预览 · ${pickerView()} · ${state()}`} style={frame()}>
+      <If when={modal.closed()} else={<ProdSessionModelPicker />}>
+        <CanvasModalTrigger testID="preview-page-model-picker-closed" label="会话模型选择对话框（画布卡片默认关闭，点击打开真实对话框）" onOpen={modal.open} />
+      </If>
     </View>
   );
 }
 
 /** ShareDialog: the real share dialog opened on a fixture Bot with its seeded
  * share tuple (and the fixture's account/group directory). */
-export function ShareDialog(props: { state?: string }) {
+export function ShareDialog(props: { state?: string; variant?: string; previewStage?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
-  const ready = usePreviewReady(state, async (current) => {
+  const modal = useCanvasModal(props);
+  const effectiveState = () => (modal.closed() ? "canvas-closed" : state());
+  const targetKind = () => (props.variant === "bot" ? "bot" : "session");
+  const ready = usePreviewReady(effectiveState, async (current) => {
+    if (current === "canvas-closed") return;
     applyFixturePermissions(current === "permission-denied" ? ["session.share", "bot.manage"] : []);
     const botId = fixtureBotId("support");
     if (current === "loading") {
@@ -420,80 +511,109 @@ export function ShareDialog(props: { state?: string }) {
     } else {
       store.setIdentityTransport(appFixtureClient() as never);
     }
-    openSessionShare(botId, "客服一号");
+    // session = the fixture session's share dialog; bot = the fixture Bot's
+    // share dialog (the two real share targets, different permission key and
+    // seeded tuple).
+    if (targetKind() === "bot") openBotShare(botId, "客服一号");
+    else openSessionShare(APP_PREVIEW_SESSION_ID, "发布准备周报");
   });
   return (
-    <View testID="preview-page-share" accessibilityLabel={`ShareDialog 预览 · ${state()}`} style={frame()}>
-      <PreviewGate ready={ready}><ProdShareDialog /></PreviewGate>
+    <View testID="preview-page-share" accessibilityLabel={`ShareDialog 预览 · ${targetKind()} · ${state()}`} style={frame()}>
+      <If when={modal.closed()} else={<PreviewGate ready={ready}><ProdShareDialog /></PreviewGate>}>
+        <CanvasModalTrigger testID="preview-page-share-closed" label="资源共享对话框（画布卡片默认关闭，点击打开真实对话框）" onOpen={modal.open} />
+      </If>
     </View>
   );
 }
 
 /** FreezeDialog: the real freeze dialog opened on the fixture session. */
-export function FreezeDialog(_props: { state?: string }) {
+export function FreezeDialog(props: { state?: string; variant?: string; previewStage?: string }) {
   bootAppFixture();
-  usePreviewState(() => "default", async () => {
+  const modal = useCanvasModal(props);
+  const freezeView = () => (props.variant === "unfreeze" ? "unfreeze" : "freeze");
+  const effectiveState = () => (modal.closed() ? "canvas-closed" : "default");
+  usePreviewState(effectiveState, async (current) => {
+    if (current === "canvas-closed") return;
     const row = store.sessions().find((candidate) => candidate.sessionId === APP_PREVIEW_SESSION_ID);
-    if (row) openSessionFreeze(row);
+    if (!row) return;
+    openSessionFreeze(freezeView() === "unfreeze" ? { ...row, frozen: true } : row);
   });
   return (
-    <View testID="preview-page-freeze" accessibilityLabel="FreezeDialog 预览" style={frame()}>
-      <ProdFreezeDialog />
+    <View testID="preview-page-freeze" accessibilityLabel={`FreezeDialog 预览 · ${freezeView()}`} style={frame()}>
+      <If when={modal.closed()} else={<ProdFreezeDialog />}>
+        <CanvasModalTrigger testID="preview-page-freeze-closed" label="冻结/解除冻结会话对话框（画布卡片默认关闭，点击打开真实对话框）" onOpen={modal.open} />
+      </If>
     </View>
   );
 }
 
 /** DeleteDialog: the real delete confirmation raised for the fixture session. */
-export function DeleteDialog(_props: { state?: string }) {
+export function DeleteDialog(props: { state?: string; previewStage?: string }) {
   bootAppFixture();
-  usePreviewState(() => "default", async () => {
+  const modal = useCanvasModal(props);
+  const effectiveState = () => (modal.closed() ? "canvas-closed" : "default");
+  usePreviewState(effectiveState, async (current) => {
+    if (current === "canvas-closed") return;
     requestDelete(APP_PREVIEW_SESSION_ID, "发布准备周报");
   });
   return (
     <View testID="preview-page-delete" accessibilityLabel="DeleteDialog 预览" style={frame()}>
-      <ProdDeleteDialog />
+      <If when={modal.closed()} else={<ProdDeleteDialog />}>
+        <CanvasModalTrigger testID="preview-page-delete-closed" label="删除会话确认（画布卡片默认关闭，点击打开真实对话框）" onOpen={modal.open} />
+      </If>
     </View>
   );
 }
 
 /** SandboxesSection: the real sandbox tree + detail over the sandbox transport
  * stub (loading / empty / error / permission / default). */
-export function SandboxesSection(props: { state?: string }) {
+export function SandboxesSection(props: { state?: string; variant?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
+  const sandboxView = () => (props.variant === "detail" ? "detail" : "tree");
   const ready = usePreviewReady(state, async (current) => {
     applyFixturePermissions(current === "permission-denied" ? ["sandbox.read", "sandbox.manage"] : []);
     const respond = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    const rows = [{ sandboxId: "device://local", deviceId: "local", parentAddress: "", ownerBotId: "owner", access: "read,write,delete", allowPaths: [], denyPaths: [], allowCommands: [], denyCommands: [], createdAt: "", updatedAt: "" }, { sandboxId: "sandbox://local/support", deviceId: "local", parentAddress: "device://local", ownerBotId: "owner", access: "read,write", allowPaths: [], denyPaths: [], allowCommands: [], denyCommands: [], createdAt: "", updatedAt: "" }];
     setSandboxFetch(async (input) => {
       const path = String(input).split("?")[0];
       if (current === "loading") return new Promise<Response>(() => {});
       if (current === "error") return respond(500, { error: "sandbox store unavailable" });
       if (current === "permission-denied") return respond(403, { error: "forbidden", code: "forbidden", requiredKey: "sandbox.read" });
       if (current === "empty") return respond(200, { sandboxes: [] });
-      return respond(200, { sandboxes: [{ sandboxId: "device://local", deviceId: "local", parentAddress: "", ownerBotId: "owner", access: "read,write,delete", allowPaths: [], denyPaths: [], allowCommands: [], denyCommands: [], createdAt: "", updatedAt: "" }, { sandboxId: "sandbox://local/support", deviceId: "local", parentAddress: "device://local", ownerBotId: "owner", access: "read,write", allowPaths: [], denyPaths: [], allowCommands: [], denyCommands: [], createdAt: "", updatedAt: "" }] });
+      if (path.startsWith("/v1/device-sandboxes/")) {
+        const address = decodeURIComponent(path.slice("/v1/device-sandboxes/".length));
+        const row = rows.find((item) => item.sandboxId === address);
+        if (!row) return respond(404, { error: "sandbox not found", code: "sandbox_not_found" });
+        return respond(200, { sandbox: { ...row, profile: null, grants: { projects: [{ projectId: "project-release", access: "read" }], bots: [{ botId: "bot-support", access: "read,write" }], sessions: [{ sessionId: APP_PREVIEW_SESSION_ID }] }, effectiveAccess: "" } });
+      }
+      return respond(200, { sandboxes: rows });
     });
     // The production section only mounts its tree under Settings › 设备 ›
     // Sandbox, whose effect calls loadSandboxTree; this preview mounts the
-    // section directly, so it starts the same read itself. Not awaited: the
-    // loading state's read is deliberately pending.
-    void loadSandboxTree();
+    // section directly, so it starts the same read itself. Loading keeps the
+    // pending read; tree/detail await the read and detail opens the real panel.
+    if (current === "loading") { void loadSandboxTree(); return; }
+    await loadSandboxTree();
+    if (sandboxView() === "detail" && current === "default") await openSandboxDetail("sandbox://local/support");
   });
   return (
-    <View testID="preview-page-sandboxes" accessibilityLabel={`SandboxesSection 预览 · ${state()}`} style={frame()}>
-      <PreviewGate ready={ready}><View style={{ padding: space.lg }}><ProdSandboxesSection /></View></PreviewGate>
+    <View testID="preview-page-sandboxes" accessibilityLabel={`SandboxesSection 预览 · ${sandboxView()} · ${state()}`} style={frame()}>
+      <PreviewGate ready={ready}><View style={{ flex: 1, minHeight: 0 }}><View style={{ padding: space.lg }}><ProdSandboxesSection /></View><ProdSandboxDetailPanel /></View></PreviewGate>
     </View>
   );
 }
 
 /** AttachmentRow: the real attachment row with the real `source` seam supplied
  * per state (ready / loading / empty=none / error / forbidden / file-forbidden). */
-export function AttachmentRow(props: { state?: string }) {
+export function AttachmentRow(props: { state?: string; variant?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
+  const attachmentKind = () => (props.variant === "file" ? "file" : "image");
   usePreviewState(state, async () => {});
   const part = (overrides: Partial<AttachmentPart> = {}): AttachmentPart => ({
-    fileId: "11111111-1111-4111-8111-111111111111", name: "shot.png", mime: "image/png", size: 39_037, kind: "image", width: 1280, height: 720,
-    thumbStatus: "ready", thumbnailUrl: "/v1/files/11111111-1111-4111-8111-111111111111/thumbnail", downloadUrl: "/v1/files/11111111-1111-4111-8111-111111111111",
+    fileId: "11111111-1111-4111-8111-111111111111", name: attachmentKind() === "file" ? "release-notes.pdf" : "shot.png", mime: attachmentKind() === "file" ? "application/pdf" : "image/png", size: 39_037, kind: attachmentKind(), width: 1280, height: 720,
+    thumbStatus: "ready", thumbnailUrl: attachmentKind() === "file" ? undefined : "/v1/files/11111111-1111-4111-8111-111111111111/thumbnail", downloadUrl: "/v1/files/11111111-1111-4111-8111-111111111111",
     delivery: { native: false, reason: "delivery is decided during an attempt and is not stored with this message" }, ...overrides,
   });
   const source = (): AttachmentRowSource => {
@@ -506,9 +626,9 @@ export function AttachmentRow(props: { state?: string }) {
       default: return { part: part(), status: "ready" as never, access: "ok" as never };
     }
   };
-  const item = { fileId: "11111111-1111-4111-8111-111111111111", name: "shot.png", mime: "image/png", size: 39_037 };
+  const item = { fileId: "11111111-1111-4111-8111-111111111111", name: attachmentKind() === "file" ? "release-notes.pdf" : "shot.png", mime: attachmentKind() === "file" ? "application/pdf" : "image/png", size: 39_037 };
   return (
-    <View testID="preview-page-attachment" accessibilityLabel={`AttachmentRow 预览 · ${state()}`} style={{ padding: space.lg, backgroundColor: color.background }}>
+    <View testID="preview-page-attachment" accessibilityLabel={`AttachmentRow 预览 · ${attachmentKind()} · ${state()}`} style={{ padding: space.lg, backgroundColor: color.background }}>
       <ProdAttachmentRow item={item} index={0} sessionId={APP_PREVIEW_SESSION_ID} seq={1} source={source()} />
     </View>
   );
@@ -637,13 +757,17 @@ export function ChatViewEmbed(props: { state?: string; readOnly?: boolean }) {
  * still loading, no conversation projection), empty (no sessions / no open
  * session), error (session read failure + failing turn banner), permission
  * (session.read stripped: WorkNavigation's real permission face). */
-export function WorkspacePage(props: { state?: string }) {
+export function WorkspacePage(props: { state?: string; variant?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
+  const workspaceView = () => (props.variant === "grouped" ? "grouped" : "workspace");
   const ready = usePreviewReady(state, (current) => {
     applyFixturePermissions(current === "permission-denied" ? ["session.read", "project.read", "project.manage", "session.pin"] : []);
     store.openChapter("workspace");
-    workNavigation.mode.set("sessions");
+    // workspace = the WorkNavigation sessions mode; grouped = the projects
+    // mode (the same real navigation grouped by Project, fixture project
+    // 「发布准备」 listed with its Bot count).
+    workNavigation.mode.set(workspaceView() === "grouped" ? "projects" : "sessions");
     if (current === "loading") {
       store.sessionsLoading.set(true);
       store.activeId.set(APP_PREVIEW_SESSION_ID);
@@ -673,7 +797,7 @@ export function WorkspacePage(props: { state?: string }) {
     store.conversation.set(CHAT_DEFAULT_VIEW);
   });
   return (
-    <View testID="preview-page-workspace" accessibilityLabel={`WorkspacePage 预览 · ${state()}`} style={frame()}>
+    <View testID="preview-page-workspace" accessibilityLabel={`WorkspacePage 预览 · ${workspaceView()} · ${state()}`} style={frame()}>
       <PreviewGate ready={ready}>
         <WorkspaceColumns
           testID="workspace-content"
@@ -690,9 +814,10 @@ export function WorkspacePage(props: { state?: string }) {
 
 /** AuthGate: the real login gate / LoginScreen driven by real store auth
  * states (checking / required / bootstrap / must-change / offline / denied). */
-export function AuthGate(props: { state?: string }) {
+export function AuthGate(props: { state?: string; variant?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
+  const authView = () => (props.variant === "bootstrap" ? "bootstrap" : "login");
   usePreviewState(state, async (current) => {
     store.authNotice.set(null);
     store.authError.set(null);

@@ -18,10 +18,18 @@ import { buildPreviewCatalog } from "./kit/preview/weight-catalog";
 import { COMPONENTS_MANIFEST } from "./kit/preview/preview-manifest";
 import { color, space, typeScale } from "./src/ui/kit/tokens";
 import { pageComponents, pageComponentSources } from "./kit/preview/pages-registry.generated";
+import { previewComponents, previewComponentSources } from "./kit/preview/preview-registry.generated";
+
+/** The full registry = the preview-only core (ContainerProof / ListPreview /
+ * ShellPreview) plus every page wrapper. The generated split exists so the
+ * kit-only bundle stays free of product assets; the full host mounts both, so
+ * no manifest entry renders "未解析到 renderer". */
+const fullRegistry: Record<string, unknown> = { ...previewComponents, ...pageComponents };
+const fullSources: Record<string, string> = { ...previewComponentSources, ...pageComponentSources };
 
 function HarnessEntry() {
   const params = (host.params ?? {}) as { previewEntry?: string; previewState?: string; previewVariant?: string };
-  const catalog = buildPreviewCatalog({ previewRegistry: pageComponents });
+  const catalog = buildPreviewCatalog({ previewRegistry: fullRegistry });
   const entry = catalog.entries.find((candidate) => candidate.id === params.previewEntry);
   const stateId = params.previewState ?? "default";
   const variantId = params.previewVariant ?? entry?.variants[0]?.id ?? "no-variants";
@@ -47,7 +55,7 @@ function HarnessEntry() {
 
 function PreviewApp() {
   if (host.params?.previewEntry) return <HarnessEntry />;
-  return <ComponentsPreview previewRegistry={pageComponents} previewSources={pageComponentSources} />;
+  return <ComponentsPreview previewRegistry={fullRegistry} previewSources={fullSources} />;
 }
 
 mount(PreviewApp);

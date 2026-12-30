@@ -165,6 +165,13 @@ function refusalOf(node: RunNode | undefined): { text: string; key?: string; cap
   };
 }
 
+/** Test/preview seam: open or close the run's task panel band (the same
+ * signal the entry row toggles). */
+export function setRunTaskPanelOpen(open: boolean): void {
+  taskPanelOpen.set(open);
+  taskPanelSheetOpen.set(false);
+}
+
 /** Drop the reader's transient run UI when the session changes. */
 export function resetRunUi(): void {
   stopOpen.set(false);

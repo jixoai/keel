@@ -45,7 +45,15 @@ test("weight catalog: variants are the machine states and states are their mappe
     expect(`${meta.id}:${Boolean(entry)}`).toBe(`${meta.id}:true`);
     if (!entry) continue;
     const machineStates = Object.keys(meta.states);
-    expect(`${meta.id}:${entry.variants.map((variant) => variant.id).join(",")}`).toBe(`${meta.id}:${machineStates.join(",")}`);
+    // Variants are the machine states (same set). The state mapped to
+    // `default` is ordered first so the panel's initial variant and initial
+    // `default` tab agree; the remaining states keep their declared order.
+    const defaultFirst = [
+      ...machineStates.filter((state) => meta.states[state] === "default"),
+      ...machineStates.filter((state) => meta.states[state] !== "default"),
+    ];
+    expect(`${meta.id}:${entry.variants.map((variant) => variant.id).join(",")}`).toBe(`${meta.id}:${defaultFirst.join(",")}`);
+    expect(`${meta.id}:${[...entry.variants.map((variant) => variant.id)].sort().join(",")}`).toBe(`${meta.id}:${[...machineStates].sort().join(",")}`);
     const mapped = [...new Set(Object.values(meta.states))];
     expect(`${meta.id}:${[...entry.states].sort().join(",")}`).toBe(`${meta.id}:${[...mapped].sort().join(",")}`);
     // Every declared machine state maps to one of the seven panel tabs.
