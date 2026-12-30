@@ -342,8 +342,8 @@
   ],
   "cleanup": {
     "branch": "task/weights-settings-cleanup",
-    "baseCommit": "ba7283af6",
-    "codeCommit": "b88a015e5",
+    "baseCommit": "0a3822eab",
+    "codeCommit": "1f2323e21",
     "movedFiles": [
       {
         "from": "web/src/screens/settings.tsx",
@@ -572,9 +572,12 @@
       "settingsModelsProviderAddProviderLogoSecrets": "77 passed, 0 failed",
       "settingsSkillsStorageStorageLive": "15+18 passed (52 incl books machines)",
       "libsMachines": "26 passed, 0 failed",
-      "kitPreviewCanvasFull": "1 passed, 0 failed x3 (no potential-infinite error)",
+      "kitPreviewCanvasFull": "1 passed x3 (no potential-infinite error; final createChecks semantics)",
       "kitPreviewPages": "32 passed, 0 failed",
-      "nshCheck": "No type errors in . (web and kit)"
+      "nshCheck": "No type errors in . (web and kit)",
+      "booksTuiFull": "39 passed, 0 failed (after createChecks final fix)",
+      "botsTeamsTuiFull": "41 passed, 0 failed",
+      "appShellS2a": "12 passed, 0 failed"
     },
     "gates": {
       "uiCompositionLint": "0 新增违例 (baseline 72; 299 files = 69 screens + 230 Weight files; 110 Weights; 37 exemptions)",
@@ -601,8 +604,8 @@
       "weights/shared/atoms.tsx + management.ts still duplicate books common.tsx/management.ts helpers (follow-up lane; not blocking).",
       "Pre-existing settings-frame no-selected-weight-change and settings.tsx secrets.rowTimes doctrine entries were already resolved on main and remain in the baseline untouched."
     ],
-    "baselineMetadataCommit": "48a4eeb0b",
-    "rebase": "Rebased onto origin/main ba7283af6 (after #733 preview panel 8fddb2c8b, #739 books cleanup b34185218, #740 misc screens ba7283af6). Baseline conflicts resolved by keeping main entries and applying only the settings deletions/path moves; scannedFiles updated to 299 (composition) / 510 (doctrine) / 499 (i18n).",
+    "baselineMetadataCommit": "f3740f146",
+    "rebase": "Rebased onto origin/main 0a3822eab (#742 sg-v2.12.0 bump after #740 misc screens ba7283af6, #739 books b34185218, #733 preview panel 8fddb2c8b). Baseline conflicts resolved by keeping main entries and applying only the settings deletions/path moves; scannedFiles 299 (composition) / 510 (doctrine) / 499 (i18n).",
     "removedHelper": "settings.nav-expanded machine deleted (decorative); expanded folders are settings.fold machines via createFoldRegistry.",
     "shared": "weights/settings/atoms.tsx + doors.ts deleted → weights/shared/atoms.tsx + weights/shared/management.ts; LiveBadge uses t(settings.about.state.offline / board.live.reconnecting / board.live.live), inline i18n-lint-ignore removed (inline exemptions 0); credential.tsx uses shared isMobile + kit touchHeightProp; storage/secrets/devices breakpoints use shared isMobile / named constants.",
     "reviewFixes": [
@@ -617,21 +620,21 @@
       "P2-5: devices-panel reverse-import exemption for screens/sandbox-tree.tsx kept and explained (misc cleanup lane).",
       "P3: createWeightInput error face in about gated by machine state; update advanced/native facts moved to machine-backed stores; devices add busy/error use settings.action/settings.notice."
     ],
-    "kitselfloop": "Kit preview-canvas-full self-loop root cause: books createChecks() in web/src/weights/books/runtime.ts read its cells tracked from LedgerSheet's effect (weights/books/groups.tsx:1150 required(high().map(...))) and required() wrote requiredKeys every run; the effect therefore subscribed to its own write and nsh's flush ran away (potential infinite loop, thrown at store.go from BooksChapterRoute's preview wrapper). The canvas full host mounts IdentityChapter + BooksChapterRoute together; createdAt each render derived required keys only after data landed, so every full canvas run produced the runaway flush and CI's slower first render missed the 5 s headless budget. Fix: createChecks reads untracked and required()/reset() write only when the key list/map actually changes; preview-canvas-full passes repeatedly (3 runs) with no unhandled rejection.",
+    "kitselfloop": "Kit preview-canvas-full self-loop root cause: books createChecks() in web/src/weights/books/runtime.ts read its cells tracked from LedgerSheet's effect (weights/books/groups.tsx:1151 required(high().map(...))) and wrote requiredKeys on every run, so the effect subscribed to its own write and nsh's flush ran away (potential infinite loop, thrown at store.go from BooksChapterRoute's preview wrapper). First fix (untracked reads + write-on-change) removed the loop but broke the high-risk ledger checklist (`勾选后才能登记` missing): reset()/required() no longer re-published facts when the key list was unchanged, so the confirm hint and disabled gate stayed stale. Final fix: sync() reads untracked (no self-subscription) while required()/reset() keep writing and dispatching facts every call, restoring the old reactivity without the loop. preview-canvas-full passes 3x with no unhandled rejection; books.tui 39/39, bots-teams.tui 41/41, app-shell-s2a 12/12.",
     "reviewFixes2": [
       "P1-1 residual: TeamAccessSection now takes the settings.team machine state from SettingsTeamWeight (<TeamAccessSection state={controller.state()} />); loading/permission/error/success faces come from state(); teamAccessFacts() is the shared facts source for both the Weight and the standalone harness; the team failure sentence is read only while state()===\"error\". Standalone harness tests (12) pass unchanged.",
       "P2-1 wording: report/body/ui-state.ts header no longer claim \"no rendered-face flag in a cell\"; 62 createCell declarations in screen.tsx are drafts/queries/payloads/guard records, with the two team guard cells read through the settings.team state gate.",
       "P2-2: dead export setCapabilitiesState removed (zero callers); createKeyedTarget removed (unused).",
       "P3: providerAddImportFile.cancel() added to picker catch early-return; shadcn-nsh-coverage.md file-input row repointed to live lines; top-level report baseCommit restored to historical 93f0a3894 with provenance note; weights/shared/{atoms,management} vs books common/management duplication recorded as follow-up (not blocking).",
-      "Kit CI block: books createChecks() self-subscription loop fixed (untracked reads + write-on-change); canvas full preview test green locally and no unhandled rejection."
+      "Kit CI block: books createChecks() self-subscription loop fixed (untracked reads, required/reset still write+dispatch every call so the ledger checklist reactivity holds); canvas full preview green 3x and 3 books/app-shell suites green (books 39/39, bots-teams 41/41, app-shell-s2a 12/12)."
     ]
   },
   "provenance": {
-    "note": "Top-level weights/tests/gates/existingFileChanges/doctrineNotes/wiredVsLegacy describe the pre-cleanup base snapshot 93f0a3894 / code 798bf0fc5 (18 Weights, baseline 418/583/2894) and are kept as historical data. The current cleanup state is the `cleanup` section below (round-3 code commit b88a015e5, rebased onto origin/main ba7283af6 after #733/#739/#740 and the misc lane).",
+    "note": "Top-level weights/tests/gates/existingFileChanges/doctrineNotes/wiredVsLegacy describe the pre-cleanup base snapshot 93f0a3894 / code 798bf0fc5 (18 Weights, baseline 418/583/2894) and are kept as historical data. The current cleanup state is the `cleanup` section below (code commit 1f2323e21, rebased onto origin/main 0a3822eab after #733/#739/#740/#742 and the misc lane).",
     "historicalBaseCommit": "93f0a3894fa3aa35e6d6b09262de29660e00fffa",
     "historicalCodeCommit": "798bf0fc57d9e5de34273f8a52b7a40d63ee3c33",
-    "currentBaseCommit": "ba7283af6",
-    "currentCodeCommit": "b88a015e5",
-    "baselineMetadataCommit": "48a4eeb0b"
+    "currentBaseCommit": "0a3822eab",
+    "currentCodeCommit": "1f2323e21",
+    "baselineMetadataCommit": "f3740f146"
   }
 }
