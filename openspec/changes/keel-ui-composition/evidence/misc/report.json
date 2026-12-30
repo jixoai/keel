@@ -4,8 +4,8 @@
   "issue": 717,
   "pr": 740,
   "branch": "task/weights-misc-cleanup",
-  "codeCommit": "ab736c3e12ce1d45a1ec1e521652cfae99715214",
-  "baseCommit": "876166eff4c5b5cc84452ee9e47fbe8c1288e1e2",
+  "codeCommit": "14c717bd7b0a47ec60c944de72f0fda77ccb4404",
+  "baseCommit": "8fddb2c8b308ae33f15669a16f151004079eaec5",
   "weights": {
     "books": [
       {
@@ -177,16 +177,16 @@
   "tests": {
     "booksMachines": {
       "file": "web/src/weights/books/misc.machines.test.ts",
-      "cases": 12,
-      "result": "12 passed (with books/machines.test.ts + workspace-nav/machines.test.ts: 50 passed, 0 failed)"
+      "cases": 13,
+      "result": "13 passed (with books/machines.test.ts + workspace-nav/machines.test.ts: 51 passed, 0 failed)"
     },
     "workspaceNavTui": {
       "file": "web/src/weights/workspace-nav/weights.tui.test.tsx",
       "cases": 8,
-      "result": "8 passed, 0 failed; every declared Weight state derives its marker from fixture facts (17 weights incl. 5 new)"
+      "result": "8 passed, 0 failed; every declared Weight state derives its marker from fixture facts (17 weights incl. 5 new); combined weight+login run 83 passed"
     },
     "screensTui": {
-      "login": "src/screens/login.harness.test.ts 12 passed",
+      "login": "src/screens/login.harness.test.ts 13 passed (incl. local-switched wrong→right password retry)",
       "systemBar": "src/screens/system-bar.test.tsx 2 passed",
       "commandPalette": "src/screens/command-palette.tui.test.tsx 3 passed + command-palette-states.test.tsx 2 passed",
       "plugins": "plugins-403.test.tsx 2 passed + plugins-page.test.ts 5 passed + open-intelligent.tui.test.tsx 7 passed",
@@ -203,7 +203,7 @@
   },
   "gates": {
     "nshCheck": "pass — No type errors",
-    "uiCompositionLint": "0 fresh, 0 structural (baseline 360 -> 317; +0 / -43 removed, own entries only; 72 other-lane resolved kept; 95 weights registered; 238 scanned = 69 screens + 169 weight files)",
+    "uiCompositionLint": "0 fresh, 0 structural (baseline 360 -> 317; +0 / -43 removed, own entries only; 72 other-lane resolved kept; 95 weights registered; 240 scanned = 69 screens + 171 weight files)",
     "genWeightRegistryCheck": "up to date (6 domains: board, books, example, settings, workspace-chat, workspace-nav)",
     "i18nLint": "fresh 0, resolved 0, structural 0 (baseline 2881; keys 3288/3288); i18n-lint.test.mjs 35/35",
     "uiDoctrineLint": "0 fresh (baseline 570; 2 pre-existing resolved kept)",
@@ -239,7 +239,7 @@
   "uncovered": [
     "App.tsx keeps plain non-reactive boot bookkeeping flags (appearanceApplied, soundRestored, pluginsRequested, lastPluginView, toastSeq/lastNotice/noticeSeq); out of bare-signal scope.",
     "workspace-columns.tsx keeps plain per-mount guards (lastSidePaneFits, lastViewportWidthPx, mountPolicyRan); widths are controller inputs.",
-    "sandbox-tree.tsx/plugins.tsx keep module-level token counters and fetch/ticket effects unchanged in behavior.",
+    "sandbox-tree.tsx keeps module-level tree/detail request token counters unchanged in behavior; plugins.tsx tickets are keyed per plugin id in plugins-state.",
     "ui-doctrine reports 2 pre-existing resolved entries elsewhere; untouched."
   ],
   "generatedAt": "2026-12-30",
@@ -255,6 +255,11 @@
     "P2 sandbox grants faces gate on current target; retry uses current target",
     "P2 composition lint screen-weight-input rule + login-state/widths-state factories",
     "P2 evidence books/workspace-nav counts updated (21/17 machines, 95 weights)",
-    "P3 dead code removed"
+    "P3 dead code removed",
+    "rebase onto 8fddb2c8b (#733): setPaletteQuery forwards to the single palette query cell; paletteOpen keeps a preview .set; selectPluginPage forwards to the plugin state seam",
+    "delta P1 login: local faces accept both local and required submits; local-mode wrong-password retry reaches required-submitting (machine + login.harness TUI test)",
+    "delta P2 composition lint: balanced nested generic arguments for screen-weight-input + self-test; docs rule table + comment 3–11",
+    "delta P2 runtime: weight cells/controllers read untracked; SystemBarOverlays preview matrix passes (no effect-changes-what-it-reads loop)",
+    "delta P3 dead code: shell-state singleColumnScreen/appShellState, cli-copy-state copyOutcomeState, confirm-question-state setDeleteRequest, plugins.tsx unused state reader removed"
   ]
 }

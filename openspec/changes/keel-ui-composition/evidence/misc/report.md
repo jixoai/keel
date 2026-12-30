@@ -1,9 +1,9 @@
 # Misc screens Weight decomposition — evidence (#717)
 
 - Branch: `task/weights-misc-cleanup` (PR #740)
-- Base commit: `876166eff` (origin/main; rebased)
-- Code commit: `ab736c3e12ce1d45a1ec1e521652cfae99715214`
-- Domains touched: `web/src/weights/books/` (+10 machines) and `web/src/weights/workspace-nav/` (+5 machines); 15 machines, 95 registered weights total (6 domains).
+- Base commit: `8fddb2c8b308ae33f15669a16f151004079eaec5` (origin/main, #733 merged; rebased)
+- Code commit: `14c717bd7b0a47ec60c944de72f0fda77ccb4404`
+- Domains touched: `web/src/weights/books/` (+10 machines) and `web/src/weights/workspace-nav/` (+5 machines); 15 machines (10 books + 5 workspace-nav), 95 registered weights total (6 domains).
 - Screens: `web/App.tsx`, `web/src/screens/{cli-capability,command-palette,delete-dialog,login,plugins,sandbox-grants,sandbox-tree,system-bar,workspace-columns}.tsx` (+ `command-palette-states.harness.tsx`).
 - Generated: 2026-12-30
 
