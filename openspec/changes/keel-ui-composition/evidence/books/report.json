@@ -241,6 +241,35 @@
         "panels",
         "slot"
       ]
+    },
+    {
+      "id": "books.form-dialog",
+      "machine": "./form-dialog.machine",
+      "states": [
+        "closed",
+        "open",
+        "busy",
+        "error",
+        "done"
+      ]
+    },
+    {
+      "id": "books.checks",
+      "machine": "./checks.machine",
+      "states": [
+        "empty",
+        "none",
+        "partial",
+        "all"
+      ]
+    },
+    {
+      "id": "books.fold",
+      "machine": "./fold.machine",
+      "states": [
+        "collapsed",
+        "expanded"
+      ]
     }
   ],
   "weightComponents": [
@@ -287,7 +316,8 @@
       "work-navigation delete cases": "2/2",
       "bots-teams detail-permission": "1/1"
     },
-    "preExistingHeadlessFailures": "the 2 failures in the earlier report only occur on the default headless host (cursor marker platform.idiom==='terminal' / markdown editor); under CI's `nsh test --target tui` both pass (spot-checked at a51478bff: 记录——默认打开首条 1/1, 新建 Bot 提交中 1/1)"
+    "preExistingHeadlessFailures": "the 2 failures in the earlier report only occur on the default headless host (cursor marker platform.idiom==='terminal' / markdown editor); under CI's `nsh test --target tui` both pass (spot-checked at a51478bff: 记录——默认打开首条 1/1, 新建 Bot 提交中 1/1)",
+    "historicalBase": "38d57f63e4f291c6822254aaa580a6acdf5fde1b (pre-cleanup snapshot; current counts are in cleanup.tests)"
   },
   "gates": {
     "nshCheck": "pass (No type errors)",
@@ -298,18 +328,22 @@
     "kitIconLint": "clean",
     "kitImports": "clean",
     "genWeightRegistryCheck": "up to date (2 domains: books, example)",
-    "gitDiffCheck": "clean"
+    "gitDiffCheck": "clean",
+    "historicalBase": "38d57f63e4f291c6822254aaa580a6acdf5fde1b (pre-cleanup snapshot; current gates are in cleanup.gates)"
   },
-  "uncovered": [
-    "accounts/groups/task-panel/plugin-top-panels/sandbox-*/session-freeze/share-dialog/login/embed chat surfaces keep their existing state (baseline entries remain); only the machine-level face states above were wired.",
-    "ComponentsPreview catalog/renderer registration is the preview lane's PR."
-  ],
+  "uncovered": {
+    "historicalBase": "38d57f63e4f291c6822254aaa580a6acdf5fde1b (pre-cleanup snapshot; current residuals are in cleanup.residuals)",
+    "items": [
+      "accounts/groups/task-panel/plugin-top-panels/sandbox-*/session-freeze/share-dialog/login/embed chat surfaces keep their existing state (baseline entries remain); only the machine-level face states above were wired.",
+      "ComponentsPreview catalog/renderer registration is the preview lane's PR."
+    ]
+  },
   "generatedAt": "2026-12-30",
   "codeCommit": "32165febe347db226fcaf0860eeb49018f24b0ad",
   "cleanup": {
     "change": "keel-ui-composition books remaining pages → Weight machines (stray signals cleanup)",
     "baseCommit": "779a9bb498caa866ec9df1a4af8e2eb5ac3d7434",
-    "codeCommit": "32165febe347db226fcaf0860eeb49018f24b0ad",
+    "codeCommit": "0fef7515d431fbf19e55528aaaecd2e9555b8dc7",
     "addedWeights": [
       {
         "id": "books.sheet",
@@ -434,69 +468,110 @@
           "slot"
         ],
         "role": "system bar plugin slot face"
+      },
+      {
+        "id": "books.form-dialog",
+        "machine": "./form-dialog.machine",
+        "states": [
+          "closed",
+          "open",
+          "busy",
+          "error",
+          "done"
+        ],
+        "role": "form dialog lifecycle face (closed/open/busy/error/done); drafts/error text/result payload are controller inputs gated by state"
+      },
+      {
+        "id": "books.checks",
+        "machine": "./checks.machine",
+        "states": [
+          "empty",
+          "none",
+          "partial",
+          "all"
+        ],
+        "role": "high-risk confirmation checklist gate (required/checked facts -> empty/none/partial/all)"
+      },
+      {
+        "id": "books.fold",
+        "machine": "./fold.machine",
+        "states": [
+          "collapsed",
+          "expanded"
+        ],
+        "role": "permission-group domain fold face (collapsed/expanded)"
       }
     ],
     "booksWeightsBefore": 11,
-    "booksWeightsAfter": 23,
+    "booksWeightsAfter": 26,
     "movedComponents": [
       "web/src/screens/books/{accounts,bots,groups,teams,run,records,common,shell,management,nav-model,bot-mark,persona-editor,task-panel}.{ts,tsx} moved to web/src/weights/books/ with compatibility re-export shims left at the screens path",
       "web/src/screens/books/nav-state.ts and plugin-top-panels.tsx remain thin shims over web/src/weights/books/*"
     ],
-    "transientInputs": "web/src/weights/books/ui-state.ts (createCell) — per-mount controller input cell signal carries a reasoned `ui-composition: allow-weight-bare-signal` inline exemption; no signals in web/src/data/ or screens",
+    "transientInputs": "web/src/weights/books/ui-state.ts (createCell) — one narrowed, reasoned `ui-composition: allow-weight-bare-signal` inline exemption for transient controller input data only (form drafts, query text, error message strings, dialog payload records, result payloads, keyboard cursor). runtime.ts also keeps the internal rejection-code signal in createDerivedWeightController (same seam as settings/board runtime). No signals in web/src/data/ or screens.",
     "baseline": {
       "uiComposition": {
         "before": 360,
         "after": 256,
         "removed": 104,
         "added": 0,
-        "note": "only the 104 books entries removed (31+26+18+13+8+3+2+1+1 bare-signal + 3 scattered-atoms across accounts/bots/groups/teams/run/records/nav-state/plugin-top-panels/common); the other lanes' 72 resolved entries left untouched"
+        "note": "only the 104 books entries removed: 101 bare-signal (accounts 31, bots 26, groups 17, run 8, teams 13, records 3, nav-state 2, plugin-top-panels 1, common 0) + 3 scattered-atoms (accounts, common, groups); the other lanes' 72 resolved entries left untouched"
       },
       "uiDoctrine": {
         "before": 570,
         "after": 570,
         "removed": 80,
         "added": 80,
-        "note": "path-move parity: 80 books entries re-homed screens/books → weights/books (0 non-books changed); allowlist entry for run.tsx DAG ink() repointed; rule totals unchanged"
+        "note": "path-move parity: 80 books entries re-homed screens/books -> weights/books (0 non-books changed); allowlist entry for run.tsx DAG ink() repointed; rule totals unchanged. One additional exemption marker: weights/books/page-surface.ts duplicates screens/page-surface.ts (12 doctrine exemptions now vs 11 at base) because a Weight may not import screens (weights-reverse-import); domain-local copy with the same reasoned allow-no-decorative-gradient."
       },
       "i18n": {
         "before": 2881,
         "after": 2881,
         "removed": 295,
         "added": 295,
-        "note": "path-move parity only: 295 books entries re-homed screens/books → weights/books; text set identical; i18n-lint.test.mjs 35/35"
+        "note": "path-move parity only: 295 books entries re-homed screens/books -> weights/books; text set identical; i18n-lint.test.mjs 35/35"
       }
     },
     "gates": {
       "nsh check": "No type errors",
-      "ui-composition-lint --self-test": "PASS (11 rules)",
-      "ui-composition-lint --web web": "0 new, baseline 256, 246 files = 69 screens + 177 Weight files, 92 Weights registered, 48 exemptions",
+      "ui-composition-lint --self-test": "PASS (11 rules; 19 bad findings, 0 clean, ratchet negative case fails a new hit)",
+      "ui-composition-lint --web web": "0 new, baseline 256, 249 files = 69 screens + 180 Weight files, 95 Weights registered, 48 exemptions (47 pre-existing + 1 books ui-state cell)",
       "ui-doctrine-lint --self-test": "PASS (11 rules)",
-      "ui-doctrine-lint --web web": "0 new, baseline 570, 454 files, 12 exemptions",
+      "ui-doctrine-lint --web web": "0 new, baseline 570, 457 files, 12 exemptions",
       "i18n-lint --web web": "violations 2881 (baseline 2881, fresh 0, resolved 0, structural 0)",
       "i18n-lint.test.mjs": "35 passed, 0 failed",
-      "ui-alignment": "clean",
-      "kit-imports / kit-size-lint / kit-icon-lint": "clean",
-      "table-columns --web web": "clean (gate repointed to weights/books components)",
+      "ui-alignment": "clean (scan surface now includes web/src/weights/**); self-test PASS",
+      "kit-imports": "clean (scan surface now includes web/src/weights/**); self-test PASS",
+      "kit-size-lint": "clean (scan surface now includes web/src/weights/**); self-test PASS",
+      "kit-icon-lint": "clean (scan surface now includes web/src/weights/**); self-test PASS",
+      "table-columns --web web": "clean; self-test PASS (gate repointed to weights/books components)",
       "gen-weight-registry --check": "up to date (6 domains: board, books, example, settings, workspace-chat, workspace-nav)",
-      "git diff --check": "clean"
+      "git diff --check 876166eff..HEAD": "clean (exit 0; EOF blank lines removed, trailing spaces fixed)",
+      "baseline metadata": "composition generatedAt 2026-12-30 scannedFiles 249 (entries/counts unchanged 256); doctrine generatedAt 2026-12-30 scannedFiles 457 (entries/counts unchanged 570)"
     },
     "tests": {
-      "nsh test --target tui src/weights/books/machines.test.ts": "18 passed, 0 failed",
+      "nsh test --target tui src/weights/books/machines.test.ts": "19 passed, 0 failed (+3 machines in manifest/state/event matrix; section machines invalid-select rejection; form-dialog/checks/fold coverage)",
       "nsh test --target tui src/weights/books/weights.tui.test.tsx": "6 passed, 0 failed",
       "nsh test --target tui src/screens/books/books.tui.test.tsx": "39 passed, 0 failed",
       "nsh test --target tui src/screens/books/bots-teams.tui.test.tsx": "41 passed, 0 failed",
       "nsh test --target tui src/screens/books/run-subagent.tui.test.tsx src/screens/books/task-panel.tui.test.tsx src/screens/books/i18n-english.tui.test.tsx": "28 passed, 0 failed",
-      "nsh test --target tui src/screens/books/{groups-ledger.web,teams.web,table-geometry.tui,plugin-top-panels}.test.tsx": "6 passed, 0 failed",
-      "nsh test --target tui src/screens/books/{nav-model,management}.test.ts": "9 passed, 0 failed",
+      "nsh test --target tui src/screens/books/groups-ledger.web.test.tsx src/screens/books/teams.web.test.tsx src/screens/books/table-geometry.tui.test.tsx src/screens/books/plugin-top-panels.test.tsx": "6 passed, 0 failed",
+      "nsh test --target tui src/screens/books/nav-model.test.ts": "7 passed, 0 failed",
+      "nsh test --target tui src/screens/books/management.test.ts": "1 passed, 0 failed",
       "nsh test --target tui src/screens/app-shell-s2a.tui.test.tsx src/ui/kit/layout/materials.test.ts": "26 passed, 0 failed"
     },
     "residuals": [
-      "createCell in weights/books/ui-state.ts is the one remaining signal seam (controller input cells for form drafts/cursors); visible faces are machine states via sheet/toggle/action/notice/selection machines. Documented inline exemption, same as board/ui-state.ts.",
-      "Bulk of the books page components (accounts/bots/groups/teams/run/records) moved verbatim to weights/books; their internal page-state logic still derives faces via the existing pure state functions (accountsState chains, recordsStateOf, botsStateOf, teamsStateOf, runStateOf) and DOM controls are machine-backed stores. Full sub-component extraction into per-dialog Weight components was not done beyond the machines/store wiring; the Composition lint's screen bare-signal and scattered-atoms budget for books is zero.",
-      "ComponentsPreview catalog/renderer registration is the preview lane's PR.",
-      "Doctrine and i18n baselines are parity-only (path-move) as the lane scope; no non-books entries touched.",
-      "table-columns.mjs and ui-doctrine-lint.mjs allowlist were repointed to the moved weights/books paths (gate metadata, not product behavior)."
+      "weights/books/ui-state.ts createCell is the remaining controller-input signal seam, narrowed to transient input data (draft/query/error-message/dialog-payload/result-payload/cursor) with a reasoned allow-weight-bare-signal exemption; visible faces (open/busy/error/done/notice tone/checklist gate/fold/tab/live badge) are machine states in weights/books/*.machine.ts. Payload content (keyed dialog payload, notice text, error text, result payload) is read only while the owning state says visible.",
+      "createFoldRegistry: a domain fold follows the caller's default (open when the domain has grants) until the reader toggles it; the fold.machine records the toggle and the key's synced initial. The undecided default is still computed from draft data, not a machine state.",
+      "Page-level face functions (botsStateOf/teamsStateOf/recordsStateOf/runStateOf/identityStateOf/chromeStateOf/pluginsStateOf/commandPaletteStateOf) remain pure helpers called from components, not yet wrapped in per-page Weight components with controllers; sub-components are not each registered as separate Weights (ComponentsPreview catalog/renderer registration is the preview lane's PR).",
+      "Doctrine/i18n baselines are parity-only (path-move); the only exemption addition is the domain-local page-surface copy (12 vs 11) due to the weights-reverse-import rule. No non-books entries changed.",
+      "IA/kit docs (design/UI-V3.md, web/kit/preview/shadcn-nsh-coverage.md, scripts/keel-shell-nav-material-evidence.mjs) repointed to weights/books paths; UI-V3 audit line references are annotated with the audit-time commit f72f4caa."
     ],
     "generatedAt": "2026-12-30"
+  },
+  "provenance": {
+    "note": "Top-level weights/weightComponents/wiring/tests/gates/uncovered use the pre-cleanup base commit 38d57f63e (PR #720 contract snapshot) and are kept as historical base-commit data; the current cleanup state is the `cleanup` section below (codeCommit 0fef7515d431fbf19e55528aaaecd2e9555b8dc7).",
+    "historicalBase": "38d57f63e4f291c6822254aaa580a6acdf5fde1b",
+    "currentCodeCommit": "0fef7515d431fbf19e55528aaaecd2e9555b8dc7"
   }
 }
