@@ -3,17 +3,22 @@
 // The visible settings faces are machine states (`weights/settings/*.machine.ts`)
 // read through `createWeightController` / `createDerivedWeightController`. What
 // stays here is *transient input data* the machines derive facts from: a form
-// draft field, a query/picker text, a draft payload object, a guard record.
-// The declarations live inside the scanned `weights/` root (never a `data/`
-// module), and the one cell factory carries the doctrine's reasoned
-// `allow-weight-bare-signal` exemption (docs/UI-COMPOSITION.md §6), same as
-// `weights/board/ui-state.ts` and `weights/books/ui-state.ts`. Faces are
-// never cells: open/closed = settings.sheet, disclosure = settings.fold,
-// boolean flag = settings.toggle, busy = settings.action, notice/error =
-// settings.notice (createErrorField), tabs/steps/modes = selection machines,
-// device list = settings.devices, device removal = settings.device-removal,
-// import preview = settings.provider-import, file intake =
-// settings.provider-import-file, capabilities = settings.capabilities.
+// draft field, a query/picker text, a draft payload object, a guard record, a
+// read-run bookkeeping string. The declarations live inside the scanned
+// `weights/` root (never a `data/` module), and the one cell factory carries
+// the doctrine's reasoned `allow-weight-bare-signal` exemption
+// (docs/UI-COMPOSITION.md §6), same as `weights/board/ui-state.ts` and
+// `weights/books/ui-state.ts`.
+//
+// Faces are never the cell: open/closed = settings.sheet, disclosure =
+// settings.fold, boolean flag = settings.toggle, busy = settings.action,
+// notice/error = settings.notice (createErrorField), tabs/steps/modes =
+// selection machines, device list = settings.devices, device removal =
+// settings.device-removal, import preview = settings.provider-import, file
+// intake = settings.provider-import-file, capabilities = settings.capabilities,
+// team access = settings.team. Each payload cell is read only while its owning
+// machine state says the face is visible (e.g. the team error sentence only in
+// `settings.team`'s error state; the capability rows only outside loading).
 import { signal } from "nsh";
 
 /** Callable controller-input cell: `cell()` reads, `cell.set(value)` writes,

@@ -10,7 +10,7 @@
 // result payloads, cursor indexes) live in `./ui-state.ts` — inside the
 // scanned `weights/` root, each documented as input data rather than a
 // rendered face (one reasoned `allow-weight-bare-signal` exemption there).
-import { signal } from "nsh";
+import { signal, untracked } from "nsh";
 import type { WeightEffect, WeightMachine, WeightPort, WeightStep } from "../types";
 import { createWeightController, runWeightEffects, stepWeight } from "../runtime";
 import { createCell, type BooksCell } from "./ui-state";
@@ -346,9 +346,12 @@ export function createChecks(): ChecksStore {
   const map = createCell<Record<string, boolean>>({});
   const requiredKeys = createCell<readonly string[]>([]);
   const controller = createWeightController<ChecksState, ChecksEvent>(checksMachine);
+  // Reads here are untracked: `required` runs from an effect, and a tracked
+  // read of the cells this store writes would resubscribe that effect to its
+  // own write (the high-risk ledger checklist's required keys never change).
   const sync = () => {
-    const keys = requiredKeys();
-    const checked = keys.filter((key) => map()[key] === true).length;
+    const keys = untracked(() => requiredKeys());
+    const checked = keys.filter((key) => untracked(() => map())[key] === true).length;
     controller.dispatch({ type: "facts", facts: { required: keys.length, checked } });
   };
   return {
@@ -358,7 +361,8 @@ export function createChecks(): ChecksStore {
       sync();
     },
     required: (keys) => {
-      requiredKeys.set(keys);
+      const current = untracked(() => requiredKeys());
+      if (current.length !== keys.length || current.some((key, index) => key !== keys[index])) requiredKeys.set(keys);
       sync();
     },
     all: () => {
@@ -367,6 +371,7 @@ export function createChecks(): ChecksStore {
     },
     reset: () => {
       map.set({});
+      if (untracked(() => requiredKeys()).length > 0) requiredKeys.set([]);
       sync();
     },
   };

@@ -130,12 +130,6 @@ export function createKeyed<T>(initial: T | null = null): KeyedStore<T> {
   );
 }
 
-/** A keyed target whose presence is the sheet face (e.g. the device being
- * removed or the model whose capability panel is open). */
-export function createKeyedTarget<T>(): KeyedStore<T> {
-  return createKeyed<T>();
-}
-
 /** A boolean face backed by `settings.toggle` (draft/dirty/flag switches). */
 export type BooleanStore = ValueStore<boolean> & { readonly update: (fn: (value: boolean) => boolean) => void };
 

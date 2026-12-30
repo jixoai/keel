@@ -58,6 +58,13 @@ import { machine as providerAddStepMachine, type ProviderAddStepState } from "./
 import { machine as providerAddModeMachine, type ProviderAddModeState } from "./provider-add-mode.machine";
 import { machine as capabilitiesMachine, resolveCapabilitiesState, type CapabilitiesEvent, type CapabilitiesState as CapabilityMachineState } from "./capabilities.machine";
 import {
+  machine as teamMachine,
+  resolveTeamState,
+  type TeamEvent,
+  type TeamFacts,
+  type TeamState,
+} from "./team.machine";
+import {
   providerAddCapabilityOpen,
   providerAddCleanup,
   providerAddImportErrors,
@@ -1012,7 +1019,32 @@ interface TeamPageFailure {
 }
 export const teamPageFailure = createCell<TeamPageFailure | null>(null);
 
-export function TeamAccessSection() {
+/** The 团队与权限 page's facts for the `settings.team` machine: the pending
+ * read guard, the doors, and this page's own read failures. Both the page
+ * (standalone harness) and `SettingsTeamWeight` derive the same face from it. */
+export const teamAccessFacts = (): TeamFacts => {
+  const botDoor = teamBotDoor();
+  const teamDoor = teamTeamDoor();
+  const anyDoor = Object.values(managementDoors()).some(Boolean);
+  const principal = teamAccessPrincipal();
+  const record = (() => {
+    const current = teamPageFailure();
+    return current && current.principal === principal ? current : null;
+  })();
+  return {
+    permissionsLoaded: permissionsLoaded(),
+    anyDoor,
+    pending:
+      (permissionsLoaded() && anyDoor && teamAccessRequestedFor() !== principal) ||
+      (botDoor && botAccess.botsLoading()) ||
+      (teamDoor && botAccess.teamsLoading()),
+    failure: !!((botDoor ? record?.bot : null) ?? (teamDoor ? record?.team : null)),
+  };
+};
+
+export function TeamAccessSection(props: { state?: () => TeamState } = {}) {
+  const controller = createDerivedWeightController<TeamState, TeamEvent>(teamMachine, () => resolveTeamState(teamAccessFacts()));
+  const state = () => (props.state ?? controller.state)();
   const botDoor = teamBotDoor;
   const teamDoor = teamTeamDoor;
   const anyDoor = () => Object.values(managementDoors()).some(Boolean);
@@ -1057,15 +1089,10 @@ export function TeamAccessSection() {
     teamAccessRequestedFor.set(principal);
     requestReads();
   });
-  const loading = () =>
-    !permissionsLoaded() ||
-    (anyDoor() && teamAccessRequestedFor() !== teamAccessPrincipal()) ||
-    (botDoor() && botAccess.botsLoading()) ||
-    (teamDoor() && botAccess.teamsLoading());
-  const denied = () => permissionsLoaded() && !anyDoor();
-  /** Only a record written under the current key is this page's failure: a
-   * principal change (or a permission unload) ends the face with the rows. */
+  /** The failure sentence is payload read only while the machine is in its
+   * error face (a principal change ends that face with the rows). */
   const failure = () => {
+    if (state() !== "error") return null;
     const record = teamPageFailure();
     if (!record || record.principal !== teamAccessPrincipal()) return null;
     return (botDoor() ? record.bot : null) ?? (teamDoor() ? record.team : null);
@@ -1073,21 +1100,21 @@ export function TeamAccessSection() {
   const retry = () => requestReads(true);
   return (
     <View style={{ flexDirection: "column", gap: space.xl }}>
-      <If when={loading()}>
+      <If when={state() === "loading"}>
         <Card testID="settings-team-loading">
           <CardContent>
             <Skeleton lines={4} accessibilityLabel={t("settings.team.loading")} />
           </CardContent>
         </Card>
       </If>
-      <If when={denied()}>
+      <If when={state() === "permission"}>
         <Card testID="settings-team-permission">
           <CardContent>
             <Empty accessibilityLabel={t("settings.team.permissionTitle")} icon="shield" title={t("settings.team.permissionTitle")} description={t("settings.team.permissionBody")} />
           </CardContent>
         </Card>
       </If>
-      <If when={!loading() && !denied() && !!failure()}>
+      <If when={state() === "error"}>
         <Card testID="settings-team-error">
           <CardContent>
             <ErrorBlock
@@ -1097,7 +1124,7 @@ export function TeamAccessSection() {
           </CardContent>
         </Card>
       </If>
-      <If when={!loading() && !denied() && !failure()}>
+      <If when={state() === "success"}>
         <WorkspaceChaptersCard />
         <TodoCard />
       </If>
@@ -4531,7 +4558,10 @@ const pickProviderAddImportFile = async () => {
     }
     await applyProviderImportFile(picked[0]!);
   } catch (cause) {
-    if (token !== providerAddFlowToken || !providerAddOpen() || providerAddStep() !== "import") return;
+    if (token !== providerAddFlowToken || !providerAddOpen() || providerAddStep() !== "import") {
+      providerAddImportFile.cancel();
+      return;
+    }
     providerAddImportFile.failed(providerImportPickFailure(cause));
   }
 };
@@ -7362,13 +7392,6 @@ export const capabilitiesState = (): CapabilitiesViewState => {
     notice: capabilityNoticeOf(state),
   };
 };
-/** Test/host seam: load a scripted fact bundle into the machine (the
- * fixture path); production goes through `loadDeploymentCapabilities`. */
-export const setCapabilitiesState = (next: CapabilitiesViewState): void => {
-  capabilityRowPayload.set(next.rows);
-  capabilityController.dispatch({ type: "facts", facts: { loading: next.loading, notice: next.notice } });
-};
-
 /** The probes' transport. Lazy, so a harness that never opens the section
  * never constructs one. */
 let capabilityClient: KeelHttp | null = null;
