@@ -157,6 +157,11 @@ const FACE_PREFIX: Record<string, string> = {
   "workspace-columns": "workspace-columns-face",
   "row-interaction": "row-interaction-face",
   "project-bot-group": "project-bot-group-face",
+  "app-shell": "app-shell-face",
+  "single-screen": "single-screen-face",
+  "side-pane": "side-pane-face",
+  "toasts": "toasts-face",
+  "workspace-widths": "workspace-widths-face",
 };
 
 test("TUI: every declared Weight state derives its state marker from the fixture facts", async () => {

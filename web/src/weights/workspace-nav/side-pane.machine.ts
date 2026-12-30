@@ -13,6 +13,15 @@ export type SidePaneEvent =
 
 export type SidePaneEffect = "persist-side-pane";
 
+export interface SidePaneFacts {
+  readonly open: boolean;
+}
+
+/** Derive the pane intent face from live facts. */
+export function sidePaneStateOf(facts: SidePaneFacts): SidePaneState {
+  return facts.open ? "open" : "closed";
+}
+
 export const machine: WeightMachine<SidePaneState, SidePaneEvent> = {
   id: "workspace-nav.side-pane",
   initial: "closed",
@@ -28,7 +37,7 @@ export const machine: WeightMachine<SidePaneState, SidePaneEvent> = {
       }
       case "restore":
       case "facts":
-        return { state: event.open ? "open" : "closed" };
+        return { state: sidePaneStateOf({ open: event.open }) };
       default:
         return { state, error: "unknown-event" };
     }

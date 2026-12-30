@@ -20,6 +20,11 @@ import {
   WorkModeFace,
   WorkNavigationFace,
   WorkspaceColumnsFace,
+  AppShellFace,
+  SingleScreenFace,
+  SidePaneFace,
+  ToastsFace,
+  WorkspaceWidthsFace,
 } from "./faces";
 import {
   PROJECT_BOT_GROUP_FACTS,
@@ -34,6 +39,11 @@ import {
   WORK_MODE_FACTS,
   WORK_NAVIGATION_FACTS,
   WORKSPACE_COLUMNS_FACTS,
+  APP_SHELL_FACTS,
+  SINGLE_SCREEN_FACTS,
+  SIDE_PANE_FACTS,
+  TOASTS_FACTS,
+  WORKSPACE_WIDTHS_FACTS,
 } from "./fixtures";
 
 void restoreAppearance();
@@ -53,6 +63,11 @@ function Body(props: { weight: string; state: string }) {
   if (weight() === "workspace-columns") return <WorkspaceColumnsFace facts={WORKSPACE_COLUMNS_FACTS[state() as keyof typeof WORKSPACE_COLUMNS_FACTS]} />;
   if (weight() === "row-interaction") return <RowInteractionFace facts={ROW_INTERACTION_FACTS[state() as keyof typeof ROW_INTERACTION_FACTS]} />;
   if (weight() === "project-bot-group") return <ProjectBotGroupFace facts={PROJECT_BOT_GROUP_FACTS[state() as keyof typeof PROJECT_BOT_GROUP_FACTS]} />;
+  if (weight() === "app-shell") return <AppShellFace facts={APP_SHELL_FACTS[state() as keyof typeof APP_SHELL_FACTS]} />;
+  if (weight() === "single-screen") return <SingleScreenFace facts={SINGLE_SCREEN_FACTS[state() as keyof typeof SINGLE_SCREEN_FACTS]} />;
+  if (weight() === "side-pane") return <SidePaneFace facts={SIDE_PANE_FACTS[state() as keyof typeof SIDE_PANE_FACTS]} />;
+  if (weight() === "toasts") return <ToastsFace facts={TOASTS_FACTS[state() as keyof typeof TOASTS_FACTS]} />;
+  if (weight() === "workspace-widths") return <WorkspaceWidthsFace facts={WORKSPACE_WIDTHS_FACTS[state() as keyof typeof WORKSPACE_WIDTHS_FACTS]} />;
   return <Text testID="weights-unknown">unknown weight</Text>;
 }
 
