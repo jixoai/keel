@@ -339,5 +339,245 @@
       "weight": "settings.account, team, capabilities, devices, storage, checkpoints, skills, plugins",
       "wired": "PARTIAL — state derived/rendered by Weight; section owns its actions (bridge)"
     }
-  ]
+  ],
+  "cleanup": {
+    "branch": "task/weights-settings-cleanup",
+    "baseCommit": "779a9bb498caa866ec9df1a4af8e2eb5ac3d7434",
+    "codeCommit": "7a70d2c4a4b1164a49721236e2861d4d37ea01fe",
+    "movedFiles": [
+      {
+        "from": "web/src/screens/settings.tsx",
+        "to": "web/src/weights/settings/screen.tsx",
+        "note": "compat shim at screens path; 100 bare-signal → 0"
+      },
+      {
+        "from": "web/src/screens/settings-frame.tsx",
+        "to": "web/src/weights/settings/frame.tsx",
+        "note": "compat shim; sheet signal → settings.sheet store"
+      },
+      {
+        "from": "web/src/screens/settings-nav-tree.tsx",
+        "to": "web/src/weights/settings/nav-tree.tsx",
+        "note": "compat shim; expanded groups → settings.nav-expanded + input cell; cursor → input cell"
+      },
+      {
+        "from": "web/src/screens/settings-nav.ts",
+        "to": "web/src/weights/settings/nav.ts",
+        "note": "compat shim; pure IA table"
+      },
+      {
+        "from": "web/src/screens/settings-credential.tsx",
+        "to": "web/src/weights/settings/credential.tsx",
+        "note": "compat shim; search query → controller input cell"
+      },
+      {
+        "from": "web/src/screens/settings-checkpoints.tsx",
+        "to": "web/src/weights/settings/checkpoints-panel.tsx",
+        "note": "compat shim; 6 draft cells"
+      },
+      {
+        "from": "web/src/screens/settings-devices.tsx",
+        "to": "web/src/weights/settings/devices-panel.tsx",
+        "note": "compat shim; tab → devices-tab machine, sheet/keyed stores, cells; sandbox-tree remains screens (misc lane) with reasoned reverse-import exemption"
+      },
+      {
+        "from": "web/src/screens/settings-skills.tsx",
+        "to": "web/src/weights/settings/skills-panel.tsx",
+        "note": "compat shim; pane → skills-pane machine, remove questions → keyed sheet stores, draft cells"
+      },
+      {
+        "from": "web/src/screens/settings-storage.tsx",
+        "to": "web/src/weights/settings/storage-panel.tsx",
+        "note": "compat shim; confirm save → settings.sheet, copy note → settings.notice, draft cells"
+      }
+    ],
+    "addedWeights": [
+      {
+        "id": "settings.sheet",
+        "machine": "./sheet.machine",
+        "states": [
+          "closed",
+          "open"
+        ],
+        "component": "runtime.ts#createSheet"
+      },
+      {
+        "id": "settings.fold",
+        "machine": "./fold.machine",
+        "states": [
+          "collapsed",
+          "expanded"
+        ],
+        "component": "runtime.ts#createFold"
+      },
+      {
+        "id": "settings.toggle",
+        "machine": "./toggle.machine",
+        "states": [
+          "off",
+          "on"
+        ],
+        "component": "runtime.ts#createToggle"
+      },
+      {
+        "id": "settings.action",
+        "machine": "./action.machine",
+        "states": [
+          "idle",
+          "busy",
+          "error"
+        ],
+        "component": "runtime.ts#createBusy"
+      },
+      {
+        "id": "settings.notice",
+        "machine": "./notice.machine",
+        "states": [
+          "hidden",
+          "success",
+          "danger"
+        ],
+        "component": "runtime.ts#createNotice"
+      },
+      {
+        "id": "settings.skills-pane",
+        "machine": "./skills-pane.machine",
+        "states": [
+          "installed",
+          "addable"
+        ],
+        "component": "runtime.ts#createSelection"
+      },
+      {
+        "id": "settings.devices-tab",
+        "machine": "./devices-tab.machine",
+        "states": [
+          "devices",
+          "sandboxes"
+        ],
+        "component": "runtime.ts#createSelection"
+      },
+      {
+        "id": "settings.provider-add-step",
+        "machine": "./provider-add-step.machine",
+        "states": [
+          "browse",
+          "endpoint",
+          "credential",
+          "discover",
+          "models",
+          "import",
+          "success"
+        ],
+        "component": "runtime.ts#createSelection"
+      },
+      {
+        "id": "settings.nav-expanded",
+        "machine": "./nav-expanded.machine",
+        "states": [
+          "collapsed",
+          "expanded"
+        ],
+        "component": "nav-tree.tsx#settingsExpandedGroups"
+      }
+    ],
+    "manifests": {
+      "settingsWeightsBefore": 18,
+      "settingsWeightsAfter": 27,
+      "registeredWeightsBefore": 80,
+      "registeredWeightsAfter": 89
+    },
+    "scripts": {
+      "plan": "runtime.ts machine-backed stores + ui-state.ts controller input cell (reasoned allow-weight-bare-signal exemption); sections.ts bridge deleted; no Weight imports a screen except devices-panel's reasoned sandbox-tree exemption"
+    },
+    "baselines": {
+      "uiComposition": {
+        "before": 360,
+        "after": 219,
+        "delta": "-141 settings entries, +0 added; 72 already-resolved other-lane entries kept untouched"
+      },
+      "uiDoctrine": {
+        "before": 570,
+        "after": 570,
+        "delta": "path-move parity (35 entries path-swapped; same rule/message multiset); 2 pre-resolved entries kept"
+      },
+      "i18n": {
+        "before": 2881,
+        "after": 2881,
+        "delta": "+736/−736 path-move parity, same text set; i18n-lint.test.mjs 35/35"
+      }
+    },
+    "citations": {
+      "repointed": "web/src/screens/settings.tsx:7178 → web/src/weights/settings/screen.tsx:7198",
+      "gate": "CITATIONS OK (1669)"
+    },
+    "tests": {
+      "machines": {
+        "result": "15 passed, 0 failed (added sheet/fold/toggle/action/notice, selection machines, runtime stores)"
+      },
+      "weightsTui": {
+        "result": "6 passed, 0 failed (helper machines excluded from 18 component marker loop; 18/18 component states covered)"
+      },
+      "settingsIa": {
+        "result": "21 passed, 0 failed"
+      },
+      "settingsAboutSecretsGateAccountCapabilities": {
+        "result": "22 passed, 0 failed"
+      },
+      "settingsSkillsCheckpoints": {
+        "result": "15 passed, 0 failed"
+      },
+      "settingsDevices": {
+        "result": "22 passed, 0 failed"
+      },
+      "settingsStorageStorageLive": {
+        "result": "18 passed, 0 failed"
+      },
+      "settingsModels": {
+        "result": "33 passed, 0 failed"
+      },
+      "settingsProviderAdd": {
+        "result": "38 passed, 0 failed"
+      },
+      "settingsProviderLogo": {
+        "result": "9 passed, 0 failed"
+      },
+      "settingsTeamTeamSwitchNativeSettingsI18nEnglish": {
+        "result": "25 passed, 0 failed, 1 skipped"
+      },
+      "settingsPluginsSlotsPageGate": {
+        "result": "7 passed, 0 failed"
+      },
+      "settingsNavFloatingWeb": {
+        "result": "14 passed, 0 failed"
+      },
+      "settingsNavCredentialCheckpointsPure": {
+        "result": "17 passed, 0 failed"
+      },
+      "nshCheck": "No type errors in ."
+    },
+    "gates": {
+      "uiCompositionLint": "0 新增违例 (baseline 219; 234 files = 69 screens + 165 Weight files; 89 Weights; 36 exemptions)",
+      "uiCompositionSelfTest": "PASS (11 rules, 19 bad findings)",
+      "uiDoctrineLint": "0 fresh (baseline 570; 2 pre-resolved entries kept, 11 exemptions)",
+      "uiDoctrineSelfTest": "PASS (11 rules)",
+      "i18nLint": "violations 2881 (baseline 2881, fresh 0, resolved 0, structural 0)",
+      "i18nLintTest": "35 passed, 0 failed",
+      "genWeightRegistry": "up to date (6 domains; 89 Weights)",
+      "uiAlignment": "clean",
+      "kitSizeLint": "clean",
+      "kitImports": "clean",
+      "kitIconLint": "clean",
+      "tableColumns": "clean",
+      "citations": "CITATIONS OK (1669)",
+      "gitDiffCheck": "clean"
+    },
+    "residuals": [
+      "devices-panel composes screens/sandbox-tree.tsx (outside this lane's scope; misc cleanup lane is moving it) with a reasoned ui-composition: allow-weights-reverse-import exemption; move it once that lane lands.",
+      "Model picker helper source lives in weights/workspace-chat/model-picker-weight.tsx (sibling Weight); the settings Models screen imports it directly.",
+      "Controller-owned draft/input payload text lives in weights/settings/ui-state.ts createCell (one reasoned allow-weight-bare-signal exemption); every visible open/closed/fold/tab/step/notice face is a machine state.",
+      "No browser screenshots produced; TUI fixture tests cover the 18 component Weight states + existing settings suites; settings-nav-floating.web.test.tsx 14/14 passes.",
+      "Pre-existing settings-frame no-selected-weight-change and settings.tsx secrets.rowTimes doctrine entries were already resolved on main (not by this lane) and remain in the baseline untouched."
+    ]
+  }
 }
