@@ -3,15 +3,23 @@
 Applies to every migrated kit component and its tests/harnesses. The B0
 snapshot below was verified against the then-pinned `sg-v1.8.1` (`312ad02`)
 its `src/sg/**` and its TUI a11y tree (no paint added). The current pin is
-**`sg-v2.13.0`** (`379cf1c6…`, annotated tag `6562936b…`, 1 tag on
-`sg-v2.12.0`: PR #199 NativeShell Windows left-sidebar nav (no top strip,
-`ShellMode` drops `"horizontal"`, `nativeToolbarBrandShown` 5→4), PR #195
-NavPage official back contract + conditional shell `BackHandler`; minor:
-`SG_VERSION` `"2.12.0"` → `"2.13.0"`; `src/sg/index.ts` diff empty; delta 6
-commits / 38 files +1179/−302; 735 tests / 79 files; catalog 140 Preview
-entries / 280 components / 39 modules; state matrix 61/99/160; contract gate
-804 self-checks; Keel: no call-site change, new TUI test proves Windows →
-left sidebar, smoke test asserts NavPage back contract); prior pin `sg-v2.12.0`
+**`sg-v2.13.1`** (`989bed52…`, annotated tag `df0bbca7…`, 1 tag on
+`sg-v2.13.0`: PR #197 `feat-sg-testing-best-practice` consumer test-practice
+gate (`scripts/check-test-practice.mjs` + `--self-test` 31 checks + `--root`
+consumer mode, one app per test; upstream suite refactor to 1001 tests / 79
+files) — patch; no `src/sg/**` product change except `version.ts` + tests):
+`SG_VERSION` `"2.13.0"` → `"2.13.1"`; `src/sg/index.ts` diff empty; cumulative
+delta `sg-v2.12.0..sg-v2.13.1` 17 commits / 65 files +3296/−558; 1001 tests /
+79 files; catalog 140 Preview entries / 280 components / 39 modules; state
+matrix 61/99/160; contract gate 804 self-checks; 1 tag on `sg-v2.13.0` — PR
+#199 NativeShell Windows left-sidebar nav (no top strip, `ShellMode` drops
+`"horizontal"`, `nativeToolbarBrandShown` 5→4), PR #195 NavPage official back
+contract + conditional shell `BackHandler`; Keel: no call-site change, new
+headless `web-extras` test proves Windows → left sidebar (skips honestly under
+`--target tui`), smoke test asserts NavPage back contract, consumer
+test-practice gate `--root .` clean after fixing 25 findings); prior pin
+`sg-v2.13.0` (`379cf1c6…`, annotated tag `6562936b…`, PR #199 + PR #195);
+prior pin `sg-v2.12.0`
 (`fd32d9d7…`, annotated tag `88ed0b9c…`, 1 tag on `sg-v2.11.0`: PR #191
 PreviewPanel bay scroll + additive `layer?: DialogLayer` container layer, PR
 #192 `ChartStatCard`; delta 9 commits / 47 files +3166/−214; 731 tests / 78
@@ -170,7 +178,7 @@ Keel in the bump (their selector contracts belong to the migration PR).
 6. **TUI + web parity:** a batch updates its TUI/web tests to the sg contract
    in the same PR; gallery/preview entries use sg's API.
 
-## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.13.0; Segmented's row changed at sg-v2.9.4)
+## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.13.1; Segmented's row changed at sg-v2.9.4)
 
 | Component | testID on sg? | role / accessible name | state exposed | Recommended test selector |
 |---|---|---|---|---|

@@ -15,17 +15,13 @@ const ids = (nodes: Node[] | undefined, out: string[] = []): string[] => {
  * loaded machine its first render can miss nsh's fixed 5 s headless budget
  * under parallel suite load (`the app rendered nothing in 5 s`). Retry only
  * that transient first-render timeout, never a real assertion or app error. */
-async function openCanvas() {
-  let lastError: unknown = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      return await open("../../preview-canvas.harness.tsx", { width: 1440, height: 900, locale: "zh-CN", localeSettings: { languages: ["zh-CN"] } });
-    } catch (error) {
-      lastError = error;
-      if (!String(error).includes("rendered nothing")) throw error;
-    }
+async function openCanvas(attempt = 0): Promise<Awaited<ReturnType<typeof open>>> {
+  try {
+    return await open("../../preview-canvas.harness.tsx", { width: 1440, height: 900, locale: "zh-CN", localeSettings: { languages: ["zh-CN"] } });
+  } catch (error) {
+    if (attempt < 2 && String(error).includes("rendered nothing")) return openCanvas(attempt + 1);
+    throw error;
   }
-  throw lastError;
 }
 
 test("TUI: ?mode=canvas full host — no default-open dialogs, closed triggers exist, Reset returns to browse, counts honest", async () => {

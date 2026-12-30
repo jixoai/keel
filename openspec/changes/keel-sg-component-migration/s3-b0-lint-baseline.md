@@ -14,13 +14,17 @@ upstream script is `third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs`
 `git diff sg-v2.4.2 sg-v2.9.1 -- scripts/lint-solid-glass.mjs` and
 `git diff sg-v2.9.1 sg-v2.9.3 -- scripts/lint-solid-glass.mjs` and
 `git diff sg-v2.9.3 sg-v2.9.5 -- scripts/lint-solid-glass.mjs` are all
-empty). The current pin `sg-v2.13.0` (`379cf1c6…`, annotated tag `6562936b…`,
-1 tag on `sg-v2.12.0`: PR #199 Windows left-sidebar nav + PR #195 NavPage back
-contract — minor) keeps the same lint script (verified
-`git diff sg-v2.12.0 sg-v2.13.0 -- scripts/lint-solid-glass.mjs` empty); prior
-`sg-v2.12.0` (`fd32d9d7…`, annotated tag `88ed0b9c…`, PR #191 PreviewPanel bay
-scroll + container-layer modals, PR #192 `ChartStatCard`) had the same script
-(verified `git diff sg-v2.11.0 sg-v2.12.0 -- scripts/lint-solid-glass.mjs`
+empty). The current pin `sg-v2.13.1` (`989bed52…`, annotated tag `df0bbca7…`,
+1 tag on `sg-v2.13.0`: PR #197 consumer test-practice gate (`check-test-practice.mjs`
++ `--root`, one app per test; suite refactor to 1001 tests / 79 files) — patch;
+no `src/sg/**` product change except `version.ts` + tests) keeps the same lint
+script (verified `git diff sg-v2.13.0 sg-v2.13.1 -- scripts/lint-solid-glass.mjs`
+empty); prior `sg-v2.13.0` (`379cf1c6…`, annotated tag `6562936b…`, PR #199
+Windows left-sidebar nav + PR #195 NavPage back contract) had the same script
+(verified `git diff sg-v2.12.0 sg-v2.13.0 -- scripts/lint-solid-glass.mjs`
+empty); prior `sg-v2.12.0` (`fd32d9d7…`, annotated tag `88ed0b9c…`, PR #191
+PreviewPanel bay scroll + container-layer modals, PR #192 `ChartStatCard`) had
+the same script (verified `git diff sg-v2.11.0 sg-v2.12.0 -- scripts/lint-solid-glass.mjs`
 empty); prior `sg-v2.11.0` (`84603cc7…`, annotated tag `d1cde3be…`,
 `Collapsible` framed/bare faces) had the same script (verified `git diff
 sg-v2.10.0 sg-v2.11.0 -- scripts/lint-solid-glass.mjs` empty); the script was also
@@ -71,7 +75,7 @@ counts were `clean — 81 consumer files` under `web/src/ui/kit` and `clean —
 433 consumer files` under `web`; the `sg-v2.1.1` bump worktree already
 reported `434` under `web` (the extra file is
 `web/src/screens/command-palette-states.harness.tsx`, added in B4 `889b6321`,
-not an sg change), and on the current `sg-v2.13.0` bump tree the hardened
+not an sg change), and on the current `sg-v2.13.1` bump tree the hardened
 script reports `clean — 78 consumer files` (kit) and `clean — 656 consumer
 files` (web; the tree grew on main since B0), with `--self-test`
 at **28 checks passed**.

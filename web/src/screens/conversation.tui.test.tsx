@@ -574,12 +574,13 @@ test("TUI: 插件清单 403 只说明权限且不显示无效重试", async () =
   expect(app.shows("id:session-status-plugins-retry")).toBe(false);
 });
 
-test("TUI: 推荐徽标在推荐选项的实心面上保持可读对比度", async () => {
-  // P2 from S2-C review (#573): the badge on the recommended CTA used the
-  // secondary ink (opposite scheme), which collapses to ~1:1 on the dark
-  // primary and ~1.07:1 on the light one. The ink and the surface must clear
-  // WCAG AA (4.5:1) in both appearances.
-  for (const scheme of ["light", "dark"] as const) {
+// P2 from S2-C review (#573): the badge on the recommended CTA used the
+// secondary ink (opposite scheme), which collapses to ~1:1 on the dark
+// primary and ~1.07:1 on the light one. The ink and the surface must clear
+// WCAG AA (4.5:1) in both appearances. One app per test (sg-v2.13.1
+// `check-test-practice`): each scheme is its own declared case.
+for (const scheme of ["light", "dark"] as const) {
+  test(`TUI: 推荐徽标在推荐选项的实心面上保持可读对比度 @${scheme}`, async () => {
     const app = await open("../../App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] },
       width: 1280,
       storage: { "keel:appearance": scheme },
@@ -596,5 +597,5 @@ test("TUI: 推荐徽标在推荐选项的实心面上保持可读对比度", asy
     expect({ scheme, surface: surface !== null }).toEqual({ scheme, surface: true });
     expect({ scheme, badgeInk: badgeInk !== null }).toEqual({ scheme, badgeInk: true });
     expect({ scheme, ratio: contrastRatio(surface!, badgeInk!) >= 4.5 }).toEqual({ scheme, ratio: true });
-  }
-}, 120_000);
+  }, 120_000);
+}

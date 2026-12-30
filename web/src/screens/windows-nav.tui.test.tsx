@@ -2,12 +2,13 @@
 //
 // The Owner rule: on Windows the first-level navigation MUST be the left
 // sidebar, never a top strip. Upstream `nsh-solid-glass` shipped that fix in
-// `sg-v2.13.0` (PR #199 `fix-native-windows-left-rail`): `NativeShell`'s
-// `mode()` no longer returns `"horizontal"` for `platform.os === "windows"`,
-// the `native-nav-strip` strip and `ShellMode`'s `"horizontal"` member are
-// removed, and `nativeToolbarBrandShown`'s mode union narrows 5→4. Keel's
-// pin bump (`chore/sg-v2.13.0-bump`) brings it in purely through the pinned
-// submodule; Keel has no call-site change.
+// `sg-v2.13.0` (PR #199 `fix-native-windows-left-rail`), carried by the
+// `sg-v2.13.1` patch pin (`989bed52c`, PR #197 test-practice gate on top):
+// `NativeShell`'s `mode()` no longer returns `"horizontal"` for
+// `platform.os === "windows"`, the `native-nav-strip` strip and `ShellMode`'s
+// `"horizontal"` member are removed, and `nativeToolbarBrandShown`'s mode union
+// narrows 5→4. Keel's pin bump (`chore/sg-v2.13.1-bump`) brings it in purely
+// through the pinned submodule; Keel has no call-site change.
 //
 // Target matrix (honest):
 //   · headless `nsh test` (no `--target`, the CI `web-extras` headless run):
@@ -16,8 +17,9 @@
 //     rendered `native-nav-strip` and no sidebar).
 //   · `--target tui` (the sharded CI suite): the terminal host forces
 //     `platform.os = "macos"` and ignores the `platform` option, so a Windows
-//     run cannot be expressed there. The file probes the target and returns
-//     early instead of asserting a macos layout under a Windows title.
+//     run cannot be expressed there. The file probes the target and registers
+//     its cases as an explicit skip instead of asserting a macos layout under
+//     a Windows title.
 //   · `--target web`: the browser host forces `platform.os = "web"`.
 import { setLocale } from "nsh/i18n";
 import { expect, open, test } from "nsh/test";

@@ -1,29 +1,35 @@
 #!/usr/bin/env node
-// Evidence capture for keel-sg-v2.13.0-bump / jixoai/keel#746.
+// Evidence capture for keel-sg-v2.13.1-bump / jixoai/keel#746.
 //
-// Lightweight pin/contract evidence (the sg-v2.13.0 delta is a header-level
-// navigation change on Windows and a NavPage back contract; no product screen
-// layout/density changed, so the full 188-check PreviewPanel/canvas matrix of
-// the sg-v2.12.0 bump is not recaptured):
-//   A. Pin facts: submodule HEAD = 379cf1c6… (sg-v2.13.0), annotated tag
-//      6562936b…, SG_VERSION 2.13.0, nsh.json 2.13.0, delta 6 commits / 38
-//      files +1179/−302 vs sg-v2.12.0, theme/ and lint script diffs empty,
-//      src/sg/index.ts diff empty (no new export).
+// Lightweight pin/contract evidence (the sg-v2.13.1 patch adds the consumer
+// test-practice gate + upstream test refactor; the Windows left-sidebar nav and
+// NavPage back contract land in sg-v2.13.0 and are carried by this pin; no
+// product screen layout/density changed, so the full 188-check PreviewPanel/
+// canvas matrix of the sg-v2.12.0 bump is not recaptured):
+//   A. Pin facts: submodule HEAD = 989bed52… (sg-v2.13.1), annotated tag
+//      df0bbca7…, SG_VERSION 2.13.1, nsh.json 2.13.1, cumulative delta
+//      sg-v2.12.0..sg-v2.13.1 17 commits / 65 files +3296/−558, theme/ and
+//      lint script diffs empty, src/sg/index.ts diff empty (no new export),
+//      src/sg/** diff vs sg-v2.13.0 only version.ts + test files.
 //   B. Keel source audit: no Keel code consumes the narrowed
 //      `nativeToolbarBrandShown`/`toolbarControlInset`/`ShellMode` union,
 //      renders `native-nav-strip`, passes a shell `onBack`, or renders a
 //      product `NavPage`.
-//   C. Packaged ComponentsPreview (`web/preview-app.tsx`, nsh package --target
+//   C. Test-practice gate: `scripts/check-test-practice.mjs` present in the
+//      pin; `--self-test` 31 checks pass; `--root .` clean over Keel's test
+//      files (pinned sg copy skipped).
+//   D. Packaged ComponentsPreview (`web/preview-app.tsx`, nsh package --target
 //      web): `?entry=NavStack` and `?entry=NavPage` at 1280×800 and 390×844
-//      dark/light load the pinned sg surface with no page error and no
-//      missing renderer; the PreviewPanel bay stays bounded. Screenshots
-//      recorded.
+//      dark/light load the PreviewPanel surface with no page error and no
+//      missing renderer; the bay stays within 170..420. Screenshots recorded.
+//      (These are chrome/bay checks: the specimen body text is not asserted —
+//      the packaged web text layout is a pre-existing upstream observation.)
 //
 // Usage:
 //   cd web && PATH="$HOME/.cargo/bin:$PATH" nsh package --target web preview-app.tsx -o /tmp/keel-preview-v213
 //   PLAYWRIGHT_CORE=... CHROME_PATH=... node \
-//     openspec/changes/keel-sg-v2.13.0-bump/evidence/capture.mjs \
-//     --dist /tmp/keel-preview-v213/Keel --run-id 20261231-sg-v2.13.0
+//     openspec/changes/keel-sg-v2.13.1-bump/evidence/capture.mjs \
+//     --dist /tmp/keel-preview-v213/Keel --run-id 20261231-sg-v2.13.1
 //
 // Outputs under evidence/<run-id>/: report.json, report.html, screenshots/.
 import { createHash } from "node:crypto";
@@ -65,19 +71,19 @@ const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 const shaFile = (file) => sha256(fs.readFileSync(file));
 const git = (cwd, cmdArgs) => execFileSync("git", ["-C", cwd, ...cmdArgs], { encoding: "utf8" }).trim();
 const gitHead = git(ROOT, ["rev-parse", "HEAD"]);
-const gitStatus = git(ROOT, ["status", "--porcelain"]).split("\n").filter(Boolean).filter((line) => !line.includes("openspec/changes/keel-sg-v2.13.0-bump/evidence/"));
+const gitStatus = git(ROOT, ["status", "--porcelain"]).split("\n").filter(Boolean).filter((line) => !line.includes("openspec/changes/keel-sg-v2.13.1-bump/evidence/"));
 const checks = [];
 const check = (name, ok, detail) => { checks.push({ name, ok: Boolean(ok), detail }); };
 const errors = [];
 
 // ---- A. pin facts -------------------------------------------------------
 const sgHead = git(SG, ["rev-parse", "HEAD"]);
-const sgTagObject = (() => { try { return git(SG, ["rev-parse", "sg-v2.13.0"]); } catch { return null; } })();
+const sgTagObject = (() => { try { return git(SG, ["rev-parse", "sg-v2.13.1"]); } catch { return null; } })();
 const sgTagType = (() => { try { return git(SG, ["cat-file", "-t", sgTagObject]); } catch { return null; } })();
 const sgVersionSource = fs.readFileSync(path.join(SG, "src/sg/version.ts"), "utf8");
 const sgVersion = /SG_VERSION = "([^"]+)"/.exec(sgVersionSource)?.[1] ?? null;
 const sgNshVersion = JSON.parse(fs.readFileSync(path.join(SG, "nsh.json"), "utf8")).version ?? null;
-const deltaRange = "sg-v2.12.0..sg-v2.13.0";
+const deltaRange = "sg-v2.12.0..sg-v2.13.1";
 const deltaFiles = (() => {
   try { return git(SG, ["diff", "--name-only", deltaRange]).split("\n").filter(Boolean).length; } catch { return null; }
 })();
@@ -87,17 +93,26 @@ const deltaShort = (() => {
 const deltaCommits = (() => {
   try { return Number(git(SG, ["rev-list", "--count", deltaRange])); } catch { return null; }
 })();
-const diffEmpty = (paths) => {
-  try { return git(SG, ["diff", "--name-only", deltaRange, "--", ...paths]).trim() === ""; } catch { return null; }
+const diffEmpty = (paths, range = deltaRange) => {
+  try { return git(SG, ["diff", "--name-only", range, "--", ...paths]).trim() === ""; } catch { return null; }
 };
-check("pin: submodule HEAD is 379cf1c6b3700feaf0e67f97bdcc862da8176c7c", sgHead === "379cf1c6b3700feaf0e67f97bdcc862da8176c7c", { sgHead });
-check("pin: annotated tag object 6562936b...", sgTagObject === "6562936b78a30e7f54a09f206c00d97670addba9" && sgTagType === "tag", { sgTagObject, sgTagType });
-check("pin: SG_VERSION 2.13.0", sgVersion === "2.13.0", { sgVersion });
-check("pin: nsh.json version 2.13.0", sgNshVersion === "2.13.0", { sgNshVersion });
-check("pin: delta 6 commits / 38 files +1179/−302", deltaCommits === 6 && deltaFiles === 38 && /38 files changed, 1179 insertions\(\+\), 302 deletions\(-\)/.test(deltaShort ?? ""), { deltaCommits, deltaFiles, deltaShort });
+const patchProduct = (() => {
+  try {
+    return git(SG, ["diff", "--name-only", "sg-v2.13.0..sg-v2.13.1", "--", "src/sg"])
+      .split("\n").filter(Boolean)
+      .filter((f) => !/\.test\.tsx?$/.test(f));
+  } catch { return null; }
+})();
+check("pin: submodule HEAD is 989bed52c954e6d1fd733fc3e087e787440dc866", sgHead === "989bed52c954e6d1fd733fc3e087e787440dc866", { sgHead });
+check("pin: annotated tag object df0bbca7...", sgTagObject === "df0bbca7f7db6ea6b34206a074eea20312699501" && sgTagType === "tag", { sgTagObject, sgTagType });
+check("pin: SG_VERSION 2.13.1", sgVersion === "2.13.1", { sgVersion });
+check("pin: nsh.json version 2.13.1", sgNshVersion === "2.13.1", { sgNshVersion });
+check("pin: cumulative delta 17 commits / 65 files +3296/−558", deltaCommits === 17 && deltaFiles === 65 && /65 files changed, 3296 insertions\(\+\), 558 deletions\(-\)/.test(deltaShort ?? ""), { deltaCommits, deltaFiles, deltaShort });
+check("pin: sg-v2.13.0..sg-v2.13.1 src/sg product diff is only version.ts", Array.isArray(patchProduct) && patchProduct.length === 1 && patchProduct[0] === "src/sg/version.ts", { patchProduct });
 check("pin: theme/ diff empty", diffEmpty(["theme"]) === true, { empty: diffEmpty(["theme"]) });
 check("pin: scripts/lint-solid-glass.mjs diff empty", diffEmpty(["scripts/lint-solid-glass.mjs"]) === true, { empty: diffEmpty(["scripts/lint-solid-glass.mjs"]) });
 check("pin: src/sg/index.ts diff empty (no new export)", diffEmpty(["src/sg/index.ts"]) === true, { empty: diffEmpty(["src/sg/index.ts"]) });
+check("pin: check-test-practice.mjs present at the pin", fs.existsSync(path.join(SG, "scripts/check-test-practice.mjs")), { path: "third_party/nsh-solid-glass/scripts/check-test-practice.mjs" });
 
 // ---- B. Keel source audit ----------------------------------------------
 const productFiles = [];
@@ -126,7 +141,22 @@ check("keel: NativeShell passes no onBack", !/<NativeShell[\s\S]*?<\/NativeShell
 const productNavPage = grepHits(/<NavPage\b/, (file) => codeOnly(file) || file.endsWith("kit-manifest.tsx") || file.endsWith("harness-p0.tsx"));
 check("keel: no product NavPage call site", productNavPage.length === 0, { hits: productNavPage });
 
-// ---- C. packaged ComponentsPreview smoke ---------------------------------
+// ---- C. test-practice gate ----------------------------------------------
+const gateScript = path.join(SG, "scripts/check-test-practice.mjs");
+const runNode = (scriptArgs) => {
+  try {
+    return { code: 0, out: execFileSync("node", [gateScript, ...scriptArgs], { cwd: ROOT, encoding: "utf8" }).trim() };
+  } catch (error) {
+    return { code: typeof error.status === "number" ? error.status : -1, out: `${error.stdout ?? ""}${error.stderr ?? ""}`.trim() };
+  }
+};
+const selfTest = runNode(["--self-test"]);
+check("gate: check-test-practice --self-test passes", selfTest.code === 0 && /check-test-practice self-test: 31 checks passed/.test(selfTest.out), { code: selfTest.code, tail: selfTest.out.split("\n").slice(-2) });
+const rootRun = runNode(["--root", "."]);
+check("gate: check-test-practice --root . is clean", rootRun.code === 0 && /test practice: clean — \d+ test files under /.test(rootRun.out) && /1 sg public-layer copy skipped/.test(rootRun.out), { code: rootRun.code, out: rootRun.out });
+const scanned = /(\d+) test files/.exec(rootRun.out)?.[1] ?? null;
+
+// ---- D. packaged ComponentsPreview smoke ---------------------------------
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml" };
 const server = createServer((req, res) => {
   try {
@@ -165,10 +195,13 @@ for (const entry of ["NavStack", "NavPage"]) {
           bay: !!bay,
           bayHeight: r ? Math.round(r.height) : null,
           missing: !!q('[data-testid="preview-page-missing"]'),
-          text: document.body.innerText.slice(0, 200),
+          bodyText: (document.body.innerText ?? "").slice(0, 120),
         };
       });
-      check(`${key}: PreviewPanel renders the pinned specimen`, d.panel && d.bay && !d.missing && (d.bayHeight ?? 0) >= 170 && (d.bayHeight ?? 0) <= 420, d);
+      // Chrome/bay check only (no specimen-body text claim: the packaged web
+      // text layout is a pre-existing upstream observation, see the change
+      // proposal/notes).
+      check(`${key}: PreviewPanel + bounded bay, no missing renderer`, d.panel && d.bay && !d.missing && (d.bayHeight ?? 0) >= 170 && (d.bayHeight ?? 0) <= 420, { panel: d.panel, bay: d.bay, bayHeight: d.bayHeight, missing: d.missing });
       await page.screenshot({ path: path.join(SHOTS, `${entry}-${w}-${theme}.png`) });
       previewResults.push({ entry, width: w, height: h, theme, ...d });
       await page.close();
@@ -181,7 +214,7 @@ await new Promise((resolve) => server.close(resolve));
 
 const failed = checks.filter((c) => !c.ok);
 const report = {
-  change: "keel-sg-v2.13.0-bump",
+  change: "keel-sg-v2.13.1-bump",
   issue: "jixoai/keel#746",
   runId: RUN_ID,
   generatedAt: new Date().toISOString(),
@@ -191,15 +224,16 @@ const report = {
   sgPin: sgHead,
   checks,
   summary: { total: checks.length, passed: checks.length - failed.length, failed: failed.length, errors },
+  testPractice: { selfTest, root: { code: rootRun.code, out: rootRun.out }, scanned },
   previewResults,
   cleanup: { serverClosed: true, browserClosed: true },
 };
 fs.writeFileSync(path.join(OUT, "report.json"), JSON.stringify(report, null, 2));
 const escapeHtml = (value) => String(value).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[ch]));
 const rows = checks.map((c) => `<tr class="${c.ok ? "pass" : "fail"}"><td>${c.ok ? "PASS" : "FAIL"}</td><td>${escapeHtml(c.name)}</td><td><code>${escapeHtml(JSON.stringify(c.detail))}</code></td></tr>`).join("\n");
-const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>sg-v2.13.0 bump — #746 evidence</title>
+const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>sg-v2.13.1 bump — #746 evidence</title>
 <style>body{font:14px/1.5 system-ui;margin:24px;max-width:1280px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left;vertical-align:top}tr.pass td:first-child{color:#0a7;font-weight:700}tr.fail td:first-child{color:#c33;font-weight:700}code{font:12px ui-monospace;word-break:break-word}.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}.shots figure{margin:0}.shots img{width:100%;border:1px solid #ccc}</style></head><body>
-<header><h1>sg-v2.13.0 bump — NativeShell Windows left sidebar + NavPage back contract (#746)</h1>
+<header><h1>sg-v2.13.1 bump — consumer test-practice gate + NativeShell Windows left sidebar + NavPage back contract (#746)</h1>
 <p>commit <code>${escapeHtml(gitHead)}</code> · dirty <code>${escapeHtml(JSON.stringify(gitStatus))}</code> · dist index sha256 <code>${report.dist.indexSha256.slice(0, 16)}…</code> · sg pin <code>${escapeHtml(report.sgPin ?? "")}</code></p>
 <p><b>${report.summary.passed}/${report.summary.total} checks passed, ${report.summary.failed} failed, ${errors.length} page errors.</b></p></header>
 <table><thead><tr><th>Result</th><th>Check</th><th>Detail</th></tr></thead><tbody>${rows}</tbody></table>

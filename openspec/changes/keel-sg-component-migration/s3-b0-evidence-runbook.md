@@ -6,21 +6,30 @@ single recipe; nothing below is hand-written per batch.
 
 ## 1. Baseline facts (record before any capture)
 
-- **Pinned sg:** `sg-v2.13.0` (`379cf1c6b3700feaf0e67f97bdcc862da8176c7c`,
-  annotated tag `6562936b…`, published 2026-12-30T21:23:32Z; 1 upstream tag after
-  `sg-v2.12.0`: PR #199 `fix-native-windows-left-rail` (sg#198 / jixoai/keel#746)
+- **Pinned sg:** `sg-v2.13.1` (`989bed52c954e6d1fd733fc3e087e787440dc866`,
+  annotated tag `df0bbca7…`, published 2026-12-30T22:48:34Z; 1 upstream tag after
+  `sg-v2.13.0`: PR #197 `feat-sg-testing-best-practice` (sg#196 /
+  longbridge/nsh#9240) — patch on `sg-v2.13.0`: `scripts/check-test-practice.mjs`
+  (`--self-test` 31 checks; consumer `--root <consumer-root>` mode skipping
+  pinned sg copies) enforcing one app per test, upstream suite refactor to 1001
+  tests / 79 files; no `src/sg/**` product change except `src/sg/version.ts` +
+  tests; `SG_VERSION` `"2.13.0"` → `"2.13.1"`; cumulative delta
+  `sg-v2.12.0..sg-v2.13.1` 17 commits / 65 files +3296/−558) and on top of
+  `sg-v2.12.0` PR #199 `fix-native-windows-left-rail` (sg#198 / jixoai/keel#746)
   — NativeShell's Windows desktop nav is now the left sidebar (`ShellMode` drops
   `"horizontal"`, `native-nav-strip` removed; `nativeToolbarBrandShown` narrows
   5→4) — and PR #195 `refactor-navpage-back` (sg#194): conditional shell
   `BackHandler` registration + official `NavPage` back contract
-  (`popOnBack`/`onBackPress`/`onDismiss`/`popOnSwipe`); `SG_VERSION` `"2.12.0"`
-  → `"2.13.0"`; delta 6 commits / 38 files +1179/−302; 735 tests / 79 files;
+  (`popOnBack`/`onBackPress`/`onDismiss`/`popOnSwipe`); 1001 tests / 79 files;
   contract gate 804 self-checks (rule (x) 782→800; rule (ab) 800→804); 140
   Preview entries / 280 components / 39 modules; state matrix 61/99/160; theme/
   and `scripts/lint-solid-glass.mjs` diffs empty; Keel: no call-site change; new
-  Keel TUI test proves Windows → left sidebar; smoke test asserts `SG_VERSION`
-  + NavPage back contract; Keel's own nsh pin untouched). Prior pin:
-  `sg-v2.12.0` (`fd32d9d7…`, annotated tag `88ed0b9c…`, published
+  headless `web-extras` test `web/src/screens/windows-nav.tui.test.tsx` proves
+  Windows → left sidebar (honest skip under `--target tui`); smoke test asserts
+  `SG_VERSION` + NavPage back contract; consumer test-practice gate (`--root .`)
+  clean after fixing 25 findings; Keel's own nsh pin untouched). Prior pin:
+  `sg-v2.13.0` (`379cf1c6…`, annotated tag `6562936b…`, published
+  2026-12-30T21:23:32Z; PR #199 + PR #195) and `sg-v2.12.0` (`fd32d9d7…`, annotated tag `88ed0b9c…`, published
   2026-12-30T12:08:33Z; 1 upstream tag after `sg-v2.11.0`: PR #191 `fix-sg-preview-bay-scroll-and-scoped-dialog`
   (jixoai/keel#737 / nsh-solid-glass#189) — PreviewPanel bounded bay scroll
   (`BAY_MIN_HEIGHT` 170 / `BAY_MAX_HEIGHT` 420, `${prefix}-bay-scroll`, bounded

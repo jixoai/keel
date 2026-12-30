@@ -67,41 +67,43 @@ test("TUI: default preview is one floating fill AppShell around the review surfa
   expect(shell(app)).toEqual({ shells: 1, chrome: true, canvas: true, fill: true, outerScroll: false, panels: false, native: false });
 });
 
-test("TUI: default preview surfaces inside the card — controls band, own Scroll, in-card dock clearance", async () => {
-  for (const width of [1440, 1280, 1024, 768, 390]) {
-    const app = await open("./ComponentsPreviewHarness.tsx", { width, height: width === 390 ? 844 : 900 });
-    await app.waitFor("id:sg-shell-canvas");
-    const card = app.layout("id:sg-shell-canvas")!;
-    const controls = app.layout("id:preview-review-controls")!;
-    const scroll = app.layout("id:preview-review-scroll")!;
-    const dock = app.layout("id:sg-shell-dock")!;
-    const ramp = app.layout("id:sg-shell-dock-ramp")!;
-    expect(`${width}:card:${!!card && card.width > 0}`).toBe(`${width}:card:true`);
-    expect(`${width}:controlsFilled:${(app.viewStyle("id:preview-review-controls")?.backgroundColor ?? null) !== null}`).toBe(`${width}:controlsFilled:true`);
-    expect(`${width}:cardCorners:${JSON.stringify(app.viewStyle("id:sg-shell-canvas")?.cornerRadii ?? null)}`).toBe(`${width}:cardCorners:[18,18,18,18]`);
-    expect(`${width}:dock:${!!dock && !!ramp}`).toBe(`${width}:dock:true`);
-    // The review page root transparent-under-the-card fact is asserted from
-    // computed styles in capture.mjs (design §4); the pixel layout below
-    // (fill/controls/Scroll filling the card width, dock at the card bottom,
-    // reserved bottom padding above the ramp) is asserted on pixel targets.
-    const terminal = await targetTerminal();
-    if (terminal) continue;
-    const fill = app.layout("id:sg-shell-fill")!;
-    expect(`${width}:fillInCard:${fill.x === card.x && fill.width === card.width}`).toBe(`${width}:fillInCard:true`);
-    expect(`${width}:controlsInCard:${controls.x === card.x && controls.width === card.width}`).toBe(`${width}:controlsInCard:true`);
-    expect(`${width}:scrollInCard:${scroll.x === card.x && scroll.width === card.width}`).toBe(`${width}:scrollInCard:true`);
-    expect(`${width}:dockInCard:${dock.x === card.x && dock.width === card.width && dock.y + dock.height === card.y + card.height}`).toBe(`${width}:dockInCard:true`);
-    expect(`${width}:rampInCard:${ramp.x === card.x && ramp.width === card.width && ramp.y + ramp.height === dock.y}`).toBe(`${width}:rampInCard:true`);
-    const content = scrollContent(app, "preview-review-scroll")!;
-    const last = content.children![content.children!.length - 1]!;
-    const contentBottom = content.frame!.y + content.frame!.height;
-    const lastBottom = last.frame!.y + last.frame!.height;
-    const reserved = contentBottom - lastBottom;
-    expect(`${width}:reserved:${reserved >= 34 + 16}`).toBe(`${width}:reserved:true`);
-    expect(`${width}:lastAboveRamp:${lastBottom <= ramp.y}`).toBe(`${width}:lastAboveRamp:true`);
-    expect(`${width}:scrollMeetsDock:${scroll.y + scroll.height === card.y + card.height && dock.y >= scroll.y}`).toBe(`${width}:scrollMeetsDock:true`);
-  }
-}, 120_000);
+// One app per test (sg-v2.13.1 `check-test-practice`): each width is its own
+// declared case.
+for (const width of [1440, 1280, 1024, 768, 390]) {
+  test(`TUI: default preview surfaces inside the card @${width} — controls band, own Scroll, in-card dock clearance`, async () => {
+  const app = await open("./ComponentsPreviewHarness.tsx", { width, height: width === 390 ? 844 : 900 });
+  await app.waitFor("id:sg-shell-canvas");
+  const card = app.layout("id:sg-shell-canvas")!;
+  const controls = app.layout("id:preview-review-controls")!;
+  const scroll = app.layout("id:preview-review-scroll")!;
+  const dock = app.layout("id:sg-shell-dock")!;
+  const ramp = app.layout("id:sg-shell-dock-ramp")!;
+  expect(`${width}:card:${!!card && card.width > 0}`).toBe(`${width}:card:true`);
+  expect(`${width}:controlsFilled:${(app.viewStyle("id:preview-review-controls")?.backgroundColor ?? null) !== null}`).toBe(`${width}:controlsFilled:true`);
+  expect(`${width}:cardCorners:${JSON.stringify(app.viewStyle("id:sg-shell-canvas")?.cornerRadii ?? null)}`).toBe(`${width}:cardCorners:[18,18,18,18]`);
+  expect(`${width}:dock:${!!dock && !!ramp}`).toBe(`${width}:dock:true`);
+  // The review page root transparent-under-the-card fact is asserted from
+  // computed styles in capture.mjs (design §4); the pixel layout below
+  // (fill/controls/Scroll filling the card width, dock at the card bottom,
+  // reserved bottom padding above the ramp) is asserted on pixel targets.
+  const terminal = await targetTerminal();
+  if (terminal) return;
+  const fill = app.layout("id:sg-shell-fill")!;
+  expect(`${width}:fillInCard:${fill.x === card.x && fill.width === card.width}`).toBe(`${width}:fillInCard:true`);
+  expect(`${width}:controlsInCard:${controls.x === card.x && controls.width === card.width}`).toBe(`${width}:controlsInCard:true`);
+  expect(`${width}:scrollInCard:${scroll.x === card.x && scroll.width === card.width}`).toBe(`${width}:scrollInCard:true`);
+  expect(`${width}:dockInCard:${dock.x === card.x && dock.width === card.width && dock.y + dock.height === card.y + card.height}`).toBe(`${width}:dockInCard:true`);
+  expect(`${width}:rampInCard:${ramp.x === card.x && ramp.width === card.width && ramp.y + ramp.height === dock.y}`).toBe(`${width}:rampInCard:true`);
+  const content = scrollContent(app, "preview-review-scroll")!;
+  const last = content.children![content.children!.length - 1]!;
+  const contentBottom = content.frame!.y + content.frame!.height;
+  const lastBottom = last.frame!.y + last.frame!.height;
+  const reserved = contentBottom - lastBottom;
+  expect(`${width}:reserved:${reserved >= 34 + 16}`).toBe(`${width}:reserved:true`);
+  expect(`${width}:lastAboveRamp:${lastBottom <= ramp.y}`).toBe(`${width}:lastAboveRamp:true`);
+  expect(`${width}:scrollMeetsDock:${scroll.y + scroll.height === card.y + card.height && dock.y >= scroll.y}`).toBe(`${width}:scrollMeetsDock:true`);
+  }, 120_000);
+}
 
 test("TUI: ?mode=canvas is one floating AppShell and the rail section filters the canvas groups", async () => {
   const app = await open("./ComponentsPreviewCanvasHarness.tsx", { width: 1440, height: 900 });
@@ -120,49 +122,55 @@ test("TUI: ?mode=canvas is one floating AppShell and the rail section filters th
   expect(shell(app)).toEqual({ shells: 1, chrome: true, canvas: true, fill: true, outerScroll: false, panels: false, native: false });
 });
 
-test("TUI: canvas keeps its own tool surface clipped by the card and clears the in-card dock", async () => {
-  for (const width of [1440, 1280, 1024, 768, 390]) {
-    const app = await open("./ComponentsPreviewCanvasHarness.tsx", { width, height: width === 390 ? 844 : 900 });
-    await app.waitFor("id:canvas-root");
-    const card = app.layout("id:sg-shell-canvas")!;
-    const root = app.layout("id:canvas-root")!;
-    const viewport = app.layout("id:canvas-viewport")!;
-    const toolbar = app.layout("id:canvas-toolbar")!;
-    const statusBar = app.layout("id:canvas-status-bar")!;
-    const dock = app.layout("id:sg-shell-dock")!;
-    const ramp = app.layout("id:sg-shell-dock-ramp")!;
-    // The canvas root is a tool surface: it keeps its own fill (its own
-    // surface, clipped by the card's 18 pt overflow) while the card stays the
-    // floating surface.
-    expect(`${width}:rootFilled:${(app.viewStyle("id:canvas-root")?.backgroundColor ?? null) !== null}`).toBe(`${width}:rootFilled:true`);
-    expect(`${width}:viewportFilled:${(app.viewStyle("id:canvas-viewport")?.backgroundColor ?? null) !== null}`).toBe(`${width}:viewportFilled:true`);
-    expect(`${width}:corners:${JSON.stringify(app.viewStyle("id:sg-shell-canvas")?.cornerRadii ?? null)}`).toBe(`${width}:corners:[18,18,18,18]`);
-    expect(`${width}:dock:${!!dock && !!ramp}`).toBe(`${width}:dock:true`);
-    const terminal = await targetTerminal();
-    if (terminal) continue;
-    // The canvas root fills the card edge to edge (clipped by the card
-    // corners) and stays bounded inside the card.
-    expect(`${width}:rootInCard:${root.x === card.x && root.y === card.y && root.width === card.width && root.height === card.height}`).toBe(`${width}:rootInCard:true`);
-    expect(`${width}:order:${toolbar.y + toolbar.height <= viewport.y && viewport.y + viewport.height <= statusBar.y}`).toBe(`${width}:order:true`);
-    expect(`${width}:dockInCard:${dock.x === card.x && dock.width === card.width && dock.y + dock.height === card.y + card.height}`).toBe(`${width}:dockInCard:true`);
-    expect(`${width}:rampInCard:${ramp.x === card.x && ramp.width === card.width && ramp.y + ramp.height === dock.y}`).toBe(`${width}:rampInCard:true`);
-  }
-}, 120_000);
+for (const width of [1440, 1280, 1024, 768, 390]) {
+  test(`TUI: canvas keeps its own tool surface clipped by the card and clears the in-card dock @${width}`, async () => {
+  const app = await open("./ComponentsPreviewCanvasHarness.tsx", { width, height: width === 390 ? 844 : 900 });
+  await app.waitFor("id:canvas-root");
+  const card = app.layout("id:sg-shell-canvas")!;
+  const root = app.layout("id:canvas-root")!;
+  const viewport = app.layout("id:canvas-viewport")!;
+  const toolbar = app.layout("id:canvas-toolbar")!;
+  const statusBar = app.layout("id:canvas-status-bar")!;
+  const dock = app.layout("id:sg-shell-dock")!;
+  const ramp = app.layout("id:sg-shell-dock-ramp")!;
+  // The canvas root is a tool surface: it keeps its own fill (its own
+  // surface, clipped by the card's 18 pt overflow) while the card stays the
+  // floating surface.
+  expect(`${width}:rootFilled:${(app.viewStyle("id:canvas-root")?.backgroundColor ?? null) !== null}`).toBe(`${width}:rootFilled:true`);
+  expect(`${width}:viewportFilled:${(app.viewStyle("id:canvas-viewport")?.backgroundColor ?? null) !== null}`).toBe(`${width}:viewportFilled:true`);
+  expect(`${width}:corners:${JSON.stringify(app.viewStyle("id:sg-shell-canvas")?.cornerRadii ?? null)}`).toBe(`${width}:corners:[18,18,18,18]`);
+  expect(`${width}:dock:${!!dock && !!ramp}`).toBe(`${width}:dock:true`);
+  const terminal = await targetTerminal();
+  if (terminal) return;
+  // The canvas root fills the card edge to edge (clipped by the card
+  // corners) and stays bounded inside the card.
+  expect(`${width}:rootInCard:${root.x === card.x && root.y === card.y && root.width === card.width && root.height === card.height}`).toBe(`${width}:rootInCard:true`);
+  expect(`${width}:order:${toolbar.y + toolbar.height <= viewport.y && viewport.y + viewport.height <= statusBar.y}`).toBe(`${width}:order:true`);
+  expect(`${width}:dockInCard:${dock.x === card.x && dock.width === card.width && dock.y + dock.height === card.y + card.height}`).toBe(`${width}:dockInCard:true`);
+  expect(`${width}:rampInCard:${ramp.x === card.x && ramp.width === card.width && ramp.y + ramp.height === dock.y}`).toBe(`${width}:rampInCard:true`);
+  }, 120_000);
+}
 
 // Pixel-target geometry: the floating card literals for both review modes
 // (AppShell rail is 232 pt full / 64 pt compact / drawer; card inset 12 pt on
 // desktop, 8 pt below the 960 px compact breakpoint, 18 pt corners).
-test("WEB: preview floating card geometry at 1440/1280/1024/768/390 — default and canvas", async () => {
-  const terminal = await targetTerminal();
-  if (terminal) return;
-  const EXPECT = [
-    { width: 1440, height: 900, x: 244, y: 56, w: 1184, inset: 12 },
-    { width: 1280, height: 900, x: 244, y: 56, w: 1024, inset: 12 },
-    { width: 1024, height: 900, x: 244, y: 56, w: 768, inset: 12 },
-    { width: 768, height: 900, x: 72, y: 52, w: 688, inset: 8 },
-    { width: 390, height: 844, x: 8, y: 52, w: 374, inset: 8 },
-  ];
-  for (const spec of EXPECT) {
+// Pixel-target geometry: the floating card literals for both review modes
+// (AppShell rail is 232 pt full / 64 pt compact / drawer; card inset 12 pt on
+// desktop, 8 pt below the 960 px compact breakpoint, 18 pt corners).
+// One app per test (sg-v2.13.1 `check-test-practice`): each width is its own
+// declared pair of cases — default review, then canvas.
+const GEOMETRY_EXPECT = [
+  { width: 1440, height: 900, x: 244, y: 56, w: 1184, inset: 12 },
+  { width: 1280, height: 900, x: 244, y: 56, w: 1024, inset: 12 },
+  { width: 1024, height: 900, x: 244, y: 56, w: 768, inset: 12 },
+  { width: 768, height: 900, x: 72, y: 52, w: 688, inset: 8 },
+  { width: 390, height: 844, x: 8, y: 52, w: 374, inset: 8 },
+] as const;
+
+for (const spec of GEOMETRY_EXPECT) {
+  test(`WEB: preview floating card geometry @${spec.width} — default review`, async () => {
+    const terminal = await targetTerminal();
+    if (terminal) return;
     const pv = await open("./ComponentsPreviewHarness.tsx", { width: spec.width, height: spec.height });
     await pv.waitFor("id:sg-shell-canvas");
     const pvCard = pv.layout("id:sg-shell-canvas")!;
@@ -175,7 +183,11 @@ test("WEB: preview floating card geometry at 1440/1280/1024/768/390 — default 
     // reserves the dock + ramp bottom padding (>= 50 pt) so the last row is
     // not hidden by the in-card dock at any width.
     expect(`${spec.width}:pvControlsFilled:${(pv.viewStyle("id:preview-review-controls")?.backgroundColor ?? null) !== null}`).toBe(`${spec.width}:pvControlsFilled:true`);
+  }, 120_000);
 
+  test(`WEB: preview floating card geometry @${spec.width} — canvas mode`, async () => {
+    const terminal = await targetTerminal();
+    if (terminal) return;
     const cv = await open("./ComponentsPreviewCanvasHarness.tsx", { width: spec.width, height: spec.height });
     await cv.waitFor("id:canvas-root");
     const cvCard = cv.layout("id:sg-shell-canvas")!;
@@ -186,5 +198,5 @@ test("WEB: preview floating card geometry at 1440/1280/1024/768/390 — default 
     // and stays bounded inside the card.
     const root = cv.layout("id:canvas-root")!;
     expect(`${spec.width}:cvRootFillsCard:${root.x === cvCard.x && root.y === cvCard.y && root.width === cvCard.width && root.height === cvCard.height}`).toBe(`${spec.width}:cvRootFillsCard:true`);
-  }
-}, 120_000);
+  }, 120_000);
+}

@@ -316,6 +316,16 @@ jobs:
           node scripts/kit-disposition.mjs --web web
           node scripts/sg-no-style-override.mjs --self-test
           node scripts/sg-no-style-override.mjs --web web
+      # sg-v2.13.1 (PR #197, upstream longbridge/nsh#9240): the consumer
+      # one-app-per-test practice gate — every test callback opens at most one
+      # app, loops only declare test(...) cases, no open( in beforeAll/afterAll.
+      # The pinned submodule ships the script; its --self-test proves the rules
+      # on fixtures (ignores --root), then --root . scans Keel's own tests and
+      # skips the pinned third_party/nsh-solid-glass copy.
+      - name: test practice gate
+        run: |
+          node third_party/nsh-solid-glass/scripts/check-test-practice.mjs --self-test
+          node third_party/nsh-solid-glass/scripts/check-test-practice.mjs --root .
       # The packaging step's version injection is Node-only: a fixture tree
       # covers version drift, idempotency, the external fact file and the
       # index gz/br rewrite without an NSH install. The real web build stays
