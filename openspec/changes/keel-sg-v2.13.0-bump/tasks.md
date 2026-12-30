@@ -54,9 +54,15 @@
       `keel-native-header-actions/design.md` current pin; historical
       `docs/releases/*` and archived changes untouched.
 - [x] 3.4 Evidence: `openspec/changes/keel-sg-v2.13.0-bump/evidence/capture.mjs`
-      + `evidence/20261231-sg-v2.13.0/{report.json,report.html}` (pin/outputs
-      capture: submodule rev, SG_VERSION, grep absence proofs, test-run UTC
-      stamps).
+      + `evidence/20261231-sg-v2.13.0/{report.json,report.html,screenshots/}`
+      (20/20 checks, 8 PNGs: pin facts — submodule HEAD, tag object,
+      SG_VERSION/nsh.json, delta 6/38/+1179−302, theme/lint/barrel diffs empty);
+      Keel source audit — no product code consumes the narrowed union, renders
+      `native-nav-strip`, passes shell `onBack`, or renders a product
+      `NavPage`; packaged `web/preview-app.tsx` NavStack/NavPage entries at
+      1280/390 dark/light load the pinned specimen with the bay bounded
+      170..420 and zero page errors. Captured on clean head `0f492d75f`
+      (`sourceDirty: []`).
 - [x] 3.5 `scripts/web-tests-shards.json` regenerated (+ `windows-nav.tui.test.tsx`
       and two tracked auto-assigned `src/weights/books/misc*.test.ts` files;
       244 → 247 files).

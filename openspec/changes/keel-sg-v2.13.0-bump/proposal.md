@@ -105,8 +105,14 @@ sidebar — the Owner complaint jixoai/keel#746 tracks.
   `src/weights/books/misc*.test.ts` files that were auto-assigned but
   undeclared; 244 → 247 files, a=84, b=84, c=79).
 - **Evidence**: `openspec/changes/keel-sg-v2.13.0-bump/evidence/capture.mjs` +
-  `evidence/20261231-sg-v2.13.0/` — pin/source/test/contract captures (see
-  Tasks 3).
+  `evidence/20261231-sg-v2.13.0/{report.json,report.html,screenshots/}` —
+  20/20 checks on clean head `0f492d75f`: pin facts (submodule HEAD, tag
+  object, SG_VERSION/nsh.json 2.13.0, delta 6 commits / 38 files +1179/−302,
+  theme/lint/barrel diffs empty), Keel source audit (no product code consumes
+  the narrowed union, renders `native-nav-strip`, passes shell `onBack`, or
+  renders a product `NavPage`), packaged `web/preview-app.tsx` NavStack/NavPage
+  entries at 1280/390 dark/light (PreviewPanel bay 170..420, zero page errors,
+  8 PNGs).
 
 ## Known boundaries / residual
 
