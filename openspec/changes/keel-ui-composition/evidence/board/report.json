@@ -1,0 +1,291 @@
+{
+  "schemaVersion": 1,
+  "change": "keel-ui-composition",
+  "domain": "board",
+  "issue": "jixoai/keel#717",
+  "baseCommit": "121365683722117f547bbd1f26823a2fc9acd242",
+  "branch": "refactor/weights-board",
+  "generatedAt": "2026-12-30",
+  "weights": [
+    {
+      "id": "board.page",
+      "title": "BoardPage",
+      "machine": "./page.machine",
+      "states": [
+        "loading",
+        "migrate",
+        "ready",
+        "queue-offline",
+        "not-found",
+        "permission",
+        "disabled",
+        "sync-denied",
+        "automation-denied",
+        "sync-loading",
+        "automation-loading",
+        "sync-error",
+        "automation-error",
+        "sync-disabled",
+        "sync-empty",
+        "automation-empty"
+      ],
+      "stateCount": 16
+    },
+    {
+      "id": "board.live",
+      "title": "BoardLive",
+      "machine": "./live.machine",
+      "states": [
+        "connecting",
+        "live",
+        "reconnecting",
+        "offline",
+        "disconnected",
+        "closed"
+      ],
+      "stateCount": 6
+    },
+    {
+      "id": "board.queue",
+      "title": "BoardQueue",
+      "machine": "./queue.machine",
+      "states": [
+        "loading",
+        "success",
+        "empty",
+        "filtered",
+        "error",
+        "refresh",
+        "loading-more",
+        "empty-no-channels",
+        "empty-no-access",
+        "empty-archived",
+        "empty-project",
+        "project-loading",
+        "project-permission",
+        "project-error"
+      ],
+      "stateCount": 14
+    },
+    {
+      "id": "board.task",
+      "title": "BoardTaskPage",
+      "machine": "./task.machine",
+      "states": [
+        "loading",
+        "error",
+        "stale",
+        "ready",
+        "ready-two-pane",
+        "ready-compact"
+      ],
+      "stateCount": 6
+    },
+    {
+      "id": "board.composer",
+      "title": "BoardComposer",
+      "machine": "./composer.machine",
+      "states": [
+        "disabled",
+        "idle",
+        "typing",
+        "sending",
+        "error",
+        "stale"
+      ],
+      "stateCount": 6
+    },
+    {
+      "id": "board.task-card",
+      "title": "BoardTaskCard",
+      "machine": "./task-card.machine",
+      "states": [
+        "waiting",
+        "ready",
+        "claimed",
+        "blocked",
+        "completed",
+        "failed",
+        "canceled",
+        "claim-lost",
+        "lease-lapsed",
+        "archived",
+        "moves-missing",
+        "no-actions",
+        "stale"
+      ],
+      "stateCount": 13
+    },
+    {
+      "id": "board.sync",
+      "title": "BoardSync",
+      "machine": "./sync.machine",
+      "states": [
+        "permission",
+        "loading",
+        "error",
+        "disabled",
+        "empty",
+        "ready",
+        "stale",
+        "switch-busy",
+        "switch-error"
+      ],
+      "stateCount": 9
+    },
+    {
+      "id": "board.automation",
+      "title": "BoardAutomation",
+      "machine": "./automation.machine",
+      "states": [
+        "permission",
+        "loading",
+        "error",
+        "empty",
+        "ready",
+        "stale",
+        "row-busy",
+        "schedule-revoked",
+        "create-watcher",
+        "create-schedule",
+        "cancel-confirm"
+      ],
+      "stateCount": 11
+    },
+    {
+      "id": "board.new-task",
+      "title": "BoardNewTask",
+      "machine": "./new-task.machine",
+      "states": [
+        "closed",
+        "open",
+        "invalid",
+        "submitting",
+        "error",
+        "no-channel",
+        "channel-missing",
+        "label-invalid"
+      ],
+      "stateCount": 8
+    },
+    {
+      "id": "board.dialog",
+      "title": "BoardTaskDialog",
+      "machine": "./dialog.machine",
+      "states": [
+        "closed",
+        "complete",
+        "fail",
+        "block",
+        "unblock",
+        "reopen",
+        "assign",
+        "needs",
+        "cancel",
+        "release",
+        "access",
+        "shortcuts",
+        "submitting",
+        "submit-error",
+        "unavailable"
+      ],
+      "stateCount": 15
+    },
+    {
+      "id": "board.channel",
+      "title": "BoardChannel",
+      "machine": "./channel.machine",
+      "states": [
+        "closed",
+        "manage-loading",
+        "manage-ready",
+        "manage-empty",
+        "manage-error",
+        "manage-permission",
+        "manage-stale",
+        "create-open",
+        "create-submitting",
+        "create-error",
+        "rename-open",
+        "rename-submitting",
+        "rename-error",
+        "owners-open"
+      ],
+      "stateCount": 14
+    },
+    {
+      "id": "board.sheet",
+      "title": "BoardSheet",
+      "machine": "./sheet.machine",
+      "states": [
+        "closed",
+        "open"
+      ],
+      "stateCount": 2
+    },
+    {
+      "id": "board.fold",
+      "title": "BoardFold",
+      "machine": "./fold.machine",
+      "states": [
+        "collapsed",
+        "expanded"
+      ],
+      "stateCount": 2
+    },
+    {
+      "id": "board.embed",
+      "title": "BoardEmbed",
+      "machine": "./embed.machine",
+      "states": [
+        "no-transport",
+        "loading",
+        "error",
+        "ready-queue",
+        "ready-task",
+        "task-missing"
+      ],
+      "stateCount": 6
+    }
+  ],
+  "machines": "web/src/weights/board/*.machine.ts (pure, import type only)",
+  "manifest": "web/src/weights/board/manifest.ts (domainWeights: WeightMeta[], 14 Weights / 128 states)",
+  "components": "web/src/weights/board/*-weight.tsx + atoms.tsx + faces.tsx + permission-face.tsx + dialog-state.ts + overlay-state.ts",
+  "runtime": "web/src/weights/board/runtime.ts (createDerivedWeightController; derived state via boardStore facts; no createLocalSignal alias)",
+  "tests": {
+    "machines": "web/src/weights/board/machines.test.ts (20 tests: table-driven every manifest state, board.sheet machine, negative controls)",
+    "manifest": "web/src/weights/board/manifest.test.ts (3 tests: meta/machine mapping + negative controls)",
+    "tui": "web/src/weights/board/weights.tui.test.tsx (7 tests: facts-seam forged-facts negative control + real fixture states)",
+    "existing": "web/src/screens/board/{board.tui (49), board.i18n (5), runtime (7), filter-close (2)}; embed/board-view.tui (23), board-view.store (9), board-view.smoke.tui (28), board-runtime (12)"
+  },
+  "screens": "web/src/screens/board/{queue,task,sync,automation,surface,permission}.tsx are compatibility re-exports; state.ts re-exports weights/board/{ui-state,overlay-state,dialog-state}",
+  "uiStateOwner": "web/src/weights/board/ui-state.ts (transient drafts/cursor/retry/focus under reasoned allow-weight-bare-signal inline exemptions; overlay visibility in weights/board/overlay-state.ts via board.sheet machine; open dialog in weights/board/dialog-state.ts via board.dialog singleton)",
+  "gates": {
+    "nshCheck": "No type errors in .",
+    "machines": "20 passed, 0 failed",
+    "manifest": "3 passed, 0 failed",
+    "weightsTui": "7 passed, 0 failed",
+    "boardTui": "49 passed, 0 failed",
+    "boardRuntimeI18nFilterClose": "14 passed, 0 failed",
+    "embedSuites": "72 passed, 0 failed",
+    "uiCompositionSelfTest": "PASS (11 rules)",
+    "uiComposition": "0 new violations (baseline 360, scanned 214 files = 69 screens + 145 Weight files; 80 Weights registered; 47 exemptions); board entries 58->0",
+    "genWeightRegistry": "up to date (6 domains: board, books, example, settings, workspace-chat, workspace-nav)",
+    "uiDoctrine": "0 new violations (baseline 570, scanned 422 files; 11 exemptions); board entries 6->0",
+    "i18n": "violations 2881 (baseline 2881, fresh 0, resolved 0, structural 0)",
+    "uiAlignment": "clean",
+    "kitLints": "kit-size-lint / kit-icon-lint / kit-imports clean",
+    "gitDiffCheck": "clean",
+    "boardWebTarget": "15 passed, 0 failed (incl. WEB: 320 同步 lag wrap)",
+    "appShellS2aTui": "12 passed, 0 failed (CI flake not reproduced locally)",
+    "lagFix": "single board-sync-lag-<key> container wraps all lag lines (no duplicate testID)"
+  },
+  "uncovered": [],
+  "risks": [
+    "ComponentsPreview catalog entry + renderer for the 14 board Weights is owned by the preview lane (web/kit/preview/**); manifest states are ready for it.",
+    "Board Web-target geometry tests (board.web.test.tsx, board-embed.web.test.tsx) were not run in this lane (only under --target web in CI web-extras); TUI suites cover layout smoke.",
+    "Remaining board transients in weights/board/ui-state.ts (draft text, queue cursor, project retry token, focus flag, restore payloads) are input values, not rendered faces; each carries a reasoned allow-weight-bare-signal inline exemption (34 exemptions).",
+    "Queue Filters sheet controls (five Selects/archive/reset) and manage-list archive/owner add-remove still call store/query actions directly; the primary tabs/chips/keyboard filter-state and button-level overlays dispatch through the queue/sheet/automation machines."
+  ],
+  "codeCommit": "d35aa3e5eef9a90b9dcf2d2076107c16aa4ba64f"
+}

@@ -3,14 +3,14 @@
   "generatedAt": "2026-12-24",
   "scannedFiles": 270,
   "counts": {
-    "total": 576,
+    "total": 570,
     "byRule": {
       "no-colored-left-border": 2,
       "no-decorative-gradient": 1,
       "no-eyebrow-uppercase": 1,
       "no-flashing-dot": 2,
       "no-generic-submit-button": 1,
-      "no-middot-separator": 525,
+      "no-middot-separator": 519,
       "no-selected-weight-change": 2,
       "no-sparkles-icon": 3,
       "no-zero-padded-number": 39
@@ -2879,48 +2879,6 @@
       "fingerprint": "no-middot-separator|web/src/plugins/slots.tsx|f15936e0babf",
       "line": 828,
       "message": "分隔符连词：iframe · 非原生主题"
-    },
-    {
-      "file": "web/src/screens/board/automation.tsx",
-      "rule": "no-middot-separator",
-      "fingerprint": "no-middot-separator|web/src/screens/board/automation.tsx|936ca0af229f",
-      "line": 306,
-      "message": "分隔符连词：· ${boardProviderErrorLine(delivery().lastError)}"
-    },
-    {
-      "file": "web/src/screens/board/queue.tsx",
-      "rule": "no-middot-separator",
-      "fingerprint": "no-middot-separator|web/src/screens/board/queue.tsx|1fdf0d90c37a",
-      "line": 511,
-      "message": "分隔符连词：·"
-    },
-    {
-      "file": "web/src/screens/board/queue.tsx",
-      "rule": "no-middot-separator",
-      "fingerprint": "no-middot-separator|web/src/screens/board/queue.tsx|1fdf0d90c37a-2",
-      "line": 654,
-      "message": "分隔符连词：·"
-    },
-    {
-      "file": "web/src/screens/board/sync.tsx",
-      "rule": "no-middot-separator",
-      "fingerprint": "no-middot-separator|web/src/screens/board/sync.tsx|1fdf0d90c37a",
-      "line": 83,
-      "message": "分隔符连词：·"
-    },
-    {
-      "file": "web/src/screens/board/sync.tsx",
-      "rule": "no-middot-separator",
-      "fingerprint": "no-middot-separator|web/src/screens/board/sync.tsx|1fdf0d90c37a-2",
-      "line": 110,
-      "message": "分隔符连词：·"
-    },
-    {
-      "file": "web/src/screens/board/sync.tsx",
-      "rule": "no-middot-separator",
-      "fingerprint": "no-middot-separator|web/src/screens/board/sync.tsx|656ac1bd56ad",
-      "line": 632,
-      "message": "分隔符连词：${t(\"board.sync.switch.label\")} · ${enabled() ? t(\"board.sy…"
     },
     {
       "file": "web/src/screens/books/accounts.tsx",

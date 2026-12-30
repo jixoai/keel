@@ -5,11 +5,12 @@
 // Each manifest exports `domainWeights: WeightMeta[]`; each Weight points at its
 // pure machine module (exporting `machine`).
 import type { WeightMeta } from "./types";
-import { domainWeights as domainWeights0 } from "./books/manifest";
-import { domainWeights as domainWeights1 } from "./example/manifest";
-import { domainWeights as domainWeights2 } from "./settings/manifest";
-import { domainWeights as domainWeights3 } from "./workspace-chat/manifest";
-import { domainWeights as domainWeights4 } from "./workspace-nav/manifest";
+import { domainWeights as domainWeights0 } from "./board/manifest";
+import { domainWeights as domainWeights1 } from "./books/manifest";
+import { domainWeights as domainWeights2 } from "./example/manifest";
+import { domainWeights as domainWeights3 } from "./settings/manifest";
+import { domainWeights as domainWeights4 } from "./workspace-chat/manifest";
+import { domainWeights as domainWeights5 } from "./workspace-nav/manifest";
 
 export type WeightDomainEntry = {
   readonly module: string;
@@ -17,9 +18,10 @@ export type WeightDomainEntry = {
 };
 
 export const weightDomainModules: readonly WeightDomainEntry[] = [
-  { module: "./books/manifest", weights: domainWeights0 },
-  { module: "./example/manifest", weights: domainWeights1 },
-  { module: "./settings/manifest", weights: domainWeights2 },
-  { module: "./workspace-chat/manifest", weights: domainWeights3 },
-  { module: "./workspace-nav/manifest", weights: domainWeights4 },
+  { module: "./board/manifest", weights: domainWeights0 },
+  { module: "./books/manifest", weights: domainWeights1 },
+  { module: "./example/manifest", weights: domainWeights2 },
+  { module: "./settings/manifest", weights: domainWeights3 },
+  { module: "./workspace-chat/manifest", weights: domainWeights4 },
+  { module: "./workspace-nav/manifest", weights: domainWeights5 },
 ];

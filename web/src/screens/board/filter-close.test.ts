@@ -4,7 +4,7 @@
 // this, which made Escape differ from Done.
 import { expect, test } from "nsh/test";
 import type { BoardQuery } from "../../data/board";
-import { filterCloseQuery, filterSheetOpen, requestFilterSheetClose, takeFilterCloseQuery } from "./state";
+import { filterCloseQuery, filterSheet, requestFilterSheetClose, takeFilterCloseQuery } from "./state";
 
 const query = (archived: boolean): BoardQuery => ({
   state: "all",
@@ -18,16 +18,16 @@ const query = (archived: boolean): BoardQuery => ({
 });
 
 test("Filters close remembers the query exactly once", () => {
-  filterSheetOpen.set(true);
+  filterSheet.show();
   filterCloseQuery.set(null);
   requestFilterSheetClose(query(true));
-  expect(filterSheetOpen()).toBe(false);
+  expect(filterSheet.open()).toBe(false);
   expect(takeFilterCloseQuery()).toEqual(query(true));
   expect(takeFilterCloseQuery()).toBeNull();
 });
 
 test("a second close signal cannot overwrite the first query", () => {
-  filterSheetOpen.set(true);
+  filterSheet.show();
   filterCloseQuery.set(null);
   requestFilterSheetClose(query(true));
   // The native sheet can report a second close after its history pop already
