@@ -16,6 +16,13 @@
 //   C. Canvas card body scroll: for ?mode=canvas&entry=BoardPage|Conversation|SettingsScreen,
 //      the card wrapper `canvas-card-body-*` is a bounded overflow-auto scroll
 //      and tall page content is scrollable inside it.
+//   D. Canonical World player layer specimens (--world-dist): the real contained
+//      Dialog / AlertDialog / Sheet cards in the 220 pt `layer-specimen-*-stage`
+//      are not clipped (role and panel bottoms stay inside the stage), and no
+//      `.nsh-modal` mounts.
+//   E. Canonical Presentation World (--canonical-dist): `?mode=canvas&overlay=Dialog|AlertDialog|Sheet:open`
+//      opens the real modal on the native window layer (`.nsh-modal` holds the
+//      role dialog/alertdialog, no `canvas-overlay-stage-*` in the DOM).
 //
 // Usage:
 //   cd web && PATH="$HOME/.cargo/bin:$!" nsh package --target web preview-app.tsx -o /tmp/keel-preview-v212
@@ -40,6 +47,8 @@ const arg = (name, fallback) => {
   return index >= 0 && args[index + 1] ? args[index + 1] : fallback;
 };
 const DIST = path.resolve(arg("dist", "/tmp/keel-preview-v212/Keel"));
+const WORLD_DIST = arg("world-dist", "");
+const CANONICAL_DIST = arg("canonical-dist", "");
 const RUN_ID = arg("run-id", `run-${new Date().toISOString().replace(/[-:.TZ]/g, "").slice(0, 14)}`);
 if (!/^[A-Za-z0-9._-]+$/.test(RUN_ID)) throw new Error(`invalid --run-id: ${RUN_ID}`);
 if (!fs.existsSync(path.join(DIST, "index.html"))) throw new Error(`missing packaged index.html: ${DIST}`);
@@ -62,7 +71,7 @@ const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 const shaFile = (file) => sha256(fs.readFileSync(file));
 const git = (cmdArgs) => execFileSync("git", ["-C", ROOT, ...cmdArgs], { encoding: "utf8" }).trim();
 const gitHead = git(["rev-parse", "HEAD"]);
-const gitStatus = git(["status", "--porcelain"]).split("\n").filter(Boolean);
+const gitStatus = git(["status", "--porcelain"]).split("\n").filter(Boolean).filter((line) => !line.slice(3).trim().startsWith("openspec/changes/keel-sg-v2.12.0-bump/evidence/"));
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml" };
 const server = createServer((req, res) => {
   try {
@@ -80,6 +89,26 @@ const server = createServer((req, res) => {
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const port = server.address().port;
+/** Serve another packaged app root (world player / canonical five-player page)
+ * on its own ephemeral loopback port; closed before the report is written. */
+const serveRoot = (root) => new Promise((resolve, reject) => {
+  const srv = createServer((req, res) => {
+    try {
+      const u = new URL(req.url, "http://local");
+      let name = decodeURIComponent(u.pathname);
+      if (name === "/") name = "/index.html";
+      let file = path.join(root, name);
+      if (!fs.existsSync(file) || !file.startsWith(root + path.sep)) file = path.join(root, "index.html");
+      res.setHeader("Content-Type", MIME[path.extname(file)] ?? "application/octet-stream");
+      res.end(fs.readFileSync(file));
+    } catch {
+      res.statusCode = 404;
+      res.end();
+    }
+  });
+  srv.once("error", reject);
+  srv.listen(0, "127.0.0.1", () => resolve({ server: srv, port: srv.address().port }));
+});
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 const checks = [];
 const check = (name, ok, detail) => { checks.push({ name, ok: Boolean(ok), detail }); };
@@ -123,7 +152,14 @@ for (const entry of ENTRIES) {
       const bay = m.bayRect;
       check(`${key}: bay bounded 170..420`, bay && bay.height >= 170 && bay.height <= 420, { height: bay?.height });
       check(`${key}: bay inside panel`, bay && m.panelRect && bay.top >= m.panelRect.top - 1 && bay.bottom <= m.panelRect.bottom + 1, { bay, panel: m.panelRect });
-      check(`${key}: bay scroll viewport matches bay`, m.bayScrollHeight >= m.bayClientHeight, { bayScrollHeight: m.bayScrollHeight, bayClientHeight: m.bayClientHeight });
+      // Tall hosts must actually overflow the bay viewport; SettingsScreen is the
+      // natural-height control (170..420, no inner overflow expected). Never a
+      // `scrollHeight >= clientHeight` tautology.
+      if (entry === "SettingsScreen") {
+        check(`${key}: natural bay does not overflow`, m.bayScrollHeight === m.bayClientHeight && bay && bay.height >= 170 && bay.height <= 420, { bayScrollHeight: m.bayScrollHeight, bayClientHeight: m.bayClientHeight, height: bay?.height });
+      } else {
+        check(`${key}: tall bay overflows its scroll viewport`, m.bayScrollHeight > m.bayClientHeight + 1, { bayScrollHeight: m.bayScrollHeight, bayClientHeight: m.bayClientHeight });
+      }
       // Tall entries: bay content overflows its viewport; wheel scroll moves scrollTop.
       const bayBox = await page.evaluate(() => { const el = document.querySelector('[data-testid="preview-panel-bay-scroll"]'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + Math.min(40, r.height / 2), scrollH: el.scrollHeight, clientH: el.clientHeight }; });
       let bayScrolled = null;
@@ -211,8 +247,97 @@ for (const entry of ENTRIES) {
   }
 }
 
+// ---- D. canonical World player layer specimen containment ---------------
+const worldLayerResults = [];
+let worldServer = null;
+if (WORLD_DIST && fs.existsSync(path.join(WORLD_DIST, "index.html"))) {
+  const served = await serveRoot(WORLD_DIST);
+  worldServer = served.server;
+  for (const [w, h] of [[1280, 800], [390, 844]]) {
+    const page = await browser.newPage({ viewport: { width: w, height: h } });
+    page.on("pageerror", (e) => errors.push(`pageerror world/${w}: ${e.message}`));
+    page.on("console", (m) => { if (m.type() === "error") errors.push(`console world/${w}: ${m.text()}`); });
+    await page.goto(`http://127.0.0.1:${served.port}/`, { waitUntil: "load" });
+    await page.waitForTimeout(2500);
+    const d = await page.evaluate(() => {
+      const r = (el) => el ? el.getBoundingClientRect().toJSON() : null;
+      const read = (name) => {
+        const stage = document.querySelector(`[data-testid="layer-specimen-${name}-stage"]`);
+        const role = document.querySelector(`[data-testid="layer-specimen-${name}"]`);
+        const panel = document.querySelector(`[data-testid="layer-specimen-${name}-panel"]`);
+        const sr = r(stage), rr = r(role), pr = r(panel);
+        return {
+          stage: sr, role: rr, panel: pr,
+          stageHeight: stage ? getComputedStyle(stage).height : null,
+          roleInside: !!(sr && rr && rr.top >= sr.top - 1 && rr.bottom <= sr.bottom + 1 && rr.left >= sr.left - 1 && rr.right <= sr.right + 1),
+          panelInside: !!(sr && pr && pr.top >= sr.top - 1 && pr.bottom <= sr.bottom + 1 && pr.left >= sr.left - 1 && pr.right <= sr.right + 1),
+        };
+      };
+      return {
+        dialog: read("dialog"),
+        alert: read("alert"),
+        sheet: read("sheet"),
+        modalCount: document.querySelectorAll(".nsh-modal").length,
+      };
+    });
+    for (const [name, title] of [["dialog", "对话框"], ["alert", "删除这个会话？"], ["sheet", "筛选"]]) {
+      const m = d[name];
+      check(`world/${name}/${w}: layer stage 220 pt`, m.stage && m.stageHeight === "220px" && Math.round(m.stage.height) === 220, { stage: m.stage, stageHeight: m.stageHeight });
+      check(`world/${name}/${w}: role node inside stage (not clipped)`, m.roleInside, { role: m.role, stage: m.stage });
+      check(`world/${name}/${w}: real panel inside stage (footer not clipped)`, m.panelInside, { panel: m.panel, stage: m.stage });
+      const a11yName = await page.evaluate((name) => document.querySelector(`[data-testid="layer-specimen-${name}"]`)?.getAttribute("aria-label") ?? null, name);
+      check(`world/${name}/${w}: role accessible name`, a11yName === title, { a11yName, title });
+    }
+    check(`world/${w}: no .nsh-modal window layer mounts`, d.modalCount === 0, { modalCount: d.modalCount });
+    await page.screenshot({ path: path.join(SHOTS, `world-layer-${w}.png`) });
+    worldLayerResults.push({ width: w, ...d });
+    await page.close();
+  }
+  await new Promise((resolve) => worldServer.close(resolve));
+  worldServer = null;
+}
+
+// ---- E. canonical Presentation World keeps the native window layer ------
+const presentationWindowResults = [];
+let canonicalServer = null;
+if (CANONICAL_DIST && fs.existsSync(path.join(CANONICAL_DIST, "index.html"))) {
+  const served = await serveRoot(CANONICAL_DIST);
+  canonicalServer = served.server;
+  for (const overlay of ["Dialog", "AlertDialog", "Sheet"]) {
+    for (const [w, h] of [[1280, 800], [390, 844]]) {
+      const key = `${overlay}/${w}`;
+      const page = await browser.newPage({ viewport: { width: w, height: h } });
+      page.on("pageerror", (e) => errors.push(`pageerror presentation/${key}: ${e.message}`));
+      page.on("console", (m) => { if (m.type() === "error") errors.push(`console presentation/${key}: ${m.text()}`); });
+      await page.goto(`http://127.0.0.1:${served.port}/?mode=canvas&theme=dark&overlay=${overlay}:open`, { waitUntil: "load" });
+      await page.waitForTimeout(2600);
+      const d = await page.evaluate((overlay) => {
+        const modal = document.querySelector(".nsh-modal");
+        const roles = [...(modal?.querySelectorAll('[role="dialog"],[role="alertdialog"]') ?? [])].map((el) => ({ role: el.getAttribute("role"), name: el.getAttribute("aria-label") }));
+        return {
+          presLayerOpen: Boolean(document.querySelector("#presentation-layer")?.open),
+          presTitle: document.querySelector('[data-testid="presentation-title"]')?.textContent?.trim() ?? null,
+          modal: Boolean(modal),
+          modalRoles: roles,
+          overlayStages: document.querySelectorAll('[data-testid^="canvas-overlay-stage-"]').length,
+          expectedRole: overlay === "AlertDialog" ? "alertdialog" : "dialog",
+        };
+      }, overlay);
+      check(`${key}: Presentation World layer open`, d.presLayerOpen && d.presTitle === overlay, { presLayerOpen: d.presLayerOpen, presTitle: d.presTitle });
+      check(`${key}: real window-layer .nsh-modal hosts the dialog role`, d.modal && d.modalRoles.length === 1, { modal: d.modal, modalRoles: d.modalRoles });
+      check(`${key}: Presentation World modal role matches overlay`, d.modalRoles[0]?.role === d.expectedRole, { modalRoles: d.modalRoles, expectedRole: d.expectedRole });
+      check(`${key}: no canvas container stage in Presentation World`, d.overlayStages === 0, { overlayStages: d.overlayStages });
+      await page.screenshot({ path: path.join(SHOTS, `presentation-${overlay}-${w}.png`) });
+      presentationWindowResults.push({ overlay, width: w, height: h, ...d });
+      await page.close();
+    }
+  }
+  await new Promise((resolve) => canonicalServer.close(resolve));
+  canonicalServer = null;
+}
+
 await browser.close();
-server.close();
+await new Promise((resolve) => server.close(resolve));
 
 const failed = checks.filter((c) => !c.ok);
 const report = {
@@ -229,13 +354,16 @@ const report = {
   panelResults,
   canvasOverlayResults,
   canvasCardResults,
+  worldLayerResults,
+  presentationWindowResults,
+  cleanup: { serverClosed: true, browserClosed: true, extraServersClosed: worldServer === null && canonicalServer === null },
 };
 fs.writeFileSync(path.join(OUT, "report.json"), JSON.stringify(report, null, 2));
 const rows = checks.map((c) => `<tr class="${c.ok ? "pass" : "fail"}"><td>${c.ok ? "PASS" : "FAIL"}</td><td>${c.name}</td><td><code>${escapeHtml(JSON.stringify(c.detail))}</code></td></tr>`).join("\n");
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>sg-v2.12.0 bump — #737 evidence</title>
 <style>body{font:14px/1.5 system-ui;margin:24px;max-width:1280px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left;vertical-align:top}tr.pass td:first-child{color:#0a7;font-weight:700}tr.fail td:first-child{color:#c33;font-weight:700}code{font:12px ui-monospace;word-break:break-word}.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}.shots figure{margin:0}.shots img{width:100%;border:1px solid #ccc}</style></head><body>
 <header><h1>sg-v2.12.0 bump — PreviewPanel bay scroll + container-layer modals (#737)</h1>
-<p>commit <code>${escapeHtml(gitHead)}</code> · dirty <code>${escapeHtml(JSON.stringify(gitStatus))}</code> · dist index sha256 <code>${report.dist.indexSha256.slice(0, 16)}…</code> · sg pin <code>${escapeHtml(report.sgPin ?? "")}</code></p>
+<p>commit <code>${escapeHtml(gitHead)}</code> · dirty <code>${escapeHtml(JSON.stringify(gitStatus))}</code> · dist index sha256 <code>${report.dist.indexSha256.slice(0, 16)}…</code> · sg pin <code>${escapeHtml(report.sgPin ?? "")}</code>${WORLD_DIST ? ` · world dist <code>${escapeHtml(WORLD_DIST)}</code>` : ""}${CANONICAL_DIST ? ` · canonical dist <code>${escapeHtml(CANONICAL_DIST)}</code>` : ""}</p>
 <p><b>${report.summary.passed}/${report.summary.total} checks passed, ${report.summary.failed} failed, ${errors.length} page errors.</b></p></header>
 <table><thead><tr><th>Result</th><th>Check</th><th>Detail</th></tr></thead><tbody>${rows}</tbody></table>
 <h2>Screenshots</h2><div class="shots">${fs.readdirSync(SHOTS).sort().map((f) => `<figure><img src="screenshots/${encodeURIComponent(f)}" alt="${escapeHtml(f)}"><figcaption>${escapeHtml(f)}</figcaption></figure>`).join("")}</div>

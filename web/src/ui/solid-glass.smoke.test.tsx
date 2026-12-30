@@ -534,8 +534,9 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(typeof solidGlass.Collapsible).toBe("function");
   // sg-v2.12.0 additive surface (PR #192 `ChartStatCard` + its pure series
   // helpers): absent on sg-v2.11.0, so these fail on the previous pin. The
-  // helpers are non-vacuously exercised here (the card itself is rendered in
-  // the container-layer harness test).
+  // helpers are non-vacuously exercised here; the card itself has no Keel
+  // harness (no product call site yet), so it is asserted by export identity
+  // only.
   expect(typeof solidGlass.ChartStatCard).toBe("function");
   expect(typeof solidGlass.utcDayStartMs).toBe("function");
   expect(typeof solidGlass.utcDayKey).toBe("function");

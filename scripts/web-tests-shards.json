@@ -3,6 +3,7 @@
   "shards": {
     "a": [
       "kit/ComponentsCanvas.test.tsx",
+      "kit/preview/canvas/presentation-app.test.tsx",
       "kit/preview/shell-layers.test.ts",
       "realtime.test.tsx",
       "speech.test.tsx",
@@ -89,6 +90,7 @@
     "b": [
       "kit/ComponentsPreviewShell.test.tsx",
       "kit/WeightPreview.test.tsx",
+      "kit/preview/canvas/layer-specimens.test.tsx",
       "kit/preview/canvas/presentation-targets.test.ts",
       "kit/preview/pages-matrix-preview.test.tsx",
       "kit/preview/pages-new-preview.test.tsx",
@@ -175,6 +177,7 @@
       "kit/InputGroupPreview.test.tsx",
       "kit/KitGallery.test.tsx",
       "kit/preview/canvas/shell-app.test.tsx",
+      "kit/preview/canvas/world-app.test.tsx",
       "kit/preview/overlay-control.test.ts",
       "kit/preview/pages-render.test.tsx",
       "kit/preview/preview-manifest.test.ts",

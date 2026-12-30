@@ -246,19 +246,38 @@ function PreviewScrollArea(props: { Component: PreviewComponent; scenarioProps: 
   </Component>;
 }
 
-/** Dialog/AlertDialog/Sheet preview: render the real Keel adapter low in the card's own
- * positioned stage (`layer="container"`, sg-v2.12.0) instead of the native window layer.
- * The trigger owns open unless the preview URL forces a state; the legacy
- * `windowPopupRequest` route is still reported (dual-root callers), while the open
- * dialog itself is always contained in the card stage. The stage is only sized while
- * open (a 220 pt bounded box, clipped) so closed cards keep their previous height. */
-function PreviewWindowOverlay(props: { entryId: string; kind: "Dialog" | "AlertDialog" | "Sheet"; Component: PreviewComponent; scenarioProps: Record<string, unknown>; overlayOpen?: OverlayOpenGetter; windowPopupRequest?: (entryId: string) => void; initialOpen?: boolean }) {
+/** Dialog/AlertDialog/Sheet preview. The ComponentsPreview canvas card opts into the
+ * additive sg-v2.12.0 `layer="container"` layer inside the card's own positioned
+ * stage (the CanvasCard passes `modalLayer: "container"`); every other host — the
+ * default PreviewPanel specimen and the isolated Presentation World — keeps the
+ * native window layer (`layer="window"`, the sg default), so its real Modal opens
+ * at the window level as before. The trigger owns open unless the preview URL
+ * forces a state; a legacy `windowPopupRequest` route is still reported by the
+ * canvas card. The stage is only sized while open (a 220 pt bounded box, clipped)
+ * so closed cards keep their previous height. */
+function PreviewWindowOverlay(props: { entryId: string; kind: "Dialog" | "AlertDialog" | "Sheet"; Component: PreviewComponent; scenarioProps: Record<string, unknown>; overlayOpen?: OverlayOpenGetter; windowPopupRequest?: (entryId: string) => void; initialOpen?: boolean; modalLayer: "window" | "container" }) {
   const Component = props.Component;
   const open = signal(props.initialOpen === true);
   const forced = () => props.overlayOpen?.();
   const isOpen = () => forced() ?? open();
   const setLocal = (value: boolean) => { if (forced() === undefined) open.set(value); };
   const close = () => setLocal(false);
+  // Explicit window-layer mode: the legacy route (a caller-supplied
+  // windowPopupRequest) keeps its trigger-only forward; otherwise the real
+  // component mounts with the sg default layer and opens on the window layer.
+  if (props.modalLayer === "window") {
+    if (props.windowPopupRequest) {
+      return <View style={{ gap: space.sm, alignItems: "flex-start" }}>
+        <Button testID={`canvas-overlay-trigger-${props.entryId}`} size="sm" variant="outline" label={`打开 ${props.entryId}`} onPress={() => props.windowPopupRequest?.(props.entryId)} />
+      </View>;
+    }
+    return <View style={{ gap: space.sm, alignItems: "flex-start" }}>
+      <Button testID={`canvas-overlay-trigger-${props.entryId}`} size="sm" variant="outline" label={`打开 ${props.entryId}`} onPress={() => setLocal(true)} />
+      {props.kind === "AlertDialog"
+        ? <Component {...props.scenarioProps} open={isOpen()} onCancel={close} onConfirm={close} />
+        : <Component {...props.scenarioProps} open={isOpen()} onOpenChange={(open: boolean) => setLocal(open)} />}
+    </View>;
+  }
   // `layer="container"` is the additive sg-v2.12.0 layer; a Sheet keeps its own
   // width, capped to the stage so it stays inside the card.
   const containerProps = () => ({
@@ -355,16 +374,16 @@ function PreviewLocalOverlay(props: { entryId: string; triggerLabel: string; clo
   </View>;
 }
 
-function renderScenario(entry: PreviewEntry, Component: PreviewComponent, scenarioProps: Record<string, unknown>, overlayOpen?: OverlayOpenGetter, anchoredRequest?: (entryId: string) => void, windowPopupRequest?: (entryId: string) => void, initialOpen?: boolean) {
+function renderScenario(entry: PreviewEntry, Component: PreviewComponent, scenarioProps: Record<string, unknown>, overlayOpen?: OverlayOpenGetter, anchoredRequest?: (entryId: string) => void, windowPopupRequest?: (entryId: string) => void, initialOpen?: boolean, modalLayer: "window" | "container" = "window") {
   if (entry.name === "Button") return <PreviewButton Component={Component} scenarioProps={scenarioProps} />;
   if (entry.name === "Checkbox") return <PreviewCheckbox Component={Component} scenarioProps={scenarioProps} />;
   if (entry.name === "Switch") return <PreviewSwitch Component={Component} scenarioProps={scenarioProps} />;
   if (entry.name === "Select") return <PreviewSelect entryId={entry.id} Component={Component} scenarioProps={scenarioProps} overlayOpen={overlayOpen} anchoredRequest={anchoredRequest} />;
   if (entry.name === "Combobox") return <PreviewCombobox entryId={entry.id} Component={Component} scenarioProps={scenarioProps} overlayOpen={overlayOpen} anchoredRequest={anchoredRequest} />;
   if (entry.name === "ScrollArea") return <PreviewScrollArea Component={Component} scenarioProps={scenarioProps} />;
-  if (entry.name === "Dialog") return <PreviewWindowOverlay entryId={entry.id} kind="Dialog" Component={Component} scenarioProps={scenarioProps} overlayOpen={overlayOpen} windowPopupRequest={windowPopupRequest} initialOpen={initialOpen} />;
-  if (entry.name === "AlertDialog") return <PreviewWindowOverlay entryId={entry.id} kind="AlertDialog" Component={Component} scenarioProps={scenarioProps} overlayOpen={overlayOpen} windowPopupRequest={windowPopupRequest} initialOpen={initialOpen} />;
-  if (entry.name === "Sheet") return <PreviewWindowOverlay entryId={entry.id} kind="Sheet" Component={Component} scenarioProps={scenarioProps} overlayOpen={overlayOpen} windowPopupRequest={windowPopupRequest} initialOpen={initialOpen} />;
+  if (entry.name === "Dialog") return <PreviewWindowOverlay entryId={entry.id} kind="Dialog" Component={Component} scenarioProps={scenarioProps} overlayOpen={overlayOpen} windowPopupRequest={windowPopupRequest} initialOpen={initialOpen} modalLayer={modalLayer} />;
+  if (entry.name === "AlertDialog") return <PreviewWindowOverlay entryId={entry.id} kind="AlertDialog" Component={Component} scenarioProps={scenarioProps} overlayOpen={overlayOpen} windowPopupRequest={windowPopupRequest} initialOpen={initialOpen} modalLayer={modalLayer} />;
+  if (entry.name === "Sheet") return <PreviewWindowOverlay entryId={entry.id} kind="Sheet" Component={Component} scenarioProps={scenarioProps} overlayOpen={overlayOpen} windowPopupRequest={windowPopupRequest} initialOpen={initialOpen} modalLayer={modalLayer} />;
   if (entry.name === "Popover") return <PreviewTriggerPopup entryId={entry.id} triggerLabel="打开 Popover" Component={Component} scenarioProps={scenarioProps} overlayOpen={overlayOpen} anchoredRequest={anchoredRequest} initialOpen={initialOpen} />;
   if (entry.name === "DropdownMenu") return <PreviewTriggerPopup entryId={entry.id} triggerLabel="打开 DropdownMenu" Component={Component} scenarioProps={scenarioProps} overlayOpen={overlayOpen} anchoredRequest={anchoredRequest} initialOpen={initialOpen} />;
   if (entry.name === "ContextMenu") return <PreviewContextMenu entryId={entry.id} Component={Component} scenarioProps={scenarioProps} overlayOpen={overlayOpen} anchoredRequest={anchoredRequest} initialOpen={initialOpen} />;
@@ -430,6 +449,10 @@ export type EntryScenarioOptions = {
    * default keep it closed on a canvas card (a grid of all entries must not
    * stack modals over the window) and expose a trigger instead. */
   canvasStage?: boolean;
+  /** Dialog/AlertDialog/Sheet layer: `"container"` is the canvas card's in-card
+   * positioned stage; the default `"window"` keeps the native window layer for
+   * the single-item PreviewPanel specimen and the Presentation World. */
+  modalLayer?: "window" | "container";
 };
 export function EntryScenario(props: { entry: PreviewEntry; compact?: boolean; options?: EntryScenarioOptions }) {
   const entry = props.entry;
@@ -482,7 +505,7 @@ export function EntryScenario(props: { entry: PreviewEntry; compact?: boolean; o
   const overlayOpen = () => props.options?.overlayOpen?.();
   const stageWidth = props.options?.stageWidth;
   if (entry.name === "ConversationColumn" || entry.name === "ComposerDock") return <resolved.Component {...scenarioProps} windowWidthPx={stageWidth ?? 1280} />;
-  return renderScenario(entry, resolved.Component as PreviewComponent, scenarioProps, overlayOpen, props.options?.anchoredPopupRequest, props.options?.windowPopupRequest, props.options?.initialOverlayOpen === true);
+  return renderScenario(entry, resolved.Component as PreviewComponent, scenarioProps, overlayOpen, props.options?.anchoredPopupRequest, props.options?.windowPopupRequest, props.options?.initialOverlayOpen === true, props.options?.modalLayer ?? "window");
 }
 
 type LayoutFrame = { origin: { x: number; y: number }; size: { width: number; height: number } };
@@ -525,6 +548,7 @@ export function CanvasCard(props: { entry: PreviewEntry; focused?: boolean; onLa
     stateId: liveStateId,
     variantId: liveVariantId,
     canvasStage: true,
+    modalLayer: "container",
     overlayOpen: props.overlayOpen,
   };
   const failure = (error: unknown, reset: () => void) => <View testID={`canvas-render-error-${entry.id}`} style={{ padding: space.lg, gap: space.xs, borderWidth: 1, borderColor: color.warning, borderRadius: radius.md, alignItems: "flex-start" }}>
@@ -806,6 +830,8 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
   const onPinch = (event: { position: { x: number; y: number }; delta: number; phase: "start" | "move" | "end" }) => {
     if (event.phase !== "move" || capture() !== null) return;
     manual();
+    clearModalTimers();
+    pendingModalCenter.set(null);
     camera.set(pinchAt(camera(), event.delta, event.position, world(), viewport(), cameraOrigin()));
   };
   /** Begin a gesture from the responder's own sample: two fingers pinch, anything else pans. */
@@ -827,6 +853,8 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
       if (fingers.length < 2) { capture.set(null); return; }
       const sample = touchSample(fingers);
       manual();
+      clearModalTimers();
+      pendingModalCenter.set(null);
       const ratio = sample.distance / held.distance;
       // The centroid is in the surface's untransformed frame, so its motion is a plain viewport translation on top of the zoom about the start centroid.
       camera.set(pinchTouches(held.camera, ratio, held.from, sample.surface, world(), viewport(), cameraOrigin()));

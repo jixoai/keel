@@ -68,9 +68,9 @@ counts were `clean — 81 consumer files` under `web/src/ui/kit` and `clean —
 433 consumer files` under `web`; the `sg-v2.1.1` bump worktree already
 reported `434` under `web` (the extra file is
 `web/src/screens/command-palette-states.harness.tsx`, added in B4 `889b6321`,
-not an sg change), and on the current `sg-v2.11.0` bump tree the hardened
-script reports `clean — 78 consumer files` (kit) and `clean — 444 consumer
-files` (web; 443 predates a consumer file added on main), with `--self-test`
+not an sg change), and on the current `sg-v2.12.0` bump tree the hardened
+script reports `clean — 78 consumer files` (kit) and `clean — 656 consumer
+files` (web; the tree grew on main since B0), with `--self-test`
 at **28 checks passed**.
 
 ## Commands and observed results

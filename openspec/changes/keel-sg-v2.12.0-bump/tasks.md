@@ -26,9 +26,12 @@
 - [x] 2.2 `web/kit/preview/components-canvas.tsx` `PreviewWindowOverlay`:
       real Dialog/AlertDialog/Sheet rendered with `layer="container"` inside
       `canvas-overlay-stage-<entry>` (`position: "relative"`, 220 pt bounded
-      while open, 0 while closed, `overflow: "hidden"`, Sheet width capped 248);
-      legacy `windowPopupRequest` still reported but no longer skips the
-      contained render.
+      while open, 0 while closed, `overflow: "hidden"`, Sheet width capped 248)
+      **only for the canvas card path** (`EntryScenarioOptions.modalLayer =
+      "container"`, passed by `CanvasCard`); the default `PreviewPanel` review
+      and the isolated Presentation World keep `modalLayer = "window"` (sg
+      default) and open the native window-layer modal; legacy
+      `windowPopupRequest` still reported by the canvas card.
 - [x] 2.3 `web/kit/preview/components-canvas.tsx` canvas first-paint/toolbar
       forced modal: `centerOnCard(..., modal=true)` aligns a taller-than-view
       modal card's bottom; `layoutTick` + bounded (4) re-centers while the
@@ -36,8 +39,9 @@
 - [x] 2.4 `web/kit/preview/canvas/layer-specimens.tsx`: Dialog / AlertDialog /
       Sheet main-canvas cards now render the real Keel adapters with
       `layer="container"` inside `layer-specimen-{dialog,alert,sheet}-stage`
-      (hand-drawn `dialogCard`/`scrim` removed); non-modal entries keep result
-      specimens.
+      (220 pt, matching the canvas overlay stage so the full 290×218 pane/footer
+      is never clipped; hand-drawn `dialogCard`/`scrim` removed); non-modal
+      entries keep result specimens.
 - [x] 2.5 `web/kit/preview/components-canvas.tsx` `CanvasCard` body bounded
       `Scroll` (`canvas-card-body-<entry>`, `CANVAS_CARD_BODY_MAX_HEIGHT =
       420`).
@@ -46,7 +50,9 @@
       (toolbar open → stage grows, panel inside stage), new
       `web/kit/preview/canvas/layer-specimens.test.tsx` +
       `layer-specimens.harness.tsx`, new
-      `web/kit/preview/canvas/world-app.test.tsx`,
+      `web/kit/preview/canvas/world-app.test.tsx`, new
+      `web/kit/preview/canvas/presentation-app.test.tsx` (Presentation World
+      opens the real window-layer modal, never a canvas container stage),
       `web/src/ui/kit/components/overlay.test.tsx` + `harness-overlay.tsx`
       (Keel adapter `layer="container"` for all three inside a positioned
       host).
@@ -61,7 +67,9 @@
       panel + metadata (and 390 pickers).
 - [x] 3.2 Evidence: `openspec/changes/keel-sg-v2.12.0-bump/evidence/capture.mjs`
       + `evidence/20261230-sg-v2.12.0/{report.json,report.html,screenshots/}`
-      (138/138 checks, 0 page errors, 28 screenshots).
+      re-captured on the clean final head (sourceCommit = HEAD, sourceDirty = [],
+      `--world-dist` layer-specimen containment + `--canonical-dist` Presentation
+      World window-layer checks); counts in the PR body.
 
 ## 4. Pin text, smoke test, OpenSpec migration docs
 
@@ -85,9 +93,10 @@
 - [x] 5.3 Targeted tests: `kit/ComponentsCanvas.test.tsx` 26/26, `kit/preview/overlay-control.test.ts`
       + `kit/preview/canvas/layer-specimens.test.tsx` 9/9,
       `kit/preview/canvas/world-app.test.tsx` 1/1 (TUI+headless),
+      `kit/preview/canvas/presentation-app.test.tsx` 2/2 (TUI),
       `src/ui/kit/components/overlay.test.tsx` 10/10, `kit/WeightPreview.test.tsx`
       7/7, `kit/ComponentsPreviewShell.test.tsx` 5/5.
-- [ ] 5.4 Remaining gates (see PR body): `kit-size-lint`, `kit-icon-lint`,
+- [x] 5.4 Remaining gates (see PR body): `kit-size-lint`, `kit-icon-lint`,
       `kit-imports`, `solid-glass-imports`, `sg-no-style-override`,
       `theme-stock-equivalence`, `ui-doctrine-lint`, `ui-composition-lint`,
       `i18n-lint`, `gen-weight-registry --check`, `gen-weight-renderers --check`,
@@ -103,3 +112,6 @@
   `CommandPalette`/`SessionModelPicker`) stay on the default `"window"` layer;
   product call sites unchanged by design.
 - `ChartStatCard` has no Keel product call site yet.
+- Presentation World (`web/kit/preview/canvas/presentation/App.tsx`) keeps the
+  native window-layer modal (real focus trap/Escape/back); the canvas cards are
+  the only `layer="container"` opt-in (nsh 0.11.1 boundary above).

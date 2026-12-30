@@ -24,8 +24,7 @@
 // - `showClose`: sg always renders its own close control (`closeLabel` names it).
 // - `onClose`: `onOpenChange(false)` is the close notification.
 // - `closeOnEscape` / `closeOnBackdropPress`: sg keeps nsh's native defaults.
-//   A caller that must refuse a close while a flow is busy passes the optional
-//   `layer?: DialogLayer`: additive sg-v2.12.0 opt-in (default `"window"` on
+// - `layer?: DialogLayer`: additive sg-v2.12.0 opt-in (default `"window"` on
 //   the native dialog layer; `"container"` draws the same glass pane as an
 //   in-tree absolute layer inside the caller's positioned container).
 // - `closeGuard?: () => boolean`: a refused close keeps the sg component and

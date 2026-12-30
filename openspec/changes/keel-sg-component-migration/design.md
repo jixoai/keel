@@ -3898,16 +3898,22 @@ modals (#189, PR #191); ChartStatCard traceable statistics card (#190, PR
 - `web/kit/preview/components-canvas.tsx`: `PreviewWindowOverlay` renders the
   real Dialog/AlertDialog/Sheet with `layer="container"` in
   `canvas-overlay-stage-<entry>` (`position: "relative"`, 220 pt bounded when
-  open, 0 while closed, `overflow: "hidden"`, Sheet width 248); the legacy
-  `windowPopupRequest` callback is still reported; a first-paint forced modal
-  (`?overlay=Dialog|AlertDialog|Sheet:open`) and the toolbar 打开 action focus
-  the owning card, and `centerOnCard(..., modal=true)` aligns a taller-than-view
-  modal card's bottom (bounded re-centering while the stage grows the card).
-  `CanvasCard` body is a bounded `Scroll` (`canvas-card-body-<entry>`, 420 pt).
+  open, 0 while closed, `overflow: "hidden"`, Sheet width 248) **only for the
+  canvas card path** (`EntryScenarioOptions.modalLayer = "container"`, passed
+  by `CanvasCard`); the default `PreviewPanel` review and the isolated
+  Presentation World keep `modalLayer = "window"` (sg default) and open the
+  real native window-layer modal (no canvas stage). The legacy
+  `windowPopupRequest` callback is still reported by the canvas card; a
+  first-paint forced modal (`?overlay=Dialog|AlertDialog|Sheet:open`) and the
+  toolbar 打开 action focus the owning card, and `centerOnCard(..., modal=true)`
+  aligns a taller-than-view modal card's bottom (bounded re-centering while the
+  stage grows the card). `CanvasCard` body is a bounded `Scroll`
+  (`canvas-card-body-<entry>`, 420 pt).
 - `web/kit/preview/canvas/layer-specimens.tsx`: main-canvas Dialog/AlertDialog/
   Sheet cards render the real adapters with `layer="container"` in
-  `layer-specimen-{dialog,alert,sheet}-stage` (hand-drawn look-alikes removed);
-  non-modal layer entries keep result specimens.
+  `layer-specimen-{dialog,alert,sheet}-stage` (220 pt, matching the overlay
+  stage; hand-drawn look-alikes removed); non-modal layer entries keep result
+  specimens.
 - Default review keeps the host's `preview-panel-scroll` outer scroll while the
   sg bay owns specimen overflow; verified on packaged `web/preview-app.tsx` at
   1280/390 dark/light (`openspec/changes/keel-sg-v2.12.0-bump/evidence/20261230-sg-v2.12.0/`,
@@ -3924,12 +3930,14 @@ modals (#189, PR #191); ChartStatCard traceable statistics card (#190, PR
 **Visual risk / honest assessment:** default `PreviewPanel` short-host layout
 keeps the well's 170 pt floor and natural rail height; tall pages now scroll
 inside the 420 pt bay (before they overflowed the panel or were clipped). The
-ComponentsPreview canvas cards for Dialog/AlertDialog/Sheet now render the real
+ComponentsPreview canvas cards for Dialog/AlertDialog/Sheet render the real
 contained layer inside a 220 pt stage (closed card height unchanged via a
-0-height stage); main-canvas layer cards use the real contained layer in the
-188 pt stage instead of the hand-drawn specimen; canvas page cards taller than
-420 pt scroll inside the card body. Product screens are unchanged (default
-`"window"` layer). No theme/motion/runtime change; no `nsh.lock` change.
+0-height stage); the default PreviewPanel specimen and the Presentation World
+keep the native window-layer modal; main-canvas layer cards use the real
+contained layer in the 220 pt stage instead of the hand-drawn specimen; canvas
+page cards taller than 420 pt scroll inside the card body. Product screens are
+unchanged (default `"window"` layer). No theme/motion/runtime change; no
+`nsh.lock` change.
 
 **Gates run (this bump):** recorded in the bump PR body (not duplicated here):
 `cd web && nsh check`, `nsh test --target tui src/ui/solid-glass.smoke.test.tsx`,

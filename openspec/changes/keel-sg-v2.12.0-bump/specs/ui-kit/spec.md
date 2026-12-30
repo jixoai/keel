@@ -76,8 +76,19 @@ stage, and each canvas card body MUST be a bounded scroll.
 
 - **WHEN** the canonical World player renders the Dialog / AlertDialog / Sheet
   layer cards
-- **THEN** each card's `layer-specimen-*-stage` hosts the real Keel adapter's
-  `${id}-backdrop` and `${id}-panel` (`layer="container"`), not a look-alike
+- **THEN** each card's `layer-specimen-*-stage` (220 pt) hosts the real Keel
+  adapter's `${id}-backdrop` and `${id}-panel` (`layer="container"`), not a
+  look-alike, and the whole pane (`${id}-panel` bottom) stays inside the stage
+  (no clipping)
+
+#### Scenario: Presentation World keeps the native window layer
+
+- **WHEN** the Presentation World (`web/kit/preview/canvas/presentation/App.tsx`)
+  opens Dialog / AlertDialog / Sheet via `preview.present` (forced or its
+  trigger/replay)
+- **THEN** the role dialog/alertdialog opens on the default `"window"` layer
+  with no `canvas-overlay-stage-*` or `layer-specimen-*-stage` mounted, and its
+  close/cancel controls close it
 
 #### Scenario: canvas card bodies scroll when tall
 

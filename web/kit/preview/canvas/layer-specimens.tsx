@@ -17,12 +17,15 @@ const stage = (children: any, align: "center" | "flex-start" | "flex-end" = "cen
   </View>
 );
 
-/** A positioned, bounded stage for a real contained modal layer. The layer's
- * backdrop and pane fill this box (sg-v2.12.0 `layer="container"`), never the
- * window. The real components keep their roles/labels inside the stage so the
- * card shows the actual overlay faces. */
+/** A positioned stage for a real contained modal layer. 220 pt matches the
+ * canvas overlay stage and leaves room for a full Dialog/AlertDialog pane
+ * (role node ≈ 290×218 at the canvas card width) without clipping its footer.
+ * The layer's backdrop and pane fill this box (sg-v2.12.0 `layer="container"`),
+ * never the window. The real components keep their roles/labels inside the
+ * stage so the card shows the actual overlay faces. */
+export const LAYER_SPECIMEN_STAGE_HEIGHT = 220;
 const containerStage = (testID: string, layer: any) => (
-  <View testID={testID} style={{ position: "relative", width: "100%", height: 188, borderRadius: radius.lg, borderWidth: 1, borderColor: alpha(color.border, 0.6), backgroundColor: color.background, overflow: "hidden" }}>
+  <View testID={testID} style={{ position: "relative", width: "100%", height: LAYER_SPECIMEN_STAGE_HEIGHT, borderRadius: radius.lg, borderWidth: 1, borderColor: alpha(color.border, 0.6), backgroundColor: color.background, overflow: "hidden" }}>
     {layer}
   </View>
 );

@@ -66,12 +66,16 @@ outside the canvas viewport/card (jixoai/keel#737).
   wildcard (no new Keel barrel door).
 - **ComponentsPreview canvas modal wiring (issue #737 problem 2)**:
   - `web/kit/preview/components-canvas.tsx` `PreviewWindowOverlay` (Dialog /
-    AlertDialog / Sheet) now renders the real adapter with `layer="container"`
+    AlertDialog / Sheet) renders the real adapter with `layer="container"`
     inside the card's own positioned, bounded 220 pt stage
     (`canvas-overlay-stage-<entry>`, `position: "relative"`, `overflow:
     "hidden"`; zero-height while closed so closed cards keep their previous
-    height). The legacy `windowPopupRequest` callback is still reported, but an
-    open layer is always contained. A Sheet keeps its own width, capped to the
+    height) **only when the canvas card asks for it** (`EntryScenarioOptions.modalLayer = "container"`, set by `CanvasCard`). The legacy
+    `windowPopupRequest` callback is still reported by the canvas card. Every
+    other host — the default `PreviewPanel` single-item review and the isolated
+    Presentation World — keeps `modalLayer = "window"` (the sg default), so it
+    opens the real native window-layer modal at the real layer, with its
+    normal focus trap/Escape/back. A Sheet keeps its own width, capped to the
     stage.
   - A forced `?overlay=Dialog|AlertDialog|Sheet:open` on first paint (and the
     toolbar 打开 action) focuses the owning card so the contained layer is in
@@ -82,9 +86,10 @@ outside the canvas viewport/card (jixoai/keel#737).
   - `web/kit/preview/canvas/layer-specimens.tsx` (main canvas cards in the
     canonical World player) replaces the hand-drawn `dialogCard` look-alikes
     for Dialog / AlertDialog / Sheet with the real Keel adapters rendered with
-    `layer="container"` in a positioned 188 pt stage
-    (`layer-specimen-{dialog,alert,sheet}-stage`); the remaining menu/toast
-    entries keep result specimens.
+    `layer="container"` in a positioned 220 pt stage
+    (`layer-specimen-{dialog,alert,sheet}-stage`), matching the canvas overlay
+    stage so the full 290×218 role pane/footer is never clipped; the remaining
+    menu/toast entries keep result specimens.
   - `web/kit/preview/components-canvas.tsx` `CanvasCard` wraps its body in a
     bounded `Scroll` (`canvas-card-body-<entry>`, `maxHeight:
     CANVAS_CARD_BODY_MAX_HEIGHT = 420`) so tall page cards scroll inside the
