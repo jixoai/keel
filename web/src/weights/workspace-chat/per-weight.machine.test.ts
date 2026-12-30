@@ -32,6 +32,7 @@ import { machine as modelPicker, modelPickerStateOf } from "./model-picker.machi
 import { machine as modelChip, modelChipStateOf } from "./model-chip.machine";
 import { machine as attachmentRow, attachmentStateOf } from "./attachment-row.machine";
 import { machine as messageMarkdown, messageResponseStateOf } from "./message-markdown.machine";
+import { messageMarkdownTypography } from "./message-markdown-typography";
 import { machine as turnErrorBanner, turnErrorBannerStateOf } from "./turn-error-banner.machine";
 import { machine as offlineBanner, offlineBannerStateOf } from "./offline-banner.machine";
 import { machine as connectionBanner, connectionBannerStateOf } from "./connection-banner.machine";
@@ -503,6 +504,23 @@ test("message-markdown machine: streaming vs settled from facts", () => {
   expect(messageResponseStateOf({ streaming: true })).toBe("streaming");
   expect(messageMarkdown.transition("settled", { type: "facts", facts: { streaming: true } }).state).toBe("streaming");
   expect(messageMarkdown.transition("streaming", { type: "facts", facts: { streaming: false } }).state).toBe("settled");
+});
+
+test("message-markdown typography: conversation body is typeScale.base 15 / 24, compact is caption 13 (#743)", () => {
+  // The issue #743 acceptance: the conversation Markdown body is the standard
+  // Chinese body scale (15px, rounded lineHeight.normal), not the old 17px
+  // prose role.
+  expect(messageMarkdownTypography(false)).toEqual({ fontSize: 15, lineHeight: 24 });
+  expect(messageMarkdownTypography(false).fontSize).not.toBe(17);
+  expect(messageMarkdownTypography(true)).toEqual({ fontSize: 13, lineHeight: 22 });
+  // Negative control: a prose revert (17px) fails a literal expectation.
+  let threw = false;
+  try {
+    expect(messageMarkdownTypography(false).fontSize).toBe(17);
+  } catch {
+    threw = true;
+  }
+  expect(threw).toBe(true);
 });
 
 test("turn-error-banner machine: hidden/shown/detail-open + toggle/dismiss guards", () => {

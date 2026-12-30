@@ -1,0 +1,888 @@
+{
+  "issue": 743,
+  "baseCommit": "ba7283af6a14201c121cdd3ad1b59ad0250810f3",
+  "codeCommit": "6d6dc844ee86f357d2fb8b86cd5c288b1cae9bb2",
+  "sourceCommit": "774793ae8e23ad865035e9527e747ed97c20c701",
+  "sourceDirtyAtCapture": true,
+  "worktreeDirtyAtReport": true,
+  "builtFromWorkingTree": true,
+  "rebuiltCleanFrom": "774793ae8e23ad865035e9527e747ed97c20c701",
+  "rebuiltCleanSha256Match": true,
+  "before": "/tmp/keel-743-before/Keel",
+  "after": "/tmp/keel-743-after/Keel",
+  "packages": {
+    "before": {
+      "dir": "/tmp/keel-743-before/Keel",
+      "indexSha256": "f91c0a3a09ec656dd0fc65809d53605bc284c7525ed5644b2a7bc540471da85e"
+    },
+    "after": {
+      "dir": "/tmp/keel-743-after/Keel",
+      "indexSha256": "7110f610174ce29a2b84dd958ba9aa06a3077822d0ce0e45e39d3c2a64d8e8a0"
+    }
+  },
+  "note": "before: web/preview-app.tsx packaged from origin/main ba7283af6 (clean tree); after: packaged from the uncommitted working tree at codeCommit's parent state (builtFromWorkingTree=true), and a clean rebuild from the recorded sourceCommit is hash-identical (rebuiltCleanSha256Match=true, index.html). Later evidence/prose-only commits do not change any rendered CSS or code path. sourceCommit records the head commit at report time, not the package input commit.",
+  "followUps": [
+    "typeScale.prose remains at web/src/screens/work-navigation.tsx:1634 (column title) and web/src/weights/workspace-chat/messages-weight.tsx:2548 (welcome description); both are outside the conversation Markdown body and were intentionally not changed in issue #743 (recorded here per review P2-3; no follow-up issue filed)."
+  ],
+  "generatedAt": "2026-12-30T21:01:33.970Z",
+  "shots": [
+    {
+      "build": "before",
+      "variant": "1280-dark",
+      "path": "/private/tmp/keel-743-markdown/openspec/changes/keel-chat-markdown-font-alignment/evidence/shots/before-conversation-1280-dark.png",
+      "body": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "17px",
+        "lineHeight": "29px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      }
+    },
+    {
+      "build": "before",
+      "variant": "1280-light",
+      "path": "/private/tmp/keel-743-markdown/openspec/changes/keel-chat-markdown-font-alignment/evidence/shots/before-conversation-1280-light.png",
+      "body": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "17px",
+        "lineHeight": "29px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      }
+    },
+    {
+      "build": "before",
+      "variant": "390-dark",
+      "path": "/private/tmp/keel-743-markdown/openspec/changes/keel-chat-markdown-font-alignment/evidence/shots/before-conversation-390-dark.png",
+      "body": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "17px",
+        "lineHeight": "29px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      }
+    },
+    {
+      "build": "before",
+      "variant": "390-light",
+      "path": "/private/tmp/keel-743-markdown/openspec/changes/keel-chat-markdown-font-alignment/evidence/shots/before-conversation-390-light.png",
+      "body": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "17px",
+        "lineHeight": "29px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      }
+    },
+    {
+      "build": "after",
+      "variant": "1280-dark",
+      "path": "/private/tmp/keel-743-markdown/openspec/changes/keel-chat-markdown-font-alignment/evidence/shots/after-conversation-1280-dark.png",
+      "body": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "15px",
+        "lineHeight": "24px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      }
+    },
+    {
+      "build": "after",
+      "variant": "1280-light",
+      "path": "/private/tmp/keel-743-markdown/openspec/changes/keel-chat-markdown-font-alignment/evidence/shots/after-conversation-1280-light.png",
+      "body": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "15px",
+        "lineHeight": "24px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      }
+    },
+    {
+      "build": "after",
+      "variant": "390-dark",
+      "path": "/private/tmp/keel-743-markdown/openspec/changes/keel-chat-markdown-font-alignment/evidence/shots/after-conversation-390-dark.png",
+      "body": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "15px",
+        "lineHeight": "24px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      }
+    },
+    {
+      "build": "after",
+      "variant": "390-light",
+      "path": "/private/tmp/keel-743-markdown/openspec/changes/keel-chat-markdown-font-alignment/evidence/shots/after-conversation-390-light.png",
+      "body": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "15px",
+        "lineHeight": "24px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      }
+    }
+  ],
+  "styles": {
+    "before-1280-dark": {
+      "body": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "17px",
+        "lineHeight": "29px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      },
+      "inlineCode": {
+        "text": "9f2c1ab",
+        "fontSize": "13px",
+        "lineHeight": "29px",
+        "fontFamily": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", \"Microsoft YaHei UI\", \"PingFang SC\", \"Noto Sans CJK SC\", monospace, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      },
+      "userBubble": {
+        "fontSize": "15px",
+        "lineHeight": "24px"
+      },
+      "spans": [
+        {
+          "text": "Keel",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "#1",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "2 tools, all done",
+          "fontSize": "13px",
+          "lineHeight": "16px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "工作区干净，HEAD 是",
+          "fontSize": "17px",
+          "lineHeight": "29px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "9f2c1ab",
+          "fontSize": "13px",
+          "lineHeight": "29px",
+          "fontFamily": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", \"Microsoft YaHei UI\", \"PingFang SC\", \"Noto Sans CJK SC\", monospace, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "。",
+          "fontSize": "17px",
+          "lineHeight": "29px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "",
+          "fontSize": "12.5px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "",
+          "fontSize": "11px",
+          "lineHeight": "13px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "Completed, 38.0s, ↑1.8k ↓640",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "stop",
+          "fontSize": "11px",
+          "lineHeight": "13px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "GPT 5",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        }
+      ]
+    },
+    "before-1280-light": {
+      "body": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "17px",
+        "lineHeight": "29px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      },
+      "inlineCode": {
+        "text": "9f2c1ab",
+        "fontSize": "13px",
+        "lineHeight": "29px",
+        "fontFamily": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", \"Microsoft YaHei UI\", \"PingFang SC\", \"Noto Sans CJK SC\", monospace, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      },
+      "userBubble": {
+        "fontSize": "15px",
+        "lineHeight": "24px"
+      },
+      "spans": [
+        {
+          "text": "Keel",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "#1",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "2 tools, all done",
+          "fontSize": "13px",
+          "lineHeight": "16px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "工作区干净，HEAD 是",
+          "fontSize": "17px",
+          "lineHeight": "29px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "9f2c1ab",
+          "fontSize": "13px",
+          "lineHeight": "29px",
+          "fontFamily": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", \"Microsoft YaHei UI\", \"PingFang SC\", \"Noto Sans CJK SC\", monospace, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "。",
+          "fontSize": "17px",
+          "lineHeight": "29px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "",
+          "fontSize": "12.5px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "",
+          "fontSize": "11px",
+          "lineHeight": "13px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "Completed, 38.0s, ↑1.8k ↓640",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "stop",
+          "fontSize": "11px",
+          "lineHeight": "13px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "GPT 5",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        }
+      ]
+    },
+    "before-390-dark": {
+      "body": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "17px",
+        "lineHeight": "29px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      },
+      "inlineCode": {
+        "text": "9f2c1ab",
+        "fontSize": "13px",
+        "lineHeight": "29px",
+        "fontFamily": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", \"Microsoft YaHei UI\", \"PingFang SC\", \"Noto Sans CJK SC\", monospace, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      },
+      "userBubble": {
+        "fontSize": "15px",
+        "lineHeight": "24px"
+      },
+      "spans": [
+        {
+          "text": "Keel",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "#1",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "2 tools, all done",
+          "fontSize": "13px",
+          "lineHeight": "16px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "工作区干净，HEAD 是",
+          "fontSize": "17px",
+          "lineHeight": "29px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "9f2c1ab",
+          "fontSize": "13px",
+          "lineHeight": "29px",
+          "fontFamily": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", \"Microsoft YaHei UI\", \"PingFang SC\", \"Noto Sans CJK SC\", monospace, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "。",
+          "fontSize": "17px",
+          "lineHeight": "29px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "",
+          "fontSize": "12.5px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "",
+          "fontSize": "11px",
+          "lineHeight": "13px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "Completed, 38.0s, ↑1.8k ↓640",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "stop",
+          "fontSize": "11px",
+          "lineHeight": "13px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "GPT 5",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        }
+      ]
+    },
+    "before-390-light": {
+      "body": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "17px",
+        "lineHeight": "29px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      },
+      "inlineCode": {
+        "text": "9f2c1ab",
+        "fontSize": "13px",
+        "lineHeight": "29px",
+        "fontFamily": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", \"Microsoft YaHei UI\", \"PingFang SC\", \"Noto Sans CJK SC\", monospace, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      },
+      "userBubble": {
+        "fontSize": "15px",
+        "lineHeight": "24px"
+      },
+      "spans": [
+        {
+          "text": "Keel",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "#1",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "2 tools, all done",
+          "fontSize": "13px",
+          "lineHeight": "16px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "工作区干净，HEAD 是",
+          "fontSize": "17px",
+          "lineHeight": "29px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "9f2c1ab",
+          "fontSize": "13px",
+          "lineHeight": "29px",
+          "fontFamily": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", \"Microsoft YaHei UI\", \"PingFang SC\", \"Noto Sans CJK SC\", monospace, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "。",
+          "fontSize": "17px",
+          "lineHeight": "29px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "",
+          "fontSize": "12.5px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "",
+          "fontSize": "11px",
+          "lineHeight": "13px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "Completed, 38.0s, ↑1.8k ↓640",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "stop",
+          "fontSize": "11px",
+          "lineHeight": "13px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "GPT 5",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        }
+      ]
+    },
+    "after-1280-dark": {
+      "body": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "15px",
+        "lineHeight": "24px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      },
+      "inlineCode": {
+        "text": "9f2c1ab",
+        "fontSize": "13px",
+        "lineHeight": "24px",
+        "fontFamily": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", \"Microsoft YaHei UI\", \"PingFang SC\", \"Noto Sans CJK SC\", monospace, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      },
+      "userBubble": {
+        "fontSize": "15px",
+        "lineHeight": "24px"
+      },
+      "spans": [
+        {
+          "text": "Keel",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "#1",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "2 tools, all done",
+          "fontSize": "13px",
+          "lineHeight": "16px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "工作区干净，HEAD 是",
+          "fontSize": "15px",
+          "lineHeight": "24px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "9f2c1ab",
+          "fontSize": "13px",
+          "lineHeight": "24px",
+          "fontFamily": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", \"Microsoft YaHei UI\", \"PingFang SC\", \"Noto Sans CJK SC\", monospace, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "。",
+          "fontSize": "15px",
+          "lineHeight": "24px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "",
+          "fontSize": "12.5px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "",
+          "fontSize": "11px",
+          "lineHeight": "13px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "Completed, 38.0s, ↑1.8k ↓640",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "stop",
+          "fontSize": "11px",
+          "lineHeight": "13px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "GPT 5",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        }
+      ]
+    },
+    "after-1280-light": {
+      "body": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "15px",
+        "lineHeight": "24px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      },
+      "inlineCode": {
+        "text": "9f2c1ab",
+        "fontSize": "13px",
+        "lineHeight": "24px",
+        "fontFamily": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", \"Microsoft YaHei UI\", \"PingFang SC\", \"Noto Sans CJK SC\", monospace, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      },
+      "userBubble": {
+        "fontSize": "15px",
+        "lineHeight": "24px"
+      },
+      "spans": [
+        {
+          "text": "Keel",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "#1",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "2 tools, all done",
+          "fontSize": "13px",
+          "lineHeight": "16px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "工作区干净，HEAD 是",
+          "fontSize": "15px",
+          "lineHeight": "24px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "9f2c1ab",
+          "fontSize": "13px",
+          "lineHeight": "24px",
+          "fontFamily": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", \"Microsoft YaHei UI\", \"PingFang SC\", \"Noto Sans CJK SC\", monospace, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "。",
+          "fontSize": "15px",
+          "lineHeight": "24px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "",
+          "fontSize": "12.5px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "",
+          "fontSize": "11px",
+          "lineHeight": "13px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "Completed, 38.0s, ↑1.8k ↓640",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "stop",
+          "fontSize": "11px",
+          "lineHeight": "13px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "GPT 5",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        }
+      ]
+    },
+    "after-390-dark": {
+      "body": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "15px",
+        "lineHeight": "24px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      },
+      "inlineCode": {
+        "text": "9f2c1ab",
+        "fontSize": "13px",
+        "lineHeight": "24px",
+        "fontFamily": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", \"Microsoft YaHei UI\", \"PingFang SC\", \"Noto Sans CJK SC\", monospace, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      },
+      "userBubble": {
+        "fontSize": "15px",
+        "lineHeight": "24px"
+      },
+      "spans": [
+        {
+          "text": "Keel",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "#1",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "2 tools, all done",
+          "fontSize": "13px",
+          "lineHeight": "16px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "工作区干净，HEAD 是",
+          "fontSize": "15px",
+          "lineHeight": "24px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "9f2c1ab",
+          "fontSize": "13px",
+          "lineHeight": "24px",
+          "fontFamily": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", \"Microsoft YaHei UI\", \"PingFang SC\", \"Noto Sans CJK SC\", monospace, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "。",
+          "fontSize": "15px",
+          "lineHeight": "24px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "",
+          "fontSize": "12.5px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "",
+          "fontSize": "11px",
+          "lineHeight": "13px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "Completed, 38.0s, ↑1.8k ↓640",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "stop",
+          "fontSize": "11px",
+          "lineHeight": "13px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "GPT 5",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        }
+      ]
+    },
+    "after-390-light": {
+      "body": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "15px",
+        "lineHeight": "24px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      },
+      "inlineCode": {
+        "text": "9f2c1ab",
+        "fontSize": "13px",
+        "lineHeight": "24px",
+        "fontFamily": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", \"Microsoft YaHei UI\", \"PingFang SC\", \"Noto Sans CJK SC\", monospace, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      },
+      "userBubble": {
+        "fontSize": "15px",
+        "lineHeight": "24px"
+      },
+      "spans": [
+        {
+          "text": "Keel",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "#1",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "2 tools, all done",
+          "fontSize": "13px",
+          "lineHeight": "16px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "工作区干净，HEAD 是",
+          "fontSize": "15px",
+          "lineHeight": "24px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "9f2c1ab",
+          "fontSize": "13px",
+          "lineHeight": "24px",
+          "fontFamily": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", \"Microsoft YaHei UI\", \"PingFang SC\", \"Noto Sans CJK SC\", monospace, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "。",
+          "fontSize": "15px",
+          "lineHeight": "24px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "",
+          "fontSize": "12.5px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "",
+          "fontSize": "11px",
+          "lineHeight": "13px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "Completed, 38.0s, ↑1.8k ↓640",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "stop",
+          "fontSize": "11px",
+          "lineHeight": "13px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        },
+        {
+          "text": "GPT 5",
+          "fontSize": "12px",
+          "lineHeight": "15px",
+          "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+        }
+      ]
+    }
+  },
+  "checks": [
+    {
+      "name": "before body is 17px/29px",
+      "ok": true,
+      "detail": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "17px",
+        "lineHeight": "29px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      }
+    },
+    {
+      "name": "before body is 17px/29px at 390 light",
+      "ok": true,
+      "detail": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "17px",
+        "lineHeight": "29px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      }
+    },
+    {
+      "name": "after body is 15px/24px (1280-dark)",
+      "ok": true,
+      "detail": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "15px",
+        "lineHeight": "24px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      }
+    },
+    {
+      "name": "after body is 15px/24px (1280-light)",
+      "ok": true,
+      "detail": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "15px",
+        "lineHeight": "24px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      }
+    },
+    {
+      "name": "after body is 15px/24px (390-dark)",
+      "ok": true,
+      "detail": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "15px",
+        "lineHeight": "24px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      }
+    },
+    {
+      "name": "after body is 15px/24px (390-light)",
+      "ok": true,
+      "detail": {
+        "text": "工作区干净，HEAD 是",
+        "fontSize": "15px",
+        "lineHeight": "24px",
+        "fontFamily": "system-ui, -apple-system, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      }
+    },
+    {
+      "name": "after user bubble stays 15px/24px",
+      "ok": true,
+      "detail": {
+        "fontSize": "15px",
+        "lineHeight": "24px"
+      }
+    },
+    {
+      "name": "inline code stays mono 13px",
+      "ok": true,
+      "detail": {
+        "text": "9f2c1ab",
+        "fontSize": "13px",
+        "lineHeight": "24px",
+        "fontFamily": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", \"Microsoft YaHei UI\", \"PingFang SC\", \"Noto Sans CJK SC\", monospace, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, \"PingFang SC\", \"Noto Sans SC\", \"Microsoft YaHei\", sans-serif"
+      }
+    }
+  ]
+}
