@@ -14,10 +14,13 @@ upstream script is `third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs`
 `git diff sg-v2.4.2 sg-v2.9.1 -- scripts/lint-solid-glass.mjs` and
 `git diff sg-v2.9.1 sg-v2.9.3 -- scripts/lint-solid-glass.mjs` and
 `git diff sg-v2.9.3 sg-v2.9.5 -- scripts/lint-solid-glass.mjs` are all
-empty). The current pin `sg-v2.11.0` (`84603cc7…`, annotated tag `d1cde3be…`,
-1 tag on `sg-v2.10.0`: `Collapsible` framed/bare faces — additive optional
-`variant`, minor) keeps the same lint script (verified `git diff sg-v2.10.0
-sg-v2.11.0 -- scripts/lint-solid-glass.mjs` empty); the script was also
+empty). The current pin `sg-v2.12.0` (`fd32d9d7…`, annotated tag `88ed0b9c…`,
+1 tag on `sg-v2.11.0`: PR #191 PreviewPanel bay scroll + container-layer modals,
+PR #192 `ChartStatCard` — minor) keeps the same lint script (verified
+`git diff sg-v2.11.0 sg-v2.12.0 -- scripts/lint-solid-glass.mjs` empty); prior
+`sg-v2.11.0` (`84603cc7…`, annotated tag `d1cde3be…`, `Collapsible` framed/bare
+faces) had the same script (verified `git diff sg-v2.10.0 sg-v2.11.0 --
+scripts/lint-solid-glass.mjs` empty); the script was also
 identical at `sg-v2.10.0` (`33a7d74c…`, annotated tag `f751dba6…`, 1 tag on
 `sg-v2.9.13`: progressive-blur regression fix (breaking `rampBaseStyle`
 removal) + SmallWindow material/drag + Android blur-less/`onBack` + demo

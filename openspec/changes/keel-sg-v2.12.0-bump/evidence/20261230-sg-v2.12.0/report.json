@@ -1,0 +1,2144 @@
+{
+  "change": "keel-sg-v2.12.0-bump",
+  "issue": "jixoai/keel#737",
+  "runId": "20261230-sg-v2.12.0",
+  "generatedAt": "2026-12-30T14:41:18.643Z",
+  "sourceCommit": "8fddb2c8b308ae33f15669a16f151004079eaec5",
+  "sourceDirty": [
+    "M NOTICE",
+    " M design/PRODUCT-DESIGN.md",
+    " M openspec/changes/keel-native-header-actions/design.md",
+    " M openspec/changes/keel-sg-component-migration/design.md",
+    " M openspec/changes/keel-sg-component-migration/proposal.md",
+    " M openspec/changes/keel-sg-component-migration/s3-b0-evidence-runbook.md",
+    " M openspec/changes/keel-sg-component-migration/s3-b0-lint-baseline.md",
+    " M openspec/changes/keel-sg-component-migration/s3-b0-selector-a11y-touch.md",
+    " M openspec/changes/keel-sg-component-migration/specs/solid-glass-component-migration/spec.md",
+    " M openspec/changes/keel-sg-component-migration/tasks.md",
+    " M openspec/specs/app-shell/spec.md",
+    " M scripts/kit-disposition.mjs",
+    " M scripts/web-tests-shards.json",
+    " M third_party/nsh-solid-glass",
+    " M web/README.md",
+    " M web/kit/ComponentsCanvas.test.tsx",
+    " M web/kit/kit-manifest.tsx",
+    " A web/kit/preview/canvas/layer-specimens.harness.tsx",
+    " A web/kit/preview/canvas/layer-specimens.test.tsx",
+    " M web/kit/preview/canvas/layer-specimens.tsx",
+    " A web/kit/preview/canvas/world-app.test.tsx",
+    " M web/kit/preview/components-canvas.tsx",
+    " M web/kit/preview/overlay-control.test.ts",
+    " M web/nsh.lock",
+    " M web/src/ui/kit/components/alert-dialog.tsx",
+    " M web/src/ui/kit/components/breadcrumb.tsx",
+    " M web/src/ui/kit/components/collapsible.tsx",
+    " M web/src/ui/kit/components/command.tsx",
+    " M web/src/ui/kit/components/dialog.tsx",
+    " M web/src/ui/kit/components/harness-overlay.tsx",
+    " M web/src/ui/kit/components/harness-s3-b0-prereq.tsx",
+    " M web/src/ui/kit/components/overlay.test.tsx",
+    " M web/src/ui/kit/components/s3-b0-prereq.test.tsx",
+    " M web/src/ui/kit/components/scroll-area.tsx",
+    " M web/src/ui/kit/components/segmented.tsx",
+    " M web/src/ui/kit/components/sheet.tsx",
+    " M web/src/ui/kit/components/tabs.tsx",
+    " M web/src/ui/kit/test/s3-b0-form-contract.ts",
+    " M web/src/ui/solid-glass.smoke.test.tsx",
+    "?? openspec/changes/keel-sg-v2.12.0-bump/"
+  ],
+  "dist": {
+    "path": "/tmp/keel-preview-v212/Keel",
+    "indexSha256": "d8373989758865bab35f8cf8b5b15a5a00023009408fe322f84b1c257e8e3ec2"
+  },
+  "sgPin": "fd32d9d7fefdae4096f28d504c0e00458bce9db4",
+  "checks": [
+    {
+      "name": "BoardPage/1280/dark: bay bounded 170..420",
+      "ok": true,
+      "detail": {
+        "height": 420
+      }
+    },
+    {
+      "name": "BoardPage/1280/dark: bay inside panel",
+      "ok": true,
+      "detail": {
+        "bay": {
+          "x": 526,
+          "y": 271,
+          "width": 724,
+          "height": 420,
+          "top": 271,
+          "right": 1250,
+          "bottom": 691,
+          "left": 526
+        },
+        "panel": {
+          "x": 244,
+          "y": 145,
+          "width": 1024,
+          "height": 863,
+          "top": 145,
+          "right": 1268,
+          "bottom": 1008,
+          "left": 244
+        }
+      }
+    },
+    {
+      "name": "BoardPage/1280/dark: bay scroll viewport matches bay",
+      "ok": true,
+      "detail": {
+        "bayScrollHeight": 764,
+        "bayClientHeight": 420
+      }
+    },
+    {
+      "name": "BoardPage/1280/dark: bay wheel scroll moves tall content",
+      "ok": true,
+      "detail": {
+        "before": 0,
+        "after": 300
+      }
+    },
+    {
+      "name": "BoardPage/1280/dark: outer preview-panel-scroll overflows",
+      "ok": true,
+      "detail": {
+        "psScrollHeight": 867,
+        "psClientHeight": 475
+      }
+    },
+    {
+      "name": "BoardPage/1280/dark: outer scroll moves panel (programmatic scrollBy)",
+      "ok": true,
+      "detail": {
+        "psBefore": 0,
+        "psAfter": 240
+      }
+    },
+    {
+      "name": "BoardPage/1280/light: bay bounded 170..420",
+      "ok": true,
+      "detail": {
+        "height": 420
+      }
+    },
+    {
+      "name": "BoardPage/1280/light: bay inside panel",
+      "ok": true,
+      "detail": {
+        "bay": {
+          "x": 526,
+          "y": 271,
+          "width": 724,
+          "height": 420,
+          "top": 271,
+          "right": 1250,
+          "bottom": 691,
+          "left": 526
+        },
+        "panel": {
+          "x": 244,
+          "y": 145,
+          "width": 1024,
+          "height": 863,
+          "top": 145,
+          "right": 1268,
+          "bottom": 1008,
+          "left": 244
+        }
+      }
+    },
+    {
+      "name": "BoardPage/1280/light: bay scroll viewport matches bay",
+      "ok": true,
+      "detail": {
+        "bayScrollHeight": 764,
+        "bayClientHeight": 420
+      }
+    },
+    {
+      "name": "BoardPage/1280/light: bay wheel scroll moves tall content",
+      "ok": true,
+      "detail": {
+        "before": 0,
+        "after": 300
+      }
+    },
+    {
+      "name": "BoardPage/1280/light: outer preview-panel-scroll overflows",
+      "ok": true,
+      "detail": {
+        "psScrollHeight": 867,
+        "psClientHeight": 475
+      }
+    },
+    {
+      "name": "BoardPage/1280/light: outer scroll moves panel (programmatic scrollBy)",
+      "ok": true,
+      "detail": {
+        "psBefore": 0,
+        "psAfter": 240
+      }
+    },
+    {
+      "name": "BoardPage/390/dark: bay bounded 170..420",
+      "ok": true,
+      "detail": {
+        "height": 420
+      }
+    },
+    {
+      "name": "BoardPage/390/dark: bay inside panel",
+      "ok": true,
+      "detail": {
+        "bay": {
+          "x": 26,
+          "y": 443,
+          "width": 338,
+          "height": 420,
+          "top": 443,
+          "right": 364,
+          "bottom": 863,
+          "left": 26
+        },
+        "panel": {
+          "x": 8,
+          "y": 141,
+          "width": 374,
+          "height": 1139,
+          "top": 141,
+          "right": 382,
+          "bottom": 1280,
+          "left": 8
+        }
+      }
+    },
+    {
+      "name": "BoardPage/390/dark: bay scroll viewport matches bay",
+      "ok": true,
+      "detail": {
+        "bayScrollHeight": 967,
+        "bayClientHeight": 420
+      }
+    },
+    {
+      "name": "BoardPage/390/dark: bay wheel scroll moves tall content",
+      "ok": true,
+      "detail": {
+        "before": 0,
+        "after": 300
+      }
+    },
+    {
+      "name": "BoardPage/390/dark: outer preview-panel-scroll overflows",
+      "ok": true,
+      "detail": {
+        "psScrollHeight": 1143,
+        "psClientHeight": 527
+      }
+    },
+    {
+      "name": "BoardPage/390/dark: outer scroll moves panel (programmatic scrollBy)",
+      "ok": true,
+      "detail": {
+        "psBefore": 0,
+        "psAfter": 240
+      }
+    },
+    {
+      "name": "BoardPage/390/light: bay bounded 170..420",
+      "ok": true,
+      "detail": {
+        "height": 420
+      }
+    },
+    {
+      "name": "BoardPage/390/light: bay inside panel",
+      "ok": true,
+      "detail": {
+        "bay": {
+          "x": 26,
+          "y": 443,
+          "width": 338,
+          "height": 420,
+          "top": 443,
+          "right": 364,
+          "bottom": 863,
+          "left": 26
+        },
+        "panel": {
+          "x": 8,
+          "y": 141,
+          "width": 374,
+          "height": 1139,
+          "top": 141,
+          "right": 382,
+          "bottom": 1280,
+          "left": 8
+        }
+      }
+    },
+    {
+      "name": "BoardPage/390/light: bay scroll viewport matches bay",
+      "ok": true,
+      "detail": {
+        "bayScrollHeight": 967,
+        "bayClientHeight": 420
+      }
+    },
+    {
+      "name": "BoardPage/390/light: bay wheel scroll moves tall content",
+      "ok": true,
+      "detail": {
+        "before": 0,
+        "after": 300
+      }
+    },
+    {
+      "name": "BoardPage/390/light: outer preview-panel-scroll overflows",
+      "ok": true,
+      "detail": {
+        "psScrollHeight": 1143,
+        "psClientHeight": 527
+      }
+    },
+    {
+      "name": "BoardPage/390/light: outer scroll moves panel (programmatic scrollBy)",
+      "ok": true,
+      "detail": {
+        "psBefore": 0,
+        "psAfter": 240
+      }
+    },
+    {
+      "name": "SettingsScreen/1280/dark: bay bounded 170..420",
+      "ok": true,
+      "detail": {
+        "height": 376
+      }
+    },
+    {
+      "name": "SettingsScreen/1280/dark: bay inside panel",
+      "ok": true,
+      "detail": {
+        "bay": {
+          "x": 526,
+          "y": 271,
+          "width": 724,
+          "height": 376,
+          "top": 271,
+          "right": 1250,
+          "bottom": 647,
+          "left": 526
+        },
+        "panel": {
+          "x": 244,
+          "y": 145,
+          "width": 1024,
+          "height": 837,
+          "top": 145,
+          "right": 1268,
+          "bottom": 982,
+          "left": 244
+        }
+      }
+    },
+    {
+      "name": "SettingsScreen/1280/dark: bay scroll viewport matches bay",
+      "ok": true,
+      "detail": {
+        "bayScrollHeight": 376,
+        "bayClientHeight": 376
+      }
+    },
+    {
+      "name": "SettingsScreen/1280/dark: outer preview-panel-scroll overflows",
+      "ok": true,
+      "detail": {
+        "psScrollHeight": 841,
+        "psClientHeight": 475
+      }
+    },
+    {
+      "name": "SettingsScreen/1280/dark: outer scroll moves panel (programmatic scrollBy)",
+      "ok": true,
+      "detail": {
+        "psBefore": 0,
+        "psAfter": 240
+      }
+    },
+    {
+      "name": "SettingsScreen/1280/light: bay bounded 170..420",
+      "ok": true,
+      "detail": {
+        "height": 376
+      }
+    },
+    {
+      "name": "SettingsScreen/1280/light: bay inside panel",
+      "ok": true,
+      "detail": {
+        "bay": {
+          "x": 526,
+          "y": 271,
+          "width": 724,
+          "height": 376,
+          "top": 271,
+          "right": 1250,
+          "bottom": 647,
+          "left": 526
+        },
+        "panel": {
+          "x": 244,
+          "y": 145,
+          "width": 1024,
+          "height": 837,
+          "top": 145,
+          "right": 1268,
+          "bottom": 982,
+          "left": 244
+        }
+      }
+    },
+    {
+      "name": "SettingsScreen/1280/light: bay scroll viewport matches bay",
+      "ok": true,
+      "detail": {
+        "bayScrollHeight": 376,
+        "bayClientHeight": 376
+      }
+    },
+    {
+      "name": "SettingsScreen/1280/light: outer preview-panel-scroll overflows",
+      "ok": true,
+      "detail": {
+        "psScrollHeight": 841,
+        "psClientHeight": 475
+      }
+    },
+    {
+      "name": "SettingsScreen/1280/light: outer scroll moves panel (programmatic scrollBy)",
+      "ok": true,
+      "detail": {
+        "psBefore": 0,
+        "psAfter": 240
+      }
+    },
+    {
+      "name": "SettingsScreen/390/dark: bay bounded 170..420",
+      "ok": true,
+      "detail": {
+        "height": 170
+      }
+    },
+    {
+      "name": "SettingsScreen/390/dark: bay inside panel",
+      "ok": true,
+      "detail": {
+        "bay": {
+          "x": 26,
+          "y": 443,
+          "width": 338,
+          "height": 170,
+          "top": 443,
+          "right": 364,
+          "bottom": 613,
+          "left": 26
+        },
+        "panel": {
+          "x": 8,
+          "y": 141,
+          "width": 374,
+          "height": 907,
+          "top": 141,
+          "right": 382,
+          "bottom": 1048,
+          "left": 8
+        }
+      }
+    },
+    {
+      "name": "SettingsScreen/390/dark: bay scroll viewport matches bay",
+      "ok": true,
+      "detail": {
+        "bayScrollHeight": 170,
+        "bayClientHeight": 170
+      }
+    },
+    {
+      "name": "SettingsScreen/390/dark: outer preview-panel-scroll overflows",
+      "ok": true,
+      "detail": {
+        "psScrollHeight": 911,
+        "psClientHeight": 527
+      }
+    },
+    {
+      "name": "SettingsScreen/390/dark: outer scroll moves panel (programmatic scrollBy)",
+      "ok": true,
+      "detail": {
+        "psBefore": 0,
+        "psAfter": 240
+      }
+    },
+    {
+      "name": "SettingsScreen/390/light: bay bounded 170..420",
+      "ok": true,
+      "detail": {
+        "height": 170
+      }
+    },
+    {
+      "name": "SettingsScreen/390/light: bay inside panel",
+      "ok": true,
+      "detail": {
+        "bay": {
+          "x": 26,
+          "y": 443,
+          "width": 338,
+          "height": 170,
+          "top": 443,
+          "right": 364,
+          "bottom": 613,
+          "left": 26
+        },
+        "panel": {
+          "x": 8,
+          "y": 141,
+          "width": 374,
+          "height": 907,
+          "top": 141,
+          "right": 382,
+          "bottom": 1048,
+          "left": 8
+        }
+      }
+    },
+    {
+      "name": "SettingsScreen/390/light: bay scroll viewport matches bay",
+      "ok": true,
+      "detail": {
+        "bayScrollHeight": 170,
+        "bayClientHeight": 170
+      }
+    },
+    {
+      "name": "SettingsScreen/390/light: outer preview-panel-scroll overflows",
+      "ok": true,
+      "detail": {
+        "psScrollHeight": 911,
+        "psClientHeight": 527
+      }
+    },
+    {
+      "name": "SettingsScreen/390/light: outer scroll moves panel (programmatic scrollBy)",
+      "ok": true,
+      "detail": {
+        "psBefore": 0,
+        "psAfter": 240
+      }
+    },
+    {
+      "name": "Conversation/1280/dark: bay bounded 170..420",
+      "ok": true,
+      "detail": {
+        "height": 420
+      }
+    },
+    {
+      "name": "Conversation/1280/dark: bay inside panel",
+      "ok": true,
+      "detail": {
+        "bay": {
+          "x": 526,
+          "y": 271,
+          "width": 724,
+          "height": 420,
+          "top": 271,
+          "right": 1250,
+          "bottom": 691,
+          "left": 526
+        },
+        "panel": {
+          "x": 244,
+          "y": 145,
+          "width": 1024,
+          "height": 863,
+          "top": 145,
+          "right": 1268,
+          "bottom": 1008,
+          "left": 244
+        }
+      }
+    },
+    {
+      "name": "Conversation/1280/dark: bay scroll viewport matches bay",
+      "ok": true,
+      "detail": {
+        "bayScrollHeight": 548,
+        "bayClientHeight": 420
+      }
+    },
+    {
+      "name": "Conversation/1280/dark: bay wheel scroll moves tall content",
+      "ok": true,
+      "detail": {
+        "before": 0,
+        "after": 128
+      }
+    },
+    {
+      "name": "Conversation/1280/dark: outer preview-panel-scroll overflows",
+      "ok": true,
+      "detail": {
+        "psScrollHeight": 867,
+        "psClientHeight": 475
+      }
+    },
+    {
+      "name": "Conversation/1280/dark: outer scroll moves panel (programmatic scrollBy)",
+      "ok": true,
+      "detail": {
+        "psBefore": 0,
+        "psAfter": 240
+      }
+    },
+    {
+      "name": "Conversation/1280/light: bay bounded 170..420",
+      "ok": true,
+      "detail": {
+        "height": 420
+      }
+    },
+    {
+      "name": "Conversation/1280/light: bay inside panel",
+      "ok": true,
+      "detail": {
+        "bay": {
+          "x": 526,
+          "y": 271,
+          "width": 724,
+          "height": 420,
+          "top": 271,
+          "right": 1250,
+          "bottom": 691,
+          "left": 526
+        },
+        "panel": {
+          "x": 244,
+          "y": 145,
+          "width": 1024,
+          "height": 863,
+          "top": 145,
+          "right": 1268,
+          "bottom": 1008,
+          "left": 244
+        }
+      }
+    },
+    {
+      "name": "Conversation/1280/light: bay scroll viewport matches bay",
+      "ok": true,
+      "detail": {
+        "bayScrollHeight": 548,
+        "bayClientHeight": 420
+      }
+    },
+    {
+      "name": "Conversation/1280/light: bay wheel scroll moves tall content",
+      "ok": true,
+      "detail": {
+        "before": 0,
+        "after": 128
+      }
+    },
+    {
+      "name": "Conversation/1280/light: outer preview-panel-scroll overflows",
+      "ok": true,
+      "detail": {
+        "psScrollHeight": 867,
+        "psClientHeight": 475
+      }
+    },
+    {
+      "name": "Conversation/1280/light: outer scroll moves panel (programmatic scrollBy)",
+      "ok": true,
+      "detail": {
+        "psBefore": 0,
+        "psAfter": 240
+      }
+    },
+    {
+      "name": "Conversation/390/dark: bay bounded 170..420",
+      "ok": true,
+      "detail": {
+        "height": 420
+      }
+    },
+    {
+      "name": "Conversation/390/dark: bay inside panel",
+      "ok": true,
+      "detail": {
+        "bay": {
+          "x": 26,
+          "y": 443,
+          "width": 338,
+          "height": 420,
+          "top": 443,
+          "right": 364,
+          "bottom": 863,
+          "left": 26
+        },
+        "panel": {
+          "x": 8,
+          "y": 141,
+          "width": 374,
+          "height": 1157,
+          "top": 141,
+          "right": 382,
+          "bottom": 1298,
+          "left": 8
+        }
+      }
+    },
+    {
+      "name": "Conversation/390/dark: bay scroll viewport matches bay",
+      "ok": true,
+      "detail": {
+        "bayScrollHeight": 592,
+        "bayClientHeight": 420
+      }
+    },
+    {
+      "name": "Conversation/390/dark: bay wheel scroll moves tall content",
+      "ok": true,
+      "detail": {
+        "before": 0,
+        "after": 172
+      }
+    },
+    {
+      "name": "Conversation/390/dark: outer preview-panel-scroll overflows",
+      "ok": true,
+      "detail": {
+        "psScrollHeight": 1161,
+        "psClientHeight": 527
+      }
+    },
+    {
+      "name": "Conversation/390/dark: outer scroll moves panel (programmatic scrollBy)",
+      "ok": true,
+      "detail": {
+        "psBefore": 0,
+        "psAfter": 240
+      }
+    },
+    {
+      "name": "Conversation/390/light: bay bounded 170..420",
+      "ok": true,
+      "detail": {
+        "height": 420
+      }
+    },
+    {
+      "name": "Conversation/390/light: bay inside panel",
+      "ok": true,
+      "detail": {
+        "bay": {
+          "x": 26,
+          "y": 443,
+          "width": 338,
+          "height": 420,
+          "top": 443,
+          "right": 364,
+          "bottom": 863,
+          "left": 26
+        },
+        "panel": {
+          "x": 8,
+          "y": 141,
+          "width": 374,
+          "height": 1157,
+          "top": 141,
+          "right": 382,
+          "bottom": 1298,
+          "left": 8
+        }
+      }
+    },
+    {
+      "name": "Conversation/390/light: bay scroll viewport matches bay",
+      "ok": true,
+      "detail": {
+        "bayScrollHeight": 592,
+        "bayClientHeight": 420
+      }
+    },
+    {
+      "name": "Conversation/390/light: bay wheel scroll moves tall content",
+      "ok": true,
+      "detail": {
+        "before": 0,
+        "after": 172
+      }
+    },
+    {
+      "name": "Conversation/390/light: outer preview-panel-scroll overflows",
+      "ok": true,
+      "detail": {
+        "psScrollHeight": 1161,
+        "psClientHeight": 527
+      }
+    },
+    {
+      "name": "Conversation/390/light: outer scroll moves panel (programmatic scrollBy)",
+      "ok": true,
+      "detail": {
+        "psBefore": 0,
+        "psAfter": 240
+      }
+    },
+    {
+      "name": "Dialog/1280/dark: exactly one contained dialog role",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "roles": [
+          "dialog"
+        ]
+      }
+    },
+    {
+      "name": "Dialog/1280/dark: dialog inside canvas stage (inCard/inStage)",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 611,
+          "y": 474.5,
+          "width": 290,
+          "height": 218
+        },
+        "inStage": true,
+        "chain": [
+          "nsh-v nsh-box-none",
+          "canvas-overlay-stage-Dialog",
+          "nsh-v",
+          "nsh-v"
+        ]
+      }
+    },
+    {
+      "name": "Dialog/1280/dark: dialog not in window .nsh-modal layer",
+      "ok": true,
+      "detail": {
+        "insideModal": false
+      }
+    },
+    {
+      "name": "Dialog/1280/dark: dialog role matches overlay",
+      "ok": true,
+      "detail": {
+        "role": "dialog"
+      }
+    },
+    {
+      "name": "Dialog/1280/dark: dialog inside canvas viewport",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 611,
+          "y": 474.5,
+          "width": 290,
+          "height": 218
+        },
+        "view": {
+          "x": 244,
+          "y": 285,
+          "width": 1024,
+          "height": 479,
+          "top": 285,
+          "right": 1268,
+          "bottom": 764,
+          "left": 244
+        }
+      }
+    },
+    {
+      "name": "Dialog/1280/light: exactly one contained dialog role",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "roles": [
+          "dialog"
+        ]
+      }
+    },
+    {
+      "name": "Dialog/1280/light: dialog inside canvas stage (inCard/inStage)",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 611,
+          "y": 474.5,
+          "width": 290,
+          "height": 218
+        },
+        "inStage": true,
+        "chain": [
+          "nsh-v nsh-box-none",
+          "canvas-overlay-stage-Dialog",
+          "nsh-v",
+          "nsh-v"
+        ]
+      }
+    },
+    {
+      "name": "Dialog/1280/light: dialog not in window .nsh-modal layer",
+      "ok": true,
+      "detail": {
+        "insideModal": false
+      }
+    },
+    {
+      "name": "Dialog/1280/light: dialog role matches overlay",
+      "ok": true,
+      "detail": {
+        "role": "dialog"
+      }
+    },
+    {
+      "name": "Dialog/1280/light: dialog inside canvas viewport",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 611,
+          "y": 474.5,
+          "width": 290,
+          "height": 218
+        },
+        "view": {
+          "x": 244,
+          "y": 285,
+          "width": 1024,
+          "height": 479,
+          "top": 285,
+          "right": 1268,
+          "bottom": 764,
+          "left": 244
+        }
+      }
+    },
+    {
+      "name": "Dialog/390/dark: exactly one contained dialog role",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "roles": [
+          "dialog"
+        ]
+      }
+    },
+    {
+      "name": "Dialog/390/dark: dialog inside canvas stage (inCard/inStage)",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 50,
+          "y": 532,
+          "width": 290,
+          "height": 218
+        },
+        "inStage": true,
+        "chain": [
+          "nsh-v nsh-box-none",
+          "canvas-overlay-stage-Dialog",
+          "nsh-v",
+          "nsh-v"
+        ]
+      }
+    },
+    {
+      "name": "Dialog/390/dark: dialog not in window .nsh-modal layer",
+      "ok": true,
+      "detail": {
+        "insideModal": false
+      }
+    },
+    {
+      "name": "Dialog/390/dark: dialog role matches overlay",
+      "ok": true,
+      "detail": {
+        "role": "dialog"
+      }
+    },
+    {
+      "name": "Dialog/390/dark: dialog inside canvas viewport",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 50,
+          "y": 532,
+          "width": 290,
+          "height": 218
+        },
+        "view": {
+          "x": 8,
+          "y": 447,
+          "width": 374,
+          "height": 350,
+          "top": 447,
+          "right": 382,
+          "bottom": 797,
+          "left": 8
+        }
+      }
+    },
+    {
+      "name": "Dialog/390/light: exactly one contained dialog role",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "roles": [
+          "dialog"
+        ]
+      }
+    },
+    {
+      "name": "Dialog/390/light: dialog inside canvas stage (inCard/inStage)",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 50,
+          "y": 532,
+          "width": 290,
+          "height": 218
+        },
+        "inStage": true,
+        "chain": [
+          "nsh-v nsh-box-none",
+          "canvas-overlay-stage-Dialog",
+          "nsh-v",
+          "nsh-v"
+        ]
+      }
+    },
+    {
+      "name": "Dialog/390/light: dialog not in window .nsh-modal layer",
+      "ok": true,
+      "detail": {
+        "insideModal": false
+      }
+    },
+    {
+      "name": "Dialog/390/light: dialog role matches overlay",
+      "ok": true,
+      "detail": {
+        "role": "dialog"
+      }
+    },
+    {
+      "name": "Dialog/390/light: dialog inside canvas viewport",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 50,
+          "y": 532,
+          "width": 290,
+          "height": 218
+        },
+        "view": {
+          "x": 8,
+          "y": 447,
+          "width": 374,
+          "height": 350,
+          "top": 447,
+          "right": 382,
+          "bottom": 797,
+          "left": 8
+        }
+      }
+    },
+    {
+      "name": "AlertDialog/1280/dark: exactly one contained dialog role",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "roles": [
+          "alertdialog"
+        ]
+      }
+    },
+    {
+      "name": "AlertDialog/1280/dark: dialog inside canvas stage (inCard/inStage)",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 611,
+          "y": 474.5,
+          "width": 290,
+          "height": 218
+        },
+        "inStage": true,
+        "chain": [
+          "nsh-v nsh-box-none",
+          "canvas-overlay-stage-AlertDialog",
+          "nsh-v",
+          "nsh-v"
+        ]
+      }
+    },
+    {
+      "name": "AlertDialog/1280/dark: dialog not in window .nsh-modal layer",
+      "ok": true,
+      "detail": {
+        "insideModal": false
+      }
+    },
+    {
+      "name": "AlertDialog/1280/dark: dialog role matches overlay",
+      "ok": true,
+      "detail": {
+        "role": "alertdialog"
+      }
+    },
+    {
+      "name": "AlertDialog/1280/dark: dialog inside canvas viewport",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 611,
+          "y": 474.5,
+          "width": 290,
+          "height": 218
+        },
+        "view": {
+          "x": 244,
+          "y": 285,
+          "width": 1024,
+          "height": 479,
+          "top": 285,
+          "right": 1268,
+          "bottom": 764,
+          "left": 244
+        }
+      }
+    },
+    {
+      "name": "AlertDialog/1280/light: exactly one contained dialog role",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "roles": [
+          "alertdialog"
+        ]
+      }
+    },
+    {
+      "name": "AlertDialog/1280/light: dialog inside canvas stage (inCard/inStage)",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 611,
+          "y": 474.5,
+          "width": 290,
+          "height": 218
+        },
+        "inStage": true,
+        "chain": [
+          "nsh-v nsh-box-none",
+          "canvas-overlay-stage-AlertDialog",
+          "nsh-v",
+          "nsh-v"
+        ]
+      }
+    },
+    {
+      "name": "AlertDialog/1280/light: dialog not in window .nsh-modal layer",
+      "ok": true,
+      "detail": {
+        "insideModal": false
+      }
+    },
+    {
+      "name": "AlertDialog/1280/light: dialog role matches overlay",
+      "ok": true,
+      "detail": {
+        "role": "alertdialog"
+      }
+    },
+    {
+      "name": "AlertDialog/1280/light: dialog inside canvas viewport",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 611,
+          "y": 474.5,
+          "width": 290,
+          "height": 218
+        },
+        "view": {
+          "x": 244,
+          "y": 285,
+          "width": 1024,
+          "height": 479,
+          "top": 285,
+          "right": 1268,
+          "bottom": 764,
+          "left": 244
+        }
+      }
+    },
+    {
+      "name": "AlertDialog/390/dark: exactly one contained dialog role",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "roles": [
+          "alertdialog"
+        ]
+      }
+    },
+    {
+      "name": "AlertDialog/390/dark: dialog inside canvas stage (inCard/inStage)",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 50,
+          "y": 532,
+          "width": 290,
+          "height": 218
+        },
+        "inStage": true,
+        "chain": [
+          "nsh-v nsh-box-none",
+          "canvas-overlay-stage-AlertDialog",
+          "nsh-v",
+          "nsh-v"
+        ]
+      }
+    },
+    {
+      "name": "AlertDialog/390/dark: dialog not in window .nsh-modal layer",
+      "ok": true,
+      "detail": {
+        "insideModal": false
+      }
+    },
+    {
+      "name": "AlertDialog/390/dark: dialog role matches overlay",
+      "ok": true,
+      "detail": {
+        "role": "alertdialog"
+      }
+    },
+    {
+      "name": "AlertDialog/390/dark: dialog inside canvas viewport",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 50,
+          "y": 532,
+          "width": 290,
+          "height": 218
+        },
+        "view": {
+          "x": 8,
+          "y": 462,
+          "width": 374,
+          "height": 335,
+          "top": 462,
+          "right": 382,
+          "bottom": 797,
+          "left": 8
+        }
+      }
+    },
+    {
+      "name": "AlertDialog/390/light: exactly one contained dialog role",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "roles": [
+          "alertdialog"
+        ]
+      }
+    },
+    {
+      "name": "AlertDialog/390/light: dialog inside canvas stage (inCard/inStage)",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 50,
+          "y": 532,
+          "width": 290,
+          "height": 218
+        },
+        "inStage": true,
+        "chain": [
+          "nsh-v nsh-box-none",
+          "canvas-overlay-stage-AlertDialog",
+          "nsh-v",
+          "nsh-v"
+        ]
+      }
+    },
+    {
+      "name": "AlertDialog/390/light: dialog not in window .nsh-modal layer",
+      "ok": true,
+      "detail": {
+        "insideModal": false
+      }
+    },
+    {
+      "name": "AlertDialog/390/light: dialog role matches overlay",
+      "ok": true,
+      "detail": {
+        "role": "alertdialog"
+      }
+    },
+    {
+      "name": "AlertDialog/390/light: dialog inside canvas viewport",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 50,
+          "y": 532,
+          "width": 290,
+          "height": 218
+        },
+        "view": {
+          "x": 8,
+          "y": 462,
+          "width": 374,
+          "height": 335,
+          "top": 462,
+          "right": 382,
+          "bottom": 797,
+          "left": 8
+        }
+      }
+    },
+    {
+      "name": "Sheet/1280/dark: exactly one contained dialog role",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "roles": [
+          "dialog"
+        ]
+      }
+    },
+    {
+      "name": "Sheet/1280/dark: dialog inside canvas stage (inCard/inStage)",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 611,
+          "y": 474.5,
+          "width": 290,
+          "height": 218
+        },
+        "inStage": true,
+        "chain": [
+          "nsh-v nsh-box-none",
+          "canvas-overlay-stage-Sheet",
+          "nsh-v",
+          "nsh-v"
+        ]
+      }
+    },
+    {
+      "name": "Sheet/1280/dark: dialog not in window .nsh-modal layer",
+      "ok": true,
+      "detail": {
+        "insideModal": false
+      }
+    },
+    {
+      "name": "Sheet/1280/dark: dialog role matches overlay",
+      "ok": true,
+      "detail": {
+        "role": "dialog"
+      }
+    },
+    {
+      "name": "Sheet/1280/dark: dialog inside canvas viewport",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 611,
+          "y": 474.5,
+          "width": 290,
+          "height": 218
+        },
+        "view": {
+          "x": 244,
+          "y": 285,
+          "width": 1024,
+          "height": 479,
+          "top": 285,
+          "right": 1268,
+          "bottom": 764,
+          "left": 244
+        }
+      }
+    },
+    {
+      "name": "Sheet/1280/light: exactly one contained dialog role",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "roles": [
+          "dialog"
+        ]
+      }
+    },
+    {
+      "name": "Sheet/1280/light: dialog inside canvas stage (inCard/inStage)",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 611,
+          "y": 474.5,
+          "width": 290,
+          "height": 218
+        },
+        "inStage": true,
+        "chain": [
+          "nsh-v nsh-box-none",
+          "canvas-overlay-stage-Sheet",
+          "nsh-v",
+          "nsh-v"
+        ]
+      }
+    },
+    {
+      "name": "Sheet/1280/light: dialog not in window .nsh-modal layer",
+      "ok": true,
+      "detail": {
+        "insideModal": false
+      }
+    },
+    {
+      "name": "Sheet/1280/light: dialog role matches overlay",
+      "ok": true,
+      "detail": {
+        "role": "dialog"
+      }
+    },
+    {
+      "name": "Sheet/1280/light: dialog inside canvas viewport",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 611,
+          "y": 474.5,
+          "width": 290,
+          "height": 218
+        },
+        "view": {
+          "x": 244,
+          "y": 285,
+          "width": 1024,
+          "height": 479,
+          "top": 285,
+          "right": 1268,
+          "bottom": 764,
+          "left": 244
+        }
+      }
+    },
+    {
+      "name": "Sheet/390/dark: exactly one contained dialog role",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "roles": [
+          "dialog"
+        ]
+      }
+    },
+    {
+      "name": "Sheet/390/dark: dialog inside canvas stage (inCard/inStage)",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 50,
+          "y": 532,
+          "width": 290,
+          "height": 218
+        },
+        "inStage": true,
+        "chain": [
+          "nsh-v nsh-box-none",
+          "canvas-overlay-stage-Sheet",
+          "nsh-v",
+          "nsh-v"
+        ]
+      }
+    },
+    {
+      "name": "Sheet/390/dark: dialog not in window .nsh-modal layer",
+      "ok": true,
+      "detail": {
+        "insideModal": false
+      }
+    },
+    {
+      "name": "Sheet/390/dark: dialog role matches overlay",
+      "ok": true,
+      "detail": {
+        "role": "dialog"
+      }
+    },
+    {
+      "name": "Sheet/390/dark: dialog inside canvas viewport",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 50,
+          "y": 532,
+          "width": 290,
+          "height": 218
+        },
+        "view": {
+          "x": 8,
+          "y": 447,
+          "width": 374,
+          "height": 350,
+          "top": 447,
+          "right": 382,
+          "bottom": 797,
+          "left": 8
+        }
+      }
+    },
+    {
+      "name": "Sheet/390/light: exactly one contained dialog role",
+      "ok": true,
+      "detail": {
+        "count": 1,
+        "roles": [
+          "dialog"
+        ]
+      }
+    },
+    {
+      "name": "Sheet/390/light: dialog inside canvas stage (inCard/inStage)",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 50,
+          "y": 532,
+          "width": 290,
+          "height": 218
+        },
+        "inStage": true,
+        "chain": [
+          "nsh-v nsh-box-none",
+          "canvas-overlay-stage-Sheet",
+          "nsh-v",
+          "nsh-v"
+        ]
+      }
+    },
+    {
+      "name": "Sheet/390/light: dialog not in window .nsh-modal layer",
+      "ok": true,
+      "detail": {
+        "insideModal": false
+      }
+    },
+    {
+      "name": "Sheet/390/light: dialog role matches overlay",
+      "ok": true,
+      "detail": {
+        "role": "dialog"
+      }
+    },
+    {
+      "name": "Sheet/390/light: dialog inside canvas viewport",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "x": 50,
+          "y": 532,
+          "width": 290,
+          "height": 218
+        },
+        "view": {
+          "x": 8,
+          "y": 447,
+          "width": 374,
+          "height": 350,
+          "top": 447,
+          "right": 382,
+          "bottom": 797,
+          "left": 8
+        }
+      }
+    },
+    {
+      "name": "card/BoardPage/1280: card body is a bounded scroll",
+      "ok": true,
+      "detail": {
+        "scrollHeight": 711,
+        "clientHeight": 420,
+        "overflow": "auto",
+        "before": 0,
+        "after": 291
+      }
+    },
+    {
+      "name": "card/BoardPage/1280: tall card body scrolls",
+      "ok": true,
+      "detail": {
+        "scrollHeight": 711,
+        "clientHeight": 420,
+        "overflow": "auto",
+        "before": 0,
+        "after": 291
+      }
+    },
+    {
+      "name": "card/BoardPage/390: card body is a bounded scroll",
+      "ok": true,
+      "detail": {
+        "scrollHeight": 952,
+        "clientHeight": 420,
+        "overflow": "auto",
+        "before": 0,
+        "after": 300
+      }
+    },
+    {
+      "name": "card/BoardPage/390: tall card body scrolls",
+      "ok": true,
+      "detail": {
+        "scrollHeight": 952,
+        "clientHeight": 420,
+        "overflow": "auto",
+        "before": 0,
+        "after": 300
+      }
+    },
+    {
+      "name": "card/SettingsScreen/1280: card body is a bounded scroll",
+      "ok": true,
+      "detail": {
+        "scrollHeight": 362,
+        "clientHeight": 362,
+        "overflow": "auto",
+        "before": 0,
+        "after": 0
+      }
+    },
+    {
+      "name": "card/SettingsScreen/390: card body is a bounded scroll",
+      "ok": true,
+      "detail": {
+        "scrollHeight": 94,
+        "clientHeight": 94,
+        "overflow": "auto",
+        "before": 0,
+        "after": 0
+      }
+    },
+    {
+      "name": "card/Conversation/1280: card body is a bounded scroll",
+      "ok": true,
+      "detail": {
+        "scrollHeight": 533,
+        "clientHeight": 420,
+        "overflow": "auto",
+        "before": 0,
+        "after": 113
+      }
+    },
+    {
+      "name": "card/Conversation/1280: tall card body scrolls",
+      "ok": true,
+      "detail": {
+        "scrollHeight": 533,
+        "clientHeight": 420,
+        "overflow": "auto",
+        "before": 0,
+        "after": 113
+      }
+    },
+    {
+      "name": "card/Conversation/390: card body is a bounded scroll",
+      "ok": true,
+      "detail": {
+        "scrollHeight": 577,
+        "clientHeight": 420,
+        "overflow": "auto",
+        "before": 0,
+        "after": 157
+      }
+    },
+    {
+      "name": "card/Conversation/390: tall card body scrolls",
+      "ok": true,
+      "detail": {
+        "scrollHeight": 577,
+        "clientHeight": 420,
+        "overflow": "auto",
+        "before": 0,
+        "after": 157
+      }
+    }
+  ],
+  "summary": {
+    "total": 138,
+    "passed": 138,
+    "failed": 0,
+    "errors": []
+  },
+  "panelResults": [
+    {
+      "entry": "BoardPage",
+      "width": 1280,
+      "height": 800,
+      "theme": "dark",
+      "bayHeight": 420,
+      "bayScrollHeight": 764,
+      "bayClientHeight": 420,
+      "bayScrolled": true,
+      "psScrollHeight": 867,
+      "psClientHeight": 475,
+      "psAfter": 240
+    },
+    {
+      "entry": "BoardPage",
+      "width": 1280,
+      "height": 800,
+      "theme": "light",
+      "bayHeight": 420,
+      "bayScrollHeight": 764,
+      "bayClientHeight": 420,
+      "bayScrolled": true,
+      "psScrollHeight": 867,
+      "psClientHeight": 475,
+      "psAfter": 240
+    },
+    {
+      "entry": "BoardPage",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "bayHeight": 420,
+      "bayScrollHeight": 967,
+      "bayClientHeight": 420,
+      "bayScrolled": true,
+      "psScrollHeight": 1143,
+      "psClientHeight": 527,
+      "psAfter": 240
+    },
+    {
+      "entry": "BoardPage",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "bayHeight": 420,
+      "bayScrollHeight": 967,
+      "bayClientHeight": 420,
+      "bayScrolled": true,
+      "psScrollHeight": 1143,
+      "psClientHeight": 527,
+      "psAfter": 240
+    },
+    {
+      "entry": "SettingsScreen",
+      "width": 1280,
+      "height": 800,
+      "theme": "dark",
+      "bayHeight": 376,
+      "bayScrollHeight": 376,
+      "bayClientHeight": 376,
+      "bayScrolled": null,
+      "psScrollHeight": 841,
+      "psClientHeight": 475,
+      "psAfter": 240
+    },
+    {
+      "entry": "SettingsScreen",
+      "width": 1280,
+      "height": 800,
+      "theme": "light",
+      "bayHeight": 376,
+      "bayScrollHeight": 376,
+      "bayClientHeight": 376,
+      "bayScrolled": null,
+      "psScrollHeight": 841,
+      "psClientHeight": 475,
+      "psAfter": 240
+    },
+    {
+      "entry": "SettingsScreen",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "bayHeight": 170,
+      "bayScrollHeight": 170,
+      "bayClientHeight": 170,
+      "bayScrolled": null,
+      "psScrollHeight": 911,
+      "psClientHeight": 527,
+      "psAfter": 240
+    },
+    {
+      "entry": "SettingsScreen",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "bayHeight": 170,
+      "bayScrollHeight": 170,
+      "bayClientHeight": 170,
+      "bayScrolled": null,
+      "psScrollHeight": 911,
+      "psClientHeight": 527,
+      "psAfter": 240
+    },
+    {
+      "entry": "Conversation",
+      "width": 1280,
+      "height": 800,
+      "theme": "dark",
+      "bayHeight": 420,
+      "bayScrollHeight": 548,
+      "bayClientHeight": 420,
+      "bayScrolled": true,
+      "psScrollHeight": 867,
+      "psClientHeight": 475,
+      "psAfter": 240
+    },
+    {
+      "entry": "Conversation",
+      "width": 1280,
+      "height": 800,
+      "theme": "light",
+      "bayHeight": 420,
+      "bayScrollHeight": 548,
+      "bayClientHeight": 420,
+      "bayScrolled": true,
+      "psScrollHeight": 867,
+      "psClientHeight": 475,
+      "psAfter": 240
+    },
+    {
+      "entry": "Conversation",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "bayHeight": 420,
+      "bayScrollHeight": 592,
+      "bayClientHeight": 420,
+      "bayScrolled": true,
+      "psScrollHeight": 1161,
+      "psClientHeight": 527,
+      "psAfter": 240
+    },
+    {
+      "entry": "Conversation",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "bayHeight": 420,
+      "bayScrollHeight": 592,
+      "bayClientHeight": 420,
+      "bayScrolled": true,
+      "psScrollHeight": 1161,
+      "psClientHeight": 527,
+      "psAfter": 240
+    }
+  ],
+  "canvasOverlayResults": [
+    {
+      "overlay": "Dialog",
+      "width": 1280,
+      "height": 800,
+      "theme": "dark",
+      "dialogs": [
+        {
+          "role": "dialog",
+          "inStage": true,
+          "insideModal": false,
+          "rect": {
+            "x": 611,
+            "y": 474.5,
+            "width": 290,
+            "height": 218
+          }
+        }
+      ]
+    },
+    {
+      "overlay": "Dialog",
+      "width": 1280,
+      "height": 800,
+      "theme": "light",
+      "dialogs": [
+        {
+          "role": "dialog",
+          "inStage": true,
+          "insideModal": false,
+          "rect": {
+            "x": 611,
+            "y": 474.5,
+            "width": 290,
+            "height": 218
+          }
+        }
+      ]
+    },
+    {
+      "overlay": "Dialog",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "dialogs": [
+        {
+          "role": "dialog",
+          "inStage": true,
+          "insideModal": false,
+          "rect": {
+            "x": 50,
+            "y": 532,
+            "width": 290,
+            "height": 218
+          }
+        }
+      ]
+    },
+    {
+      "overlay": "Dialog",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "dialogs": [
+        {
+          "role": "dialog",
+          "inStage": true,
+          "insideModal": false,
+          "rect": {
+            "x": 50,
+            "y": 532,
+            "width": 290,
+            "height": 218
+          }
+        }
+      ]
+    },
+    {
+      "overlay": "AlertDialog",
+      "width": 1280,
+      "height": 800,
+      "theme": "dark",
+      "dialogs": [
+        {
+          "role": "alertdialog",
+          "inStage": true,
+          "insideModal": false,
+          "rect": {
+            "x": 611,
+            "y": 474.5,
+            "width": 290,
+            "height": 218
+          }
+        }
+      ]
+    },
+    {
+      "overlay": "AlertDialog",
+      "width": 1280,
+      "height": 800,
+      "theme": "light",
+      "dialogs": [
+        {
+          "role": "alertdialog",
+          "inStage": true,
+          "insideModal": false,
+          "rect": {
+            "x": 611,
+            "y": 474.5,
+            "width": 290,
+            "height": 218
+          }
+        }
+      ]
+    },
+    {
+      "overlay": "AlertDialog",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "dialogs": [
+        {
+          "role": "alertdialog",
+          "inStage": true,
+          "insideModal": false,
+          "rect": {
+            "x": 50,
+            "y": 532,
+            "width": 290,
+            "height": 218
+          }
+        }
+      ]
+    },
+    {
+      "overlay": "AlertDialog",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "dialogs": [
+        {
+          "role": "alertdialog",
+          "inStage": true,
+          "insideModal": false,
+          "rect": {
+            "x": 50,
+            "y": 532,
+            "width": 290,
+            "height": 218
+          }
+        }
+      ]
+    },
+    {
+      "overlay": "Sheet",
+      "width": 1280,
+      "height": 800,
+      "theme": "dark",
+      "dialogs": [
+        {
+          "role": "dialog",
+          "inStage": true,
+          "insideModal": false,
+          "rect": {
+            "x": 611,
+            "y": 474.5,
+            "width": 290,
+            "height": 218
+          }
+        }
+      ]
+    },
+    {
+      "overlay": "Sheet",
+      "width": 1280,
+      "height": 800,
+      "theme": "light",
+      "dialogs": [
+        {
+          "role": "dialog",
+          "inStage": true,
+          "insideModal": false,
+          "rect": {
+            "x": 611,
+            "y": 474.5,
+            "width": 290,
+            "height": 218
+          }
+        }
+      ]
+    },
+    {
+      "overlay": "Sheet",
+      "width": 390,
+      "height": 844,
+      "theme": "dark",
+      "dialogs": [
+        {
+          "role": "dialog",
+          "inStage": true,
+          "insideModal": false,
+          "rect": {
+            "x": 50,
+            "y": 532,
+            "width": 290,
+            "height": 218
+          }
+        }
+      ]
+    },
+    {
+      "overlay": "Sheet",
+      "width": 390,
+      "height": 844,
+      "theme": "light",
+      "dialogs": [
+        {
+          "role": "dialog",
+          "inStage": true,
+          "insideModal": false,
+          "rect": {
+            "x": 50,
+            "y": 532,
+            "width": 290,
+            "height": 218
+          }
+        }
+      ]
+    }
+  ],
+  "canvasCardResults": [
+    {
+      "entry": "BoardPage",
+      "width": 1280,
+      "scrollHeight": 711,
+      "clientHeight": 420,
+      "overflow": "auto",
+      "before": 0,
+      "after": 291
+    },
+    {
+      "entry": "BoardPage",
+      "width": 390,
+      "scrollHeight": 952,
+      "clientHeight": 420,
+      "overflow": "auto",
+      "before": 0,
+      "after": 300
+    },
+    {
+      "entry": "SettingsScreen",
+      "width": 1280,
+      "scrollHeight": 362,
+      "clientHeight": 362,
+      "overflow": "auto",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "entry": "SettingsScreen",
+      "width": 390,
+      "scrollHeight": 94,
+      "clientHeight": 94,
+      "overflow": "auto",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "entry": "Conversation",
+      "width": 1280,
+      "scrollHeight": 533,
+      "clientHeight": 420,
+      "overflow": "auto",
+      "before": 0,
+      "after": 113
+    },
+    {
+      "entry": "Conversation",
+      "width": 390,
+      "scrollHeight": 577,
+      "clientHeight": 420,
+      "overflow": "auto",
+      "before": 0,
+      "after": 157
+    }
+  ]
+}

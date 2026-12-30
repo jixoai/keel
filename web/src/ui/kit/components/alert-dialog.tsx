@@ -11,6 +11,9 @@
 //   `testID` are forwarded. sg exposes `testID`, `-cancel` and `-confirm` parts;
 //   `-panel` / `-body` come from the Dialog it renders.
 // - `destructive` → sg `tone="destructive"`.
+// - `layer` (additive sg-v2.12.0 `DialogLayer`, default `"window"`): forwarded
+//   to the sg ConfirmDialog; `"container"` renders the alert in-tree inside the
+//   caller's positioned container.
 // - `size` keeps the legacy `ButtonSize` vocabulary: `sm`/`lg` map to sg's
 //   `sm`/`lg`, and `default`/`field`/`icon` ride sg's `md` (420) — a name
 //   translation, not a metric override.
@@ -26,7 +29,7 @@
 //   any dialog dismissal; a confirm additionally passes through the dialog's
 //   close notification, so `onCancel` handlers must stay idempotent).
 import type { JSX } from "nsh";
-import { ConfirmDialog as GlassConfirmDialog } from "../../solid-glass";
+import { ConfirmDialog as GlassConfirmDialog, type DialogLayer } from "../../solid-glass";
 import type { ButtonSize } from "./button";
 
 const alertSize = (size: ButtonSize | undefined): "sm" | "md" | "lg" =>
@@ -46,6 +49,7 @@ export function AlertDialog(props: {
   onConfirm?: () => void;
   onCancel?: () => void;
   maxHeight?: number;
+  layer?: DialogLayer;
   testID?: string;
 }) {
   return (
@@ -62,6 +66,7 @@ export function AlertDialog(props: {
       onConfirm={() => props.onConfirm?.()}
       onCancel={() => props.onCancel?.()}
       maxHeight={props.maxHeight}
+      layer={props.layer}
       testID={props.testID}
     >
       {props.children}

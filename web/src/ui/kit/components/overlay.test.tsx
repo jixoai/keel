@@ -179,3 +179,45 @@ test("TUI: sg Dialog/Sheet children construct once per open (sg-v2.1.0 #111)", a
   expect(app.texts()).toContain("mounts: 2");
   expect(app.texts()).not.toContain("mounts: 4");
 });
+
+
+// ---- sg-v2.12.0 container layer (Keel adapters pass `layer` through) ------
+
+test("TUI: keel Dialog/AlertDialog/Sheet layer=container render inside the positioned host, not as window dialogs", async () => {
+  const app = await open("./harness-overlay.tsx", { width: 900, height: 800 });
+  const stage = app.layout("id:container-host-stage")!;
+  // Closed: the layers mount nothing.
+  expect(app.shows("id:container-dialog")).toBe(false);
+  expect(app.shows("id:container-alert")).toBe(false);
+  expect(app.shows("id:container-sheet")).toBe(false);
+
+  await app.press("id:open-container-dialog");
+  await app.waitFor("id:container-dialog");
+  const dialog = app.layout("id:container-dialog-panel")!;
+  expect(dialog.x >= stage.x && dialog.y >= stage.y && dialog.x + dialog.width <= stage.x + stage.width && dialog.y + dialog.height <= stage.y + stage.height).toBe(true);
+  expect(app.accessibility("id:container-host-stage >> role:dialog[容器对话框]")?.name).toBe("容器对话框");
+  // The body is inside the host stage too, not lifted to the window layer.
+  expect(app.shows("id:container-host-stage >> text:容器对话框内容")).toBe(true);
+
+  await app.press("id:open-container-alert");
+  await app.waitFor("id:container-alert");
+  expect(app.accessibility("id:container-host-stage >> role:alertdialog[容器确认？]")?.name).toBe("容器确认？");
+  const alert = app.layout("id:container-alert-panel")!;
+  expect(alert.x >= stage.x && alert.y >= stage.y && alert.x + alert.width <= stage.x + stage.width && alert.y + alert.height <= stage.y + stage.height).toBe(true);
+  await app.press("id:container-alert-cancel");
+  await app.waitFor("id:container-alert", { state: "gone" });
+
+  await app.press("id:open-container-sheet");
+  await app.waitFor("id:container-sheet");
+  expect(app.accessibility("id:container-host-stage >> role:dialog[容器抽屉]")?.name).toBe("容器抽屉");
+  const sheet = app.layout("id:container-sheet-panel")!;
+  expect(sheet.x >= stage.x && sheet.y >= stage.y && sheet.x + sheet.width <= stage.x + stage.width && sheet.y + sheet.height <= stage.y + stage.height).toBe(true);
+  await app.press("id:container-sheet >> label:关闭容器抽屉");
+  await app.waitFor("id:container-sheet", { state: "gone" });
+
+  // Escape closes a contained dialog (window-level keymap while open).
+  await app.press("id:open-container-dialog");
+  await app.waitFor("id:container-dialog");
+  await app.press("id:container-dialog >> label:关闭");
+  await app.waitFor("id:container-dialog", { state: "gone" });
+});

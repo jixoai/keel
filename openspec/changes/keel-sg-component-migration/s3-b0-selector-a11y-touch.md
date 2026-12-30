@@ -3,14 +3,19 @@
 Applies to every migrated kit component and its tests/harnesses. The B0
 snapshot below was verified against the then-pinned `sg-v1.8.1` (`312ad02`)
 its `src/sg/**` and its TUI a11y tree (no paint added). The current pin is
-**`sg-v2.11.0`** (`84603cc7…`, annotated tag `d1cde3be…`, 1 tag on
-`sg-v2.10.0`: `Collapsible` framed/bare faces (additive optional `variant`;
-`framed` default one panel face, row 8; `bare` no root face, row 11),
-minor: `SG_VERSION` `"2.10.0"` → `"2.11.0"`; `src/sg/index.ts` diff empty;
-delta 11 commits / 53 files +884/−154; 717 tests / 77 files; catalog 139
-Preview entries / 279 components / 38 modules; state matrix 60/98/158;
-contract gate 724 self-checks; Keel migrates 4 Card-hosted settings.tsx
-disclosures to `variant="bare"`); prior pin `sg-v2.10.0`
+**`sg-v2.12.0`** (`fd32d9d7…`, annotated tag `88ed0b9c…`, 1 tag on
+`sg-v2.11.0`: PR #191 PreviewPanel bay scroll + additive `layer?: DialogLayer`
+container layer, PR #192 `ChartStatCard`; minor: `SG_VERSION` `"2.11.0"` →
+`"2.12.0"`; `src/sg/index.ts` adds `ChartStatCard` + pure helpers;
+delta 9 commits / 47 files +3166/−214; 731 tests / 78 files; catalog 140
+Preview entries / 280 components / 39 modules; state matrix 61/99/160;
+contract gate 782 self-checks); prior pin `sg-v2.11.0` (`84603cc7…`, annotated
+tag `d1cde3be…`, 1 tag on `sg-v2.10.0`: `Collapsible` framed/bare faces
+(additive optional `variant`; `framed` default one panel face, row 8; `bare`
+no root face, row 11), delta 11 commits / 53 files +884/−154; 717 tests / 77
+files; catalog 139 Preview entries / 279 components / 38 modules; state matrix
+60/98/158; contract gate 724 self-checks; Keel migrates 4 Card-hosted
+settings.tsx disclosures to `variant="bare"`); prior pin `sg-v2.10.0`
 (`33a7d74c…`, annotated tag `f751dba6…`, 1 tag on
 `sg-v2.9.13`: progressive-blur regression fix (removes injected band-base
 Views + breaking `rampBaseStyle` removal; host grounding via internal

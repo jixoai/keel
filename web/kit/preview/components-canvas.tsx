@@ -1,4 +1,4 @@
-import { Clipboard, ErrorBoundary, Scroll, Text, UrlScheme, View, effect, setColorScheme, signal, windowSize, type JSX, type ViewRef } from "nsh";
+import { Clipboard, ErrorBoundary, Scroll, Text, UrlScheme, View, cleanup, effect, setColorScheme, signal, windowSize, type JSX, type ViewRef } from "nsh";
 import { Button } from "../../src/ui/kit/components/button";
 import { Input } from "../../src/ui/kit/components/input";
 import { Select } from "../../src/ui/kit/components/select";
@@ -28,6 +28,9 @@ export { CANVAS_CARD_STEP_KEYS, cardStepIndex } from "./canvas-card-step";
 /** Anchored popups whose native anchor coordinates are measured against layout space; the transformed canvas would misplace them, so their live preview runs in the untransformed bay. */
 const ANCHORED_POPUP_BAY_NAMES: readonly PreviewOverlayName[] = ["Popover", "DropdownMenu", "ContextMenu", "Tooltip", "Toast", "Select", "Combobox", "Command"];
 const isAnchoredPopupBay = (id: string) => (ANCHORED_POPUP_BAY_NAMES as readonly string[]).includes(id);
+/** Modal overlays whose preview now opens inside a positioned canvas card (`layer="container"`). */
+const MODAL_OVERLAY_NAMES: readonly PreviewOverlayName[] = ["Dialog", "AlertDialog", "Sheet"];
+const isModalOverlay = (id: string): id is PreviewOverlayName => (MODAL_OVERLAY_NAMES as readonly string[]).includes(id);
 
 /** Preview-local canvas scheme: `?theme=light` opts into the light tokens; every other URL keeps the default dark scheme. Never reads or writes production appearance storage. */
 export const canvasSchemeFromSearch = (search: string): "dark" | "light" => new URLSearchParams(search).get("theme") === "light" ? "light" : "dark";
@@ -48,6 +51,8 @@ export const canvasGroupLabel = (id: string): string => CANVAS_GROUPS.find((grou
 export const entriesInCanvasGroup = (id: string): PreviewEntry[] => COMPONENTS_MANIFEST.filter((entry) => entryGroup(entry) === id);
 /** Finite first-pass world bounds derived from all eight fixed group rows and world-grid widths. Actual host-measured card geometry remains UNCOVERED. */
 export const CANVAS_WORLD_BOUNDS = { width: 1600, height: 8 * 480 } as const;
+/** Canvas card body cap: a card taller than this scrolls inside its own bounded viewport (the card is not clipped by the world). */
+export const CANVAS_CARD_BODY_MAX_HEIGHT = 420;
 export const CANVAS_WORLD_MEASUREMENT = "UNCOVERED: NSH canvas card/world layout geometry has not been measured in a packaged host";
 /** Keep a focused card's heading edge this far inside the viewport when it is wider/taller than one screen. This is a maximum gutter, not a minimum: a card that fits the viewport is centered with whatever symmetric gutter the leftover space allows. */
 export const CANVAS_FOCUS_INSET = space.lg;
@@ -241,7 +246,12 @@ function PreviewScrollArea(props: { Component: PreviewComponent; scenarioProps: 
   </Component>;
 }
 
-/** Window-layer overlays start closed with a real trigger; the trigger owns open unless the preview URL forces a state. In the dual-root canvas the modal request is routed to the untransformed chrome root. */
+/** Dialog/AlertDialog/Sheet preview: render the real Keel adapter low in the card's own
+ * positioned stage (`layer="container"`, sg-v2.12.0) instead of the native window layer.
+ * The trigger owns open unless the preview URL forces a state; the legacy
+ * `windowPopupRequest` route is still reported (dual-root callers), while the open
+ * dialog itself is always contained in the card stage. The stage is only sized while
+ * open (a 220 pt bounded box, clipped) so closed cards keep their previous height. */
 function PreviewWindowOverlay(props: { entryId: string; kind: "Dialog" | "AlertDialog" | "Sheet"; Component: PreviewComponent; scenarioProps: Record<string, unknown>; overlayOpen?: OverlayOpenGetter; windowPopupRequest?: (entryId: string) => void; initialOpen?: boolean }) {
   const Component = props.Component;
   const open = signal(props.initialOpen === true);
@@ -249,16 +259,28 @@ function PreviewWindowOverlay(props: { entryId: string; kind: "Dialog" | "AlertD
   const isOpen = () => forced() ?? open();
   const setLocal = (value: boolean) => { if (forced() === undefined) open.set(value); };
   const close = () => setLocal(false);
-  if (props.windowPopupRequest) {
-    return <View style={{ gap: space.sm, alignItems: "flex-start" }}>
-      <Button testID={`canvas-overlay-trigger-${props.entryId}`} size="sm" variant="outline" label={`打开 ${props.entryId}`} onPress={() => props.windowPopupRequest?.(props.entryId)} />
-    </View>;
-  }
-  return <View style={{ gap: space.sm, alignItems: "flex-start" }}>
-    <Button testID={`canvas-overlay-trigger-${props.entryId}`} size="sm" variant="outline" label={`打开 ${props.entryId}`} onPress={() => setLocal(true)} />
-    {props.kind === "AlertDialog"
-      ? <Component {...props.scenarioProps} open={isOpen()} onCancel={close} onConfirm={close} />
-      : <Component {...props.scenarioProps} open={isOpen()} onOpenChange={(open: boolean) => setLocal(open)} />}
+  // `layer="container"` is the additive sg-v2.12.0 layer; a Sheet keeps its own
+  // width, capped to the stage so it stays inside the card.
+  const containerProps = () => ({
+    ...props.scenarioProps,
+    layer: "container",
+    ...(props.kind === "Sheet" && props.scenarioProps.width === undefined ? { width: 248 } : {}),
+  });
+  const trigger = () => {
+    props.windowPopupRequest?.(props.entryId);
+    setLocal(true);
+  };
+  return <View style={{ gap: space.sm, alignItems: "stretch", width: "100%" }}>
+    <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
+      <Button testID={`canvas-overlay-trigger-${props.entryId}`} size="sm" variant="outline" label={`打开 ${props.entryId}`} onPress={trigger} />
+    </View>
+    <View testID={`canvas-overlay-stage-${props.entryId}`} style={isOpen()
+      ? { position: "relative", width: "100%", height: 220, overflow: "hidden", borderWidth: 1, borderColor: alpha(color.border, 0.5), borderRadius: radius.lg, backgroundColor: color.background }
+      : { position: "relative", width: "100%", height: 0, overflow: "hidden" }}>
+      {props.kind === "AlertDialog"
+        ? <Component {...containerProps()} open={isOpen()} onCancel={close} onConfirm={close} />
+        : <Component {...containerProps()} open={isOpen()} onOpenChange={(open: boolean) => setLocal(open)} />}
+    </View>
   </View>;
 }
 
@@ -533,9 +555,9 @@ export function CanvasCard(props: { entry: PreviewEntry; focused?: boolean; onLa
           <Text style={{ fontSize: typeScale.sm, color: color.warning, fontWeight: weight.medium }}>此预览不自动挂载</Text>
           <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>此布局预览触发的存储写入尚未隔离，避免污染生产设置。</Text>
         </View>
-      : <View style={{ minHeight: 92, padding: entry.id === "ContainerProof" ? space.xs : space.xl, gap: space.sm, borderWidth: 1, borderColor: alpha(color.border, 0.5), borderRadius: radius.lg, backgroundColor: color.background, justifyContent: "center" }}>
+      : <Scroll testID={`canvas-card-body-${entry.id}`} style={{ width: "100%", minHeight: 92, maxHeight: CANVAS_CARD_BODY_MAX_HEIGHT, borderWidth: 1, borderColor: alpha(color.border, 0.5), borderRadius: radius.lg, backgroundColor: color.background }} contentStyle={{ padding: entry.id === "ContainerProof" ? space.xs : space.xl, gap: space.sm, minHeight: 92, justifyContent: "center" }}>
           <ErrorBoundary fallback={failure}><EntryScenario entry={entry} compact options={liveOptions} /></ErrorBoundary>
-        </View>}
+        </Scroll>}
   </View>;
 }
 
@@ -565,6 +587,7 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
   const applyOverlayState = (state: PreviewOverlayState, target: PreviewOverlayName = overlayTarget()) => {
     overlayTarget.set(target);
     overlayControl.set(setOverlayControlState(overlayControl(), target, state));
+    if (state === "open" && isModalOverlay(target) && worldMeasured()) focusModalCard(target);
     const nextUrl = overlayUrlFor(overlayUrlBase(), target, state);
     overlayUrlBase.set(nextUrl.url);
     overlayUrlText.set(nextUrl.display);
@@ -600,6 +623,8 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
   /** Fit is the whole-board overview; opening at a readable working scale keeps specimens useful on first paint while Fit stays one click away. */
   const fitMode = signal(false);
   const focusOnLayout = signal<string | null>(null);
+  /** Bumps as world/group/row/card layout frames arrive, so first-paint modal centering retries until the geometry is stable. */
+  const layoutTick = signal(0);
   const frames: {
     camera?: LayoutFrame;
     world?: LayoutFrame;
@@ -609,7 +634,7 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
   } = { groups: {}, rows: {}, cards: {} };
   let surface: ViewRef | null = null;
   // onLayout 是未变换的父级坐标；逐层相加，包含 viewport 内 padding，不能重复扣除。
-  const centerOnCard = (id = COMPONENTS_MANIFEST[0].id, view = viewport()) => {
+  const centerOnCard = (id = COMPONENTS_MANIFEST[0].id, view = viewport(), modal = false) => {
     const entry = COMPONENTS_MANIFEST.find((candidate) => candidate.id === id);
     if (!entry) return false;
     const { camera: frame, world: worldFrame } = frames;
@@ -621,7 +646,12 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
     const cardTop = frame.origin.y + worldFrame.origin.y + group.origin.y + row.origin.y + card.origin.y;
     // 小卡精确居中；宽/高超过一屏的卡在 scale=1 下把标题边夹到 inset 内，保证标题与主内容可达，右侧/下方靠拖动查看。375 视口放不下两侧 12px，改用对称余量，中心不偏移。
     const horizontal = focusOffset(view.width, card.size.width);
-    const vertical = focusOffset(view.height, card.size.height);
+    // A modal card taller than the view keeps its heading edge inset normally;
+    // when a contained modal layer is open, align the card's bottom instead so
+    // the stage near the card's bottom (not the header) stays inside the view.
+    const vertical = modal && card.size.height > view.height
+      ? { position: view.height - CANVAS_FOCUS_INSET - card.size.height, clamped: true }
+      : focusOffset(view.height, card.size.height);
     const left = horizontal.position;
     const top = vertical.position;
     fitOnLayout.set(false);
@@ -644,14 +674,60 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
    * Center a card now and leave it pending for the next viewport layout: writing the status text reflows the header, so the first center can be measured against a size one layout event out of date.
    * A manual camera move (`manual()`) clears that pending request, so an ordinary resize preserves the center instead of re-centering on a stale card.
    */
-  const focusEntry = (id: string) => {
-    if (!centerOnCard(id)) return;
+  const focusEntry = (id: string, modal = false): boolean => {
+    if (!centerOnCard(id, viewport(), modal)) return false;
     const entry = COMPONENTS_MANIFEST.find((candidate) => candidate.id === id);
     focusOnLayout.set(id);
     focusId.set(id);
     query.set("");
     stateId.set("default");
     variantId.set(entry?.variants[0]?.id ?? "no-variants");
+    return true;
+  };
+  /** Forced `overlay=Dialog|AlertDialog|Sheet:open` on first paint or toolbar: bring the
+   * owning card into view so the contained layer is visible inside the canvas instead of
+   * sitting in an off-screen card of the 1600 px world. */
+  cleanup(() => clearModalTimers());
+  let autoFocusedModal: string | null = null;
+  const pendingModalCenter = signal<string | null>(null);
+  let pendingModalLastTick = -1;
+  let pendingModalAttempts = 0;
+  let modalTimers: ReturnType<typeof setTimeout>[] = [];
+  const clearModalTimers = () => { for (const timer of modalTimers) clearTimeout(timer); modalTimers = []; };
+  // Layout on the web host arrives asynchronously; re-center the modal card at a
+  // few bounded steps after focusing so the grown stage stays inside the view.
+  const scheduleModalRecenters = (target: string) => {
+    clearModalTimers();
+    for (const delay of [0, 80, 200, 450, 900]) {
+      modalTimers.push(setTimeout(() => {
+        if (focusId() !== target) return;
+        if (!worldMeasured()) return;
+        if (!frames.cards[target]) return;
+        centerOnCard(target, viewport(), true);
+      }, delay));
+    }
+  };
+  const focusModalCard = (target: string): boolean => {
+    if (!focusEntry(target, true)) return false;
+    pendingModalCenter.set(target);
+    pendingModalLastTick = -1;
+    pendingModalAttempts = 0;
+    scheduleModalRecenters(target);
+    return true;
+  };
+  const focusForcedModalOnce = () => {
+    if (autoFocusedModal !== null) return;
+    const control = overlayControl();
+    const target = MODAL_OVERLAY_NAMES.find((name) => control[name] === true) ?? null;
+    if (!target) { autoFocusedModal = ""; return; }
+    if (!worldMeasured() || initialView()) return;
+    if (focusEntry(target, true)) {
+      autoFocusedModal = target;
+      pendingModalCenter.set(target);
+      pendingModalLastTick = -1;
+      pendingModalAttempts = 0;
+      scheduleModalRecenters(target);
+    }
   };
   /** Next/previous card navigation: wraps through the visible section's manifest order and always centers at readable scale. */
   const stepCard = (direction: -1 | 1) => {
@@ -659,11 +735,33 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
     if (entries.length === 0) return;
     focusEntry(entries[cardStepIndex(entries.findIndex((entry) => entry.id === focusId()), direction, entries.length)].id);
   };
+  effect(() => {
+    // First paint only: a URL `?overlay=Dialog|AlertDialog|Sheet:open` directive
+    // focuses the owning card once the card frames exist so the contained layer
+    // is in view; later toolbar toggles leave the camera where the user put it.
+    overlayControl();
+    worldMeasured();
+    initialView();
+    layoutTick();
+    focusForcedModalOnce();
+    // The open stage grows the card after the first centering; re-center once
+    // per settled card height so the contained layer lands in the viewport
+    // (not off-screen) and then leave the camera alone.
+    const pending = pendingModalCenter();
+    if (!pending || focusId() !== pending) return;
+    if (!frames.cards[pending]) return;
+    const tick = layoutTick();
+    if (tick === pendingModalLastTick) return;
+    if (pendingModalAttempts >= 4) { pendingModalCenter.set(null); return; }
+    pendingModalLastTick = tick;
+    pendingModalAttempts += 1;
+    centerOnCard(pending, viewport(), true);
+  });
   // Reset restores the first-paint overview camera (75% at the world origin)
   // instead of focusing the first card (which on the large world put that card
   // at the top edge and pushed everything else thousands of points away).
-  const reset = () => { focusOnLayout.set(null); fitOnLayout.set(false); fitMode.set(false); focusId.set(null); focusHint.set(null); query.set(""); camera.set(clampCamera({ scale: 0.75, panX: space["2xl"], panY: space["2xl"] }, world(), viewport(), cameraOrigin())); };
-  const fit = () => { focusOnLayout.set(null); fitOnLayout.set(true); fitMode.set(true); focusId.set(null); focusHint.set(null); query.set(""); camera.set(fitCamera(world(), viewport(), cameraOrigin())); };
+  const reset = () => { clearModalTimers(); pendingModalCenter.set(null); focusOnLayout.set(null); fitOnLayout.set(false); fitMode.set(false); focusId.set(null); focusHint.set(null); query.set(""); camera.set(clampCamera({ scale: 0.75, panX: space["2xl"], panY: space["2xl"] }, world(), viewport(), cameraOrigin())); };
+  const fit = () => { clearModalTimers(); pendingModalCenter.set(null); focusOnLayout.set(null); fitOnLayout.set(true); fitMode.set(true); focusId.set(null); focusHint.set(null); query.set(""); camera.set(fitCamera(world(), viewport(), cameraOrigin())); };
   // A rail section change filters the world; drop a focus that is no longer
   // mounted and return to the overview instead of keeping a stale inspector.
   let lastSection = sectionScope();
@@ -679,8 +777,8 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
   const cameraOrigin = () => frames.camera?.origin ?? CANVAS_CAMERA_ORIGIN;
   // Any deliberate camera move leaves Fit mode, so a later resize keeps the user's view rather than silently refitting it.
   const manual = () => { focusOnLayout.set(null); fitOnLayout.set(false); fitMode.set(false); };
-  const moveCamera = (dx: number, dy: number) => { manual(); camera.set(clampCamera({ ...camera(), panX: camera().panX + dx, panY: camera().panY + dy }, world(), viewport(), cameraOrigin())); };
-  const setScale = (next: number, anchor = { x: viewport().width / 2, y: viewport().height / 2 }) => { manual(); camera.set(clampCamera(zoomAt(camera(), next, anchor, cameraOrigin(), zoomFloor(world(), viewport())), world(), viewport(), cameraOrigin())); };
+  const moveCamera = (dx: number, dy: number) => { manual(); clearModalTimers(); pendingModalCenter.set(null); camera.set(clampCamera({ ...camera(), panX: camera().panX + dx, panY: camera().panY + dy }, world(), viewport(), cameraOrigin())); };
+  const setScale = (next: number, anchor = { x: viewport().width / 2, y: viewport().height / 2 }) => { manual(); clearModalTimers(); pendingModalCenter.set(null); camera.set(clampCamera(zoomAt(camera(), next, anchor, cameraOrigin(), zoomFloor(world(), viewport())), world(), viewport(), cameraOrigin())); };
   // KeyEvent/WheelEvent 没有 target；相机监听只挂在不含任何真实控件的兄弟背景面上，键盘/滚轮从控件冒泡到的是其内容祖先，不会进入相机链。
   const onCameraKey = (event: { key: string }) => {
     if (event.key === "+" || event.key === "=") setScale(camera().scale * 1.2);
@@ -857,13 +955,13 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
       <View testID="canvas-camera-surface" ref={(node) => { surface = node; }} focusable accessibilityLabel="components canvas 背景 · 滚轮平移/缩放，双指捏合缩放，拖拽平移，键盘 + - 0 F Home End Escape" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 0 }} focusStyle={{ borderWidth: 1, borderColor: color.primary }} onKeyDown={onCameraKey} onKeyUp={(event) => { if (event.key === "Escape") fit(); }} onPress={() => surface?.focus()} onFocus={() => surfaceFocused.set(true)} onBlur={() => surfaceFocused.set(false)} />
       <View onLayout={(event) => { frames.camera = event.bounds; }} style={{ position: "absolute", top: space.lg, left: space.lg, zIndex: 1, pointerEvents: "box-none", transformOrigin: "top left", transform: [{ translateX: camera().panX }, { translateY: camera().panY }, { scale: camera().scale }] }}>
         <View testID="canvas-world" style={{ width: CANVAS_WORLD_BOUNDS.width, padding: space["2xl"], gap: space["2xl"], pointerEvents: "box-none" }} onLayout={(event) => { frames.world = event.bounds; world.set({ width: event.bounds.size.width, height: event.bounds.size.height }); worldMeasured.set(true); }}>
-          {visibleGroups().map((group) => <View onLayout={(event) => { frames.groups[group.id] = event.bounds; }} style={{ gap: space.lg, pointerEvents: "box-none" }}>
+          {visibleGroups().map((group) => <View onLayout={(event) => { frames.groups[group.id] = event.bounds; layoutTick.set(layoutTick() + 1); }} style={{ gap: space.lg, pointerEvents: "box-none" }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.xs }}>
               <View style={{ width: 3, height: typeScale.lg, borderRadius: radius.pill, backgroundColor: color.primary }} />
               <Text style={{ fontSize: typeScale.xl, fontWeight: weight.bold, color: color.foreground }}>{group.label}</Text>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`${entriesByGroup(group.id).length} 个组件`}</Text>
             </View>
-            <View onLayout={(event) => { frames.rows[group.id] = event.bounds; }} style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xl, pointerEvents: "box-none" }}>{entriesByGroup(group.id).map((entry) => <CanvasCard entry={entry} focused={focusId() === entry.id} options={{ ...(focusId() === entry.id ? { stateId, variantId } : {}), anchoredPopupRequest: openAnchoredPopupBay, previewRegistry: props.previewRegistry }} overlayOpen={isAnchoredPopupBay(entry.id) ? undefined : () => overlayOpenFor(entry.id)} onFocus={() => focusEntry(entry.id)} onLayout={(event) => { frames.cards[entry.id] = event.bounds; }} />)}</View>
+            <View onLayout={(event) => { frames.rows[group.id] = event.bounds; layoutTick.set(layoutTick() + 1); }} style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xl, pointerEvents: "box-none" }}>{entriesByGroup(group.id).map((entry) => <CanvasCard entry={entry} focused={focusId() === entry.id} options={{ ...(focusId() === entry.id ? { stateId, variantId } : {}), anchoredPopupRequest: openAnchoredPopupBay, previewRegistry: props.previewRegistry }} overlayOpen={isAnchoredPopupBay(entry.id) ? undefined : () => overlayOpenFor(entry.id)} onFocus={() => focusEntry(entry.id)} onLayout={(event) => { frames.cards[entry.id] = event.bounds; layoutTick.set(layoutTick() + 1); }} />)}</View>
           </View>)}
         </View>
       </View>

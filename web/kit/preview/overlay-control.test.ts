@@ -110,16 +110,38 @@ test("TUI: forced overlay states open the real Popover/DropdownMenu/ContextMenu/
   }
 });
 
-test("TUI: ComponentsCanvas toolbar exposes overlay URL control and forces real Dialog clamped to closed/open", async () => {
+type LayoutNode = { testID?: string; frame?: { x: number; y: number; width: number; height: number }; children?: LayoutNode[] };
+const layoutNode = (nodes: LayoutNode[] | undefined, testID: string): LayoutNode | undefined => {
+  for (const node of nodes ?? []) {
+    if (node.testID === testID) return node;
+    const hit = layoutNode(node.children, testID);
+    if (hit) return hit;
+  }
+  return undefined;
+};
+
+test("TUI: ComponentsCanvas toolbar exposes overlay URL control and forces the real Dialog layer closed/open inside its canvas card", async () => {
   const app = await open("./overlay-control-canvas-harness.tsx", { width: 1440, height: 900 });
   expect(app.shows("id:canvas-overlay-control")).toBe(true);
   expect(app.shows("id:canvas-overlay-url")).toBe(true);
-  expect(app.shows("text:对话框内容")).toBe(false);
-  // Force closed first (modal stays hidden) so the toolbar remains reachable.
+  // The contained layer draws inside the Dialog card (sg-v2.12.0 `layer="container"`),
+  // so the stage is a zero-height clipped box while closed and grows with children when open.
+  // The card sits far down the 1600 px world, so the TUI checks the layout tree frames
+  // (relative containment still holds there) instead of screen-clipped `shows`.
+  const closedStage = layoutNode(app.layoutTree() as unknown as LayoutNode[], "canvas-overlay-stage-Dialog");
+  expect(closedStage?.frame?.height).toBe(0);
+  // Force closed first (layer stays hidden) so the toolbar remains reachable.
   await app.press("id:canvas-overlay-state-closed");
   expect(app.texts().join("\n")).toContain("overlay=Dialog:closed");
-  expect(app.shows("text:对话框内容")).toBe(false);
+  expect(app.texts().join("\n")).not.toContain("对话框内容");
   await app.press("id:canvas-overlay-state-open");
-  await app.waitFor("text:对话框内容");
+  await new Promise((resolve) => setTimeout(resolve, 400));
   expect(app.texts().join("\n")).toContain("overlay=Dialog:open");
+  const tree = app.layoutTree() as unknown as LayoutNode[];
+  const stage = layoutNode(tree, "canvas-overlay-stage-Dialog");
+  expect(stage?.frame?.height).toBeGreaterThan(0);
+  // The contained dialog's panel (the stage's descendant view frames) stays inside the stage box.
+  const panel = stage?.children?.[0]?.children?.find((node) => (node.frame?.height ?? 0) > 0);
+  expect(Boolean(panel)).toBe(true);
+  expect(panel!.frame!.x >= stage!.frame!.x && panel!.frame!.y >= stage!.frame!.y && panel!.frame!.x + panel!.frame!.width <= stage!.frame!.x + stage!.frame!.width && panel!.frame!.y + panel!.frame!.height <= stage!.frame!.y + stage!.frame!.height).toBe(true);
 });

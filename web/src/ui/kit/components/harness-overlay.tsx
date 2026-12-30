@@ -22,6 +22,9 @@ import {
 } from "../index";
 
 const dialogOpen = signal(false);
+const containerDialogOpen = signal(false);
+const containerAlertOpen = signal(false);
+const containerSheetOpen = signal(false);
 const dialogShortOpen = signal(false);
 const dialogLongOpen = signal(false);
 const dialogCappedOpen = signal(false);
@@ -68,6 +71,9 @@ function Harness() {
         <Button testID="open-dialog" label="打开对话框" onPress={() => dialogOpen.set(true)} />
         <Button testID="open-alert" label="打开确认框" onPress={() => alertOpen.set(true)} />
         <Button testID="open-sheet" label="打开抽屉" onPress={() => sheetOpen.set(true)} />
+        <Button testID="open-container-dialog" label="容器层对话框" onPress={() => containerDialogOpen.set(true)} />
+        <Button testID="open-container-alert" label="容器层确认框" onPress={() => containerAlertOpen.set(true)} />
+        <Button testID="open-container-sheet" label="容器层抽屉" onPress={() => containerSheetOpen.set(true)} />
         <Button
           testID="add-danger-toast"
           label="加错误提示"
@@ -266,6 +272,43 @@ function Harness() {
       >
         <MountCounter counter={sheetMounts} testID="counted-sheet-mounts" />
       </Sheet>
+
+      {/* sg-v2.12.0 additive container layer (`layer="container"`): the same
+          glass panes inside a positioned host box instead of the window layer. */}
+      <View testID="container-host-stage" style={{ position: "relative", width: 360, height: 280, borderWidth: 1 }}>
+        <Dialog
+          layer="container"
+          open={containerDialogOpen()}
+          testID="container-dialog"
+          title="容器对话框"
+          description="随卡片定位"
+          onOpenChange={(open) => { if (!open) containerDialogOpen.set(false); }}
+        >
+          <Text style={{ fontSize: typeScale.sm }}>容器对话框内容</Text>
+        </Dialog>
+        <AlertDialog
+          layer="container"
+          open={containerAlertOpen()}
+          testID="container-alert"
+          title="容器确认？"
+          description="仅限当前卡片"
+          confirmLabel="确定"
+          cancelLabel="取消"
+          onConfirm={() => containerAlertOpen.set(false)}
+          onCancel={() => containerAlertOpen.set(false)}
+        />
+        <Sheet
+          layer="container"
+          open={containerSheetOpen()}
+          testID="container-sheet"
+          side="right"
+          title="容器抽屉"
+          closeLabel="关闭容器抽屉"
+          onOpenChange={(open) => { if (!open) containerSheetOpen.set(false); }}
+        >
+          <Text style={{ fontSize: typeScale.sm }}>容器抽屉内容</Text>
+        </Sheet>
+      </View>
 
       <ToastViewport
         testID="toast-viewport"

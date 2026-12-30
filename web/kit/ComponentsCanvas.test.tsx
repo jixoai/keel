@@ -291,7 +291,7 @@ test("TUI: controlled demos respond through their real controls", async () => {
   expect(app.accessibility("role:switch[开关]")?.checked).toBe("true");
 });
 
-test("TUI: window overlays start closed and open via their real trigger", async () => {
+test("TUI: window overlays start closed and open via their real trigger inside the card stage (layer=container)", async () => {
   const app = await open("./ComponentsCanvasOverlaysHarness.tsx");
   expect(app.shows("text:对话框内容")).toBe(false);
   expect(app.shows("text:删除这个会话？")).toBe(false);
@@ -299,13 +299,32 @@ test("TUI: window overlays start closed and open via their real trigger", async 
   expect(app.count("id:canvas-overlay-trigger-Dialog")).toBe(1);
   expect(app.count("id:canvas-overlay-trigger-AlertDialog")).toBe(1);
   expect(app.count("id:canvas-overlay-trigger-Sheet")).toBe(1);
+  // The real contained layers live inside the positioned stage (never the window layer):
+  // the stage-scoped selector proves containment, not just visibility.
+  expect(app.count("id:canvas-overlay-stage-Dialog >> role:dialog[对话框]")).toBe(0);
   await app.press("id:canvas-overlay-trigger-Dialog");
   await app.waitFor("text:对话框内容");
-  await app.press("label:关闭");
+  const dialog = app.layout("id:canvas-overlay-stage-Dialog >> role:dialog[对话框]");
+  const dialogStage = app.layout("id:canvas-overlay-stage-Dialog")!;
+  expect(dialog).not.toBe(null);
+  expect(dialog!.x >= dialogStage.x && dialog!.y >= dialogStage.y && dialog!.x + dialog!.width <= dialogStage.x + dialogStage.width && dialog!.y + dialog!.height <= dialogStage.y + dialogStage.height).toBe(true);
+  await app.press("id:canvas-overlay-stage-Dialog >> label:关闭");
   await app.waitFor("text:对话框内容", { state: "gone" });
+  await app.press("id:canvas-overlay-trigger-AlertDialog");
+  await app.waitFor("text:删除这个会话？");
+  const alertStage = app.layout("id:canvas-overlay-stage-AlertDialog")!;
+  const alert = app.layout("id:canvas-overlay-stage-AlertDialog >> role:alertdialog");
+  expect(alert).not.toBe(null);
+  expect(alert!.x >= alertStage.x && alert!.y >= alertStage.y && alert!.x + alert!.width <= alertStage.x + alertStage.width && alert!.y + alert!.height <= alertStage.y + alertStage.height).toBe(true);
+  await app.press("id:canvas-overlay-stage-AlertDialog >> label:取消");
+  await app.waitFor("text:删除这个会话？", { state: "gone" });
   await app.press("id:canvas-overlay-trigger-Sheet");
   await app.waitFor("text:抽屉内容");
-  await app.press("label:关闭");
+  const sheetStage = app.layout("id:canvas-overlay-stage-Sheet")!;
+  const sheet = app.layout("id:canvas-overlay-stage-Sheet >> role:dialog");
+  expect(sheet).not.toBe(null);
+  expect(sheet!.x >= sheetStage.x && sheet!.y >= sheetStage.y && sheet!.x + sheet!.width <= sheetStage.x + sheetStage.width && sheet!.y + sheet!.height <= sheetStage.y + sheetStage.height).toBe(true);
+  await app.press("id:canvas-overlay-stage-Sheet >> label:关闭");
   await app.waitFor("text:抽屉内容", { state: "gone" });
 });
 

@@ -9,6 +9,9 @@
 // - `open`, `side`, `title`, `description`, `icon`, `children`, `footer`,
 //   `width`, `fullscreen`, `accessibilityLabel`, `closeLabel`, `testID` are
 //   forwarded; `onOpenChange` takes the sg boolean.
+// - `layer` (additive sg-v2.12.0 `DialogLayer`, default `"window"`): forwarded
+//   to the sg Sheet; `"container"` renders the sheet in-tree inside the caller's
+//   positioned container (no desktop title-bar band).
 //
 // Deleted (no sg prop; recorded gaps)
 // - `showClose`: sg always renders its own close control (`closeLabel` names it).
@@ -24,7 +27,7 @@
 // switches bottom/right by viewport), so no Keel use case is replaced; B4 keeps
 // the Sheet migration and does not duplicate `Drawer`.
 import type { JSX } from "nsh";
-import { Sheet as GlassSheet, type OverlayPlacement } from "../../solid-glass";
+import { Sheet as GlassSheet, type DialogLayer, type OverlayPlacement } from "../../solid-glass";
 import { glassIconName } from "./icon-alias";
 import type { IconName } from "../../icons";
 
@@ -43,6 +46,7 @@ export function Sheet(props: {
   fullscreen?: boolean;
   closeLabel?: string;
   accessibilityLabel?: string;
+  layer?: DialogLayer;
   testID?: string;
 }) {
   return (
@@ -58,6 +62,7 @@ export function Sheet(props: {
       fullscreen={props.fullscreen}
       closeLabel={props.closeLabel ?? "关闭"}
       accessibilityLabel={props.accessibilityLabel}
+      layer={props.layer}
       testID={props.testID}
     >
       {props.children}

@@ -8,7 +8,7 @@ keep the retained interfaces explicit (**5 retained** historically; the
 `sg-v1.10.1` bump dropped `nav-stack`; B0's `sg-v1.8.1` snapshot had 6;
 `sg-v2.1.0`/`sg-v2.1.1` added no retained item; **`sg-v2.2.0` shipped all 5
 retained counterparts, issue #135 — migrated in the separate
-`keel-sg-retained-migration` PR #611; on the current `sg-v2.11.0` pin
+`keel-sg-retained-migration` PR #611; on the current `sg-v2.12.0` pin
 disposition is consumed=46/migrating=1/retained=0/waiting=0**; plus
 published/consumable `toolbar`), and record the upstream
 contribution path without changing upstream. Planning rows written against
@@ -174,6 +174,27 @@ removed/changed symbols
 `github` `IconName`); Keel's own nsh pin untouched; theme sha unchanged, lint
 script unchanged; no migration content change; disposition
 consumed=46/migrating=1/retained=0/waiting=0.
+The `sg-v2.12.0` PreviewPanel bay scroll + container-layer modals + ChartStatCard
+minor bump (2026-12-30, `design.md` §9.9.20, jixoai/keel#737) lands
+`sg-v2.12.0` (PR #191 `fix-sg-preview-bay-scroll-and-scoped-dialog` issue #189
++ PR #192 `feat-sg-chart-stat-card` issue #190): `PreviewPanel` bay bounded
+scroll (`BAY_MIN_HEIGHT` 170 / `BAY_MAX_HEIGHT` 420, `${prefix}-bay-scroll`,
+bounded flex chain, natural rail height); additive `layer?: DialogLayer`
+(`"window" | "container"`, default unchanged; `"container"` in-tree
+`ScopedDialog`/`ScopedSheet` over the nearest positioned ancestor; nsh 0.11.1
+has no scoped modal host — Tab trap/focus restore/aria-modal inerting stay
+upstream); 39th module `src/sg/kit/stats.tsx` `ChartStatCard` + pure UTC-day
+window helpers/types; `SG_VERSION` `"2.11.0"` → `"2.12.0"`; delta 9 commits /
+47 files +3166/−214; 731 tests / 78 files; contract gate 782 self-checks (rule
+(z) 749 + rule (aa) 782); catalog 140 Preview entries / 280 components / 39
+modules; state matrix 61/99/160; ai-parity 114 unchanged; contrast gate 85
+unchanged; theme/ and `scripts/lint-solid-glass.mjs` diffs empty; Keel wiring:
+kit Dialog/AlertDialog/Sheet adapters forward `layer`; ComponentsPreview canvas
+Dialog/AlertDialog/Sheet cards render `layer="container"` inside their
+positioned card stage, main-canvas layer specimens use real adapters, canvas
+card bodies scroll; the PreviewPanel bay scroll needs no call-site change;
+smoke test asserts `ChartStatCard` + pure helpers; Keel's own nsh pin untouched;
+no component migrated; disposition consumed=46/migrating=1/retained=0/waiting=0.
 The `sg-v2.11.0` `Collapsible` framed/bare faces minor bump (2026-12-29,
 `design.md` §9.9.19) lands `sg-v2.11.0`: `Collapsible` gains optional
 `variant?: "framed" | "bare"` (type `CollapsibleVariant` via the existing
@@ -250,7 +271,7 @@ Refs #528, #485, #519.
 The change MUST record the 47-component inventory as 8 already consuming sg,
 32 to migrate, 5 retained on the pinned `sg-v2.2.0`, and `toolbar`
 published/consumable. The 5 retained counterparts are available upstream on
-`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.11.0`
+`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.12.0`
 disposition: consumed=46/migrating=1/retained=0/waiting=0).
 
 #### Scenario: the 47-module split is verified
