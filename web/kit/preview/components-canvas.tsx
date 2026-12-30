@@ -750,15 +750,13 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
     if (entries.length === 0) return;
     focusEntry(entries[cardStepIndex(entries.findIndex((entry) => entry.id === focusId()), direction, entries.length)].id);
   };
-  effect(() => {
-    // First paint only: a URL `?overlay=Dialog|AlertDialog|Sheet:open` directive
-    // focuses the owning card once the card frames exist so the contained layer
-    // is in view; later toolbar toggles leave the camera where the user put it.
-    overlayControl();
-    worldMeasured();
-    initialView();
-    focusForcedModalOnce();
-  });
+  // First paint only: a URL `?overlay=Dialog|AlertDialog|Sheet:open` directive
+  // focuses the owning card once the card frames exist so the contained layer
+  // is in view; later toolbar toggles leave the camera where the user put it.
+  // Called from the plain onLayout callbacks (not a reactive effect) after the
+  // viewport/world/card frames settle: the autoFocusedModal guard makes it
+  // idempotent and keeps a camera write from feeding back into a reactive loop.
+  const maybeFocusForcedModal = () => { focusForcedModalOnce(); };
   // Reset restores the first-paint overview camera (75% at the world origin)
   // instead of focusing the first card (which on the large world put that card
   // at the top edge and pushed everything else thousands of points away).
@@ -946,8 +944,10 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
         // The canvas is a keyboard tool surface: give it focus on mount so
         // + - 0 F Home End work without a preliminary background click.
         try { surface?.focus(); } catch { /* a host that cannot focus yet */ }
+        maybeFocusForcedModal();
         return;
       }
+      maybeFocusForcedModal();
       if (pendingFit) { fitOnLayout.set(false); camera.set(fitCamera(world(), size, origin)); return; }
       if (pendingFocus) { focusOnLayout.set(null); centerOnCard(pendingFocus, size); return; }
       if (!(previous.width > 0) || !(previous.height > 0) || (Math.abs(previous.width - size.width) <= 0.5 && Math.abs(previous.height - size.height) <= 0.5)) return;
@@ -958,14 +958,14 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
     }}>
       <View testID="canvas-camera-surface" ref={(node) => { surface = node; }} focusable accessibilityLabel="components canvas 背景 · 滚轮平移/缩放，双指捏合缩放，拖拽平移，键盘 + - 0 F Home End Escape" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 0 }} focusStyle={{ borderWidth: 1, borderColor: color.primary }} onKeyDown={onCameraKey} onKeyUp={(event) => { if (event.key === "Escape") fit(); }} onPress={() => surface?.focus()} onFocus={() => surfaceFocused.set(true)} onBlur={() => surfaceFocused.set(false)} />
       <View onLayout={(event) => { frames.camera = event.bounds; }} style={{ position: "absolute", top: space.lg, left: space.lg, zIndex: 1, pointerEvents: "box-none", transformOrigin: "top left", transform: [{ translateX: camera().panX }, { translateY: camera().panY }, { scale: camera().scale }] }}>
-        <View testID="canvas-world" style={{ width: CANVAS_WORLD_BOUNDS.width, padding: space["2xl"], gap: space["2xl"], pointerEvents: "box-none" }} onLayout={(event) => { frames.world = event.bounds; world.set({ width: event.bounds.size.width, height: event.bounds.size.height }); worldMeasured.set(true); }}>
+        <View testID="canvas-world" style={{ width: CANVAS_WORLD_BOUNDS.width, padding: space["2xl"], gap: space["2xl"], pointerEvents: "box-none" }} onLayout={(event) => { frames.world = event.bounds; world.set({ width: event.bounds.size.width, height: event.bounds.size.height }); worldMeasured.set(true); maybeFocusForcedModal(); }}>
           {visibleGroups().map((group) => <View onLayout={(event) => { frames.groups[group.id] = event.bounds; }} style={{ gap: space.lg, pointerEvents: "box-none" }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.xs }}>
               <View style={{ width: 3, height: typeScale.lg, borderRadius: radius.pill, backgroundColor: color.primary }} />
               <Text style={{ fontSize: typeScale.xl, fontWeight: weight.bold, color: color.foreground }}>{group.label}</Text>
               <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{`${entriesByGroup(group.id).length} 个组件`}</Text>
             </View>
-            <View onLayout={(event) => { frames.rows[group.id] = event.bounds; }} style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xl, pointerEvents: "box-none" }}>{entriesByGroup(group.id).map((entry) => <CanvasCard entry={entry} focused={focusId() === entry.id} options={{ ...(focusId() === entry.id ? { stateId, variantId } : {}), anchoredPopupRequest: openAnchoredPopupBay, previewRegistry: props.previewRegistry }} overlayOpen={isAnchoredPopupBay(entry.id) ? undefined : () => overlayOpenFor(entry.id)} onFocus={() => focusEntry(entry.id)} onLayout={(event) => { frames.cards[entry.id] = event.bounds; }} />)}</View>
+            <View onLayout={(event) => { frames.rows[group.id] = event.bounds; }} style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xl, pointerEvents: "box-none" }}>{entriesByGroup(group.id).map((entry) => <CanvasCard entry={entry} focused={focusId() === entry.id} options={{ ...(focusId() === entry.id ? { stateId, variantId } : {}), anchoredPopupRequest: openAnchoredPopupBay, previewRegistry: props.previewRegistry }} overlayOpen={isAnchoredPopupBay(entry.id) ? undefined : () => overlayOpenFor(entry.id)} onFocus={() => focusEntry(entry.id)} onLayout={(event) => { frames.cards[entry.id] = event.bounds; maybeFocusForcedModal(); }} />)}</View>
           </View>)}
         </View>
       </View>
