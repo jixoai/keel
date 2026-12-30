@@ -1,6 +1,6 @@
 // Plugin top-band state (issue #717 cleanup): the registered host panel list is
-// a controller input cell; the visible band face is derived by
-// `plugin-top-band.machine.ts`. Registration returns its own disposer.
+// a controller input cell on the domain runtime seam; the visible band face is
+// derived by `plugin-top-band.machine.ts`. Registration returns its own disposer.
 import { currentPluginTarget } from "../../plugins/forms";
 import { pluginSlots } from "../../plugins";
 import { createDerivedWeightController, createCell, type BooksCell } from "./runtime";
@@ -16,7 +16,6 @@ export interface PluginTopPanel {
 }
 
 const panelsCell = createCell<PluginTopPanel[]>([]);
-let controller: ReturnType<typeof createDerivedWeightController<PluginTopBandState, PluginTopBandEvent>> | null = null;
 
 const slotFacts = (): { contributionCount: number; unavailableCount: number } => {
   const view = pluginSlots.resolve("keel.ui.top-band", currentPluginTarget());
@@ -26,13 +25,12 @@ const slotFacts = (): { contributionCount: number; unavailableCount: number } =>
   };
 };
 
+const controller = createDerivedWeightController<PluginTopBandState, PluginTopBandEvent>(
+  machine,
+  () => pluginTopBandStateOf({ panelCount: panelsCell().length, ...slotFacts() }),
+);
+
 export function pluginTopBandController() {
-  if (!controller) {
-    controller = createDerivedWeightController<PluginTopBandState, PluginTopBandEvent>(
-      machine,
-      () => pluginTopBandStateOf({ panelCount: panelsCell().length, ...slotFacts() }),
-    );
-  }
   return controller;
 }
 
@@ -41,7 +39,7 @@ export const pluginTopPanels: BooksCell<PluginTopPanel[]> = panelsCell;
 
 /** True when the band has anything to show (panels or slot entries). */
 export function topBandHasContent(): boolean {
-  return pluginTopBandController().state() !== "empty";
+  return controller.state() !== "empty";
 }
 
 /** Register a panel in the shell's top band; the disposer removes it. */

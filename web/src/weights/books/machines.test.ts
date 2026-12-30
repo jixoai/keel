@@ -29,6 +29,9 @@ import { machine as recordsFilterMachine } from "./records-filter.machine";
 import { machine as navPrefMachine } from "./nav-pref.machine";
 import { machine as liveBadgeMachine, liveBadgeStateOf } from "./live-badge.machine";
 import { machine as pluginTopBandMachine, pluginTopBandStateOf } from "./plugin-top-band.machine";
+import { machine as formDialogMachine, formDialogStateOf } from "./form-dialog.machine";
+import { machine as checksMachine, checksStateOf } from "./checks.machine";
+import { machine as foldMachine } from "./fold.machine";
 
 const MACHINES: Array<{ id: string; initial: string; states: readonly string[]; transition: (state: any, event: any) => { state: string; error?: string } }> = [
   chromeMachine,
@@ -54,6 +57,9 @@ const MACHINES: Array<{ id: string; initial: string; states: readonly string[]; 
   navPrefMachine,
   liveBadgeMachine,
   pluginTopBandMachine,
+  formDialogMachine,
+  checksMachine,
+  foldMachine,
 ];
 
 test("every machine: states non-empty, include initial, and manifest maps each state to a PreviewStateId", () => {
@@ -107,6 +113,9 @@ test("every machine: total transition — every state × event type yields a dec
     "books.nav-pref": { type: "restored", value: true },
     "books.live-badge": { type: "facts", facts: { offline: false, status: "open" } },
     "books.plugin-top-band": { type: "facts", facts: { panelCount: 1, contributionCount: 0, unavailableCount: 0 } },
+    "books.form-dialog": { type: "facts", facts: { open: true, busy: true, error: false, done: false } },
+    "books.checks": { type: "facts", facts: { required: 2, checked: 1 } },
+    "books.fold": { type: "facts", open: true },
   };
   for (const machine of MACHINES) {
     const events: Array<Record<string, unknown>> = [
@@ -126,6 +135,8 @@ test("every machine: total transition — every state × event type yields a dec
       { type: "copy" },
       { type: "copy-done", ok: true },
       { type: "restored", value: true },
+      { type: "invalid", detail: "x" },
+      { type: "finish" },
       factful[machine.id] as Record<string, unknown>,
     ];
     for (const state of machine.states) {
@@ -390,18 +401,55 @@ test("section/tab/filter/nav-pref machines: every declared state reachable + rej
       const event = filter
         ? state === "closed" ? { type: "set", value: null } : { type: "set", value: state }
         : { type: "select", value: state };
-      const step = machine.transition(machine.initial, event);
+      const step = machine.transition(machine.initial, event as never);
       expect(step.state).toBe(state);
     }
     const reset = machine.transition(machine.initial, { type: "reset" });
     expect(reset.state).toBe(filter ? "closed" : machine.initial);
-    expect(machine.transition(machine.initial, { type: "nope" }).error).toBe("unknown-event");
+    expect(machine.transition(machine.initial, { type: "nope" } as never).error).toBe("unknown-event");
+    // An out-of-union selection keeps state and reports a machine code.
+    const bad = filter
+      ? machine.transition(machine.initial, { type: "set", value: "edward" } as never)
+      : machine.transition(machine.initial, { type: "select", value: "edward" } as never);
+    expect(bad.state).toBe(filter ? "closed" : machine.initial);
+    expect(bad.error).toBe(filter ? "unknown-filter" : "invalid-selection");
   }
   // nav-pref: pending -> restored, stored collapsed choice survives restore.
   expect(navPrefMachine.initial).toBe("pending-expanded");
   expect(navPrefMachine.transition("pending-expanded", { type: "set", stored: true }).state).toBe("pending-collapsed");
   expect(navPrefMachine.transition("pending-collapsed", { type: "restored", value: true }).state).toBe("restored-collapsed");
   expect(navPrefMachine.transition("restored-collapsed", { type: "set", stored: null }).state).toBe("restored-expanded");
+});
+
+test("form dialog, checks, fold: facts derive every state; transitions emit effects and reject", () => {
+  expect(formDialogStateOf({ open: false, busy: true, error: true, done: true })).toBe("closed");
+  expect(formDialogStateOf({ open: true, busy: true, error: true, done: true })).toBe("busy");
+  expect(formDialogStateOf({ open: true, busy: false, error: true, done: true })).toBe("error");
+  expect(formDialogStateOf({ open: true, busy: false, error: false, done: true })).toBe("done");
+  expect(formDialogStateOf({ open: true, busy: false, error: false, done: false })).toBe("open");
+  expect(formDialogMachine.transition("closed", { type: "open", fixed: false } as never)).toEqual({ state: "open", effects: [{ type: "clear-inputs" }, { type: "open-dialog" }] });
+  expect(formDialogMachine.transition("open", { type: "open" }).error).toBe("already-open");
+  expect(formDialogMachine.transition("open", { type: "begin" })).toEqual({ state: "busy", effects: [{ type: "run-action" }] });
+  expect(formDialogMachine.transition("busy", { type: "begin" }).error).toBe("busy");
+  expect(formDialogMachine.transition("busy", { type: "close" }).error).toBe("busy");
+  expect(formDialogMachine.transition("busy", { type: "succeed" }).state).toBe("done");
+  expect(formDialogMachine.transition("busy", { type: "fail" }).state).toBe("error");
+  expect(formDialogMachine.transition("error", { type: "begin" }).state).toBe("busy");
+  expect(formDialogMachine.transition("done", { type: "begin" }).error).toBe("not-editable");
+  expect(formDialogMachine.transition("open", { type: "invalid" }).state).toBe("error");
+  expect(formDialogMachine.transition("closed", { type: "invalid" }).error).toBe("closed");
+  expect(formDialogMachine.transition("open", { type: "succeed" }).error).toBe("not-busy");
+  expect(formDialogMachine.transition("done", { type: "close" }).state).toBe("closed");
+
+  expect(checksStateOf({ required: 0, checked: 0 })).toBe("empty");
+  expect(checksStateOf({ required: 2, checked: 0 })).toBe("none");
+  expect(checksStateOf({ required: 2, checked: 1 })).toBe("partial");
+  expect(checksStateOf({ required: 2, checked: 2 })).toBe("all");
+  expect(checksMachine.transition("partial", { type: "reset" })).toEqual({ state: "empty", effects: [{ type: "clear-checks" }] });
+
+  expect(foldMachine.transition("collapsed", { type: "toggle" }).state).toBe("expanded");
+  expect(foldMachine.transition("expanded", { type: "toggle" }).state).toBe("collapsed");
+  expect(foldMachine.transition("collapsed", { type: "set", open: true }).state).toBe("expanded");
 });
 
 test("live badge and plugin top band: fact tables", () => {

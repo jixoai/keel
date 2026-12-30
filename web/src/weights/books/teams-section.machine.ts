@@ -16,7 +16,8 @@ export const machine: WeightMachine<TeamSectionState, TeamSectionEvent> = {
   transition(state, event): WeightStep<TeamSectionState> {
     switch (event.type) {
       case "select":
-        return { state: (TEAM_SECTION_STATES as readonly string[]).includes(event.value) ? event.value : state };
+        if (!(TEAM_SECTION_STATES as readonly string[]).includes(event.value)) return { state, error: "invalid-selection" };
+        return { state: event.value };
       case "reset":
         return { state: "roster" };
       default:

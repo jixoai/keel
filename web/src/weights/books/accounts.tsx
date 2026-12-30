@@ -94,7 +94,15 @@ import {
 import { BackToIndex } from "./shell";
 import { PersonaEditor } from "./persona-editor";
 import { machine as accountSectionMachine } from "./accounts-section.machine";
-import { createCell, createKeyed, createSelection, createSheet, createToggle } from "./runtime";
+import {
+  createActionTarget,
+  createCell,
+  createFormDialog,
+  createKeyedTarget,
+  createSelection,
+  createSheet,
+  createToggle,
+} from "./runtime";
 
 type AccountSection = "overview" | "capabilities" | "groups" | "bots" | "security";
 
@@ -1561,15 +1569,27 @@ const refreshSpriteIndexes = async (): Promise<void> => {
   ]);
 };
 
-const createAccountDialog = createSheet();
+/** The one-time result of a successful account create (controller input). */
+interface CreatedAccount {
+  name: string;
+  kind: AccountKind;
+  password: string;
+  accountId: string;
+  botId?: string;
+  plaintext?: string;
+  keyPrefix?: string;
+  keyError?: string | null;
+}
+
+const createAccountDialog = createFormDialog<CreatedAccount>();
 const createAccountFixedKind = createCell<AccountKind | null>(null);
 const addGroupDialog = createSheet();
-const removeGroupRequest = createKeyed<{ accountId: string; groupId: string; name: string }>();
-const disableAccountRequest = createKeyed<{ accountId: string; name: string }>();
-const resetPasswordRequest = createKeyed<{ accountId: string; name: string }>();
+const removeGroupRequest = createKeyedTarget<{ accountId: string; groupId: string; name: string }>();
+const disableAccountRequest = createKeyedTarget<{ accountId: string; name: string }>();
+const resetPasswordRequest = createKeyedTarget<{ accountId: string; name: string }>();
 const accountKeyIssueOpen = createSheet();
 const accountKeyIssueLabel = createCell("");
-const accountKeyRevoke = createKeyed<{ accountId: string; keyId: string; label: string }>();
+const accountKeyRevoke = createKeyedTarget<{ accountId: string; keyId: string; label: string }>();
 const accountKeyCopied = createToggle();
 const accountCreatedKeyCopied = createToggle();
 
@@ -1577,7 +1597,7 @@ const accountCreatedKeyCopied = createToggle();
  * Bot chapter uses it to create a 精灵 without forking the form. */
 export function openCreateAccount(kind?: AccountKind) {
   createAccountFixedKind.set(kind ?? null);
-  createAccountDialog.set(true);
+  createAccountDialog.syncOpen(true);
 }
 
 /** 新建账号: one form for 用户 / 精灵 / 服务. A human gets a generated temporary
@@ -1594,20 +1614,11 @@ export function CreateAccountDialog() {
   const persona = createCell("");
   const spriteKind = createCell("text");
   const spriteModel = createCell("");
-  const busy = createToggle();
-  const error = createCell<string | null>(null);
-  const created = createCell<{
-    name: string;
-    kind: AccountKind;
-    password: string;
-    accountId: string;
-    botId?: string;
-    plaintext?: string;
-    keyPrefix?: string;
-    keyError?: string | null;
-  } | null>(null);
+  const busy = () => createAccountDialog.busy();
+  const error = () => createAccountDialog.errorText();
+  const created = () => createAccountDialog.result();
   const fixedKind = () => createAccountFixedKind();
-  const open = () => createAccountDialog();
+  const open = () => createAccountDialog.open();
   const reset = () => {
     username.set("");
     displayName.set("");
@@ -1617,26 +1628,21 @@ export function CreateAccountDialog() {
     persona.set("");
     spriteKind.set("text");
     spriteModel.set("");
-    busy.set(false);
-    error.set(null);
-    created.set(null);
+    createAccountDialog.clearInputs();
     accountCreatedKeyCopied.set(false);
     identityAccess.accountActionError.set(null);
   };
   const close = () => {
-    // A pending create owns the dialog; allowing close+reopen would race two
-    // submissions for the same username.
+    // A pending create owns the dialog; the form-dialog machine rejects close
+    // while busy, so close+reopen cannot race two submissions.
     if (busy()) return;
-    createAccountDialog.set(false);
-    // The success face's one-time plaintext dies with the dialog, not with the
-    // next reset.
-    created.set(null);
+    createAccountDialog.close();
     accountCreatedKeyCopied.set(false);
   };
   // The Bot path needs a runnable default model; load the registry when that
   // kind becomes visible rather than at app boot.
   effect(() => {
-    if (createAccountDialog() && kind() === "bot" && !store.registryLoaded() && !store.modelsError()) {
+    if (createAccountDialog.open() && kind() === "bot" && !store.registryLoaded() && !store.modelsError()) {
       void store.loadRegistry();
     }
   });
@@ -1644,7 +1650,7 @@ export function CreateAccountDialog() {
   // credential must never reappear behind a new attempt.
   let wasOpen = false;
   effect(() => {
-    const openNow = createAccountDialog();
+    const openNow = createAccountDialog.open();
     if (openNow && !wasOpen) reset();
     wasOpen = openNow;
   });
@@ -1663,7 +1669,6 @@ export function CreateAccountDialog() {
   };
   const submit = async () => {
     if (busy()) return;
-    error.set(null);
     // Capture the submitted values before the writes: the form is disabled
     // while busy, and a late re-read of a signal must not describe a different
     // kind/password/persona than the one the server received.
@@ -1676,26 +1681,26 @@ export function CreateAccountDialog() {
     const submittedSpriteKind = spriteKind();
     const submittedSpriteModel = spriteModelOf(spriteModel());
     if (!submittedUsername) {
-      error.set(t("identity.account.create.error.usernameRequired"));
+      createAccountDialog.invalid(t("identity.account.create.error.usernameRequired"));
       return;
     }
     if (submittedKind === "human" && Array.from(submittedPassword).length < 8) {
-      error.set(t("identity.account.create.error.passwordLength"));
+      createAccountDialog.invalid(t("identity.account.create.error.passwordLength"));
       return;
     }
     if (submittedKind === "bot" && !submittedPersona) {
-      error.set(t("identity.account.create.error.personaRequired"));
+      createAccountDialog.invalid(t("identity.account.create.error.personaRequired"));
       return;
     }
     if (submittedKind === "bot" && !canStoreSpriteProfile()) {
-      error.set(t("identity.account.create.error.profileCapability"));
+      createAccountDialog.invalid(t("identity.account.create.error.profileCapability"));
       return;
     }
     if (submittedKind === "bot" && !submittedSpriteModel) {
-      error.set(t("identity.account.create.error.modelRequired"));
+      createAccountDialog.invalid(t("identity.account.create.error.modelRequired"));
       return;
     }
-    busy.set(true);
+    createAccountDialog.begin();
     if (submittedKind === "bot") {
       const outcome = await identityAccess.createSprite({
         username: submittedUsername,
@@ -1706,10 +1711,9 @@ export function CreateAccountDialog() {
         defaultModel: submittedSpriteModel!,
       });
       if (outcome.ok || outcome.step === "key") await refreshSpriteIndexes();
-      busy.set(false);
       if (!outcome.ok) {
         if (outcome.step === "key") {
-          created.set({
+          createAccountDialog.succeed({
             name: submittedDisplayName || submittedUsername,
             kind: "bot",
             password: "",
@@ -1719,10 +1723,10 @@ export function CreateAccountDialog() {
           });
           return;
         }
-        error.set(outcome.message || t("identity.account.create.error.generic"));
+        createAccountDialog.fail(outcome.message || t("identity.account.create.error.generic"));
         return;
       }
-      created.set({
+      createAccountDialog.succeed({
         name: submittedDisplayName || submittedUsername,
         kind: "bot",
         password: "",
@@ -1741,7 +1745,6 @@ export function CreateAccountDialog() {
       ...(submittedKind === "human" ? { password: submittedPassword } : {}),
       ...(submittedKind === "service" ? { issueKey: true } : {}),
     });
-    busy.set(false);
     if (!result) {
       const failure = identityAccess.accountActionFailure();
       const issue = failure?.issues?.find((entry) => entry.field === "username");
@@ -1753,11 +1756,11 @@ export function CreateAccountDialog() {
           : failure?.code === "invalid_username" && issue
             ? t("identity.account.create.usernameInvalid")
             : undefined;
-      error.set(mapped ?? issue?.message ?? identityAccess.accountActionError() ?? t("identity.account.create.error.generic"));
+      createAccountDialog.fail(mapped ?? issue?.message ?? identityAccess.accountActionError() ?? t("identity.account.create.error.generic"));
       return;
     }
     const account = result.account;
-    created.set({
+    createAccountDialog.succeed({
       name: account.displayName || account.username,
       kind: submittedKind,
       password: submittedPassword,
@@ -1775,17 +1778,9 @@ export function CreateAccountDialog() {
     if (!current?.botId) return;
     const issued = await identityAccess.issueSpriteKey(current.botId);
     if (issued) {
-      created.update((entry) =>
-        entry
-          ? { ...entry, plaintext: issued.plaintext, keyPrefix: issued.key.prefix, keyError: null }
-          : entry,
-      );
+      createAccountDialog.updateResult({ ...current, plaintext: issued.plaintext, keyPrefix: issued.key.prefix, keyError: null });
     } else {
-      created.update((entry) =>
-        entry
-          ? { ...entry, keyError: identityAccess.accountActionError() ?? t("identity.account.create.error.generic") }
-          : entry,
-      );
+      createAccountDialog.updateResult({ ...current, keyError: identityAccess.accountActionError() ?? t("identity.account.create.error.generic") });
     }
   };
   return (
@@ -2063,8 +2058,9 @@ function CreateAccountForm(props: {
 /** 加入权限组: every group the account is not in, with its member count. */
 export function AddGroupDialog(props: { accountId: string }) {
   const query = createCell("");
-  const busy = createCell<string | null>(null);
-  const error = createCell<string | null>(null);
+  const action = createActionTarget<string>();
+  const busy = () => action.target();
+  const error = () => action.errorText();
   const joined = () => new Set((identityAccess.accountDetail()?.groups ?? []).map((group) => group.groupId));
   const rows = () =>
     identityAccess.groups().filter((group) => {
@@ -2077,12 +2073,12 @@ export function AddGroupDialog(props: { accountId: string }) {
     });
   const close = () => addGroupDialog.set(false);
   const add = async (groupId: string) => {
-    busy.set(groupId);
-    error.set(null);
+    action.start(groupId);
     const ok = await identityAccess.addAccountGroup(props.accountId, groupId);
-    busy.set(null);
-    if (ok) close();
-    else error.set(identityAccess.accountActionError() ?? t("identity.accounts.addGroupFailed"));
+    if (ok) {
+      action.finish();
+      close();
+    } else action.fail(identityAccess.accountActionError() ?? t("identity.accounts.addGroupFailed"));
   };
   return (
     <Dialog
@@ -2116,7 +2112,7 @@ export function AddGroupDialog(props: { accountId: string }) {
               testID={`account-add-group-${group().groupId}`}
               accessibilityLabel={t("identity.accounts.joinGroupNamed", { name: groupDisplayName(group().name, group().builtin) })}
               onPress={() => void add(group().groupId)}
-              disabled={busy() !== null}
+              disabled={action.busy()}
             >
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: typeScale.base, color: color.foreground }}>
@@ -2193,40 +2189,39 @@ export function AccountConfirmations() {
 function ResetPasswordDialog() {
   const request = () => resetPasswordRequest();
   const password = createCell("");
-  const busy = createToggle();
-  const done = createToggle();
-  const error = createCell<string | null>(null);
+  const dialog = createFormDialog<string>();
+  const busy = () => dialog.busy();
+  const done = () => dialog.done();
+  const error = () => dialog.errorText();
   let seededFor: string | null = null;
   // Seed the one-time value when a new target opens the dialog (never during
   // render: this is a write, and it belongs in an effect).
   effect(() => {
     const target = request();
-    if (!target || target.accountId === seededFor) return;
+    if (!target) return;
+    dialog.syncOpen(true);
+    if (target.accountId === seededFor) return;
     seededFor = target.accountId;
     password.set(temporaryPassword());
-    done.set(false);
-    error.set(null);
+    dialog.clearInputs();
   });
   const close = () => {
     resetPasswordRequest.set(null);
     seededFor = null;
-    done.set(false);
-    error.set(null);
+    dialog.reset();
   };
   const submit = async () => {
     const target = request();
     if (!target || busy()) return;
-    busy.set(true);
-    error.set(null);
+    dialog.begin();
     const ok = await identityAccess.resetAccountPassword(target.accountId, password());
-    busy.set(false);
-    if (ok) done.set(true);
-    else error.set(identityAccess.accountActionError() ?? t("identity.accounts.resetFailed"));
+    if (ok) dialog.succeed(password());
+    else dialog.fail(identityAccess.accountActionError() ?? t("identity.accounts.resetFailed"));
   };
   return (
     <Dialog
       testID="account-reset-dialog"
-      open={request() !== null}
+      open={request() !== null && dialog.open()}
       onOpenChange={(open) => {
         if (!open) close();
       }}

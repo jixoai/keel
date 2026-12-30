@@ -53,6 +53,7 @@ import {
 import { Icon, type IconName } from "../../ui/icons";
 import { store } from "../../data/store";
 import { riskLabel, type CapabilityRisk } from "../../data/permission-catalog";
+import { LiveBadgeWeight } from "./live-badge-weight";
 
 // ---- measurements the shell owns ------------------------------------------
 
@@ -115,13 +116,7 @@ export const booksFocusStyle = (): StyleProp<ViewStyle> => ({
  * whose transport is really offline says so. There is deliberately no gray
  * 「未连接」 badge on a page that never promised a stream. */
 export function LiveBadge(props: { testID?: string }) {
-  const offline = () => store.mode() === "offline";
-  const status = () => store.connection().status;
-  const degraded = () => !offline() && (status() === "connecting" || status() === "reconnecting");
-  const label = () => (offline() ? "离线" : degraded() ? "重连中" : "实时");
-  const variant = () => (offline() ? "destructive" : degraded() ? "warning" : "success");
-  const icon = () => (offline() ? "wifi-off" : degraded() ? "refresh" : "wifi");
-  return <Badge testID={props.testID ?? "books-live"} variant={variant()} label={label()} icon={icon()} />;
+  return <LiveBadgeWeight testID={props.testID ?? "books-live"} labels={{ live: "实时", degraded: "重连中", offline: "离线" }} />;
 }
 
 // ---- time / labels --------------------------------------------------------

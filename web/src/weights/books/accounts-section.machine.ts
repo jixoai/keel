@@ -16,7 +16,8 @@ export const machine: WeightMachine<AccountSectionState, AccountSectionEvent> = 
   transition(state, event): WeightStep<AccountSectionState> {
     switch (event.type) {
       case "select":
-        return { state: (ACCOUNT_SECTION_STATES as readonly string[]).includes(event.value) ? event.value : state };
+        if (!(ACCOUNT_SECTION_STATES as readonly string[]).includes(event.value)) return { state, error: "invalid-selection" };
+        return { state: event.value };
       case "reset":
         return { state: "overview" };
       default:

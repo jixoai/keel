@@ -93,7 +93,16 @@ import {
   touchStyle,
 } from "./common";
 import { BackToIndex } from "./shell";
-import { createCell, createKeyed, createNotice, createSheet, createToggle } from "./runtime";
+import {
+  createAction,
+  createActionTarget,
+  createCell,
+  createChecks,
+  createFoldRegistry,
+  createKeyedTarget,
+  createNotice,
+  createSheet,
+} from "./runtime";
 
 // ---- the index -------------------------------------------------------------
 
@@ -428,11 +437,11 @@ const groupCopyDialog = createSheet();
 const createGroupDialog = createSheet();
 const addMemberDialog = createSheet();
 const ledgerOpen = createSheet();
-const scopeSheetKey = createKeyed<string>();
-const removeMemberRequest = createKeyed<{ groupId: string; accountId: string; name: string }>();
-const confirmHighRisk = createCell<Record<string, boolean>>({});
+const scopeSheetKey = createKeyedTarget<string>();
+const removeMemberRequest = createKeyedTarget<{ groupId: string; accountId: string; name: string }>();
+const confirmHighRisk = createChecks();
 const savedNotice = createNotice<string>();
-const collapsedDomains = createCell<Record<string, boolean>>({});
+const collapsedDomains = createFoldRegistry();
 
 export function GroupPage(props: { groupId: string; showBack: boolean }) {
   const id = () => props.groupId;
@@ -440,7 +449,7 @@ export function GroupPage(props: { groupId: string; showBack: boolean }) {
     const groupId = id();
     if (identityAccess.groupDetailId() === groupId && identityAccess.groupDetail() !== null) return;
     void identityAccess.loadGroup(groupId);
-    confirmHighRisk.set({});
+    confirmHighRisk.reset();
     savedNotice.set(null);
   });
   const detail = () => identityAccess.groupDetail();
@@ -635,14 +644,12 @@ function GroupMatrix(props: { editable: boolean; builtin: boolean }) {
     domain.items.filter((item) => draft()[item.key] !== undefined).length;
   const isOpen = (domain: MatrixDomain): boolean => {
     if (query()) return true;
-    const decided = collapsedDomains()[domain.id];
-    if (decided !== undefined) return !decided;
     // A domain with grants starts open (the reader sees what is granted first);
     // an empty one folds away until they open it.
-    return grantedOf(domain) > 0;
+    return collapsedDomains.openOf(domain.id, grantedOf(domain) > 0);
   };
   const toggle = (domain: MatrixDomain) => {
-    collapsedDomains.update((map) => ({ ...map, [domain.id]: isOpen(domain) }));
+    collapsedDomains.toggle(domain.id, grantedOf(domain) > 0);
   };
   return (
     <View testID="group-matrix" style={{ flexDirection: "column", gap: space.md }}>
@@ -1093,7 +1100,7 @@ function GroupSignoff() {
               disabled={!dirty() || identityAccess.groupSaving()}
               loading={identityAccess.groupSaving()}
               onPress={() => {
-                confirmHighRisk.set({});
+                confirmHighRisk.reset();
                 ledgerOpen.set(true);
               }}
               style={touchStyle()}
@@ -1140,7 +1147,10 @@ function GroupSignoff() {
 function LedgerSheet() {
   const changes = () => identityAccess.groupChanges();
   const high = () => changes().filter((change) => change.highRisk);
-  const allTicked = () => high().every((change) => confirmHighRisk()[change.key] === true);
+  effect(() => {
+    confirmHighRisk.required(high().map((change) => change.key));
+  });
+  const allTicked = () => confirmHighRisk.all();
   const members = () => identityAccess.groupDetail()?.members.length ?? 0;
   const me = () => store.identity();
   const close = () => ledgerOpen.set(false);
@@ -1149,7 +1159,7 @@ function LedgerSheet() {
     if (result.ok) {
       ledgerOpen.set(false);
       savedNotice.set(t("identity.groups.registered", { applied: result.applied }));
-      confirmHighRisk.set({});
+      confirmHighRisk.reset();
     }
   };
   return (
@@ -1216,8 +1226,8 @@ function LedgerSheet() {
           return (
             <Checkbox
               testID={`group-high-risk-${change().key}`}
-              checked={confirmHighRisk()[change().key] === true}
-              onChange={(checked) => confirmHighRisk.update((map) => ({ ...map, [change().key]: checked }))}
+              checked={confirmHighRisk.checked(change().key)}
+              onChange={(checked) => confirmHighRisk.set(change().key, checked)}
               label={t("identity.groups.confirmHighRisk", { target: target() })}
             />
           );
@@ -1334,8 +1344,9 @@ function GroupMembers(props: { groupId: string; builtin: boolean }) {
  * duplicate guard. */
 function AddMemberDialog(props: { groupId: string }) {
   const query = createCell("");
-  const busy = createCell<string | null>(null);
-  const error = createCell<string | null>(null);
+  const action = createActionTarget<string>();
+  const busy = () => action.target();
+  const error = () => action.errorText();
   const members = () => new Set((identityAccess.groupDetail()?.members ?? []).map((member) => member.accountId));
   const rows = () =>
     identityAccess.accounts().filter((account) => {
@@ -1345,12 +1356,12 @@ function AddMemberDialog(props: { groupId: string }) {
     });
   const close = () => addMemberDialog.set(false);
   const add = async (accountId: string) => {
-    busy.set(accountId);
-    error.set(null);
+    action.start(accountId);
     const ok = await identityAccess.addGroupMember(props.groupId, accountId);
-    busy.set(null);
-    if (ok) close();
-    else error.set(identityAccess.groupActionError() ?? t("identity.group.members.addFailed"));
+    if (ok) {
+      action.finish();
+      close();
+    } else action.fail(identityAccess.groupActionError() ?? t("identity.group.members.addFailed"));
   };
   return (
     <Dialog
@@ -1382,7 +1393,7 @@ function AddMemberDialog(props: { groupId: string }) {
               testID={`group-add-member-${account().accountId}`}
               accessibilityLabel={`${t("identity.group.members.add")} ${account().displayName}`}
               onPress={() => void add(account().accountId)}
-              disabled={busy() !== null}
+              disabled={action.busy()}
             >
               <Avatar name={account().displayName} size="sm" />
               <View style={{ flex: 1, minWidth: 0 }}>
@@ -1415,9 +1426,13 @@ function AddMemberDialog(props: { groupId: string }) {
 function CreateGroupDialog() {
   const name = createCell("");
   const presetId = createCell<string | null>(null);
-  const busy = createToggle();
-  const error = createCell<string | null>(null);
-  const close = () => createGroupDialog.set(false);
+  const action = createAction();
+  const busy = () => action.busy();
+  const error = () => action.errorText();
+  const close = () => {
+    createGroupDialog.set(false);
+    action.reset();
+  };
   // A preset without a readable detail cannot be copied: its grant list is
   // unknown, so it is not offered (and a stale selection is refused below)
   // rather than silently creating an empty group.
@@ -1429,26 +1444,24 @@ function CreateGroupDialog() {
     groupPresetDescription(group.name, group.description);
   const submit = async () => {
     if (!name().trim() || busy()) return;
-    busy.set(true);
-    error.set(null);
     const selected = presetId();
     const source = selected ? identityAccess.groupDetailOf(selected) : undefined;
     if (selected && !source) {
-      busy.set(false);
-      error.set(t("identity.group.presets.detailUnavailable"));
+      action.reject(t("identity.group.presets.detailUnavailable"));
       return;
     }
+    action.begin();
     const group = source
       ? await identityAccess.copyGroupAs(source, name().trim())
       : await identityAccess.createGroup(name().trim());
-    busy.set(false);
     if (group) {
+      action.succeed();
       close();
       name.set("");
       presetId.set(null);
       store.openIdentityObject("groups", group.groupId);
     } else {
-      error.set(identityAccess.groupActionError() ?? t("identity.group.create.failed"));
+      action.fail(identityAccess.groupActionError() ?? t("identity.group.create.failed"));
     }
   };
   return (
@@ -1537,8 +1550,9 @@ function CreateGroupDialog() {
 
 function CopyGroupDialog(props: { groupId: string }) {
   const name = createCell("");
-  const busy = createToggle();
-  const error = createCell<string | null>(null);
+  const action = createAction();
+  const busy = () => action.busy();
+  const error = () => action.errorText();
   const source = () => identityAccess.groupDetail();
   let seededFor: string | null = null;
   effect(() => {
@@ -1547,19 +1561,21 @@ function CopyGroupDialog(props: { groupId: string }) {
     seededFor = detail.group.groupId;
     name.set(t("identity.groups.copyNameValue", { name: groupDisplayName(detail.group.name, detail.group.builtin) }));
   });
-  const close = () => groupCopyDialog.set(false);
+  const close = () => {
+    groupCopyDialog.set(false);
+    action.reset();
+  };
   const submit = async () => {
     const detail = source();
     if (!detail || !name().trim() || busy()) return;
-    busy.set(true);
-    error.set(null);
+    action.begin();
     const created = await identityAccess.copyGroupAs(detail, name().trim());
-    busy.set(false);
     if (created) {
+      action.succeed();
       close();
       store.openIdentityObject("groups", created.groupId);
     } else {
-      error.set(identityAccess.groupActionError() ?? t("identity.groups.copyFailed"));
+      action.fail(identityAccess.groupActionError() ?? t("identity.groups.copyFailed"));
     }
   };
   return (
@@ -1664,4 +1680,3 @@ export function GroupSurface(props: { groupId: string; showBack: boolean }) {
     </View>
   );
 }
-

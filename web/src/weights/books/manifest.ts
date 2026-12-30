@@ -245,6 +245,27 @@ export const domainWeights: WeightMeta[] = [
     states: { empty: "disabled", panels: "default", slot: "default" },
     machine: "./plugin-top-band.machine",
   },
+  {
+    id: "books.form-dialog",
+    domain: "books",
+    title: "FormDialog",
+    states: { closed: "disabled", open: "default", busy: "loading", error: "error", done: "default" },
+    machine: "./form-dialog.machine",
+  },
+  {
+    id: "books.checks",
+    domain: "books",
+    title: "RiskChecks",
+    states: { empty: "disabled", none: "default", partial: "focus", all: "default" },
+    machine: "./checks.machine",
+  },
+  {
+    id: "books.fold",
+    domain: "books",
+    title: "BooksFold",
+    states: { collapsed: "default", expanded: "focus" },
+    machine: "./fold.machine",
+  },
 ];
 
 /** Default export for consumers that read `{ domain, weights }`; the registry

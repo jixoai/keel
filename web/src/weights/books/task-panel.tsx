@@ -750,4 +750,3 @@ export function TaskPanelSheet(props: { open: boolean; sessionId: string; onClos
     </Sheet>
   );
 }
-

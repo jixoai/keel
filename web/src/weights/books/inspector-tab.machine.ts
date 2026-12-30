@@ -16,7 +16,8 @@ export const machine: WeightMachine<InspectorTabState, InspectorTabEvent> = {
   transition(state, event): WeightStep<InspectorTabState> {
     switch (event.type) {
       case "select":
-        return { state: (INSPECTOR_TAB_STATES as readonly string[]).includes(event.value) ? event.value : state };
+        if (!(INSPECTOR_TAB_STATES as readonly string[]).includes(event.value)) return { state, error: "invalid-selection" };
+        return { state: event.value };
       case "reset":
         return { state: "summary" };
       default:

@@ -88,7 +88,17 @@ import { BotMark } from "./bot-mark";
 import { IconPreview } from "../../ui/icon-preview";
 import { botsStateOf } from "./bots.machine";
 import { machine as botSectionMachine } from "./bots-section.machine";
-import { createCell, createKeyed, createSelection, createSheet, createToggle } from "./runtime";
+import {
+  createAction,
+  createActionTarget,
+  createCell,
+  createChecks,
+  createFormDialog,
+  createKeyedTarget,
+  createSelection,
+  createSheet,
+  createToggle,
+} from "./runtime";
 
 // ---- labels ---------------------------------------------------------------
 
@@ -145,11 +155,11 @@ const botCapQuery = createCell("");
 const botTryOpen = createSheet();
 const botTryText = createCell("");
 const botLedgerOpen = createSheet();
-const botConfirmHigh = createCell<Record<string, boolean>>({});
+const botConfirmHigh = createChecks();
 const botArchiveOpen = createSheet();
 const botIssueOpen = createSheet();
 const botIssueLabel = createCell("");
-const botRevoke = createKeyed<{ keyId: string; label: string }>();
+const botRevoke = createKeyedTarget<{ keyId: string; label: string }>();
 const botRebindOpen = createSheet();
 const botRebindAccount = createCell("");
 const botRebindProfile = createCell("");
@@ -166,12 +176,14 @@ const botCreateUsername = createCell("");
 const botCreatePersona = createCell("");
 const botCreateKind = createCell("text");
 const botCreateModel = createCell("");
-const botCreateFormError = createCell<string | null>(null);
-const botCreateBusy = createToggle();
+const botCreateForm = createFormDialog<{ botId: string }>();
+const botCreateFormError = () => botCreateForm.errorText();
+const botCreateBusy = () => botCreateForm.busy();
 const botKeyCopied = createToggle();
 const botAvatarText = createCell("");
-const botAvatarBusy = createToggle();
-const botAvatarError = createCell<string | null>(null);
+const botAvatarAction = createAction();
+const botAvatarBusy = () => botAvatarAction.busy();
+const botAvatarError = () => botAvatarAction.errorText();
 /** The Bot avatar's composition is designed on a 32pt mark; the editor preview
  * renders at 48pt with the same relative type size (change
  * keel-icon-image-storage). */
@@ -203,7 +215,7 @@ export function resetBotsUi(): void {
   botTryOpen.set(false);
   botTryText.set("");
   botLedgerOpen.set(false);
-  botConfirmHigh.set({});
+  botConfirmHigh.reset();
   botArchiveOpen.set(false);
   botIssueOpen.set(false);
   botIssueLabel.set("");
@@ -217,12 +229,10 @@ export function resetBotsUi(): void {
   botCreatePersona.set("");
   botCreateKind.set("text");
   botCreateModel.set("");
-  botCreateFormError.set(null);
-  botCreateBusy.set(false);
+  botCreateForm.reset();
   botKeyCopied.set(false);
   botAvatarText.set("");
-  botAvatarBusy.set(false);
-  botAvatarError.set(null);
+  botAvatarAction.reset();
   lastBotId.set(null);
 }
 
@@ -245,6 +255,7 @@ export function selectBotSectionForBot(botId: string, section: BotSection): void
  * entry left with the chapter; 身份 · 账号 still creates 精灵 accounts once). */
 export const openBotCreateDialog = (): void => {
   botCreateOpen.set(true);
+  botCreateForm.syncOpen(true);
 };
 
 // ---- the page -------------------------------------------------------------
@@ -266,7 +277,7 @@ export function EmployeeDetailPanel(props: {
       botSection.set("identity");
       botShowAll.set(false);
       botCapQuery.set("");
-      botConfirmHigh.set({});
+      botConfirmHigh.reset();
     }
     if (botAccess.botDetailId() !== botId || botAccess.botDetail() === null) void botAccess.loadBot(botId);
   });
@@ -601,18 +612,17 @@ function BotIdentitySection() {
   const canRenderIcon = iconImageSaveAvailable();
   const saveAvatar = async () => {
     if (!canRenderIcon) {
-      botAvatarError.set(t("identity.bots.avatar.unsupported"));
+      botAvatarAction.reject(t("identity.bots.avatar.unsupported"));
       return;
     }
     const row = bot();
     if (!row) return;
     const text = botAvatarText().trim() || firstLetter(row.name);
     if (!text) {
-      botAvatarError.set(t("identity.bots.avatar.empty"));
+      botAvatarAction.reject(t("identity.bots.avatar.empty"));
       return;
     }
-    botAvatarBusy.set(true);
-    botAvatarError.set(null);
+    botAvatarAction.begin();
     try {
       // The input stays text/emoji; the stored fact is a rendered image
       // (change keel-icon-image-storage).
@@ -622,10 +632,9 @@ function BotIdentitySection() {
         (botId, avatar) => botAccess.saveBotAvatar(botId, avatar),
       );
       botAvatarText.set("");
+      botAvatarAction.succeed();
     } catch (error) {
-      botAvatarError.set(botAccess.botActionError() ?? (error instanceof Error ? error.message : String(error)));
-    } finally {
-      botAvatarBusy.set(false);
+      botAvatarAction.fail(botAccess.botActionError() ?? (error instanceof Error ? error.message : String(error)));
     }
   };
   return (
@@ -1206,7 +1215,7 @@ function BotSignoff() {
           accessibilityLabel={t("identity.bots.action.register")}
           disabled={!dirty() || !can("bot.manage", { archived: botAccess.botDetail()?.archived === true })}
           onPress={() => {
-            botConfirmHigh.set({});
+            botConfirmHigh.reset();
             botLedgerOpen.set(true);
           }}
           style={touchStyle()}
@@ -1557,7 +1566,10 @@ function BotTrySheet() {
 function BotLedgerSheet() {
   const changes = () => botAccess.botChanges();
   const high = () => changes().filter((change) => change.highRisk);
-  const allTicked = () => high().every((change) => botConfirmHigh()[change.key ?? ""] === true);
+  effect(() => {
+    botConfirmHigh.required(high().map((change) => change.key ?? ""));
+  });
+  const allTicked = () => botConfirmHigh.all();
   const unknown = () => botAccess.unknownDraftKeys();
   const me = () => store.identity();
   const close = () => botLedgerOpen.set(false);
@@ -1565,7 +1577,7 @@ function BotLedgerSheet() {
     const result = await botAccess.saveBotDraft();
     if (result.ok) {
       botLedgerOpen.set(false);
-      botConfirmHigh.set({});
+      botConfirmHigh.reset();
     }
   };
   return (
@@ -1637,8 +1649,8 @@ function BotLedgerSheet() {
             {(change) => (
               <Checkbox
                 testID={`bot-high-risk-${change().key}`}
-                checked={botConfirmHigh()[change().key ?? ""] === true}
-                onChange={(checked) => botConfirmHigh.update((map) => ({ ...map, [change().key ?? ""]: checked }))}
+                checked={botConfirmHigh.checked(change().key ?? "")}
+                onChange={(checked) => botConfirmHigh.set(change().key ?? "", checked)}
                 label={`我确认「${change().label}」的「${change().to}」（高危）`}
               />
             )}
@@ -1972,8 +1984,7 @@ function BotCreateDialog() {
       botCreatePersona.set("");
       botCreateKind.set("text");
       botCreateModel.set("");
-      botCreateFormError.set(null);
-      botCreateBusy.set(false);
+      botCreateForm.clearInputs();
       botAccess.botActionError.set(null);
     }
     wasOpen = now;
@@ -1992,6 +2003,7 @@ function BotCreateDialog() {
   // second request with the same account identity. Only settle first.
   const close = () => {
     if (botCreateBusy()) return;
+    botCreateForm.close();
     botCreateOpen.set(false);
   };
   const canSubmit = () =>
@@ -2004,20 +2016,19 @@ function BotCreateDialog() {
     if (botCreateBusy()) return;
     const name = botCreateName().trim();
     if (!name) {
-      botCreateFormError.set(t("identity.bot.create.error.nameRequired"));
+      botCreateForm.invalid(t("identity.bot.create.error.nameRequired"));
       return;
     }
     if (!botCreatePersona().trim()) {
-      botCreateFormError.set(t("identity.bot.create.error.personaRequired"));
+      botCreateForm.invalid(t("identity.bot.create.error.personaRequired"));
       return;
     }
     const model = modelOfKey(botCreateModel());
     if (!model) {
-      botCreateFormError.set(t("identity.bot.create.error.modelRequired"));
+      botCreateForm.invalid(t("identity.bot.create.error.modelRequired"));
       return;
     }
-    botCreateFormError.set(null);
-    botCreateBusy.set(true);
+    botCreateForm.begin();
     void botAccess
       .createBot({
         name,
@@ -2028,16 +2039,16 @@ function BotCreateDialog() {
       })
       .then((created) => {
         if (!created) {
-          botCreateBusy.set(false);
-          botCreateFormError.set(botCreateErrorText(botAccess.botActionFailure()));
+          botCreateForm.fail(botCreateErrorText(botAccess.botActionFailure()));
           return;
         }
-        botCreateBusy.set(false);
         // The success turn closes the Dialog and opens the new Bot. Closing a
         // Dialog removes its NSH history entry; Player.syncHistory answers that
         // with history.go(-1), which would pop the address pushed in the same
         // turn and send the route back to the index. Let the close settle
         // first, then navigate to the created Bot.
+        botCreateForm.succeed({ botId: created.botId });
+        botCreateForm.close();
         botCreateOpen.set(false);
         navigateAfterDialogClose(() => store.openBot(created.botId));
       });

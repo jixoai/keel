@@ -16,7 +16,8 @@ export const machine: WeightMachine<BotSectionState, BotSectionEvent> = {
   transition(state, event): WeightStep<BotSectionState> {
     switch (event.type) {
       case "select":
-        return { state: (BOT_SECTION_STATES as readonly string[]).includes(event.value) ? event.value : state };
+        if (!(BOT_SECTION_STATES as readonly string[]).includes(event.value)) return { state, error: "invalid-selection" };
+        return { state: event.value };
       case "reset":
         return { state: "capabilities" };
       default:

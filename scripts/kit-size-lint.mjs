@@ -343,11 +343,12 @@ function walk(dir, files = []) {
   return files;
 }
 
-/** The scan surface: the screens (minus tests/harnesses/fixtures) and the app
- * root. */
+/** The scan surface: the screens and Weight components (minus
+ * tests/harnesses/fixtures) and the app root. */
 function surfaces(webDir) {
   const screens = path.join(webDir, "src", "screens");
-  const files = fs.existsSync(screens) ? walk(screens) : [];
+  const weights = path.join(webDir, "src", "weights");
+  const files = [...(fs.existsSync(screens) ? walk(screens) : []), ...(fs.existsSync(weights) ? walk(weights) : [])];
   const app = path.join(webDir, "App.tsx");
   if (fs.existsSync(app)) files.push(app);
   return files;
@@ -364,7 +365,7 @@ const CORNER_PROPERTY = new RegExp(`\\b(${Object.keys(SIZE_KIND).filter((name) =
 
 function scanRounded(webDir) {
   const violations = [];
-  const roots = [path.join(webDir, "src", "ui", "kit"), path.join(webDir, "src", "screens"), path.join(webDir, "App.tsx")];
+  const roots = [path.join(webDir, "src", "ui", "kit"), path.join(webDir, "src", "screens"), path.join(webDir, "src", "weights"), path.join(webDir, "App.tsx")];
   const files = [];
   for (const root of roots) {
     if (!fs.existsSync(root)) continue;
@@ -1200,11 +1201,12 @@ function main() {
     console.log(`${violation.file}:${violation.line} ${violation.rule} ${violation.value} — ${violation.reason}`);
   }
   const screens = path.join(path.basename(args.web), "src", "screens");
+  const weights = path.join(path.basename(args.web), "src", "weights");
   if (violations.length > 0) {
-    console.log(`kit-size-lint: ${violations.length} violation(s) in ${screens} and ${path.join(path.basename(args.web), "App.tsx")}`);
+    console.log(`kit-size-lint: ${violations.length} violation(s) in ${screens}, ${weights} and ${path.join(path.basename(args.web), "App.tsx")}`);
     return 1;
   }
-  console.log(`kit-size-lint: clean — ${screens} and ${path.join(path.basename(args.web), "App.tsx")} write no one-off sizes`);
+  console.log(`kit-size-lint: clean — ${screens}, ${weights} and ${path.join(path.basename(args.web), "App.tsx")} write no one-off sizes`);
   return failed;
 }
 

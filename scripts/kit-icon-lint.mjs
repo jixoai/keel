@@ -538,10 +538,12 @@ function runSelfTest() {
 
 // ---------------------------------------------------------------------------
 
-/** The scan surface: screens (minus tests/harnesses/fixtures) and the app root. */
+/** The scan surface: screens and Weight components (minus
+ * tests/harnesses/fixtures) and the app root. */
 function surfaces(webDir) {
   const screens = path.join(webDir, "src", "screens");
-  const files = fs.existsSync(screens) ? walk(screens) : [];
+  const weights = path.join(webDir, "src", "weights");
+  const files = [...(fs.existsSync(screens) ? walk(screens) : []), ...(fs.existsSync(weights) ? walk(weights) : [])];
   const app = path.join(webDir, "App.tsx");
   if (fs.existsSync(app)) files.push(app);
   return files;
@@ -620,7 +622,7 @@ function main() {
   for (const violation of violations) {
     console.log(`${violation.file}:${violation.line} ${violation.rule} ${violation.value} — ${violation.reason}`);
   }
-  const surface = `${path.join(path.basename(args.web), "src", "screens")} and ${path.join(path.basename(args.web), "App.tsx")}`;
+  const surface = `${path.join(path.basename(args.web), "src", "screens")}, ${path.join(path.basename(args.web), "src", "weights")} and ${path.join(path.basename(args.web), "App.tsx")}`;
   if (violations.length > 0) {
     console.log(`kit-icon-lint: ${violations.length} violation(s) in ${surface}`);
     return 1;

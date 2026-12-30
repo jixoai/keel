@@ -11,6 +11,7 @@ export type ActionEvent =
   | { readonly type: "begin" }
   | { readonly type: "succeed" }
   | { readonly type: "fail" }
+  | { readonly type: "reject" }
   | { readonly type: "reset" };
 
 export type ActionEffect = "run-action";
@@ -41,6 +42,9 @@ export const machine: WeightMachine<ActionState, ActionEvent> = {
         return accepted("idle");
       case "fail":
         if (state !== "busy") return rejected(state, "not-busy");
+        return accepted("error");
+      case "reject":
+        if (state === "busy") return rejected(state, "busy");
         return accepted("error");
       case "reset":
         return accepted("idle");

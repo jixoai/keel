@@ -82,7 +82,7 @@ import { BackToIndex } from "./shell";
 import { BotMark } from "./bot-mark";
 import { teamsStateOf } from "./teams.machine";
 import { machine as teamSectionMachine } from "./teams-section.machine";
-import { createCell, createSelection, createSheet } from "./runtime";
+import { createChecks, createCell, createSelection, createSheet } from "./runtime";
 
 // ---- labels ---------------------------------------------------------------
 
@@ -128,7 +128,7 @@ const TEAM_SECTIONS: Array<{ id: TeamSection; num: string; labelKey: string }> =
 
 const teamSection = createSelection(teamSectionMachine);
 const teamLedgerOpen = createSheet();
-const teamConfirmHigh = createCell<Record<string, boolean>>({});
+const teamConfirmHigh = createChecks();
 const teamArchiveOpen = createSheet();
 const teamStartOpen = createSheet();
 const teamAddMemberOpen = createSheet();
@@ -162,7 +162,7 @@ export const showTeamSection = (section: TeamSection): void => {
 export function resetTeamsUi(): void {
   teamSection.set("roster");
   teamLedgerOpen.set(false);
-  teamConfirmHigh.set({});
+  teamConfirmHigh.reset();
   teamArchiveOpen.set(false);
   teamStartOpen.set(false);
   teamAddMemberOpen.set(false);
@@ -494,7 +494,7 @@ export function TeamPage(props: { teamId: string }) {
     if (lastTeamId() !== teamId) {
       lastTeamId.set(teamId);
       teamSection.set("roster");
-      teamConfirmHigh.set({});
+      teamConfirmHigh.reset();
     }
     if (botAccess.teamDetailId() !== teamId || botAccess.teamDetail() === null) void botAccess.loadTeam(teamId);
   });
@@ -549,7 +549,7 @@ export function TeamPage(props: { teamId: string }) {
                 accessibilityLabel={dirty() ? t("teams.action.register") : t("teams.action.preflight")}
                 onPress={() => {
                   if (dirty()) {
-                    teamConfirmHigh.set({});
+                    teamConfirmHigh.reset();
                     teamLedgerOpen.set(true);
                   } else {
                     teamSection.set("roster");
@@ -772,7 +772,7 @@ function TeamMobileBar(props: { canManage: boolean }) {
           accessibilityLabel={t("teams.action.checkRegister")}
           disabled={!props.canManage || team()?.archived === true}
           onPress={() => {
-            teamConfirmHigh.set({});
+            teamConfirmHigh.reset();
             teamLedgerOpen.set(true);
           }}
           style={[touchStyle(), { flex: 1 }]}
@@ -1107,7 +1107,7 @@ function TeamStartPanel() {
         loading={botAccess.teamStarting()}
         disabled={reason() !== "" || botAccess.teamStarting()}
         onPress={() => {
-          teamConfirmHigh.set({});
+          teamConfirmHigh.reset();
           teamStartOpen.set(true);
         }}
         style={touchStyle()}
@@ -1168,7 +1168,7 @@ function TeamSignoff() {
           accessibilityLabel={t("teams.action.checkRegister")}
           disabled={!dirty() || !can("team_bot.manage", { archived: false })}
           onPress={() => {
-            teamConfirmHigh.set({});
+            teamConfirmHigh.reset();
             teamLedgerOpen.set(true);
           }}
           style={touchStyle()}
@@ -1278,14 +1278,17 @@ export function TeamDialogs() {
 function TeamLedgerSheet() {
   const changes = () => botAccess.teamChanges();
   const high = () => changes().filter((change) => change.highRisk);
-  const allTicked = () => high().every((change) => teamConfirmHigh()[`${change.kind}-${change.memberId ?? ""}`] === true);
+  effect(() => {
+    teamConfirmHigh.required(high().map((change) => `${change.kind}-${change.memberId ?? ""}`));
+  });
+  const allTicked = () => teamConfirmHigh.all();
   const me = () => store.identity();
   const close = () => teamLedgerOpen.set(false);
   const submit = async () => {
     const result = await botAccess.saveTeamDraft();
     if (result.ok) {
       teamLedgerOpen.set(false);
-      teamConfirmHigh.set({});
+      teamConfirmHigh.reset();
     }
   };
   return (
@@ -1347,10 +1350,8 @@ function TeamLedgerSheet() {
             {(change) => (
               <Checkbox
                 testID={`team-high-risk-${change().kind}`}
-                checked={teamConfirmHigh()[`${change().kind}-${change().memberId ?? ""}`] === true}
-                onChange={(checked) =>
-                  teamConfirmHigh.update((map) => ({ ...map, [`${change().kind}-${change().memberId ?? ""}`]: checked }))
-                }
+                checked={teamConfirmHigh.checked(`${change().kind}-${change().memberId ?? ""}`)}
+                onChange={(checked) => teamConfirmHigh.set(`${change().kind}-${change().memberId ?? ""}`, checked)}
                 label={t("teams.ledger.confirmCaptain", { name: change().to })}
               />
             )}
