@@ -38,6 +38,20 @@ test("TUI: MessageResponse — streaming vs settled", async () => {
   expect(screenOf(settled)).toContain("签名");
 });
 
+// Issue #743: the conversation Markdown body aligns to the standard body scale
+// (typeScale.base 15px / 24px leading) instead of the 17px prose role. The
+// span style is read off the production Weight in both streaming and settled
+// states; the pure helper is pinned in per-weight.machine.test.ts.
+test("TUI: MessageResponse body uses the 15px standard body scale (issue #743)", async () => {
+  for (const state of ["settled", "streaming"] as const) {
+    const app = await openWeight("message-markdown", state);
+    await app.waitFor("id:weights-harness");
+    const body = app.spanStyle("text:构建");
+    expect(`${state}:${body?.fontSize}`).toBe(`${state}:15`);
+    expect(`${state}:${body?.lineHeight}`).toBe(`${state}:24`);
+  }
+});
+
 test("TUI: TurnRow — completed / failed / waiting / running / interrupted", async () => {
   const completed = await openWeight("turn-row", "completed");
   await completed.waitFor("text:发布检查通过。");

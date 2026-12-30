@@ -17,6 +17,10 @@ import { color, font, lineHeight, radius, space, typeScale } from "../../ui/kit"
 import { chatMarkdown } from "./chat-markdown";
 import { createDerivedController } from "./runtime";
 import { machine as messageResponseMachine, messageResponseStateOf, type MessageResponseState } from "./message-markdown.machine";
+import { messageMarkdownTypography } from "./message-markdown-typography";
+
+export { messageMarkdownTypography } from "./message-markdown-typography";
+export type { MessageMarkdownTypography } from "./message-markdown-typography";
 
 /** A fenced block's built-in copy action (the label is its accessible name
  * and its visible face on targets without a pointer). */
@@ -78,8 +82,11 @@ export function MessageResponse(props: {
   );
   const state = (): MessageResponseState => controller.state();
   const streaming = () => state() === "streaming";
-  const scale = () => (props.compact ? typeScale.caption : typeScale.prose);
-  const textLine = () => Math.round(scale() * (props.compact ? lineHeight.relaxed : lineHeight.prose));
+  // The body scale (15px standard body, 13px compact reasoning) and its
+  // rounded leading come from the one pure helper, issue #743.
+  const bodyTypography = () => messageMarkdownTypography(props.compact === true);
+  const scale = () => bodyTypography().fontSize;
+  const textLine = () => bodyTypography().lineHeight;
   return (
     <TextView
       testID={props.testID}
