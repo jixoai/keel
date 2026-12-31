@@ -1227,18 +1227,18 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 	//
 	// The subscription is deferred until the COMPLETE backlog through a
 	// committed watermark is written (issue #117 reviews). The resume snapshot
-	// is captured when the source is subscribed, so:
+	// is the live UNCOMMITTED draft only (never a committed body: #759) and is
+	// captured when the source is subscribed, so:
 	//
-	//   - subscribing before any backlog could hand the client a pre-boundary
-	//     draft that the backlog itself is about to reset, and later deltas
-	//     would append to the previous step;
+	//   - subscribing before any backlog could hand the client a draft that
+	//     the backlog itself is about to reset, and later deltas would append
+	//     to the previous step;
 	//   - subscribing after only the first page is not enough either: a
 	//     boundary in a later page must be on the wire before the snapshot, or
-	//     the snapshot would seed text from after that boundary and then the
-	//     boundary would reset it, leaving the following suffixes without a
-	//     prefix.
+	//     the boundary would reset it, leaving suffixes without a prefix.
 	//
-	// The watermark is read before the subscription and the backlog is written
+	// The snapshot is gated on the hub generation sampled with the watermark;
+	// the watermark is read before the subscription and the backlog is written
 	// up to it; anything committed after that is delivered as an ordinary
 	// event by the main loop below (the wake subscription precedes both reads,
 	// so no gap can be missed).
@@ -1385,16 +1385,16 @@ func (s *Server) streamEvents(w http.ResponseWriter, r *http.Request) {
 		}
 		// Subscribe once the backlog through the watermark is on the wire
 		// (also when the page is empty, e.g. a reconnect whose cursor is
-		// already caught up). The snapshot is served only when the hub's
-		// generation still matches the one read with the watermark: a boundary
-		// committed while the backlog was being written starts a new step, and
-		// seeding the client from it would put text on screen whose boundary
-		// the client has not seen.
+		// already caught up). The live draft snapshot is served only when the
+		// hub's generation still matches the one read with the watermark: a
+		// draft change or commit while the backlog was written moves the
+		// generation, so the subscription is live-only (a stale draft is never
+		// seeded; the watermark orders the backlog, it does not select text).
 		//
-		// When the generation moved, re-fix the watermark so the newer boundary
-		// is written by the next iteration and the following snapshot belongs
-		// to it. After a few attempts (a continuously productive stream may
-		// never quiesce) subscribe live-only: an advisory gap is better than a
+		// When the generation moved, re-fix the watermark so newer events are
+		// written by the next iteration before the next subscription attempt.
+		// After a few attempts (a continuously productive stream may never
+		// quiesce) subscribe live-only: an advisory gap is better than a stale
 		// preview that contradicts the committed log.
 		if !partialsReady && watermarkSet && after >= partialWatermark {
 			switch {
