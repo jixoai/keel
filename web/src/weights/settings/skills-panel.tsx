@@ -90,7 +90,7 @@ const trustLabel = (trust: string | undefined): string => {
     case "local":
       return "本地";
     case "builtin":
-      return "内置";
+      return t("settings.skills.trust.builtin");
     default:
       return "未知来源";
   }
