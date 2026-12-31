@@ -94,7 +94,7 @@ const stub: FetchLike = async (input, init) => {
       sources,
       limits: { maxFiles: 256, maxBytes: 8 * 1024 * 1024, maxFileBytes: 2 * 1024 * 1024 },
       policy: {
-        trustValues: ["trusted", "untrusted", "local"],
+        trustValues: ["trusted", "untrusted", "local", "builtin"],
         sourceKinds: ["local"],
         scriptExecution: "bash",
       },

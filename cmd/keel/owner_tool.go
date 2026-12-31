@@ -1766,10 +1766,14 @@ func (b *ownerToolBackend) listBots(ctx context.Context, tenantID uuid.UUID, pri
 			continue
 		}
 		harness := botHarness(record)
+		var defaultModel botteam.ModelRef
+		if len(record.DefaultModel) > 0 {
+			_ = json.Unmarshal(record.DefaultModel, &defaultModel)
+		}
 		view := map[string]any{
 			"botId": record.ID, "name": record.Name, "profileId": record.ProfileID.String(),
-			"modelKind": record.ModelKind, "archived": record.Archived,
-			"tools": harness.Tools,
+			"modelKind": record.ModelKind, "defaultModel": defaultModel, "archived": record.Archived,
+			"instruction": harness.Context.Instruction, "tools": harness.Tools,
 		}
 		permissions, permErr := b.effectiveBotPermissions(ctx, tenantID, record)
 		if permErr != nil {

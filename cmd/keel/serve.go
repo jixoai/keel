@@ -34,6 +34,7 @@ import (
 	"github.com/jixoai/keel/internal/boardintegration"
 	"github.com/jixoai/keel/internal/boardplugin"
 	"github.com/jixoai/keel/internal/browserport"
+	"github.com/jixoai/keel/internal/builtinskills"
 	"github.com/jixoai/keel/internal/capturepolicy"
 	"github.com/jixoai/keel/internal/collab"
 	"github.com/jixoai/keel/internal/compaction"
@@ -1148,10 +1149,15 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// actions. Its active/ directory joins skill discovery, so an install reaches
 	// the next run's prompt; the OnChange callback (installed after boot, when the
 	// runtime exists) republishes the registry.
+	builtinSkillCatalog, builtinSkillErr := builtinskills.Skills()
+	if builtinSkillErr != nil {
+		log.Warn("builtin skills unavailable; the deployment serves configured roots only", "err", builtinSkillErr)
+	}
 	skillLibrary := skilllib.New(skilllib.Options{
 		Root:       opts.SkillsRoot,
 		SourceRoot: opts.SkillsSourceRoot,
 		Logger:     log,
+		Builtins:   builtinSkillCatalog,
 	})
 	opts.Skills = skillLibrary
 	// Project roots are read roots: the first is the project home used by

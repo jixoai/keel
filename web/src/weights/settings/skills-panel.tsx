@@ -89,6 +89,8 @@ const trustLabel = (trust: string | undefined): string => {
       return "未信任";
     case "local":
       return "本地";
+    case "builtin":
+      return "内置";
     default:
       return "未知来源";
   }
@@ -243,57 +245,64 @@ function SkillRow(props: { skill: SkillRecordView }) {
           onPress={() => void store.openSkillDetail(skill().name)}
           style={touchStyle()}
         />
-        <Button
-          testID={`skill-update-${skill().name}`}
-          size="sm"
-          variant="outline"
-          icon="arrow-up"
-          label="更新"
-          accessibilityLabel={`更新技能 ${skill().name}`}
-          loading={store.skillsBusy()}
-          disabled={!skill().updateAvailable || store.skillsBusy()}
-          onPress={() => void store.updateSkill(skill().name)}
-          style={touchStyle()}
-        />
-        <If
-          when={pinned()}
-          else={
-            <Button
-              testID={`skill-pin-${skill().name}`}
-              size="sm"
-              variant="outline"
-              icon="key"
-              label="固定当前版本"
-              accessibilityLabel={`固定技能 ${skill().name} 的当前版本`}
-              disabled={store.skillsBusy()}
-              onPress={() => void store.pinSkill(skill().name)}
-              style={touchStyle()}
-            />
-          }
-        >
+        {/* 内置手册由二进制自带且只读：仅可查看；安装同名租户技能即可覆盖。 */}
+        <If when={skill().trust !== "builtin"}>
           <Button
-            testID={`skill-unpin-${skill().name}`}
+            testID={`skill-update-${skill().name}`}
             size="sm"
             variant="outline"
-            icon="x"
-            label="解除固定"
-            accessibilityLabel={`解除技能 ${skill().name} 的固定`}
-            disabled={store.skillsBusy()}
-            onPress={() => void store.unpinSkill(skill().name)}
+            icon="arrow-up"
+            label="更新"
+            accessibilityLabel={`更新技能 ${skill().name}`}
+            loading={store.skillsBusy()}
+            disabled={!skill().updateAvailable || store.skillsBusy()}
+            onPress={() => void store.updateSkill(skill().name)}
             style={touchStyle()}
           />
         </If>
-        <Button
-          testID={`skill-remove-${skill().name}`}
-          size="sm"
-          variant="destructive"
-          icon="trash"
-          label="移除"
-          accessibilityLabel={`移除技能 ${skill().name}`}
-          disabled={store.skillsBusy()}
-          onPress={() => confirmRemoveSkill.set(skill().name)}
-          style={touchStyle()}
-        />
+        <If when={skill().trust !== "builtin"}>
+          <If
+            when={pinned()}
+            else={
+              <Button
+                testID={`skill-pin-${skill().name}`}
+                size="sm"
+                variant="outline"
+                icon="key"
+                label="固定当前版本"
+                accessibilityLabel={`固定技能 ${skill().name} 的当前版本`}
+                disabled={store.skillsBusy()}
+                onPress={() => void store.pinSkill(skill().name)}
+                style={touchStyle()}
+              />
+            }
+          >
+            <Button
+              testID={`skill-unpin-${skill().name}`}
+              size="sm"
+              variant="outline"
+              icon="x"
+              label="解除固定"
+              accessibilityLabel={`解除技能 ${skill().name} 的固定`}
+              disabled={store.skillsBusy()}
+              onPress={() => void store.unpinSkill(skill().name)}
+              style={touchStyle()}
+            />
+          </If>
+        </If>
+        <If when={skill().trust !== "builtin"}>
+          <Button
+            testID={`skill-remove-${skill().name}`}
+            size="sm"
+            variant="destructive"
+            icon="trash"
+            label="移除"
+            accessibilityLabel={`移除技能 ${skill().name}`}
+            disabled={store.skillsBusy()}
+            onPress={() => confirmRemoveSkill.set(skill().name)}
+            style={touchStyle()}
+          />
+        </If>
       </View>
       <If when={(skill().diagnostics ?? []).length > 0}>
         <View style={{ gap: space.xxs }}>

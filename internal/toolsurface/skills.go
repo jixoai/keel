@@ -130,11 +130,15 @@ func skillsList(ctx context.Context, discovered []skills.Skill, backend SkillsBa
 		if skill.DisableModelInvocation {
 			continue
 		}
-		items = append(items, map[string]string{
+		item := map[string]string{
 			"name":        skill.Name,
 			"description": skill.Description,
 			"path":        skill.Path,
-		})
+		}
+		if source := strings.TrimSpace(skill.Source); source != "" {
+			item["source"] = source
+		}
+		items = append(items, item)
 	}
 	document := map[string]any{"count": len(items), "skills": items}
 	if libraryError != "" {
@@ -195,6 +199,9 @@ func skillsView(ctx context.Context, discovered []skills.Skill, backend SkillsBa
 			"path":        skill.Path,
 			"body":        skill.Body,
 			"linkedFiles": skills.ListSupportFiles(skill.Dir()),
+		}
+		if source := strings.TrimSpace(skill.Source); source != "" {
+			document["source"] = source
 		}
 		return agentcore.AgentToolResult{
 			Content: agentcore.ContentList{agentcore.NewTextContent(

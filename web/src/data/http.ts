@@ -544,6 +544,7 @@ function parseSkillRecord(value: unknown): SkillRecordView {
     name: asText(row.name),
     description: asText(row.description) || undefined,
     trust: asText(row.trust),
+    source: asText(row.source) || undefined,
     sourceId: asText(row.sourceId) || undefined,
     sourceKind: asText(row.sourceKind) || undefined,
     sourceUrl: asText(row.sourceUrl) || undefined,
