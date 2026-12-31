@@ -1,6 +1,6 @@
 # Tasks: keel-approval-card-header-layout (#760)
 
-- [x] 1.1 在基线 `983849172` 的打包 web 构建（1280×800 / 390×844 × dark/light）复现
+- [x] 1.1 在基线 `983849172` → rebase 后 `a7db4bac4` 的打包 web 构建（1280×800 / 390×844 × dark/light）复现
       审批卡与 header 缺陷并量测：card inset=0、question 20px semibold、risk 整段 warning、
       paused 控件堆叠、cancelled 正文 12px、app-chrome-location 面包屑重复、长标题
       1280 title 140px / 1024·768 title 0px、全局动作不在 toolbar 胶囊。
@@ -19,7 +19,8 @@
 - [x] 1.6 新增可失败几何测试：`approval-card-geometry.test.tsx`（headless，TUI skip）
       与 `header-layout` 断言；记录在基线失败、在分支通过的输出。
 - [x] 1.7 Gates：`nsh check`、定向 TUI 测试（approval* + conversation.tui + App.tui +
-      app-shell-s2a + books.tui 等 151 passed / 8 skipped，headless 8/8）、
+      app-shell-s2a + books.tui 等 151 passed / 9 skipped（geometry 5 + header-layout 4），
+      headless 9/9）、
       kit-size-lint、ui-alignment、kit-imports、kit-icon-lint、sg-no-style-override、
       ui-doctrine、ui-composition、i18n-lint、check-test-practice、
       web-tests-shards --check、site citations（CITATIONS OK (1660)）、
@@ -28,8 +29,8 @@
 - [x] 1.8 Evidence：`evidence/capture.mjs` + `evidence/<run-id>/{report.json,report.html,
       shots}` + `README.md`（1280×800/390×844 × dark/light，审批 open/answered/cancelled/
       expired/timeout/batch/narrow + header session/long/teams/settings）；
-      before = 基线 `983849172` 打包，after = 本分支最终代码提交；重新绑定
+      before = 基线 `a7db4bac4` 打包（原 983849172 基线随 rebase 前移），after = 本分支最终代码提交；重新绑定
       code commit 后提交证据。
-      （最终运行 20261231-approval-header：122 captures / 174 checks 全过，97 after 检查，
-      sourceDirty []，consoleErrors 0/0，code commit 74a25f932，base a7db4bac4。）
+      （运行 20261231-approval-header：before = a7db4bac4，after = 代码提交；最终数字见
+      evidence/20261231-approval-header/README.md 与 report.json。）
 - [x] 1.9 收尾：cleanup lockfiles/servers/browsers；commit(s)、push、PR（`Refs #760`）。

@@ -215,7 +215,6 @@
   "shell.breadcrumb.records": "Records",
   "shell.breadcrumb.gone": "Unavailable",
   "shell.breadcrumb.activeSession": "Current session",
-  "shell.breadcrumb.location": "Current location",
   "shell.breadcrumb.backToWorkspace": "Back to Work",
   "shell.notifications": "Notifications",
   "shell.notifications.pending": "Notifications, %{count} awaiting approval",

@@ -2,7 +2,7 @@
 
 > 立项：2026-12-31。Issue：jixoai/keel#760（Owner 2026-12-31 截图：「审批卡片巨丑 +
 > 顶部标题栏布局非常糟糕」）。
-> 基线：`origin/main` @ `983849172`（#756 合并后；原基线 866e182e3 → d91fefb2a → 983849172）。
+> 基线：`origin/main` @ `a7db4bac4`（原基线 866e182e3 → d91fefb2a → 983849172 → ecda93b55 → a7db4bac4，最终 rebase 后按 a7db4bac4 打包取证）。
 > 分支：`task/owner-760-approval-header`；工作区 `/private/tmp/keel-760-approval-header`。
 > 钉死的 sg：`third_party/nsh-solid-glass` @ `989bed52c`（sg-v2.13.1），无上游改动。
 
@@ -11,7 +11,7 @@
 Owner 2026-12-31 在桌面客户端（dark，1280 宽级）截图点名两处：
 
 **A. 审批卡片（ApprovalCard）**
-在基线 `983849172` 的打包 web 构建上用真实 fixture 会话（`demo-approval` 等）与
+在基线 `983849172` / `a7db4bac4` 的打包 web 构建上用真实 fixture 会话（`demo-approval` 等）与
 `approval-conversation.harness` 复现并测量到：
 
 1. **整段问题正文是 20px semibold 标题**：`approval-question` 用
@@ -80,7 +80,7 @@ Owner 2026-12-31 在桌面客户端（dark，1280 宽级）截图点名两处：
   - 新增 `web/src/screens/approval-card-geometry.test.tsx`（headless 像素目标，TUI 上
     自动 skip）：卡片内容内缩 ≥16px、问题 15px/24 行高、已取消/超时正文 muted 且
     非 warning、暂停控件与说明同一行基线、选项 56px 且推荐项 primary 表面、批问
-    分隔行、390 无溢出；以及 `web/src/screens/header-layout.tui.test.tsx` 及配套
+    分隔行、390 无溢出；以及 `web/src/screens/header-layout.test.tsx` 及配套
     web 几何断言。
 - **证据**：`openspec/changes/keel-approval-card-header-layout/evidence/`（脚本生成
   before/after 1280×800 / 390×844 × dark/light 截图、DOM/样式量测、report.json/html、

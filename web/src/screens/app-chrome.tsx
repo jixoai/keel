@@ -163,10 +163,12 @@ function BarAction(props: {
   );
 }
 
-/** Mobile-reachable non-critical global actions. They live in headerMeta
- * (desktop toolbar + compact overflow + phone More sheet), never in
- * toolbarActions/toolbarSearch. The built-in NativeShell appearance control
- * replaces the old custom theme button. */
+/** Non-critical global actions (sound / notifications / command / plugin-page
+ * settings door). On a desktop (`!singleColumn()`) App renders them into sg's
+ * `toolbarActions` capsule; on a phone `AppHeaderMeta` puts the same set
+ * inside the More sheet. Never in `headerActions`/`toolbarSearch`. The
+ * built-in NativeShell appearance control replaces the old custom theme
+ * button. */
 export function AppGlobalActions() {
   const soundOn = () => soundPreferences().enabled;
   const pending = () => store.sessions().filter((row) => row.pendingDecision === true).length;
@@ -250,9 +252,11 @@ export function AppGlobalActions() {
   );
 }
 
-/** What NativeShell's `headerMeta` slot renders. The root testID `books-top`
- * keeps the plugin top-band contract addressable; the desktop-only location is
- * omitted on phones so the phone More sheet contains only actions + nav. */
+/** What NativeShell's `headerMeta` slot renders: plugin top-band contributions,
+ * the connection notice, and on a phone the non-critical global actions (the
+ * phone toolbar hides headerMeta, so the More sheet is their home). The root
+ * testID `books-top` keeps the plugin top-band contract addressable; a desktop
+ * with neither contribution draws nothing (no empty box). */
 export function AppHeaderMeta() {
   return (
     <View

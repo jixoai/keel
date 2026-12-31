@@ -5,7 +5,7 @@
 // Serves real packaged web builds (`nsh package --target web`) and drives them
 // in headless Chromium through playwright-core:
 //
-//   --before-main    baseline 983849172 main app package
+//   --before-main    baseline origin/main a7db4bac4 main app package
 //   --after-main     branch main app package (built from the code commit)
 //   --before-states  baseline approval-conversation.harness package
 //   --after-states   branch approval-conversation.harness package
@@ -22,8 +22,12 @@
 //
 // Matrix: 1280×800 and 390×844 × dark / light.
 //   · approval: main app `demo-approval` open + answered states; harness
-//     cancelled / timeout / expired / submitting / conflict; batch partial;
-//     weights harness expired (no badge, muted body, disabled buttons).
+//     cancelled / timeout / submitting / conflict / answered (+ expired AFTER
+//     ONLY: base a7db4bac4's approval-conversation.harness has no `expired`
+//     branch, so a harness expired capture on the base build would be an open
+//     card; expired before/after is covered by the weights harness instead);
+//     batch partial; weights harness expired (no badge, muted body, disabled
+//     buttons).
 //   · header: session / long-title session / teams / settings, 1280 and 390
 //     (+ 768/1024/700 long-title and drawer-mode probes), desktop capsule,
 //     no breadcrumb, phone More sheet home.
@@ -131,6 +135,7 @@ const serve = async (root) => {
 
 const captures = [];
 const checks = [];
+const skips = [];
 const check = (name, ok, detail) => checks.push({ name, ok: Boolean(ok), detail });
 const consoleErrors = { before: [], after: [] };
 let browser;
@@ -277,7 +282,19 @@ try {
     }
 
     // --- harness states: cancelled/timeout/expired/submitting/conflict/open at 1280; 390 cancelled/timeout/expired
-    const stateSet = [{ w: 1280, h: 900, scenarios: APPROVAL_STATES }, { w: 390, h: 844, scenarios: APPROVAL_STATES.filter((s) => ["cancelled", "timeout", "expired", "open"].includes(s.scenario)) }];
+    // The base a7db4bac4 approval-conversation.harness has no `expired` branch
+    // (it falls back to an open decision), so a BEFORE harness-expired capture
+    // would be an open card mislabeled expired. Skip it in BEFORE; expired
+    // before/after is measured on the weights harness, and AFTER harness
+    // expired is measured too (the branch added the scenario).
+    const harnessStates = phase === "before" ? APPROVAL_STATES.filter((s) => s.scenario !== "expired") : APPROVAL_STATES;
+    const stateSet = [
+      { w: 1280, h: 900, scenarios: harnessStates },
+      { w: 390, h: 844, scenarios: harnessStates.filter((s) => ["cancelled", "timeout", "expired", "open"].includes(s.scenario)) },
+    ];
+    if (phase === "before") {
+      skips.push({ phase: "before", kind: "approval-harness", state: "expired", reason: "base a7db4bac4 approval-conversation.harness has no expired branch (falls back to an open decision); expired before/after is covered by the weights harness, and after-only by the branch harness" });
+    }
     for (const vp of stateSet) {
       for (const theme of ["dark", "light"]) {
         for (const state of vp.scenarios) {
@@ -423,6 +440,8 @@ try {
         capsule: parent ? { radius: parentStyle.borderTopLeftRadius, bg: parentStyle.backgroundColor, rect: rect(parent) } : null,
         headerActions: rect(q("workspace-header-actions")),
         morePanel: visible(q("native-more-panel")) ? rect(q("native-more-panel")) : null,
+        mobileNav: visible(q("native-mobile-nav")),
+        moreLabel: [...document.querySelectorAll('[aria-label="更多"]')].some((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }),
         sound: visible(q("app-chrome-sound")) ? rect(q("app-chrome-sound")) : null,
         notifications: visible(q("app-chrome-notifications")) ? rect(q("app-chrome-notifications")) : null,
         command: visible(q("app-chrome-command")) ? rect(q("app-chrome-command")) : null,
@@ -453,8 +472,9 @@ try {
           if (route === "session" || route === "long") {
             await openSessionHeader(page, route === "long" ? "/?fixture=1&longTitles=1" : "/?fixture=1", route === "long" ? "session-row-demo-long-1" : "session-row-demo-approval");
           } else {
-            await page.goto(`${page.url().split("?")[0]}/${route}?fixture=1`, { waitUntil: "load" });
-            await page.waitForTimeout(1200);
+            const origin = new URL(page.url());
+            await page.goto(new URL(`/${route}?fixture=1`, origin).toString(), { waitUntil: "load" });
+            await page.waitForTimeout(800);
             if (route === "teams") await page.getByTestId("teams-table-head").waitFor({ timeout: 20000 }).catch(() => {});
             else await page.getByTestId("settings-page").waitFor({ timeout: 20000 }).catch(() => {});
             await page.waitForTimeout(400);
@@ -475,6 +495,12 @@ try {
             continue;
           }
           await snap(page, `${phase}-header-${route}-${suffix}`, `header ${route} (${tag}) ${suffix}`, { phase, kind: "header", state: route, viewport: vp.w, theme });
+          if (route === "teams" || route === "settings") {
+            // Prove the page is really Teams / Settings, not the workspace the
+            // broken `//route` URL used to fall back to.
+            const expected = route === "teams" ? "团队" : "设置";
+            check(`${phase} header ${route} ${suffix}: captured the ${route} route (title=${expected})`, m.titleText === expected, { titleText: m.titleText, body: m.body.slice(0, 40) });
+          }
           if (route === "session" || route === "long") {
             if (phase === "after") {
               check(`after header ${route} ${suffix}: no breadcrumb / location context`, m.location === null && !m.body.includes("工作台 ›"), { location: m.location, body: m.body.slice(0, 60) });
@@ -514,19 +540,26 @@ try {
         }
       }
     }
-    // long-title probes at 1024 / 768 / 700 (drawer) dark 1280? 1280 included above; measure widths.
-    for (const [width, height] of [[1024, 800], [768, 800], [700, 800]]) {
+    // long-title probes at 1024 / 768 / 767 / 760 (phone band) / 700 (mobile) dark.
+    for (const [width, height] of [[1024, 800], [768, 800], [767, 800], [760, 800], [700, 800]]) {
       const { ctx, page } = await openPage({ name: `${phase}-main`, width, height, theme: "dark", id: "com.fde2e.keel", query: "fixture=1&longTitles=1" });
       await openSessionHeader(page, "/?fixture=1&longTitles=1", "session-row-demo-long-1");
       const m = await measureHeader(page);
       await snap(page, `${phase}-header-long-${width}-dark`, `header long-title ${width} (${tag})`, { phase, kind: "header", state: "long", viewport: width, theme: "dark" });
       if (phase === "after") {
-        check(`after header long ${width}: readable title (not "…"), no breadcrumb, no overflow`, m.titleSpan.w >= (width === 768 ? 150 : width === 700 ? 200 : 550) && m.titleText.length > 4 && m.location === null && m.scrollW <= width, { titleSpan: m.titleSpan, titleText: m.titleText.slice(0, 30), location: m.location, scrollW: m.scrollW });
+        if (width >= 768) {
+          check(`after header long ${width}: readable title (not "…"), capsule, no breadcrumb, no overflow`, m.titleSpan.w >= (width === 1024 ? 550 : 150) && m.titleText.length > 4 && m.location === null && m.actionsInToolbar && m.scrollW <= width, { titleSpan: m.titleSpan, titleText: m.titleText.slice(0, 30), location: m.location, actionsInToolbar: m.actionsInToolbar, scrollW: m.scrollW });
+        } else {
+          // 700–767: singleColumn/isMobile (≤767) pass forceMobile=true, so sg
+          // runs in its phone mode (mobile nav + More sheet) and the capsule is
+          // not drawn; the same actions stay reachable in the More sheet.
+          check(`after header long ${width}: phone band — mobile nav + More, no capsule, readable title, no overflow`, m.mobileNav && m.moreLabel && m.actions === null && m.titleSpan.w >= 200 && m.location === null && m.scrollW <= width, { mobileNav: m.mobileNav, moreLabel: m.moreLabel, actions: m.actions, titleSpan: m.titleSpan, location: m.location, scrollW: m.scrollW });
+        }
       } else {
         if (width === 1024 || width === 768) {
           check(`before header long ${width}: title collapsed ("…") under the breadcrumb (defect)`, (m.titleText === "…" || m.titleSpan.w < 140) && m.location !== null, { titleText: m.titleText.slice(0, 30), titleSpan: m.titleSpan, location: m.location?.rect });
         } else {
-          check(`before header long ${width}: drawer-mode toolbar has no headerMeta (baseline preserved)`, m.location === null && m.titleSpan.w >= 200 && m.actions === null && m.scrollW <= width, { titleSpan: m.titleSpan, location: m.location, actions: m.actions, scrollW: m.scrollW });
+          check(`before header long ${width}: phone band uses mobile nav + More, no headerMeta capsule (baseline preserved)`, m.location === null && m.mobileNav && m.actions === null && m.titleSpan.w >= 200 && m.scrollW <= width, { titleSpan: m.titleSpan, location: m.location, actions: m.actions, mobileNav: m.mobileNav, scrollW: m.scrollW });
         }
       }
       await ctx.close();
@@ -549,8 +582,14 @@ const report = {
   matrix: { viewports: [1280, 390], extraHeaderWidths: [1024, 768, 700], themes: ["dark", "light"], locale: "zh-CN" },
   captures,
   checks,
+  skips,
   consoleErrors,
-  summary: { captures: captures.length, checks: checks.length, afterChecks: afterChecks.length, failed: failed.length, afterFailed: afterChecks.filter((c) => !c.ok).length },
+  notes: [
+    "BEFORE build is origin/main a7db4bac4 (the rebased base; earlier in the branch history the base was 983849172, before #765/#766).",
+    "Harness `expired` (approval-conversation.harness) is AFTER-ONLY: the base a7db4bac4 harness has no expired branch and falls back to an open decision; expired before/after is covered by the weights harness (weights-expired-* shots and before/after weights expired checks).",
+    "The 760-767px band: Keel singleColumn()/isMobile() are <=767 and pass forceMobile=true, so sg mode() is mobile (not compact drawer): mobile nav + More sheet carry the global actions and the toolbar capsule is not drawn; at >=768 sg compactToolbar (<760) does not apply either. No gap: verified by the long-title 768/767/760/700 probes.",
+  ],
+  summary: { captures: captures.length, checks: checks.length, afterChecks: afterChecks.length, failed: failed.length, afterFailed: afterChecks.filter((c) => !c.ok).length, skips: skips.length },
 };
 fs.writeFileSync(path.join(OUT, "report.json"), JSON.stringify(report, null, 2) + "\n");
 const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -560,7 +599,8 @@ const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><tit
 <style>body{font:14px system-ui;max-width:1500px;margin:24px auto;padding:0 18px;background:#f4f2ed;color:#222}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #bbb;padding:5px;text-align:left;vertical-align:top}code{font-size:11px}tr.fail{background:#fdd}.gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}img{width:100%;border:1px solid #ccc}figure{margin:0}figcaption{font-size:11px;color:#555}.pill{padding:2px 8px;border-radius:999px;background:#d9ead3;font-weight:600}.bad{background:#f4cccc}h2{margin-top:32px}</style></head><body>
 <h1>Keel #760 — approval card + top header layout (before / after)</h1>
 <p>code <code>${esc(provenance.codeCommit)}</code> · base <code>${esc(provenance.baseCommit)}</code> · branch <code>${esc(provenance.branch)}</code> · generated ${esc(provenance.generatedAt)} · <span class="pill">captures ${captures.length}</span> <span class="pill ${failed.length ? "bad" : ""}">checks ${checks.length - failed.length}/${checks.length}</span></p>
-<p>Script-generated by <code>openspec/changes/keel-approval-card-header-layout/evidence/capture.mjs</code> from real <code>nsh package --target web</code> builds driven in Chromium; every value is measured from the live DOM (getBoundingClientRect / getComputedStyle), none is hand-written. before = baseline <code>983849172</code>; after = this branch (code commit above).</p>
+<p>Script-generated by <code>openspec/changes/keel-approval-card-header-layout/evidence/capture.mjs</code> from real <code>nsh package --target web</code> builds driven in Chromium; every value is measured from the live DOM (getBoundingClientRect / getComputedStyle), none is hand-written. before = baseline <code>${esc(provenance.baseCommit.slice(0, 10))}</code>; after = this branch (code commit above).</p>
+<p>Skips (honest gaps): ${esc(skips.map((x) => `${x.phase}/${x.kind}/${x.state}: ${x.reason}`).join(" | ") || "none")}</p>
 <h2>Checks</h2><table><thead><tr><th>result</th><th>check</th><th>measured detail</th></tr></thead><tbody>${rows}</tbody></table>
 <h2>Before screenshots — ${esc(provenance.baseCommit.slice(0, 10))}</h2><div class="gallery">${gallery("before")}</div>
 <h2>After screenshots — ${esc(provenance.codeCommit.slice(0, 10))}</h2><div class="gallery">${gallery("after")}</div>
@@ -575,7 +615,7 @@ Script-generated by [\`capture.mjs\`](capture.mjs); outputs in
 ## Reproduce
 
 \`\`\`
-# BEFORE build: baseline origin/main 983849172 (detached worktree)
+# BEFORE build: baseline origin/main ${provenance.baseCommit.slice(0, 10)} (detached worktree)
 (cd web && nsh package --target web -o /private/tmp/keel-760-before-build)
 (cd web && nsh package --target web src/screens/approval-conversation.harness.tsx --name ApprovalStates --id com.fde2e.keel.approvalstates -o /private/tmp/keel-760-before-approval-states)
 (cd web && nsh package --target web src/screens/approval-batch.harness.tsx --name ApprovalBatch --id com.fde2e.keel.approvalbatch -o /private/tmp/keel-760-before-approval-batch)
@@ -604,9 +644,11 @@ the fix and fail the script (exit 1) when any measure regresses.
   one-row pause control + hint, kit Button options (recommended primary,
   others outline, 56px), receipt chip.
 - **approval (\`approval-conversation.harness\` @1280 and 390)**: cancelled,
-  timeout, expired, submitting, conflict, answered — restrained status colours
-  (cancelled neutral muted, timeout warning mark + muted body), alert conflict
-  box, disabled expired options.
+  timeout, submitting, conflict, answered in before/after; **expired is
+  after-only** (base a7db4bac4's harness has no expired branch and falls back
+  to an open decision) — restrained status colours (cancelled neutral muted,
+  timeout warning mark + muted body), alert conflict box, disabled expired
+  options.
 - **approval (\`approval-batch.harness\` @1280/390)**: partial batch — sg
   \`Separator\` between question rows, inset, no overflow.
 - **approval (\`weights.harness\` approval-card @1280/390)**: expired and
@@ -618,8 +660,12 @@ the fix and fail the script (exit 1) when any measure regresses.
   (pill beside the title, before \`headerActions\`), empty \`headerMeta\`
   hidden (no \`books-top\`), phone capsule hidden and the same actions in the
   More sheet (44px).
-- **header long-title probes @1024/768/700**: title width stays readable
-  (base: \`…\` at 0px at 768/1024), drawer toolbar unchanged.
+- **header long-title probes @1024/768/767/760/700**: title width stays
+  readable (base: \`…\` at 0px at 768/1024). At 700–767 Keel's singleColumn()/
+  isMobile() (<=767) pass forceMobile=true so sg runs its phone mode: mobile
+  nav bottom bar + More sheet carry the global actions and the toolbar capsule
+  is not drawn; 768–759 is not a gap because 768 is a drawer at width >= 760
+  (sg compactToolbar is <760) and the capsule is drawn there.
 
 ## Measured summary (this run)
 
