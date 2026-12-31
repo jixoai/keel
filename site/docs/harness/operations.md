@@ -180,10 +180,10 @@ log query, not a debugging session (`internal/servicehost/audit.go`,
 The **handoff** shift change is a `cmd/runtime` feature: two `cmd/runtime`
 processes share one **SQLite** control database (`internal/handoff/runtime_process_test.go:1`;
 `cmd/runtime/main.go:231` builds the handoff registry from `st.ControlDB()`) and the coordinator is
-wired as the HTTP `Control` surface (`cmd/runtime/main.go:720`; full protocol in
+wired as the HTTP `Control` surface (`cmd/runtime/main.go:716`; full protocol in
 `docs/HANDOFF.md` and
 [Recovery and compaction](/harness/recovery-and-compaction) §3). `keel serve`
-never sets `httpapi.Config.Control` (`cmd/keel/serve.go:1985`), so
+never sets `httpapi.Config.Control` (`cmd/keel/serve.go:1989`), so
 `POST /v1/runtime/drain` and `GET /v1/runtime/status` answer 503 there
 (`internal/httpapi/runtime.go:211`, `:225`).
 

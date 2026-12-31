@@ -20,6 +20,12 @@ func csvModelConfig(model CSVModel) map[string]any {
 // providerID narrow the evidence rules to the wire the model will actually
 // execute on (an empty apiType keeps the protocol-independent family rules).
 func csvModelConfigFor(model CSVModel, providerID, apiType string) map[string]any {
+	return csvModelConfigForEndpoint(model, providerID, "", apiType)
+}
+
+// csvModelConfigForEndpoint is csvModelConfigFor with the provider endpoint, so
+// base-URL-recognized gateways (OpenRouter under another id) match the driver.
+func csvModelConfigForEndpoint(model CSVModel, providerID, baseURL, apiType string) map[string]any {
 	family := csvModelFamily(model)
 	caps := model.Capabilities
 	inputFormat := map[string]any{"text": false, "image": false, "video": false, "audio": false, "pdf": false}
@@ -65,7 +71,7 @@ func csvModelConfigFor(model CSVModel, providerID, apiType string) map[string]an
 	if rowProvider == "" {
 		rowProvider = model.Provider
 	}
-	if supported, provided := NativeWebSearchSupportForID(rowProvider, model.ID, apiType, model, true); provided {
+	if supported, provided := NativeWebSearchSupportForEndpoint(rowProvider, baseURL, model.ID, apiType, model, true); provided {
 		properties["supportsNativeWebSearch"] = supported
 	}
 	options := map[string]any{}

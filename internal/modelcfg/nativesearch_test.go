@@ -49,14 +49,30 @@ func TestNativeWebSearchEvidenceRules(t *testing.T) {
 			wantRule:   NativeWebSearchRuleCSVParameters,
 		},
 		{
-			name:       "csv openrouter web_search price",
+			name:       "csv openrouter web_search price on a web-search family model",
 			providerID: "openrouter",
-			modelID:    "x/y",
+			modelID:    "openai/gpt-4o",
 			apiType:    APITypeOpenAIChatCompletions,
-			model:      CSVModel{Provider: "x", ID: "y", Kind: ProviderKindLLM, Pricing: CSVPricing{Raw: map[string]any{"openrouter": map[string]any{"web_search": "0.01"}}}},
+			model:      CSVModel{Provider: "openai", ID: "gpt-4o", Kind: ProviderKindLLM, Pricing: CSVPricing{Raw: map[string]any{"openrouter": map[string]any{"web_search": "0.01"}}}},
 			hasCSV:     true,
 			want:       true,
 			wantRule:   NativeWebSearchRuleCSVOpenRouterPrice,
+		},
+		{
+			name:       "openrouter arbitrary model is not claimed despite csv evidence",
+			providerID: "openrouter",
+			modelID:    "vendor/arbitrary-chat",
+			apiType:    APITypeOpenAIChatCompletions,
+			model:      CSVModel{Provider: "vendor", ID: "arbitrary-chat", Kind: ProviderKindLLM, Capabilities: CSVCapabilities{WebSearch: nsBoolPtr(true)}},
+			hasCSV:     true,
+			want:       false,
+		},
+		{
+			name:       "perplexity sonar name on a non-perplexity gateway is not claimed",
+			providerID: "mygw",
+			modelID:    "sonar-pro",
+			apiType:    APITypeOpenAIChatCompletions,
+			want:       false,
 		},
 		{
 			name:       "anthropic family on anthropic-messages",
@@ -112,7 +128,7 @@ func TestNativeWebSearchEvidenceRules(t *testing.T) {
 			want:       false,
 		},
 		{
-			name:       "openrouter chat carries its server tool on any model",
+			name:       "openrouter chat carries its server tool on a web-search family model",
 			providerID: "openrouter",
 			modelID:    "openai/gpt-4o",
 			apiType:    APITypeOpenAIChatCompletions,
@@ -350,5 +366,20 @@ func TestOverlayFromDocumentKeepsLegacySelectionNativeWebSearch(t *testing.T) {
 	}
 	if selection.NativeWebSearch == nil || *selection.NativeWebSearch {
 		t.Fatalf("selection nativeWebSearch = %v, want explicit false preserved", selection.NativeWebSearch)
+	}
+}
+
+// TestNativeWebSearchEndpointAndGatewayPolicy pins the base-URL OpenRouter
+// recognition and the first-party default-on policy helpers.
+func TestNativeWebSearchEndpointAndGatewayPolicy(t *testing.T) {
+	evidence := NativeWebSearchEvidenceForEndpoint("custom-or", "https://openrouter.ai/api/v1", "openai/gpt-4o", APITypeOpenAIChatCompletions, CSVModel{}, false)
+	if !evidence.Supported || !evidence.Rule(NativeWebSearchRuleOpenRouterFamily) {
+		t.Fatalf("openrouter.ai endpoint not recognized: %+v", evidence)
+	}
+	if evidence := NativeWebSearchEvidenceForEndpoint("custom-or", "https://openrouter.ai/api/v1", "vendor/arbitrary", APITypeOpenAIChatCompletions, CSVModel{}, false); evidence.Supported {
+		t.Fatalf("arbitrary model on openrouter endpoint claimed: %+v", evidence)
+	}
+	if supported, provided := NativeWebSearchSupportForEndpoint("mygw", "https://gw.example/v1", "claude-sonnet-4-5", APITypeAnthropicMessages, CSVModel{}, false); !supported || !provided {
+		t.Fatal("claude on an anthropic-messages gateway should be capable")
 	}
 }

@@ -22,9 +22,9 @@ import (
 	"fmt"
 	"io"
 	"sort"
-	"strings"
 
 	"github.com/jixoai/keel/internal/agentcore"
+	"github.com/jixoai/keel/internal/nativesearch"
 )
 
 // openAIRequestMeta builds the OpenAI body fields other than "messages". It is
@@ -64,11 +64,17 @@ func applyOpenAINativeWebSearch(body map[string]any, req CompletionRequest) {
 	if !req.Config.NativeWebSearch {
 		return
 	}
-	if isOpenRouterProvider(req.Config.ProviderID) {
+	if !openAIChatNativeSearchSupported(req.Config.ProviderID, req.Config.ProviderBaseURL, req.Model) {
+		// The driver gate refuses this combination before encoding; a direct
+		// encoder caller (tests, small helpers) gets no construct rather than
+		// an invalid one.
+		return
+	}
+	if nativesearch.OpenRouter(req.Config.ProviderID, req.Config.ProviderBaseURL) {
 		body["tools"] = appendOpenRouterWebSearchTool(body["tools"])
 		return
 	}
-	body["web_search_options"] = nativeWebSearchOptionsChat()
+	body["web_search_options"] = nativeWebSearchOptionsChat(req.Config.Extra)
 }
 
 // appendOpenRouterWebSearchTool appends the OpenRouter web search server tool
@@ -93,10 +99,6 @@ func appendOpenRouterWebSearchTool(existing any) []map[string]any {
 	}
 }
 
-func isOpenRouterProvider(providerID string) bool {
-	return strings.EqualFold(strings.TrimSpace(providerID), "openrouter")
-}
-
 // anthropicRequestMeta builds the Anthropic body fields other than "messages".
 func anthropicRequestMeta(req CompletionRequest, models []Model) map[string]any {
 	body := map[string]any{
@@ -119,7 +121,7 @@ func anthropicRequestMeta(req CompletionRequest, models []Model) map[string]any 
 	if req.Config.PromptCache {
 		applyAnthropicPromptCacheBoundary(body, req.Context.SystemPrompt)
 	}
-	if req.Config.NativeWebSearch {
+	if req.Config.NativeWebSearch && anthropicNativeSearchSupported(req.Config.ProviderID, req.Model) {
 		body["tools"] = appendAnthropicWebSearchTool(body["tools"])
 	}
 	applyRequestExtra(body, req.Config.Extra, anthropicManagedKeys...)
@@ -280,9 +282,10 @@ func writeAnthropicMessages(w io.Writer, req CompletionRequest) error {
 	if _, err := w.Write([]byte{'['}); err != nil {
 		return err
 	}
+	nativeSearch := req.Config.NativeWebSearch && anthropicNativeSearchSupported(req.Config.ProviderID, req.Model)
 	first := true
 	for _, m := range req.Context.Messages {
-		enc := encodeAnthropicMessage(m)
+		enc := encodeAnthropicMessage(m, nativeSearch)
 		if enc == nil {
 			continue
 		}

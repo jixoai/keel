@@ -4,12 +4,11 @@
 
 ### Requirement: Native web search evidence inference and manual override
 
-`supportsNativeWebSearch` MUST be derived from evidence: CSV `webSearch=true`;
-CSV `supportedParameters` naming a web search control; CSV OpenRouter
-`pricing.raw.openrouter.web_search>0`; and protocol/model families (Anthropic,
-OpenAI Responses, Perplexity, OpenRouter). Exact user rules MUST override. A
-wire with no native encoding (first-party OpenAI Chat non-search model) MUST
-stay false even when CSV says true.
+`supportsNativeWebSearch` MUST be derived from evidence (CSV webSearch cell,
+supportedParameters, OpenRouter web_search price, Anthropic/OpenAI/Perplexity/
+OpenRouter families) under a per-wire whitelist. Exact user rules MUST override;
+a manual `true` on an unsupported wire/model MUST surface a resolver issue and
+fail closed at the driver.
 
 #### Scenario: CSV cell missing but family known
 

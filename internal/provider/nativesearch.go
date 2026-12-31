@@ -70,6 +70,15 @@ func providerIdentity(configured, driverName string) string {
 	return strings.TrimSpace(driverName)
 }
 
+// providerBaseURL keeps the configured endpoint identity, falling back to the
+// driver's endpoint when the flat legacy path did not stamp one.
+func providerBaseURL(configured, driverBaseURL string) string {
+	if strings.TrimSpace(configured) != "" {
+		return strings.TrimSpace(configured)
+	}
+	return strings.TrimSpace(driverBaseURL)
+}
+
 // nativeWebSearchToolAnthropic is the Anthropic server tool definition sent
 // when native search is enabled. The basic 20250305 version works on every
 // active Claude model (dynamic filtering 20260209 is opt-in and model-bound);
@@ -98,9 +107,23 @@ func appendAnthropicWebSearchTool(existing any) []map[string]any {
 
 // nativeWebSearchOptionsChat is the Chat Completions web_search_options body.
 // medium is the API default context size; the field is an empty object on
-// models that always search.
-func nativeWebSearchOptionsChat() map[string]any {
-	return map[string]any{"search_context_size": "medium"}
+// models that always search. A resolved request patch may tune
+// search_context_size (low|medium|high); an invalid value falls back to medium
+// and no other key is forwarded.
+func nativeWebSearchOptionsChat(extra map[string]any) map[string]any {
+	options := map[string]any{"search_context_size": "medium"}
+	// The request patch may tune search_context_size (low|medium|high); the
+	// managed key still cannot be removed or rewritten to a non-object, and
+	// the default medium applies when the patch names no valid value.
+	if patch, ok := extra["web_search_options"].(map[string]any); ok {
+		if value, ok := patch["search_context_size"].(string); ok {
+			switch value {
+			case "low", "medium", "high":
+				options["search_context_size"] = value
+			}
+		}
+	}
+	return options
 }
 
 // nativeWebSearchToolResponses is the Responses API web_search tool body. The
@@ -361,20 +384,29 @@ func citationsToResults(citations []agentcore.TextCitation) []agentcore.WebSearc
 // NativeWebSearchEvidenceForID evidence): a capability is authorized only where
 // the wire can encode it.
 //
-//   - OpenRouter carries its openrouter:web_search server tool on any model.
-//   - First-party OpenAI Chat Completions accepts web_search_options only on
-//     dedicated *-search-* models (gpt-4o-search-preview, gpt-5-search-api).
+//   - OpenRouter (by provider id or openrouter.ai endpoint) carries its
+//     openrouter:web_search server tool for the web-search model families only
+//     (OpenAI Responses/Chat search, Claude, Perplexity sonar); an arbitrary
+//     model is refused, matching the inference rule.
+//   - OpenAI Chat Completions accepts web_search_options only on dedicated
+//     *-search-* models (gpt-4o-search-preview, gpt-5-search-api).
 //   - Every other provider is refused unless the model is one of those
-//     dedicated search models or a Perplexity sonar/online model. A CSV row
-//     whose webSearch=true describes the vendor's own API (Google grounding,
-//     xAI live search, Moonshot/Meta search) does not make web_search_options
-//     encodable on this wire; the driver fails closed with a typed error
-//     instead of sending a parameter the endpoint rejects with a 400.
-func openAIChatNativeSearchSupported(providerID, model string) bool {
-	if nativesearch.OpenRouterProvider(providerID) {
-		return true
+//     dedicated search models; a Perplexity sonar model additionally requires
+//     the Perplexity provider/endpoint (intrinsic search). A CSV row whose
+//     webSearch=true describes the vendor's own API (Google grounding, xAI live
+//     search, Moonshot/Meta search) does not make web_search_options encodable
+//     on this wire; the driver fails closed with a typed error instead of
+//     sending a parameter the endpoint rejects with a 400.
+func openAIChatNativeSearchSupported(providerID, baseURL, model string) bool {
+	if nativesearch.OpenRouter(providerID, baseURL) {
+		// OpenRouter is consistent with the inference layer: only models the
+		// family evidence recognizes are allowed; an arbitrary model on
+		// OpenRouter is refused (a manual true fails closed with the typed
+		// error instead of sending an unsupported server tool).
+		return nativesearch.OpenRouterSearchModel(model)
 	}
-	return nativesearch.OpenAIChatSearchModel(model) || nativesearch.PerplexitySearchModel(model)
+	return nativesearch.OpenAIChatSearchModel(model) ||
+		(nativesearch.PerplexityProvider(providerID, baseURL) && nativesearch.PerplexitySearchModel(model))
 }
 
 // responsesNativeSearchSupported reports whether the Responses wire can carry
@@ -394,18 +426,25 @@ func anthropicNativeSearchSupported(_ string, model string) bool {
 }
 
 // replayAnthropicWebSearch returns the verbatim Anthropic blocks recorded on a
-// webSearch content block. Each entry is a raw content-block JSON object.
+// webSearch content block. Only blocks recorded by the Anthropic wire are
+// replayed (Provider=="anthropic") and only the two server-tool block types the
+// Messages API accepts as history: server_tool_use and web_search_tool_result.
+// A block recorded by another wire (for example a Responses web_search_call
+// after an in-session model switch) is never emitted into an Anthropic request.
 func replayAnthropicWebSearch(block agentcore.WebSearchContent) []map[string]any {
+	if block.Provider != "anthropic" {
+		return nil
+	}
 	out := make([]map[string]any, 0, len(block.Replay))
 	for _, raw := range block.Replay {
 		var object map[string]any
 		if err := json.Unmarshal(raw, &object); err != nil {
 			continue
 		}
-		if _, ok := object["type"]; !ok {
-			continue
+		switch object["type"] {
+		case "server_tool_use", "web_search_tool_result":
+			out = append(out, object)
 		}
-		out = append(out, object)
 	}
 	return out
 }

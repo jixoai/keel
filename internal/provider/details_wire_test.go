@@ -31,7 +31,7 @@ func TestToolResultDetailsNeverReachTheWire(t *testing.T) {
 	if err != nil {
 		t.Fatalf("encode openai: %v", err)
 	}
-	anthropic, err := json.Marshal(encodeAnthropicMessage(message))
+	anthropic, err := json.Marshal(encodeAnthropicMessage(message, false))
 	if err != nil {
 		t.Fatalf("encode anthropic: %v", err)
 	}

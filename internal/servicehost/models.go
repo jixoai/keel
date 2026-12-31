@@ -23,6 +23,7 @@ import (
 	"github.com/jixoai/keel/internal/host"
 	"github.com/jixoai/keel/internal/kernel"
 	"github.com/jixoai/keel/internal/modelcfg"
+	"github.com/jixoai/keel/internal/nativesearch"
 	"github.com/jixoai/keel/internal/provider"
 	"github.com/jixoai/keel/internal/servicegraph"
 )
@@ -73,8 +74,9 @@ type modelsService struct {
 	lookupSecret func(string) (string, bool)
 	wrapStream   func(provider.StreamFn) provider.StreamFn
 	// nativeWebSearch is the tenant agent.nativeWebSearch switch (issue #761).
-	// Nil/true leaves native search on for any model that declares support; an
-	// explicit false disables it for every selection in the generation.
+	// Nil keeps the endpoint-scoped default (first-party endpoints on when the
+	// model declares support, gateways off); false disables it for every
+	// selection in the generation; true opts gateways in as well.
 	nativeWebSearch *bool
 }
 
@@ -435,14 +437,32 @@ func (m *modelsService) resolveActive(raw json.RawMessage) (modelcfg.ActiveModel
 		}
 	}
 	// The tenant agent.nativeWebSearch switch (issue #761) narrows every
-	// selection: an explicit false disables native search globally; nil/true
-	// leaves the model capability as the default. A per-selection switch still
-	// wins over the tenant.
-	if selection.NativeWebSearch == nil && m.nativeWebSearch != nil && !*m.nativeWebSearch {
-		disabled := false
-		selection.NativeWebSearch = &disabled
+	// selection: an explicit false disables native search globally; nil leaves
+	// the model capability as the default. A per-selection switch still wins
+	// over the tenant.
+	tenantEnabled := false
+	if selection.NativeWebSearch == nil && m.nativeWebSearch != nil {
+		if !*m.nativeWebSearch {
+			disabled := false
+			selection.NativeWebSearch = &disabled
+		} else {
+			tenantEnabled = true
+		}
 	}
-	return m.factory.Resolve(selection)
+	active, err := m.factory.Resolve(selection)
+	if err != nil {
+		return modelcfg.ActiveModel{}, err
+	}
+	if tenantEnabled && !active.NativeWebSearchEnabled && active.Properties.SupportsNativeWebSearch &&
+		nativesearch.WireNativeSearchSupported(active.API.Type, active.ProviderID, active.API.BaseURL, active.ModelID) {
+		// The tenant explicitly opted gateways in: the factory keeping the
+		// default off for a non-first-party endpoint is lifted here (a model
+		// that does not declare support or whose wire cannot encode it stays
+		// off; an explicit selection false was handled above and never reaches
+		// this branch).
+		active.NativeWebSearchEnabled = true
+	}
+	return active, nil
 }
 
 // isTenantModel reports whether the fact names the tenant document's own

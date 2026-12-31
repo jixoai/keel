@@ -47,6 +47,20 @@
   replay of server-tool blocks and encrypted content, driver-level typed
   refusal for non-`claude-*` models.
 
+- [x] 3.4 (review round 2) replay gating and cross-wire isolation: only
+  `Provider=="anthropic"` server blocks (`server_tool_use` /
+  `web_search_tool_result`) enter Anthropic requests; Responses
+  `web_search_call` replays before the assistant message; both wires strip
+  replay blocks/citations when native search is disabled or unsupported;
+  `web_search_call` replay requires the mounted `web_search` tool. Tests
+  `TestAnthropicReplayIgnoresOtherWireBlocks`,
+  `TestAnthropicDisabledStripsSearchReplayAndCitations`,
+  `TestResponsesDisabledStripsSearchReplay`.
+- [x] 3.5 (review round 2) OpenRouter driver fail-closed consistency (family
+  whitelist only, endpoint-aware `OpenRouter`); error identity uses the
+  configured provider id; Responses incomplete `content_filter` maps to
+  end_turn; `web_search_options.search_context_size` overlay tuning allowed.
+
 ## 4. Runtime switch
 
 - [x] 4.1 Tenant `agent.nativeWebSearch` (host config, merge, docs,
@@ -56,7 +70,12 @@
   overlay/`selectionToMap` preservation); effective default enabled only when
   the model declares support; explicit true on unsupported fails closed;
   explicit false disables.
-- [x] 4.2 `StreamConfig.NativeWebSearch`/`LoopConfig.NativeWebSearch` plumbing
+- [x] 4.2 (review round 2) endpoint-scoped default-on: first-party endpoints
+  default on with model support; gateway/proxy/local endpoints default OFF and
+  need tenant or selection opt-in; resolver issue for manual `true` on an
+  unsupported wire/model; shared wire whitelist in `internal/nativesearch` with
+  tests (`WireNativeSearchSupported`, `FirstPartyEndpoint`, family predicates).
+- [x] 4.3 `StreamConfig.NativeWebSearch`/`LoopConfig.NativeWebSearch` plumbing
   through runner to providers; settings checkbox effect verified through the
   model rule → resolution path (`TestNativeWebSearchResolutionAppliesInferenceAndOverride`);
   internal summary/sampling sites (compaction loop, manual compaction, MCP

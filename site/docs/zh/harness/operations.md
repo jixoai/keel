@@ -154,9 +154,9 @@ TUI 是同一个客户端（同一份 TSX、同一个 Harness API）在终端宿
 
 **handoff** 换班是 `cmd/runtime` 的能力：两个 `cmd/runtime` 进程共享同一个 **SQLite** 控制库
 （`internal/handoff/runtime_process_test.go:1`；`cmd/runtime/main.go:231` 从 `st.ControlDB()` 构建 handoff 注册表），协调器作为 HTTP `Control`
-面接线（`cmd/runtime/main.go:720`；完整协议见 `docs/HANDOFF.md` 与
+面接线（`cmd/runtime/main.go:716`；完整协议见 `docs/HANDOFF.md` 与
 [恢复与压缩](/zh/harness/recovery-and-compaction) §3）。`keel serve` 从不设置
-`httpapi.Config.Control`（`cmd/keel/serve.go:1985`），因此那里 `POST /v1/runtime/drain` 与
+`httpapi.Config.Control`（`cmd/keel/serve.go:1989`），因此那里 `POST /v1/runtime/drain` 与
 `GET /v1/runtime/status` 答 503（`internal/httpapi/runtime.go:211`、`:225`）。
 
 ```bash

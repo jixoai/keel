@@ -110,10 +110,10 @@ schema 不新增 `wire`/`model` 参数（wire 是部署配置，不是模型选�
 | `csv.supportedParameters` | `supportedParameters` 含 `web_search_options` 等 | Chat Completions 协议 |
 | `csv.pricing.raw.openrouter.web_search` | OpenRouter 按次搜索计价 > 0 | Chat Completions 协议 |
 | `protocol.anthropic.claude` | `claude-*` 模型 | `anthropic-messages` 线（含网关） |
-| `protocol.openai.responses` | `gpt-4o/4.1/5/6/o1/o3/o4` 家族（排除 `gpt-oss` 及音/图/实时变体） | `openai-responses` 线 |
+| `protocol.openai.responses` | `gpt-4o/4.1/4.5/5/6/o1/o3/o4`、`chatgpt-4o*`、`codex-mini*` 家族（排除 `gpt-oss`、专用搜索模型及音/图/实时/tts/embedding 变体） | `openai-responses` 线 |
 | `protocol.openai.chat.search` | 专用 `gpt-*search*` 搜索模型 | `openai-chat-completions` 线 |
-| `provider.openrouter` | OpenRouter provider + 家族证据 | `openai-chat-completions` 线，走 `openrouter:web_search` 服务端工具 |
-| `model.perplexity.search` | `sonar*` / `*online*` 模型 | 搜索内建于模型 |
+| `provider.openrouter` | OpenRouter provider（按 id 或 `openrouter.ai` 端点识别）+ 家族证据 | `openai-chat-completions` 线，走 `openrouter:web_search` 服务端工具；任意模型不授权 |
+| `model.perplexity.search` | `sonar*`/`pplx-*`/`llama-*-sonar*` 模型（仅 Perplexity provider/端点） | 搜索内建于模型 |
 
 推断是**按线的白名单**（`internal/nativesearch` 为 modelcfg 与 driver 共用的唯一判定）：
 一条 CSV `webSearch=true` 只在对应线能编码时才生效——Google grounding、xAI live search、
@@ -123,16 +123,35 @@ Chat Completions 非搜索模型（如 `gpt-4o`）同样不宣称（该端点会
 `web_search_options`）；非文本类别（image/audio/video…）永不宣称。`NativeWebSearchCatalogReport()`
 输出各规则计数（固定快照：700 模型、97 支持；`csv.webSearch` 预览=113 个 published 单元格，
 `protocol.openai.responses`=60，`protocol.anthropic.claude`=25，`model.perplexity.search`=12）。
-driver 侧同样 fail closed：Chat Completions 只接受 OpenRouter / OpenAI `*-search-*` /
-Perplexity sonar/online；Responses 只接受 OpenAI GPT/o 家族；Anthropic 只接受 `claude-*`；
-其余组合（含手动覆盖 `true` 落到不支持的模型/线）返回 typed
-`ErrNativeWebSearchUnsupported`，不会发出会被上游 400 拒绝的参数。
+driver 侧同样 fail closed 且与推断共用白名单：Chat Completions 只接受 OpenRouter（按 id 或
+`openrouter.ai` 端点；仅家族证据模型）/ OpenAI `*-search-*` / Perplexity sonar/online；
+Responses 只接受 OpenAI GPT/o 家族；Anthropic 只接受 `claude-*`；其余组合（含手动覆盖
+`true` 落到不支持的模型/线，包括 OpenRouter 任意模型）返回 typed
+`ErrNativeWebSearchUnsupported`（错误身份带已配置 provider id），不会发出会被上游 400
+拒绝的参数。手动 `true` 落在不支持的线/模型时，解析视图同时给出 `properties.supportsNativeWebSearch`
+Issue（设置侧可见提示）。
 
-运行时开关：租户 `agent.nativeWebSearch`（`config.toml` `[agent] nativeWebSearch` / 管理端
-租户文档 `agent.nativeWebSearch` / runtime 的 `KEEL_NATIVE_WEB_SEARCH`）与选择事实
-`selection.nativeWebSearch` 逐级收窄；默认「模型声明支持即启用」，显式 `false` 关闭；
-显式 `true` 落在不支持模型上 fail closed（`nativeWebSearch: model does not support
-provider-native web search`）。启用时各线发出原生搜索构造（Chat Completions
+运行时开关：租户 `agent.nativeWebSearch`（`config.toml` `[agent] nativeWebSearch`、管理端
+租户文档 `agent.nativeWebSearch`（启动时读取一次，PUT 后重启生效）、runtime 的
+`KEEL_NATIVE_WEB_SEARCH`）与选择事实 `selection.nativeWebSearch` 逐级收窄。**默认按端点分档**：首方端点
+（`api.openai.com`、`api.anthropic.com`、`api.perplexity.ai`）在模型声明
+支持时默认启用；网关/代理/本地端点（如内置 `magpie`、`openrouter`、任意
+`openai-responses` 网关）默认**关闭**，避免在网关侧产生未经租户同意的计费搜索——租户 `agent.nativeWebSearch: true` 或
+选择 `nativeWebSearch: true` 显式打开。显式 `false` 关闭；显式 `true` 落在不支持模型/线上
+fail closed（`nativeWebSearch: model does not support provider-native web search`）。
+
+Chat Completions 的请求补丁可调 `web_search_options.search_context_size`（`low|medium|high`，
+其余值回落 `medium`、其余键不转发）；该键仍是 managed key，补丁不能删除/替换成非对象。
+Anthropic 回放顺序为 thinking 块在前、server 搜索块随后、答案文本最后（扩展思考要求先回放
+带签名的 thinking 块；`web_search_call` 在 Responses input 中位于 assistant 消息之前，与
+output 顺序一致）。
+
+回放规则：历史只有在当前请求仍启用原生搜索时才回放（Responses `web_search_call` / Anthropic
+`server_tool_use` + `web_search_tool_result` 与 `encrypted_index` 引用）；关闭原生搜索、切到
+不支持模型或租户关闭后，历史里的搜索块/引用被剥离，请求不再带没有对应工具的无效块。
+Anthropic 只回放 `Provider=="anthropic"` 且类型为 `server_tool_use`/`web_search_tool_result`
+的块——跨线切换（如 gpt-5 → Claude）不会把 Responses 的 `web_search_call` 发进 Anthropic
+请求；相反，Anthropic 块也不会发进 Responses 请求。启用时各线发出原生搜索构造（Chat Completions
 `web_search_options`；OpenRouter `tools:[{type:"openrouter:web_search"}]`；Responses
 `tools:[{type:"web_search"}]`；Anthropic `tools:[{type:"web_search_20250305",
 name:"web_search",max_uses:8}]`），解码器把结果/引用写入 assistant 消息（`webSearch`

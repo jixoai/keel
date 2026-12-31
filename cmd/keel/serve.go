@@ -1202,16 +1202,20 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// agent.nativeWebSearch is the production input path for settings that the
 	// admin API exposes (PUT /v1/tenants/{id}/config), overlaid by config.toml
 	// [agent] nativeWebSearch below. A tenant without a stored document keeps
-	// the deployment default (nil = model capability decides).
+	// the deployment default (nil = model capability decides). A stored
+	// document that cannot be read or parsed must not brick boot (matching the
+	// stored-model-settings fallback above): log it and keep the deployment
+	// default; the per-attempt capture/telemetry loaders still fail closed when
+	// a run actually needs the document.
 	if opts.TenantID != uuid.Nil {
 		if record, err := st.GetTenantConfig(ctx, opts.TenantID); err == nil {
-			document, parseErr := host.ParseTenantConfig(record.Config)
-			if parseErr != nil {
-				return fmt.Errorf("stored tenant config: %w", parseErr)
+			if document, parseErr := host.ParseTenantConfig(record.Config); parseErr != nil {
+				log.Warn("stored tenant config is not usable at boot; keeping the deployment native-search switch", "revision", record.Revision, "err", parseErr)
+			} else {
+				tenantCfg.Agent.NativeWebSearch = document.Agent.NativeWebSearch
 			}
-			tenantCfg.Agent.NativeWebSearch = document.Agent.NativeWebSearch
 		} else if !errors.Is(err, store.ErrNoTenant) {
-			return fmt.Errorf("load stored tenant config: %w", err)
+			log.Warn("stored tenant config could not be read at boot; keeping the deployment native-search switch", "err", err)
 		}
 	}
 	// The config.toml file is loaded once at startup and fails closed: an

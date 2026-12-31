@@ -486,17 +486,13 @@ func main() {
 	}
 	if settingsTenant := storedSettingsTenant; settingsTenant != uuid.Nil {
 		if record, err := st.GetTenantConfig(ctx, settingsTenant); err == nil {
-			document, parseErr := host.ParseTenantConfig(record.Config)
-			if parseErr != nil {
-				log.Error("load stored tenant config", "tenant", settingsTenant.String(), "err", parseErr)
-				os.Exit(1)
-			}
-			if document.Agent.NativeWebSearch != nil {
+			if document, parseErr := host.ParseTenantConfig(record.Config); parseErr != nil {
+				log.Warn("stored tenant config is not usable at boot; keeping the deployment native-search switch", "tenant", settingsTenant.String(), "revision", record.Revision, "err", parseErr)
+			} else if document.Agent.NativeWebSearch != nil {
 				agentCfg.NativeWebSearch = document.Agent.NativeWebSearch
 			}
 		} else if !errors.Is(err, store.ErrNoTenant) {
-			log.Error("load stored tenant config", "tenant", settingsTenant.String(), "err", err)
-			os.Exit(1)
+			log.Warn("stored tenant config could not be read at boot; keeping the deployment native-search switch", "tenant", settingsTenant.String(), "err", err)
 		}
 	}
 	tenantCfg := host.TenantConfig{

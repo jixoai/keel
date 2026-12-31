@@ -288,6 +288,7 @@ func TestAnthropicReplayEncodesSearchBlocksVerbatim(t *testing.T) {
 				agentcore.UserMessage{RoleField: agentcore.RoleUser, Content: agentcore.ContentList{agentcore.NewTextContent("follow up")}},
 			},
 		},
+		Config: StreamConfig{NativeWebSearch: true, ProviderID: "anthropic"},
 	}
 	body := anthropicWireBody(t, req)
 	messages, ok := body["messages"].([]any)
@@ -662,6 +663,8 @@ func TestFixtureSSEResponsesNativeWebSearch(t *testing.T) {
 func TestOpenAIChatNativeSearchSupportedWhitelist(t *testing.T) {
 	allowed := []struct{ provider, model string }{
 		{"openrouter", "openai/gpt-4o"},
+		{"openrouter", "openai/gpt-5-search-api"},
+		{"openrouter", "anthropic/claude-sonnet-4-5"},
 		{"openai", "gpt-5-search-api"},
 		{"openai", "gpt-4o-search-preview"},
 		{"perplexity", "sonar-pro"},
@@ -669,7 +672,7 @@ func TestOpenAIChatNativeSearchSupportedWhitelist(t *testing.T) {
 		{"some-gateway", "gpt-5-search-api"},
 	}
 	for _, tc := range allowed {
-		if !openAIChatNativeSearchSupported(tc.provider, tc.model) {
+		if !openAIChatNativeSearchSupported(tc.provider, "", tc.model) {
 			t.Fatalf("%s/%s should be supported", tc.provider, tc.model)
 		}
 	}
@@ -681,9 +684,10 @@ func TestOpenAIChatNativeSearchSupportedWhitelist(t *testing.T) {
 		{"anthropic", "claude-sonnet-4-5"},
 		{"mygw", "deepseek-v4.1-flash"},
 		{"openai", "gpt-4o"},
+		{"openrouter", "vendor/arbitrary-chat-model"},
 	}
 	for _, tc := range denied {
-		if openAIChatNativeSearchSupported(tc.provider, tc.model) {
+		if openAIChatNativeSearchSupported(tc.provider, "", tc.model) {
 			t.Fatalf("%s/%s must be refused on Chat Completions", tc.provider, tc.model)
 		}
 	}
@@ -793,8 +797,33 @@ func TestChatCompletionsWebSearchOptionsIsManagedKey(t *testing.T) {
 	}
 	body := decodeBody(t, raw)
 	options, ok := body["web_search_options"].(map[string]any)
-	if !ok || options["search_context_size"] != "medium" {
-		t.Fatalf("overlay rewrote the managed web_search_options: %#v", body["web_search_options"])
+	if !ok || options["search_context_size"] != "low" {
+		t.Fatalf("overlay search_context_size tuning lost: %#v", body["web_search_options"])
+	}
+	// An invalid value never reaches the wire; the default medium applies.
+	bad := userPromptRequest("gpt-4o-search-preview", map[string]any{
+		"web_search_options": map[string]any{"search_context_size": "huge", "other": "x"},
+	})
+	bad.Config.NativeWebSearch = true
+	bad.Config.ProviderID = "openai"
+	rawBad, err := encodeOpenAIRequest(bad)
+	if err != nil {
+		t.Fatal(err)
+	}
+	badOptions, _ := decodeBody(t, rawBad)["web_search_options"].(map[string]any)
+	if badOptions["search_context_size"] != "medium" || badOptions["other"] != nil {
+		t.Fatalf("invalid overlay reached the wire: %#v", badOptions)
+	}
+	// A non-object patch cannot delete or replace the managed field.
+	scalar := userPromptRequest("gpt-4o-search-preview", map[string]any{"web_search_options": "low"})
+	scalar.Config.NativeWebSearch = true
+	scalar.Config.ProviderID = "openai"
+	rawScalar, err := encodeOpenAIRequest(scalar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scalarOptions, ok := decodeBody(t, rawScalar)["web_search_options"].(map[string]any); !ok || scalarOptions["search_context_size"] != "medium" {
+		t.Fatalf("non-object overlay replaced web_search_options: %#v", decodeBody(t, rawScalar)["web_search_options"])
 	}
 	// Disabled request cannot inject one through the overlay either.
 	off := userPromptRequest("gpt-4o", map[string]any{"web_search_options": map[string]any{"search_context_size": "low"}})
@@ -882,8 +911,10 @@ func TestResponsesWebSearchItemsReplayAndPartialFallback(t *testing.T) {
 	if err := json.Unmarshal(search.Replay[0], &item); err != nil || item["type"] != "web_search_call" || item["id"] != "ws_1" {
 		t.Fatalf("replay item = %s", search.Replay[0])
 	}
-	// A following turn replays the item verbatim as an input item.
+	// A following turn replays the item verbatim as an input item while native
+	// search is enabled (the tool is mounted).
 	req := userPromptRequest("gpt-5", nil)
+	req.Config.NativeWebSearch = true
 	req.Context.Messages = agentcore.MessageList{
 		agentcore.UserMessage{RoleField: agentcore.RoleUser, Content: agentcore.ContentList{agentcore.NewTextContent("q")}},
 		msg,
@@ -908,6 +939,20 @@ func TestResponsesWebSearchItemsReplayAndPartialFallback(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("input = %v, want the replayed web_search_call", body["input"])
+	}
+	// The replayed item precedes the assistant message, matching output order.
+	searchIdx, msgIdx := -1, -1
+	for i, entry := range input {
+		object, _ := entry.(map[string]any)
+		if object["type"] == "web_search_call" {
+			searchIdx = i
+		}
+		if object["role"] == "assistant" {
+			msgIdx = i
+		}
+	}
+	if searchIdx == -1 || msgIdx == -1 || searchIdx > msgIdx {
+		t.Fatalf("input order = search %d, assistant %d; want web_search_call before the message", searchIdx, msgIdx)
 	}
 }
 
@@ -978,5 +1023,236 @@ func TestResponsesFailedEventCarriesPartialSearchContent(t *testing.T) {
 	_, search := findSearchContent(*terminal)
 	if search == nil || len(search.Queries) != 1 || search.Queries[0] != "keel" {
 		t.Fatalf("failed event lost search content: %+v", search)
+	}
+}
+
+// TestAnthropicReplayIgnoresOtherWireBlocks pins P1-A: a WebSearchContent
+// recorded by the Responses wire (Provider "openai", web_search_call replay)
+// must never be emitted into an Anthropic request, including after an
+// in-session model switch.
+func TestAnthropicReplayIgnoresOtherWireBlocks(t *testing.T) {
+	openAISearch := agentcore.WebSearchContent{
+		Type:     agentcore.ContentTypeWebSearch,
+		Provider: "openai",
+		Queries:  []string{"keel"},
+		Replay: []json.RawMessage{
+			json.RawMessage(`{"type":"web_search_call","id":"ws_1","status":"completed","action":{"type":"search","query":"keel"}}`),
+		},
+	}
+	text := agentcore.NewTextContent("answer")
+	assistant := agentcore.AssistantMessage{
+		RoleField:  agentcore.RoleAssistant,
+		Content:    agentcore.ContentList{openAISearch, text},
+		StopReason: agentcore.StopReasonEndTurn,
+	}
+	req := CompletionRequest{
+		Model: "claude-sonnet-4-5",
+		Context: LlmContext{
+			Messages: agentcore.MessageList{
+				agentcore.UserMessage{RoleField: agentcore.RoleUser, Content: agentcore.ContentList{agentcore.NewTextContent("q")}},
+				assistant,
+				agentcore.UserMessage{RoleField: agentcore.RoleUser, Content: agentcore.ContentList{agentcore.NewTextContent("follow up")}},
+			},
+		},
+		Config: StreamConfig{NativeWebSearch: true, ProviderID: "anthropic"},
+	}
+	body := anthropicWireBody(t, req)
+	messages := body["messages"].([]any)
+	encoded := messages[1].(map[string]any)
+	blocks := encoded["content"].([]any)
+	for _, block := range blocks {
+		object := block.(map[string]any)
+		if object["type"] == "web_search_call" {
+			t.Fatalf("Responses web_search_call leaked into the Anthropic request: %v", blocks)
+		}
+	}
+	if len(blocks) != 1 {
+		t.Fatalf("blocks = %v, want only the answer text", blocks)
+	}
+	// A mixed replay list from the Anthropic wire keeps only the two server
+	// block types (an arbitrary object with a type key is refused).
+	replayTool, _ := json.Marshal(map[string]any{"type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search"})
+	replayBogus, _ := json.Marshal(map[string]any{"type": "web_search_call", "id": "ws_2"})
+	anthropicSearch := agentcore.WebSearchContent{
+		Type:     agentcore.ContentTypeWebSearch,
+		Provider: "anthropic",
+		Replay:   []json.RawMessage{replayTool, replayBogus},
+	}
+	msg := agentcore.AssistantMessage{
+		RoleField: agentcore.RoleAssistant,
+		Content:   agentcore.ContentList{anthropicSearch, text},
+	}
+	req.Context.Messages[1] = msg
+	body = anthropicWireBody(t, req)
+	blocks = body["messages"].([]any)[1].(map[string]any)["content"].([]any)
+	if len(blocks) != 2 {
+		t.Fatalf("blocks = %v, want server_tool_use + text only", blocks)
+	}
+	for _, block := range blocks {
+		if block.(map[string]any)["type"] == "web_search_call" {
+			t.Fatalf("bogus replay block accepted: %v", blocks)
+		}
+	}
+}
+
+// TestAnthropicDisabledStripsSearchReplayAndCitations pins P1-B: when native
+// search is off (tenant switch off, selection false, or unsupported model),
+// the request carries neither the server tool nor the replay blocks/citations
+// that require it.
+func TestAnthropicDisabledStripsSearchReplayAndCitations(t *testing.T) {
+	replayTool, _ := json.Marshal(map[string]any{"type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search"})
+	replayResult, _ := json.Marshal(map[string]any{"type": "web_search_tool_result", "tool_use_id": "srvtoolu_1", "content": []any{}})
+	text := agentcore.NewTextContent("answer")
+	text.Citations = []agentcore.TextCitation{{
+		Type: "web_search_result_location", URL: "https://example.test/a", EncryptedIndex: "eidx-9",
+	}}
+	assistant := agentcore.AssistantMessage{
+		RoleField: agentcore.RoleAssistant,
+		Content: agentcore.ContentList{
+			agentcore.WebSearchContent{Type: agentcore.ContentTypeWebSearch, Provider: "anthropic", Replay: []json.RawMessage{replayTool, replayResult}},
+			text,
+		},
+	}
+	req := CompletionRequest{
+		Model: "claude-sonnet-4-5",
+		Context: LlmContext{Messages: agentcore.MessageList{
+			agentcore.UserMessage{RoleField: agentcore.RoleUser, Content: agentcore.ContentList{agentcore.NewTextContent("q")}},
+			assistant,
+			agentcore.UserMessage{RoleField: agentcore.RoleUser, Content: agentcore.ContentList{agentcore.NewTextContent("follow up")}},
+		}},
+		Config: StreamConfig{NativeWebSearch: false, ProviderID: "anthropic"},
+	}
+	body := anthropicWireBody(t, req)
+	if tools, ok := body["tools"].([]any); ok {
+		for _, tool := range tools {
+			if tool.(map[string]any)["name"] == "web_search" {
+				t.Fatalf("web_search tool present with native search disabled: %v", tools)
+			}
+		}
+	}
+	blocks := body["messages"].([]any)[1].(map[string]any)["content"].([]any)
+	if len(blocks) != 1 {
+		t.Fatalf("blocks = %v, want only the answer text (no replay blocks)", blocks)
+	}
+	if _, hasCitations := blocks[0].(map[string]any)["citations"]; hasCitations {
+		t.Fatalf("citations replayed with native search disabled: %v", blocks[0])
+	}
+}
+
+// TestResponsesDisabledStripsSearchReplay pins P1-B on the Responses wire: a
+// web_search_call item is replayed only while the web_search tool is mounted.
+func TestResponsesDisabledStripsSearchReplay(t *testing.T) {
+	driver := &responsesDriver{name: "openai"}
+	raw := []byte(`{
+	  "id": "resp_replay",
+	  "model": "gpt-5",
+	  "status": "completed",
+	  "output": [
+	    {"type": "web_search_call", "id": "ws_1", "status": "completed", "action": {"type": "search", "query": "keel"}},
+	    {"type": "message", "id": "msg_1", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "answer", "annotations": []}]}
+	  ]
+	}`)
+	var resp responses.Response
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		t.Fatal(err)
+	}
+	msg := driver.mapResponse(&resp)
+	req := userPromptRequest("gpt-5", nil)
+	req.Context.Messages = agentcore.MessageList{
+		agentcore.UserMessage{RoleField: agentcore.RoleUser, Content: agentcore.ContentList{agentcore.NewTextContent("q")}},
+		msg,
+		agentcore.UserMessage{RoleField: agentcore.RoleUser, Content: agentcore.ContentList{agentcore.NewTextContent("follow up")}},
+	}
+	// Native search disabled (zero value): no web_search tool and no replay item.
+	for _, tc := range []struct {
+		name string
+		cfg  StreamConfig
+	}{
+		{"disabled", StreamConfig{ProviderID: "openai"}},
+		{"unsupported model", StreamConfig{ProviderID: "openai", NativeWebSearch: true}},
+	} {
+		req.Config = tc.cfg
+		if tc.name == "unsupported model" {
+			req.Model = "gpt-oss-120b"
+		} else {
+			req.Model = "gpt-5"
+		}
+		params, err := buildResponsesParams(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		encoded, err := params.MarshalJSON()
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := decodeBody(t, encoded)
+		tools, _ := body["tools"].([]any)
+		hasWebSearchTool := false
+		for _, tool := range tools {
+			if tool.(map[string]any)["type"] == "web_search" {
+				hasWebSearchTool = true
+			}
+		}
+		if tc.name == "disabled" && hasWebSearchTool {
+			t.Fatalf("web_search tool present with native search disabled: %v", tools)
+		}
+		input, _ := body["input"].([]any)
+		for _, entry := range input {
+			object, _ := entry.(map[string]any)
+			if object["type"] == "web_search_call" {
+				t.Fatalf("%s: web_search_call replayed without the web_search tool: %v", tc.name, input)
+			}
+		}
+	}
+}
+
+// TestOpenRouterArbitraryModelFailsClosed pins the P2 OpenRouter consistency:
+// the driver refuses a model the inference layer does not authorize, including
+// when the OpenRouter endpoint is configured under another provider id.
+func TestOpenRouterArbitraryModelFailsClosed(t *testing.T) {
+	driver := &openAICompatDriver{name: "openrouter", baseURL: "https://openrouter.ai/api/v1", requiresAuth: true}
+	for _, providerID := range []string{"openrouter", "custom-openrouter"} {
+		req := userPromptRequest("vendor/arbitrary-chat", nil)
+		req.Config.NativeWebSearch = true
+		req.Config.ProviderID = providerID
+		req.Config.ProviderBaseURL = "https://openrouter.ai/api/v1"
+		req.Config.APIKey = "test-key"
+		_, err := driver.StreamCompletion(t.Context(), req)
+		if err == nil || !errors.Is(err, ErrNativeWebSearchUnsupported) {
+			t.Fatalf("%s arbitrary model err = %v, want ErrNativeWebSearchUnsupported", providerID, err)
+		}
+		if !strings.Contains(err.Error(), providerID+"/vendor/arbitrary-chat") {
+			t.Fatalf("error identity = %q, want %s/vendor/arbitrary-chat", err, providerID)
+		}
+	}
+	// A family-recognized model is allowed, and the configured provider id is
+	// the error identity (not the generic driver name "openai").
+	req := userPromptRequest("gpt-4o", nil)
+	req.Config.NativeWebSearch = true
+	req.Config.ProviderID = "google"
+	req.Config.APIKey = "test-key"
+	driver2 := &openAICompatDriver{name: "openai", baseURL: "https://example.invalid/v1", requiresAuth: true}
+	_, err := driver2.StreamCompletion(t.Context(), req)
+	if err == nil || !strings.Contains(err.Error(), "google/gpt-4o") {
+		t.Fatalf("err = %v, want the configured provider id in the identity", err)
+	}
+}
+
+func TestResponsesIncompleteContentFilterStopsWithEndTurn(t *testing.T) {
+	driver := &responsesDriver{name: "openai"}
+	raw := []byte(`{
+	  "id": "resp_filtered",
+	  "model": "gpt-5",
+	  "status": "incomplete",
+	  "incomplete_details": {"reason": "content_filter"},
+	  "output": []
+	}`)
+	var resp responses.Response
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		t.Fatal(err)
+	}
+	msg := driver.mapResponse(&resp)
+	if msg.StopReason != agentcore.StopReasonEndTurn {
+		t.Fatalf("stop reason = %q, want end_turn for content_filter (not length truncation)", msg.StopReason)
 	}
 }

@@ -94,9 +94,10 @@ func (d *openAICompatDriver) StreamCompletion(ctx context.Context, req Completio
 	// it on the request so the body encoder (OpenRouter server tool vs
 	// web_search_options) and the capability gate always agree.
 	req.Config.ProviderID = providerIdentity(req.Config.ProviderID, d.name)
-	if req.Config.NativeWebSearch && !openAIChatNativeSearchSupported(req.Config.ProviderID, req.Model) {
-		return nil, unsupportedNativeWebSearch(d.name, req.Model,
-			"OpenAI Chat Completions can send web_search_options only for dedicated *-search-* models or Perplexity sonar/online models (OpenRouter uses its own server tool)")
+	req.Config.ProviderBaseURL = providerBaseURL(req.Config.ProviderBaseURL, d.baseURL)
+	if req.Config.NativeWebSearch && !openAIChatNativeSearchSupported(req.Config.ProviderID, req.Config.ProviderBaseURL, req.Model) {
+		return nil, unsupportedNativeWebSearch(req.Config.ProviderID, req.Model,
+			"Chat Completions native web search requires OpenRouter (web-search model families only), an OpenAI *-search-* model, or a Perplexity sonar model on the Perplexity endpoint")
 	}
 	// Preflight the envelope fields once (model/stream/tools/overlay) so a
 	// structurally invalid request fails before any connection is attempted;
@@ -395,7 +396,7 @@ func (d *anthropicCompatDriver) StreamCompletion(ctx context.Context, req Comple
 	}
 	req.Config.ProviderID = providerIdentity(req.Config.ProviderID, d.name)
 	if req.Config.NativeWebSearch && !anthropicNativeSearchSupported(req.Config.ProviderID, req.Model) {
-		return nil, unsupportedNativeWebSearch(d.name, req.Model,
+		return nil, unsupportedNativeWebSearch(req.Config.ProviderID, req.Model,
 			"Anthropic Messages carries the web_search_20250305 server tool only for claude-* models")
 	}
 	// Preflight the envelope fields once; messages stream into the body.
@@ -537,7 +538,7 @@ func anthropicThinkingBudget(level agentcore.ThinkingLevel) int {
 // encodeAnthropicMessage maps one pigo message onto the Anthropic Messages
 // wire shape. Assistant tool calls become tool_use blocks; tool results become
 // a user message carrying a tool_result block (Anthropic's convention).
-func encodeAnthropicMessage(m agentcore.Message) map[string]any {
+func encodeAnthropicMessage(m agentcore.Message, nativeSearch bool) map[string]any {
 	switch msg := m.(type) {
 	case agentcore.UserMessage:
 		return map[string]any{"role": "user", "content": anthropicUserContent(msg.Content)}
@@ -568,13 +569,21 @@ func encodeAnthropicMessage(m agentcore.Message) map[string]any {
 				blocks = append(blocks, block)
 			}
 		}
-		// Provider-native web search blocks replay verbatim: Anthropic requires
-		// the server_tool_use and web_search_tool_result blocks (with their
-		// encrypted content) echoed exactly as received on later turns (issue
-		// #761). They precede the answer text, which cited their results.
-		for _, c := range msg.Content {
-			if ws, ok := c.(agentcore.WebSearchContent); ok {
-				blocks = append(blocks, replayAnthropicWebSearch(ws)...)
+		// Provider-native web search blocks replay verbatim ONLY while native
+		// search is enabled: Anthropic requires the server_tool_use and
+		// web_search_tool_result blocks (with their encrypted content) echoed
+		// exactly as received on later turns (issue #761), but a request that
+		// does not carry the web_search tool must not contain those blocks or
+		// citations either (the upstream rejects them without the tool). The
+		// blocks come from the Anthropic wire only; a block recorded by another
+		// provider is never replayed here. Thinking blocks stay first: the
+		// Messages API wants the prior thinking block (with its signature)
+		// echoed before the turn's server/tool blocks.
+		if nativeSearch {
+			for _, c := range msg.Content {
+				if ws, ok := c.(agentcore.WebSearchContent); ok {
+					blocks = append(blocks, replayAnthropicWebSearch(ws)...)
+				}
 			}
 		}
 		for _, c := range msg.Content {
@@ -584,8 +593,10 @@ func encodeAnthropicMessage(m agentcore.Message) map[string]any {
 					continue
 				}
 				block := map[string]any{"type": "text", "text": b.Text}
-				if citations := anthropicCitationsParam(b.Citations); len(citations) > 0 {
-					block["citations"] = citations
+				if nativeSearch {
+					if citations := anthropicCitationsParam(b.Citations); len(citations) > 0 {
+						block["citations"] = citations
+					}
 				}
 				blocks = append(blocks, block)
 			case agentcore.ToolCallContent:

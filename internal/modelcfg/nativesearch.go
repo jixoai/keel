@@ -78,9 +78,10 @@ func (e NativeWebSearchEvidence) Rule(rule NativeWebSearchRule) bool {
 //
 //   - anthropic-messages: claude-* models (the Messages API server tool)
 //   - openai-responses: OpenAI gpt/o-series chat families (the web_search tool)
-//   - openai-chat-completions: OpenRouter (openrouter:web_search server tool),
-//     first-party OpenAI dedicated *-search-* models (web_search_options), and
-//     OpenAI *search* / Perplexity sonar/online models on other providers.
+//   - openai-chat-completions: OpenRouter (openrouter:web_search server tool,
+//     for the web-search model families only), first-party OpenAI dedicated
+//     *-search-* models (web_search_options), and OpenAI *search* / Perplexity
+//     sonar/online models on other providers.
 //   - apiType == "": the protocol-independent natural-wire whitelist used by
 //     catalog lookups (Claude and OpenAI/Perplexity families; no arbitrary CSV
 //     cell claim for providers whose wire Keel cannot encode, such as Google
@@ -91,6 +92,14 @@ func (e NativeWebSearchEvidence) Rule(rule NativeWebSearchRule) bool {
 // false on the Chat Completions wire instead of sending web_search_options the
 // endpoint rejects).
 func NativeWebSearchEvidenceForID(providerID, modelID, apiType string, csvModel CSVModel, hasCSV bool) NativeWebSearchEvidence {
+	return NativeWebSearchEvidenceForEndpoint(providerID, "", modelID, apiType, csvModel, hasCSV)
+}
+
+// NativeWebSearchEvidenceForEndpoint is NativeWebSearchEvidenceForID with the
+// provider endpoint: an OpenRouter-wire gateway configured under another
+// provider id is recognized by its openrouter.ai endpoint, matching the
+// provider driver.
+func NativeWebSearchEvidenceForEndpoint(providerID, baseURL, modelID, apiType string, csvModel CSVModel, hasCSV bool) NativeWebSearchEvidence {
 	evidence := NativeWebSearchEvidence{}
 	add := func(rule NativeWebSearchRule) {
 		evidence.Supported = true
@@ -126,11 +135,11 @@ func NativeWebSearchEvidenceForID(providerID, modelID, apiType string, csvModel 
 	csvParams := hasCSV && hasNativeSearchParameter(csvModel.Capabilities.SupportedParameters)
 	csvPrice := hasCSV && openRouterWebSearchPrice(csvModel.Pricing.Raw) > 0
 
-	claude := hasIDPrefix(id, "claude-")
-	openAIChatSearch := isOpenAIChatSearchModel(id)
-	openAIResponses := openAIResponsesSearchModel(id) && !openAIChatSearch
-	sonar := perplexitySearchModel(id)
-	openRouter := isOpenRouterProviderID(provider)
+	claude := nativesearch.ClaudeModel(id)
+	openAIChatSearch := nativesearch.OpenAIChatSearchModel(id)
+	openAIResponses := nativesearch.OpenAIResponsesSearchModel(id) && !openAIChatSearch
+	sonar := nativesearch.PerplexitySearchModel(id)
+	openRouter := nativesearch.OpenRouter(provider, baseURL)
 
 	switch apiType {
 	case "":
@@ -143,9 +152,11 @@ func NativeWebSearchEvidenceForID(providerID, modelID, apiType string, csvModel 
 		case openAIResponses:
 			add(NativeWebSearchRuleOpenAIResponsesFamily)
 		case sonar:
-			add(NativeWebSearchRulePerplexityFamily)
+			if provider == "" || nativesearch.PerplexityProvider(provider, "") {
+				add(NativeWebSearchRulePerplexityFamily)
+			}
 		}
-		if openRouter && (csvCell || csvParams || csvPrice) {
+		if openRouter && nativesearch.OpenRouterSearchModel(id) && (csvCell || csvParams || csvPrice) {
 			if csvCell {
 				add(NativeWebSearchRuleCSVCell)
 			}
@@ -167,17 +178,17 @@ func NativeWebSearchEvidenceForID(providerID, modelID, apiType string, csvModel 
 	case APITypeOpenAIChatCompletions:
 		switch {
 		case openRouter:
-			if openAIResponses || openAIChatSearch || sonar || claude {
+			if nativesearch.OpenRouterSearchModel(id) {
 				add(NativeWebSearchRuleOpenRouterFamily)
-			}
-			if csvCell {
-				add(NativeWebSearchRuleCSVCell)
-			}
-			if csvParams {
-				add(NativeWebSearchRuleCSVParameters)
-			}
-			if csvPrice {
-				add(NativeWebSearchRuleCSVOpenRouterPrice)
+				if csvCell {
+					add(NativeWebSearchRuleCSVCell)
+				}
+				if csvParams {
+					add(NativeWebSearchRuleCSVParameters)
+				}
+				if csvPrice {
+					add(NativeWebSearchRuleCSVOpenRouterPrice)
+				}
 			}
 		case provider == "openai":
 			if openAIChatSearch {
@@ -191,7 +202,7 @@ func NativeWebSearchEvidenceForID(providerID, modelID, apiType string, csvModel 
 			if openAIChatSearch {
 				add(NativeWebSearchRuleOpenAIChatSearch)
 			}
-			if sonar {
+			if sonar && nativesearch.PerplexityProvider(provider, "") {
 				add(NativeWebSearchRulePerplexityFamily)
 			}
 		}
@@ -211,10 +222,16 @@ func NativeWebSearchEvidenceForID(providerID, modelID, apiType string, csvModel 
 // the resolver and always wins (and an explicit selection true that reaches a
 // driver the wire cannot encode fails closed there with a typed error).
 func NativeWebSearchSupportForID(providerID, modelID, apiType string, csvModel CSVModel, hasCSV bool) (supported bool, provided bool) {
+	return NativeWebSearchSupportForEndpoint(providerID, "", modelID, apiType, csvModel, hasCSV)
+}
+
+// NativeWebSearchSupportForEndpoint is NativeWebSearchSupportForID with the
+// provider endpoint (see NativeWebSearchEvidenceForEndpoint).
+func NativeWebSearchSupportForEndpoint(providerID, baseURL, modelID, apiType string, csvModel CSVModel, hasCSV bool) (supported bool, provided bool) {
 	if hasCSV && csvModel.Kind != "" && csvModel.Kind != ProviderKindLLM {
 		return false, true
 	}
-	evidence := NativeWebSearchEvidenceForID(providerID, modelID, apiType, csvModel, hasCSV)
+	evidence := NativeWebSearchEvidenceForEndpoint(providerID, baseURL, modelID, apiType, csvModel, hasCSV)
 	return evidence.Supported, evidence.Supported || hasCSV
 }
 
@@ -274,21 +291,6 @@ func numericPrice(value any) float64 {
 	}
 	return 0
 }
-
-// openAIResponsesSearchModel, isOpenAIChatSearchModel, perplexitySearchModel,
-// isOpenRouterProvider and hasIDPrefix delegate to the leaf rules package so
-// the provider drivers share one definition of the wire whitelist.
-func openAIResponsesSearchModel(id string) bool { return nativesearch.OpenAIResponsesSearchModel(id) }
-
-func isOpenAIChatSearchModel(id string) bool { return nativesearch.OpenAIChatSearchModel(id) }
-
-func perplexitySearchModel(id string) bool { return nativesearch.PerplexitySearchModel(id) }
-
-func isOpenRouterProviderID(providerID string) bool {
-	return nativesearch.OpenRouterProvider(providerID)
-}
-
-func hasIDPrefix(id, prefix string) bool { return nativesearch.HasIDPrefix(id, prefix) }
 
 // NativeWebSearchReport is the evidence summary over the active catalog:
 // per-rule match counts and the union. It is the evidence artifact for the

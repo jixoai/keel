@@ -80,8 +80,9 @@ func (d *responsesDriver) StreamCompletion(ctx context.Context, req CompletionRe
 		return nil, fmt.Errorf("%s: missing API key (set %s)", d.name, APIKeyEnvHint(d.name))
 	}
 	req.Config.ProviderID = providerIdentity(req.Config.ProviderID, d.name)
+	req.Config.ProviderBaseURL = providerBaseURL(req.Config.ProviderBaseURL, d.baseURL)
 	if req.Config.NativeWebSearch && !responsesNativeSearchSupported(req.Config.ProviderID, req.Model) {
-		return nil, unsupportedNativeWebSearch(d.name, req.Model,
+		return nil, unsupportedNativeWebSearch(req.Config.ProviderID, req.Model,
 			"OpenAI Responses carries the web_search tool only for OpenAI GPT/o-series chat models")
 	}
 
@@ -333,7 +334,12 @@ func (d *responsesDriver) mapResponse(resp *responses.Response) agentcore.Assist
 		msg.StopReason = agentcore.StopReasonToolUse
 	}
 	if resp.Status == "incomplete" {
-		msg.StopReason = agentcore.StopReasonLength
+		switch resp.IncompleteDetails.Reason {
+		case "content_filter":
+			msg.StopReason = agentcore.StopReasonEndTurn
+		default:
+			msg.StopReason = agentcore.StopReasonLength
+		}
 	}
 	cacheRead := int(resp.Usage.InputTokensDetails.CachedTokens)
 	cacheWrite := responsesCacheWriteTokens(resp.Usage)
@@ -432,7 +438,7 @@ func buildResponsesParams(req CompletionRequest) (responses.ResponseNewParams, e
 	if err := json.Unmarshal(raw, &body); err != nil {
 		return responses.ResponseNewParams{}, fmt.Errorf("encode responses body: %w", err)
 	}
-	if req.Config.NativeWebSearch {
+	if req.Config.NativeWebSearch && responsesNativeSearchSupported(req.Config.ProviderID, req.Model) {
 		body["tools"] = appendResponsesWebSearchTool(body["tools"])
 	}
 	applyRequestExtra(body, req.Config.Extra, responsesManagedKeys...)
@@ -483,8 +489,9 @@ func responsesParams(req CompletionRequest) responses.ResponseNewParams {
 	}
 
 	items := make(responses.ResponseInputParam, 0, len(req.Context.Messages))
+	nativeSearch := req.Config.NativeWebSearch && responsesNativeSearchSupported(req.Config.ProviderID, req.Model)
 	for _, m := range req.Context.Messages {
-		items = appendInputItems(items, m)
+		items = appendInputItems(items, m, nativeSearch)
 	}
 	params.Input = responses.ResponseNewParamsInputUnion{OfInputItemList: items}
 	return params
@@ -540,7 +547,7 @@ func webSearchCallReplayItems(content agentcore.ContentList) []responses.Respons
 }
 
 // appendInputItems replays one pigo message as its Responses input item(s).
-func appendInputItems(items responses.ResponseInputParam, m agentcore.Message) responses.ResponseInputParam {
+func appendInputItems(items responses.ResponseInputParam, m agentcore.Message, nativeSearch bool) responses.ResponseInputParam {
 	switch msg := m.(type) {
 	case agentcore.ToolResultMessage:
 		// A tool result is backfilled against the model's call_id so the model
@@ -548,6 +555,19 @@ func appendInputItems(items responses.ResponseInputParam, m agentcore.Message) r
 		items = append(items, responses.ResponseInputItemParamOfFunctionCallOutput(
 			msg.ToolCallID, contentText(msg.Content)))
 	case agentcore.AssistantMessage:
+		// Provider-native web search items replay verbatim only while the
+		// current request carries the web_search tool; a turn whose search was
+		// recorded by another provider is never replayed. They precede the
+		// assistant message in the input, matching the Responses output order
+		// (web_search_call then message). The Responses API requires the item
+		// (id, status, action) echoed back so the model can refer to its own
+		// search; the SDK's param type has no action union for arbitrary raw
+		// objects, so the raw item JSON travels through param.Override.
+		if nativeSearch {
+			for _, search := range webSearchCallReplayItems(msg.Content) {
+				items = append(items, search)
+			}
+		}
 		if text := contentText(msg.Content); text != "" {
 			items = append(items, responses.ResponseInputItemParamOfMessage(
 				text, responses.EasyInputMessageRoleAssistant))
@@ -555,14 +575,6 @@ func appendInputItems(items responses.ResponseInputParam, m agentcore.Message) r
 		for _, call := range msg.ToolCalls() {
 			items = append(items, responses.ResponseInputItemParamOfFunctionCall(
 				string(call.Arguments), call.ID, call.Name))
-		}
-		// Provider-native web search items replay verbatim: the Responses API
-		// requires the previous turn's web_search_call item (id, status, action)
-		// to be echoed back so the model can refer to its own search; the SDK's
-		// param type has no action union for arbitrary raw objects, so the raw
-		// item JSON travels through param.Override.
-		for _, search := range webSearchCallReplayItems(msg.Content) {
-			items = append(items, search)
 		}
 	default:
 		// A user (or other non-assistant) message with media is replayed as a

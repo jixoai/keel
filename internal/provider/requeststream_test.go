@@ -148,7 +148,7 @@ func legacyOpenAIBody(req CompletionRequest) map[string]any {
 func legacyAnthropicBody(req CompletionRequest, models []Model) map[string]any {
 	msgs := make([]map[string]any, 0, len(req.Context.Messages))
 	for _, m := range req.Context.Messages {
-		if enc := encodeAnthropicMessage(m); enc != nil {
+		if enc := encodeAnthropicMessage(m, false); enc != nil {
 			msgs = append(msgs, enc)
 		}
 	}

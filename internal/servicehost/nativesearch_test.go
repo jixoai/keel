@@ -114,3 +114,108 @@ func TestNativeWebSearchUnsupportedWireIsNotCapable(t *testing.T) {
 		t.Fatal("openai/gpt-4o missing from ModelViews")
 	}
 }
+
+// TestModelServiceNativeWebSearchGatewayDefaultOff pins the gateway policy:
+// a first-party endpoint defaults native search on when the model declares
+// support, while a gateway endpoint (anthropic-messages gateway, Responses
+// gateway) defaults OFF and requires an explicit tenant or per-selection opt-in.
+func TestModelServiceNativeWebSearchGatewayDefaultOff(t *testing.T) {
+	doc := `{
+	  "providers": [
+	    {"id": "magpie", "api": {"type": "anthropic-messages", "baseUrl": "https://magpie.aiweb.xin"}, "access": {"type": "api-key", "env": "MAGPIE_KEY"}, "modelIds": ["claude-sonnet-4-5"]},
+	    {"id": "resp-gw", "api": {"type": "openai-responses", "baseUrl": "https://gw.example/v1"}, "access": {"type": "api-key", "env": "GW_KEY"}, "modelIds": ["gpt-5"]},
+	    {"id": "anthropic", "api": {"type": "anthropic-messages", "baseUrl": "https://api.anthropic.com"}, "access": {"type": "api-key", "env": "ANTHROPIC_API_KEY"}, "modelIds": ["claude-sonnet-4-5"]}
+	  ],
+	  "selection": {"providerId": "magpie", "modelId": "claude-sonnet-4-5", "reasoningLevel": "off"}
+	}`
+	llm := testLLM(map[string]string{
+		"MAGPIE_KEY":        "magpie-key",
+		"GW_KEY":            "gw-key",
+		"ANTHROPIC_API_KEY": "anthropic-key",
+	}, "")
+
+	// Gateway default: capability declared, default switch off.
+	service := newTestModels(t, host.TenantConfig{Models: json.RawMessage(doc)}, llm)
+	for _, tc := range []struct{ provider, model string }{
+		{"magpie", "claude-sonnet-4-5"},
+		{"resp-gw", "gpt-5"},
+	} {
+		active, err := service.Resolve(context.Background(), kernel.Scope{}, json.RawMessage(`{"providerId":"`+tc.provider+`","modelId":"`+tc.model+`"}`))
+		if err != nil {
+			t.Fatalf("Resolve %s/%s: %v", tc.provider, tc.model, err)
+		}
+		if active.Properties == nil || !active.Properties.SupportsNativeWebSearch {
+			t.Fatalf("%s/%s capability = false, want true", tc.provider, tc.model)
+		}
+		if active.NativeWebSearch {
+			t.Fatalf("%s/%s gateway defaulted native search ON; want explicit opt-in", tc.provider, tc.model)
+		}
+		// Per-selection opt-in turns it on.
+		optIn, err := service.Resolve(context.Background(), kernel.Scope{}, json.RawMessage(`{"providerId":"`+tc.provider+`","modelId":"`+tc.model+`","nativeWebSearch":true}`))
+		if err != nil {
+			t.Fatalf("Resolve opt-in %s/%s: %v", tc.provider, tc.model, err)
+		}
+		if !optIn.NativeWebSearch {
+			t.Fatalf("%s/%s per-selection opt-in did not enable native search", tc.provider, tc.model)
+		}
+	}
+	// First-party endpoint keeps default-on.
+	firstParty, err := service.Resolve(context.Background(), kernel.Scope{}, json.RawMessage(`{"providerId":"anthropic","modelId":"claude-sonnet-4-5"}`))
+	if err != nil {
+		t.Fatalf("Resolve first-party: %v", err)
+	}
+	if !firstParty.NativeWebSearch {
+		t.Fatal("first-party anthropic default native search = false, want true")
+	}
+	// Tenant opt-in (agent.nativeWebSearch=true) enables gateways for every selection.
+	enabled := true
+	optedIn := newTestModels(t, host.TenantConfig{
+		Models: json.RawMessage(doc),
+		Agent:  host.AgentConfig{NativeWebSearch: &enabled},
+	}, llm)
+	gateway, err := optedIn.Resolve(context.Background(), kernel.Scope{}, json.RawMessage(`{"providerId":"magpie","modelId":"claude-sonnet-4-5"}`))
+	if err != nil {
+		t.Fatalf("Resolve tenant opt-in: %v", err)
+	}
+	if !gateway.NativeWebSearch {
+		t.Fatal("tenant agent.nativeWebSearch=true did not opt the gateway in")
+	}
+	// An unsupported model stays off even with tenant opt-in.
+	noSupport, err := optedIn.Resolve(context.Background(), kernel.Scope{}, json.RawMessage(`{"providerId":"magpie","modelId":"claude-sonnet-4-5","nativeWebSearch":false}`))
+	if err != nil {
+		t.Fatalf("Resolve explicit false: %v", err)
+	}
+	if noSupport.NativeWebSearch {
+		t.Fatal("explicit false still enabled native search")
+	}
+}
+
+// TestModelIssuesReportsUnsupportedManualNativeSearch pins the settings-side
+// hint: a manual supportsNativeWebSearch=true on a wire/model the driver cannot
+// encode yields a resolver Issue (the runtime still fails closed).
+func TestModelIssuesReportsUnsupportedManualNativeSearch(t *testing.T) {
+	doc := `{
+	  "providers": [
+	    {"id": "openai", "api": {"type": "openai-chat-completions", "baseUrl": "https://gw.example/v1"}, "access": {"type": "api-key", "env": "GW_KEY"}, "modelIds": ["gemini-3.1-pro-preview"]},
+	    {"id": "gw", "api": {"type": "openai-responses", "baseUrl": "https://gw.example/v1"}, "access": {"type": "api-key", "env": "GW_KEY"}, "modelIds": ["gpt-5"]}
+	  ],
+	  "providerModelRules": [
+	    {"providerId": "openai", "modelId": "gemini-3.1-pro-preview", "config": {"properties": {"supportsNativeWebSearch": true}}},
+	    {"providerId": "gw", "modelId": "gpt-5", "config": {"properties": {"supportsNativeWebSearch": true}}}
+	  ]
+	}`
+	service := newTestModels(t, host.TenantConfig{Models: json.RawMessage(doc)}, testNativeSearchLLM())
+	found := false
+	for _, view := range service.ModelViews() {
+		if view.ProviderID == "openai" && view.ModelID == "gemini-3.1-pro-preview" {
+			for _, issue := range view.Issues {
+				if issue.Field == "properties.supportsNativeWebSearch" {
+					found = true
+				}
+			}
+		}
+	}
+	if !found {
+		t.Fatal("manual supportsNativeWebSearch=true on an unsupported wire produced no resolver issue")
+	}
+}

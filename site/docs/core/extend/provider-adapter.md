@@ -154,9 +154,9 @@ The file/image protocol is implemented, and the order is fixed. Two shapes matte
 - **What the ledger stores** is a reference only: `ImageRefContent{blobId, mimeType, size…}` (and
   `MediaRefContent` for non-images). Base64 never enters the events table, so the same image
   referenced by many turns is one blob row and one copy of the bytes
-  (`internal/agentcore/content.go:237`, `openspec/specs/provider-files/spec.md:5`).
+  (`internal/agentcore/content.go:239`, `openspec/specs/provider-files/spec.md:5`).
 - **What the provider wire carries** is a transport form: `ImageContent` with exactly one of
-  `fileId` / `url` / `data` populated (`internal/agentcore/content.go:203`).
+  `fileId` / `url` / `data` populated (`internal/agentcore/content.go:205`).
 
 Resolution happens in the worker, before the outbound request, against the target's declared
 capabilities:

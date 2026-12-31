@@ -133,6 +133,10 @@ type StreamConfig struct {
 	// the driver learns the provider's identity from here; gateway-specific wire
 	// shapes (OpenRouter's openrouter:web_search server tool) route on it.
 	ProviderID string
+	// ProviderBaseURL is the configured provider endpoint. It lets the wire
+	// shape (OpenRouter's openrouter:web_search server tool) be recognized by
+	// endpoint when a gateway is configured with a non-OpenRouter id.
+	ProviderBaseURL string
 	// NativeWebSearch asks the driver to enable the wire's provider-native web
 	// search when the model supports it (issue #761). When true and the driver
 	// has no native search encoding for the model, the driver fails early with

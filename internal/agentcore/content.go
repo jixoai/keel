@@ -161,8 +161,10 @@ type WebSearchResult struct {
 // WebSearchContent records one provider-native web search of an assistant
 // turn: the queries issued, the result list, or a provider error. Replay
 // carries the provider-native blocks (Anthropic server_tool_use +
-// web_search_tool_result) verbatim so a later turn can echo them back. It is
-// durable transcript content, never a model-facing function tool call.
+// web_search_tool_result, Responses web_search_call) verbatim so a later turn
+// can echo them back, but only while the current request has native search
+// enabled and carries the matching wire's tool. It is durable transcript
+// content, never a model-facing function tool call.
 type WebSearchContent struct {
 	Type     string            `json:"type"`
 	Provider string            `json:"provider,omitempty"`

@@ -69,11 +69,25 @@ Verified at `origin/main` `866e182e3` (v0.40.0), re-checked after rebase onto
    usage stream, ledger (`web_search_requests`, tenant schema v36; v35 is #745 access_mode), and admin
    usage totals. Pricing stays a contract concern (`pricing.raw.openrouter.web_search`
    surfaced via the model view).
-4. **Switch and default.** Tenant `agent.nativeWebSearch` plus per-selection
-   `nativeWebSearch` (session control) override; default is enabled when the
-   model declares support, disabled otherwise. Explicit `true` on an unsupported
-   model fails closed. The settings model-editor checkbox now has runtime effect
-   through this path.
+4. **Switch and default.** Tenant `agent.nativeWebSearch` (config.toml
+   `[agent]`, admin tenant document at boot, runtime env) plus per-selection
+   `nativeWebSearch` (session control) override. Default-on is endpoint-scoped:
+   first-party vendor endpoints (api.openai.com, api.anthropic.com,
+   api.perplexity.ai) enable it when the model declares support; gateway/proxy/
+   local endpoints (including OpenRouter) default OFF and need an explicit
+   tenant or selection opt-in (no billable searches on a gateway without
+   consent). Explicit `true` on an
+   unsupported model/wire fails closed (typed driver error + resolver issue).
+   The settings model-editor checkbox has runtime effect through this path.
+4b. **Replay gating and cross-wire isolation.** Search history is replayed only
+   when the current request has native search enabled and carries the matching
+   tool: Responses `web_search_call` items replay before the assistant message
+   while the `web_search` tool is mounted; Anthropic `server_tool_use` /
+   `web_search_tool_result` blocks and `encrypted_index` citations replay while
+   the `web_search_20250305` tool is mounted; a disabled request (tenant off,
+   selection false, unsupported model) strips them. Anthropic accepts only
+   `Provider=="anthropic"` server blocks; a Responses `web_search_call` from an
+   earlier model never leaks into an Anthropic request.
 5. **Sidecar boundary.** Native search is provider-executed and automatic; the
    `keel.web-search` sidecar remains an explicit model tool (`keel_web-search_search`)
    for models without native support or when native is disabled. Keel never

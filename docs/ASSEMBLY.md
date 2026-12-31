@@ -239,7 +239,7 @@ fact, err := loader.Rotate(data, anchorSeq)  // 库 API：原子轮转 + revisio
 boot 默认（环境变量/部署文档） < 存储的管理端 JSON 文档 < config.toml settings
 ```
 
-- 当前文件携带 `filesystem.capture.mode`、`[compaction]` 阈值与 `[agent] nativeWebSearch`
+- 当前文件携带 `filesystem.capture.mode`、`[compaction]` 阈值与 `[agent] nativeWebSearch`（启动时读取并随文件 pin 生效）
   （后者是租户文档 `agent.nativeWebSearch` 的覆盖层，随文件版本参与哈希）；管理端 JSON
   仍可写同一键，且对文件未声明的键继续生效。
 - `configfile.OverlayTenant(pinned, tenant)` 把文件 setting 叠加到租户文档；输入不被

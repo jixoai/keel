@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/jixoai/keel/internal/nativesearch"
 )
 
 // ErrNotExecutable is the sentinel returned when a selection cannot produce an
@@ -148,17 +150,26 @@ func (f *Factory) Resolve(selection Selection) (ActiveModel, error) {
 		}})
 	}
 
-	// Provider-native web search (issue #761): the model capability is the
-	// default; an explicit selection true on an unsupported model fails closed
-	// (a silent drop would present a search-less answer as if the switch worked),
-	// and an explicit false narrows it off.
-	nativeWebSearch := model.Properties.SupportsNativeWebSearch
+	// Provider-native web search (issue #761): the capability is the model
+	// fact, but the default switch is on only for a FIRST-PARTY endpoint. A
+	// gateway endpoint (OpenRouter, a proxy, a local gateway) defaults native
+	// search off so it is never billed for searches the tenant did not ask for;
+	// the tenant switch `agent.nativeWebSearch: true` (applied by servicehost)
+	// or a per-selection `nativeWebSearch: true` opts a gateway in. An explicit
+	// selection true on a model/wire that cannot encode native search fails
+	// closed (a silent drop would present a search-less answer as if the switch
+	// worked), and an explicit false narrows it off.
+	firstParty := nativesearch.FirstPartyEndpoint(model.API.Type, model.API.BaseURL)
+	wireSupported := nativesearch.WireNativeSearchSupported(model.API.Type, provider.ProviderID, provider.API.BaseURL, model.ModelID)
+	nativeWebSearch := model.Properties.SupportsNativeWebSearch && firstParty && wireSupported
 	if selection.NativeWebSearch != nil {
-		if *selection.NativeWebSearch && !model.Properties.SupportsNativeWebSearch {
-			return ActiveModel{}, notExecutableError(provider.ProviderID, model.ModelID, []Issue{{
-				Field:   "nativeWebSearch",
-				Message: "model does not support provider-native web search",
-			}})
+		if *selection.NativeWebSearch {
+			if !model.Properties.SupportsNativeWebSearch || !wireSupported {
+				return ActiveModel{}, notExecutableError(provider.ProviderID, model.ModelID, []Issue{{
+					Field:   "nativeWebSearch",
+					Message: "model does not support provider-native web search",
+				}})
+			}
 		}
 		nativeWebSearch = *selection.NativeWebSearch
 	}
