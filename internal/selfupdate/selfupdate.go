@@ -68,10 +68,13 @@ type Progress struct {
 }
 
 // Result is the outcome of Check or Apply. The fields are the client contract:
-// current/latest/notes/assets/canInstall plus the apply state.
+// current/latest/notes/assets/canInstall plus the apply state, the channel it
+// followed and whether latest is a prerelease.
 type Result struct {
 	Current         string  `json:"current"`
 	Latest          string  `json:"latest,omitempty"`
+	Channel         string  `json:"channel"`
+	Prerelease      bool    `json:"prerelease,omitempty"`
 	Notes           string  `json:"notes,omitempty"`
 	Assets          []Asset `json:"assets,omitempty"`
 	CanInstall      bool    `json:"canInstall"`
@@ -106,6 +109,7 @@ const (
 //
 //	manifest: KEEL_UPDATE_MANIFEST
 //	mirror:   KEEL_UPDATE_MIRROR, KEEL_DOWNLOAD_MIRROR, KEEL_GH_PROXY
+//	channel:  KEEL_UPDATE_CHANNEL
 //
 // The mirror aliases are the thin runtime downloader's names, so one setting
 // accelerates both the product update and the PostgreSQL runtime download.
@@ -117,6 +121,10 @@ type Options struct {
 	ManifestURL string
 	// MirrorURL overrides the persisted/environment/default mirror.
 	MirrorURL string
+	// Channel overrides the persisted/environment channel ("stable" or
+	// "alpha"). Empty follows the persisted setting, then KEEL_UPDATE_CHANNEL,
+	// then stable.
+	Channel string
 	// Force reinstalls the latest release even when the version matches.
 	Force bool
 	// Progress receives download progress. It may be called from the download
@@ -160,6 +168,8 @@ type Updater struct {
 
 	manifestURL   string
 	mirrorURL     string
+	channel       Channel
+	channelErr    error
 	goos          string
 	goarch        string
 	assetStem     string
@@ -258,6 +268,22 @@ func (u *Updater) applySettings(settings Settings) {
 		strings.TrimSpace(os.Getenv("KEEL_DOWNLOAD_MIRROR")),
 		strings.TrimSpace(os.Getenv("KEEL_GH_PROXY")),
 	)
+	rawChannel := firstNonEmpty(
+		strings.TrimSpace(u.opts.Channel),
+		strings.TrimSpace(settings.Channel),
+		strings.TrimSpace(os.Getenv("KEEL_UPDATE_CHANNEL")),
+	)
+	channel, err := NormalizeChannel(rawChannel)
+	u.channel = ChannelStable
+	u.channelErr = nil
+	if err != nil {
+		// Fail the check instead of silently staying on a lane the owner did
+		// not ask for; keep stable as the in-memory default while the error is
+		// surfaced.
+		u.channelErr = err
+		return
+	}
+	u.channel = channel
 }
 
 // EffectiveManifestURL is the URL a check would request before mirror
@@ -267,15 +293,29 @@ func (u *Updater) EffectiveManifestURL() string { return u.manifestURL }
 // EffectiveMirrorURL is the configured mirror (empty means direct).
 func (u *Updater) EffectiveMirrorURL() string { return u.mirrorURL }
 
+// EffectiveChannel is the channel a check would follow.
+func (u *Updater) EffectiveChannel() Channel { return u.channel }
+
 // Check discovers the latest release and reports whether this build can
-// install it. It performs no download.
+// install it. It performs no download. The channel selects the lane: stable
+// follows the latest vX.Y.Z release (never a prerelease), alpha follows the
+// newest vX.Y.Z-alpha.N prerelease in the repository.
 func (u *Updater) Check(ctx context.Context) (Result, error) {
 	if u.legacyVariant != "" {
 		return Result{}, fmt.Errorf("%w: %s is not a single-binary release; reinstall from the keel archive", ErrLegacyVariant, u.legacyVariant)
 	}
-	result := Result{Current: strings.TrimPrefix(strings.TrimSpace(u.opts.CurrentVersion), "v")}
+	if u.channelErr != nil {
+		return Result{Current: strings.TrimPrefix(strings.TrimSpace(u.opts.CurrentVersion), "v")}, u.channelErr
+	}
+	result := Result{
+		Current: strings.TrimPrefix(strings.TrimSpace(u.opts.CurrentVersion), "v"),
+		Channel: string(u.channel),
+	}
 	if err := ValidateManifestURL(u.manifestURL); err != nil {
 		return result, err
+	}
+	if u.channel == ChannelAlpha {
+		return u.checkAlpha(ctx, result)
 	}
 	doc, finalURL, err := u.fetchRelease(ctx)
 	if err != nil {
@@ -284,6 +324,13 @@ func (u *Updater) Check(ctx context.Context) (Result, error) {
 	latest := strings.TrimPrefix(strings.TrimSpace(doc.TagName), "v")
 	if latest == "" {
 		return result, errors.New("selfupdate: the release document has no tag_name")
+	}
+	if isPrereleaseTag(latest) {
+		// The stable channel never installs a prerelease. GitHub's
+		// /releases/latest already excludes them; a custom manifest or API
+		// document that names one is refused instead of silently treated as a
+		// stable release.
+		return result, fmt.Errorf("selfupdate: release %s is a prerelease; the stable channel does not install prereleases (use --channel alpha)", latest)
 	}
 	result.Latest = latest
 	result.Notes = u.releaseNotes(ctx, doc, finalURL)
@@ -298,7 +345,14 @@ func (u *Updater) Check(ctx context.Context) (Result, error) {
 		return result, nil
 	}
 	result.UpdateAvailable = comparison > 0 || u.opts.Force
+	fillReleaseResult(&result, doc, u)
+	return result, nil
+}
 
+// fillReleaseResult selects the asset, checksum and asset list for the
+// discovered tag and applies the installability rule shared by both channels.
+func fillReleaseResult(result *Result, doc releaseDoc, u *Updater) *Result {
+	latest := result.Latest
 	assetName, _ := u.assetName(latest)
 	result.AssetName = assetName
 	result.AssetStem = u.assetStem
@@ -319,7 +373,7 @@ func (u *Updater) Check(ctx context.Context) (Result, error) {
 		result.CanInstall = false
 	}
 	result.Assets = u.assetList(doc, assetName)
-	return result, nil
+	return result
 }
 
 // Apply performs Check, then downloads, verifies, stages and replaces the
@@ -374,7 +428,7 @@ func (u *Updater) Apply(ctx context.Context) (Result, error) {
 	if err := os.Chmod(binaryPath, 0o755); err != nil {
 		return result, err
 	}
-	if err := verifyStagedBinary(ctx, binaryPath, result.Latest); err != nil {
+	if err := verifyStagedBinary(ctx, binaryPath, binaryVersionOf(result.Latest)); err != nil {
 		return result, err
 	}
 

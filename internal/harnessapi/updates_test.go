@@ -122,18 +122,28 @@ func TestUpdateSettingsPersistAndValidate(t *testing.T) {
 	defer server.Close()
 	tenant := uuid.New()
 	var status selfupdate.Status
-	body := map[string]string{"mirrorUrl": "https://gh-proxy.com", "manifestUrl": "https://example.com/latest.json"}
+	body := map[string]string{"mirrorUrl": "https://gh-proxy.com", "manifestUrl": "https://example.com/latest.json", "channel": "alpha"}
 	if code := doJSON(t, server.Client(), http.MethodPut, server.URL+"/v1/settings/update/settings", tenant, body, &status); code != 200 {
 		t.Fatalf("settings: %d", code)
 	}
 	if status.MirrorURL != "https://gh-proxy.com" || status.ManifestURL != "https://example.com/latest.json" {
 		t.Fatalf("status=%+v", status)
 	}
-	if got := service.Settings(); got.MirrorURL != "https://gh-proxy.com" || got.ManifestURL != "https://example.com/latest.json" {
+	if got := service.Settings(); got.MirrorURL != "https://gh-proxy.com" || got.ManifestURL != "https://example.com/latest.json" || got.Channel != "alpha" {
 		t.Fatalf("service settings=%+v", got)
 	}
 	if code := doJSON(t, server.Client(), http.MethodPut, server.URL+"/v1/settings/update/settings", tenant, map[string]string{"mirrorUrl": "http://proxy.example"}, nil); code != http.StatusBadRequest {
 		t.Fatalf("insecure mirror status=%d want 400", code)
+	}
+	if code := doJSON(t, server.Client(), http.MethodPut, server.URL+"/v1/settings/update/settings", tenant, map[string]string{"channel": "nightly"}, nil); code != http.StatusBadRequest {
+		t.Fatalf("invalid channel status=%d want 400", code)
+	}
+	// A settings write without channel keeps the current channel.
+	if code := doJSON(t, server.Client(), http.MethodPut, server.URL+"/v1/settings/update/settings", tenant, map[string]string{"mirrorUrl": "https://gh-proxy.com"}, nil); code != 200 {
+		t.Fatalf("channel-preserving settings: %d", code)
+	}
+	if got := service.Settings(); got.Channel != "alpha" {
+		t.Fatalf("channel dropped by an unrelated settings write: %+v", got)
 	}
 }
 

@@ -1,8 +1,13 @@
 # Release notes
 
-Every `v*` release MUST add `docs/releases/v<version>.md` to the release commit
-(for example `docs/releases/v0.13.0.md`). The file is the changelog users read
-to accept that version on its own.
+Every stable `vX.Y.Z` release MUST add `docs/releases/v<version>.md` to the
+release commit (for example `docs/releases/v0.13.0.md`). The file is the
+changelog users read to accept that version on its own.
+
+An **alpha** release (`v<base>-alpha.<N>`, issue #763) is a GitHub prerelease
+and does not require this file: its notes are generated from the commit list
+since the previous release (`scripts/release-alpha-notes.sh`), never a
+placeholder. See `docs/RELEASE.md` → "Alpha channel".
 
 The release workflow publishes the GitHub Release for tag `v<version>` with the
 contents of this file as the release body. If the file is absent from the

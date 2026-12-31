@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -29,14 +30,21 @@ func runUpdateCmd(args []string, stdout, stderr io.Writer) int {
 		force    = fs.Bool("force", false, "reinstall the latest release even when the version matches")
 		manifest = fs.String("manifest", "", "release page, GitHub API JSON or custom manifest (default: persisted setting, KEEL_UPDATE_MANIFEST, then the project release page)")
 		mirror   = fs.String("mirror", "", "gh-proxy prefix or {url} template used for the manifest and every asset (default: persisted setting, then KEEL_UPDATE_MIRROR / KEEL_DOWNLOAD_MIRROR / KEEL_GH_PROXY)")
+		channel  = fs.String("channel", "", "update channel: stable (default) or alpha (default: persisted setting, KEEL_UPDATE_CHANNEL, then stable)")
+		jsonOut  = fs.Bool("json", false, "print the check result as JSON (use with --check)")
 	)
 	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if err := selfupdate.ValidateChannel(*channel); err != nil {
+		fmt.Fprintf(stderr, "keel update: %v\n", err)
 		return 2
 	}
 	updater := selfupdate.New(selfupdate.Options{
 		CurrentVersion: version,
 		ManifestURL:    *manifest,
 		MirrorURL:      *mirror,
+		Channel:        *channel,
 		Force:          *force,
 		Home:           keelHome(),
 		AssetStem:      updateAssetStem,
@@ -47,12 +55,20 @@ func runUpdateCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "keel update: %v\n", err)
 		return 1
 	}
+	effectiveChannel := selfupdate.EffectiveChannelLabel(updater, result)
+	if *check && *jsonOut {
+		if err := json.NewEncoder(stdout).Encode(result); err != nil {
+			fmt.Fprintf(stderr, "keel update: %v\n", err)
+			return 1
+		}
+		return 0
+	}
 	if result.Comparison < 0 {
-		fmt.Fprintf(stdout, "keel %s is newer than the latest release %s; nothing to do\n", version, result.Latest)
+		fmt.Fprintf(stdout, "keel %s is newer than the latest %s release %s; nothing to do\n", version, effectiveChannel, result.Latest)
 		return 0
 	}
 	if !result.UpdateAvailable {
-		fmt.Fprintf(stdout, "keel %s is up to date (latest %s)\n", version, result.Latest)
+		fmt.Fprintf(stdout, "keel %s is up to date (%s channel, latest %s)\n", version, effectiveChannel, result.Latest)
 		return 0
 	}
 	if !result.CanInstall {
@@ -60,18 +76,26 @@ func runUpdateCmd(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	if *check {
-		fmt.Fprintf(stdout, "keel %s → %s available (%s)\n", version, result.Latest, result.AssetName)
+		kind := ""
+		if result.Prerelease {
+			kind = " prerelease"
+		}
+		fmt.Fprintf(stdout, "keel %s → %s available (%s channel%s; %s)\n", version, result.Latest, effectiveChannel, kind, result.AssetName)
 		return 0
 	}
 
-	fmt.Fprintf(stdout, "downloading %s (%s)\n", result.AssetName, result.Latest)
+	if result.Prerelease {
+		fmt.Fprintf(stdout, "downloading %s (%s, alpha prerelease)\n", result.AssetName, result.Latest)
+	} else {
+		fmt.Fprintf(stdout, "downloading %s (%s)\n", result.AssetName, result.Latest)
+	}
 	applied, err := updater.Apply(ctx)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel update: %v\n", err)
 		return 1
 	}
 	if !applied.Installed {
-		fmt.Fprintf(stdout, "keel %s is up to date (latest %s)\n", version, applied.Latest)
+		fmt.Fprintf(stdout, "keel %s is up to date (%s channel, latest %s)\n", version, effectiveChannel, applied.Latest)
 		return 0
 	}
 	if runtime.GOOS == "windows" {

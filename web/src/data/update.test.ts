@@ -9,6 +9,7 @@ import {
   saveUpdateSettings,
   setUpdateStatus,
   updateBusy,
+  updateChannelDraft,
   updateError,
   updateIsBusyState,
   updateIsSettled,
@@ -50,7 +51,7 @@ class FakeUpdateApi implements UpdateApi {
     restartRequired: true,
     progress: { received: 10, total: 10, percent: 100 },
   });
-  saved: { mirrorUrl?: string; manifestUrl?: string }[] = [];
+  saved: { mirrorUrl?: string; manifestUrl?: string; channel?: "stable" | "alpha" }[] = [];
   progressCalls = 0;
 
   async updateStatus(): Promise<UpdateStatus> {
@@ -69,7 +70,7 @@ class FakeUpdateApi implements UpdateApi {
     return this.applied;
   }
 
-  async saveUpdateSettings(settings: { mirrorUrl?: string; manifestUrl?: string }): Promise<UpdateStatus> {
+  async saveUpdateSettings(settings: { mirrorUrl?: string; manifestUrl?: string; channel?: "stable" | "alpha" }): Promise<UpdateStatus> {
     this.calls.push("save");
     this.saved.push(settings);
     return statusOf({
@@ -77,6 +78,7 @@ class FakeUpdateApi implements UpdateApi {
       current: "0.7.1",
       mirrorUrl: settings.mirrorUrl ?? "",
       manifestUrl: settings.manifestUrl ?? "",
+      channel: settings.channel === "alpha" ? "alpha" : "stable",
     });
   }
 }
@@ -140,7 +142,7 @@ test("saveUpdateSettings sends the drafts and records the answer", async () => {
   updateMirrorDraft.set("https://gh-proxy.com/");
   updateManifestDraft.set("https://example.com/custom.json");
   await saveUpdateSettings(api);
-  expect(api.saved).toEqual([{ mirrorUrl: "https://gh-proxy.com/", manifestUrl: "https://example.com/custom.json" }]);
+  expect(api.saved).toEqual([{ mirrorUrl: "https://gh-proxy.com/", manifestUrl: "https://example.com/custom.json", channel: "stable" }]);
   expect(updateStatus()?.mirrorUrl).toBe("https://gh-proxy.com/");
   expect(updateBusy()).toBe(false);
 
@@ -148,7 +150,7 @@ test("saveUpdateSettings sends the drafts and records the answer", async () => {
   updateMirrorDraft.set("");
   updateManifestDraft.set("");
   await saveUpdateSettings(api);
-  expect(api.saved[1]).toEqual({ mirrorUrl: "", manifestUrl: "" });
+  expect(api.saved[1]).toMatchObject({ mirrorUrl: "", manifestUrl: "" });
 });
 
 test("applyKeelUpdate polls progress and ends at restart-required", async () => {
@@ -229,4 +231,32 @@ test("setUpdateStatus clears the prior error and fills drafts", () => {
   expect(parsed.current).toBe("0.7.1");
   expect(updateError()).toBe(null);
   expect(updateMirrorDraft()).toBe("https://gh-proxy.com");
+});
+
+test("channel: parseUpdateStatus reads channel and prerelease; save sends the channel draft", async () => {
+  resetUpdateState();
+  const alphaStatus = parseUpdateStatus({ state: "available", current: "0.40.0", latest: "0.40.0-alpha.2", channel: "alpha", prerelease: true, updateAvailable: true });
+  expect(alphaStatus.channel).toBe("alpha");
+  expect(alphaStatus.prerelease).toBe(true);
+  expect(alphaStatus.latest).toBe("0.40.0-alpha.2");
+  const stableStatus = parseUpdateStatus({ state: "idle", channel: "nonsense", prerelease: "yes" });
+  expect(stableStatus.channel).toBe("stable");
+  expect(stableStatus.prerelease).toBe(false);
+
+  const api = new FakeUpdateApi();
+  api.checked = statusOf({ state: "available", current: "0.40.0", latest: "0.40.0-alpha.2", channel: "alpha", prerelease: true, updateAvailable: true });
+  await checkForUpdates(api);
+  expect(updateChannelDraft()).toBe("alpha");
+  expect(updateStatus()?.channel).toBe("alpha");
+  expect(updateStatus()?.prerelease).toBe(true);
+
+  api.saved.length = 0;
+  await saveUpdateSettings(api);
+  expect(api.saved[0]).toEqual({ mirrorUrl: "", manifestUrl: "", channel: "alpha" });
+
+  updateChannelDraft.set("stable");
+  await saveUpdateSettings(api);
+  expect(api.saved[1].channel).toBe("stable");
+  resetUpdateState();
+  expect(updateChannelDraft()).toBe("stable");
 });

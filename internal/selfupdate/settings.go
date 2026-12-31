@@ -1,10 +1,10 @@
 // Per-install update settings.
 //
 // The settings file lives beside the rest of the local install state
-// ($KEEL_HOME/update.json). It stores only what the owner chose: a mirror and,
-// optionally, a custom manifest URL. It never stores a credential; a mirror or
-// manifest URL that carries a token is the operator's choice and is written
-// with 0600, never logged.
+// ($KEEL_HOME/update.json). It stores only what the owner chose: a mirror, an
+// update channel and, optionally, a custom manifest URL. It never stores a
+// credential; a mirror or manifest URL that carries a token is the operator's
+// choice and is written with 0600, never logged.
 package selfupdate
 
 import (
@@ -26,11 +26,16 @@ type Settings struct {
 	// ManifestURL is a release page, GitHub API JSON or custom manifest.
 	// Empty means DefaultManifestURL.
 	ManifestURL string `json:"manifestUrl,omitempty"`
+	// Channel is "stable" (default) or "alpha". Empty means stable.
+	Channel string `json:"channel,omitempty"`
 }
 
 // Validate checks the persisted values with the same policy requests use.
 func (s Settings) Validate() error {
 	if err := ValidateMirrorURL(s.MirrorURL); err != nil {
+		return err
+	}
+	if err := ValidateChannel(s.Channel); err != nil {
 		return err
 	}
 	return ValidateManifestURL(s.ManifestURL)
@@ -81,6 +86,7 @@ func LoadSettings(home string) (Settings, error) {
 	}
 	settings.MirrorURL = strings.TrimSpace(settings.MirrorURL)
 	settings.ManifestURL = strings.TrimSpace(settings.ManifestURL)
+	settings.Channel = canonicalChannel(settings.Channel)
 	if err := settings.Validate(); err != nil {
 		return Settings{}, err
 	}
@@ -102,6 +108,7 @@ func SaveSettings(home string, settings Settings) error {
 	}
 	settings.MirrorURL = strings.TrimSpace(settings.MirrorURL)
 	settings.ManifestURL = strings.TrimSpace(settings.ManifestURL)
+	settings.Channel = canonicalChannel(settings.Channel)
 	data, err := json.MarshalIndent(settings, "", "  ")
 	if err != nil {
 		return err

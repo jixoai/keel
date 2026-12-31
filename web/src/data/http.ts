@@ -2400,8 +2400,8 @@ export class KeelHttp implements SettingsApi, BoardApi {
     return parseUpdateStatus(await response.json());
   }
 
-  /** `PUT /v1/settings/update/settings` — persist the mirror/manifest. */
-  async saveUpdateSettings(settings: { mirrorUrl?: string; manifestUrl?: string }): Promise<UpdateStatus> {
+  /** `PUT /v1/settings/update/settings` — persist the mirror/manifest/channel. */
+  async saveUpdateSettings(settings: { mirrorUrl?: string; manifestUrl?: string; channel?: "stable" | "alpha" }): Promise<UpdateStatus> {
     const response = await this.request("/v1/settings/update/settings", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
