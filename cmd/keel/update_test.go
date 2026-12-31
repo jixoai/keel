@@ -91,17 +91,23 @@ func TestRunUpdateAlphaChannelCheck(t *testing.T) {
 	previousPlatform := updatePlatform
 	updatePlatform = func() (string, string) { return "darwin", "arm64" }
 	t.Cleanup(func() { updatePlatform = previousPlatform })
-	asset := "keel-0.40.0-alpha.2-darwin-arm64.tar.gz"
+	// Derive the alpha fixture's base from the binary's own version constant so
+	// a later version bump does not make the fixture's alpha serial look older
+	// than latest (alpha serials of the current base are upgrades over the
+	// stable base).
+	base := version
+	latestAlpha := base + "-alpha.2"
+	asset := "keel-" + latestAlpha + "-darwin-arm64.tar.gz"
 	feed := `<?xml version="1.0" encoding="UTF-8"?>` +
 		`<feed xmlns="http://www.w3.org/2005/Atom">` +
-		`<entry><link rel="alternate" href="https://github.com/jixoai/keel/releases/tag/v0.40.0-alpha.1"/></entry>` +
-		`<entry><link rel="alternate" href="https://github.com/jixoai/keel/releases/tag/v0.40.0-alpha.2"/></entry>` +
+		`<entry><link rel="alternate" href="https://github.com/jixoai/keel/releases/tag/v` + base + `-alpha.1"/></entry>` +
+		`<entry><link rel="alternate" href="https://github.com/jixoai/keel/releases/tag/v` + latestAlpha + `"/></entry>` +
 		`</feed>`
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/jixoai/keel/releases.atom":
 			_, _ = w.Write([]byte(feed))
-		case "/jixoai/keel/releases/download/v0.40.0-alpha.2/SHA256SUMS.txt":
+		case "/jixoai/keel/releases/download/v" + latestAlpha + "/SHA256SUMS.txt":
 			_, _ = w.Write([]byte(strings.Repeat("a", 64) + "  " + asset + "\n"))
 		default:
 			http.NotFound(w, r)
@@ -117,7 +123,7 @@ func TestRunUpdateAlphaChannelCheck(t *testing.T) {
 		t.Fatalf("exit=%d stderr=%s", code, errOut.String())
 	}
 	got := out.String()
-	for _, want := range []string{"alpha channel", "prerelease", "0.40.0-alpha.2", "available"} {
+	for _, want := range []string{"alpha channel", "prerelease", latestAlpha, "available"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("output=%q missing %q", got, want)
 		}
@@ -137,7 +143,7 @@ func TestRunUpdateAlphaChannelCheck(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &result); err != nil {
 		t.Fatalf("json=%q: %v", out.String(), err)
 	}
-	if result.Channel != "alpha" || !result.Prerelease || result.Latest != "0.40.0-alpha.2" {
+	if result.Channel != "alpha" || !result.Prerelease || result.Latest != latestAlpha {
 		t.Fatalf("result=%+v", result)
 	}
 
