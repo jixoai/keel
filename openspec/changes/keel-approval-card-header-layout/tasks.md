@@ -25,9 +25,11 @@
       web-tests-shards --check、site citations（CITATIONS OK (1660)）、
       `git diff --check`；恢复 `web/nsh.lock` / `web/kit/nsh.lock`。新增
       `web-extras` CI 两个 headless 步骤（approval-card-geometry / header-layout）。
-- [ ] 1.8 Evidence：`evidence/capture.mjs` + `evidence/<run-id>/{report.json,report.html,
+- [x] 1.8 Evidence：`evidence/capture.mjs` + `evidence/<run-id>/{report.json,report.html,
       shots}` + `README.md`（1280×800/390×844 × dark/light，审批 open/answered/cancelled/
       expired/timeout/batch/narrow + header session/long/teams/settings）；
       before = 基线 `983849172` 打包，after = 本分支最终代码提交；重新绑定
       code commit 后提交证据。
-- [ ] 1.9 收尾：cleanup lockfiles/servers/browsers；commit(s)、push、PR（`Refs #760`）。
+      （最终运行 20261231-approval-header：122 captures / 174 checks 全过，97 after 检查，
+      sourceDirty []，consoleErrors 0/0，code commit 74a25f932，base a7db4bac4。）
+- [x] 1.9 收尾：cleanup lockfiles/servers/browsers；commit(s)、push、PR（`Refs #760`）。
