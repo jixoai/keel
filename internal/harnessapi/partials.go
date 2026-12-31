@@ -30,11 +30,11 @@ func (p *partialSource) SubscribePartials(tenantID, sessionID uuid.UUID) (<-chan
 
 func (p *partialSource) SubscribePartialsAt(tenantID, sessionID uuid.UUID, watermark int64, epoch uint64) (<-chan httpapi.PartialFrame, func()) {
 	// SubscribeResumeAt rather than SubscribeResume: the SSE stream's first
-	// frame carries the session's current assistant text (Replace set) only
-	// when that text's own boundary is committed through the watermark the
-	// handler fixed. A live text is answered with an id-less empty
-	// replacement, so the client never paints text that the boundary replay
-	// has not accounted for (issue #117 review, resume/watermark pairing).
+	// frame carries the session's LIVE, UNCOMMITTED draft (whole text, Replace
+	// set) only while the hub's generation still matches the one the handler
+	// sampled before writing its committed backlog. Committed assistant bodies
+	// are never served (CommitMessage drops the draft; the committed event
+	// stream owns the body — issue #759), and a stale generation is live-only.
 	return p.pump(p.hub.SubscribeResumeAt(tenantID, sessionID, watermark, epoch))
 }
 

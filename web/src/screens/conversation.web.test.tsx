@@ -882,3 +882,102 @@ test("WEB: 390 对话框控件在 composer 内不溢出，访问模式/上下文
   await view.keyboard.press("escape");
   await view.waitFor("id:session-model-picker", { state: "gone", timeout: 10_000 });
 }, 120_000);
+
+test("WEB: 1280 流式回答仅一份正文、单处复制动作，悬停只揭示被指向消息的操作行（Owner #759）", async () => {
+  const view = await open("../../App.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    width: 1280,
+    height: 900,
+    host: { params: { fixture: true } },
+  });
+  if (!(await browserTarget(view))) return;
+  await openSession(view, "发布准备周报");
+  // The settled turn. Both action lines are reserved at opacity 0 until the
+  // pointer enters that message; hovering the assistant reply reveals ITS line
+  // only (the user message's copy line above stays hidden — the two action
+  // lines no longer share the turn id; Owner #759 saw both at once).
+  const userActions = view.viewStyle("id:actions-user-seed-chat-1");
+  const assistantActions = view.viewStyle("id:actions-t_1");
+  expect(userActions).toBeDefined();
+  expect(assistantActions).toBeDefined();
+  expect(Math.round(userActions!.effectiveOpacity ?? 1)).toBe(0);
+  expect(Math.round(assistantActions!.effectiveOpacity ?? 1)).toBe(0);
+  await view.hover("id:conversation-list >> text:/本周发布准备已基本就绪/");
+  await view.wait(250);
+  const afterHoverUser = view.viewStyle("id:actions-user-seed-chat-1");
+  const afterHoverAssistant = view.viewStyle("id:actions-t_1");
+  expect(Math.round(afterHoverAssistant!.effectiveOpacity ?? 0)).toBe(1);
+  expect(Math.round(afterHoverUser!.effectiveOpacity ?? 1)).toBe(0);
+  // Exactly one copy-answer action for the settled reply.
+  expect(view.texts().filter((text) => text === "复制回答").length).toBe(1);
+  // Hovering the user message reveals its own copy line only; the reply's
+  // action line hides again.
+  await view.hover("id:conversation-list >> text:/帮我总结一下这周的发布准备情况/");
+  await view.wait(250);
+  const afterUserHover = view.viewStyle("id:actions-user-seed-chat-1");
+  const assistantAfterUserHover = view.viewStyle("id:actions-t_1");
+  expect(Math.round(afterUserHover!.effectiveOpacity ?? 0)).toBe(1);
+  expect(Math.round(assistantAfterUserHover!.effectiveOpacity ?? 1)).toBe(0);
+}, 120_000);
+
+test("WEB: 1280 流式态——工具卡 + 已提交正文 + 等于正文的预览只渲染一份正文与一处复制（Owner #759）", async () => {
+  const view = await open("./message-markdown.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    width: 1280,
+    height: 900,
+    host: { params: { scenario: "running", phase: "streaming-committed" } },
+  });
+  if (!(await browserTarget(view))) return;
+  await view.waitFor("text:/Keel/", { timeout: 30_000 });
+  const paragraph = "我来把这条视频交给 video-knowledge-miner，让它按 skill 中的 S1–S7 流程处理。";
+  const screen = view.texts().join("\n");
+  expect(screen.split(paragraph).length - 1).toBe(1);
+  // The tool card stays in the turn, its caption hinting at the tools rather
+  // than repeating the paragraph.
+  expect(view.texts().filter((text) => text === "1 个工具，全部完成").length).toBe(1);
+  // Exactly one copy action on the running turn: 复制回答 (the user message's
+  // own 复制 line is suppressed while the answer exists).
+  expect(view.texts().filter((text) => text === "复制回答").length).toBe(1);
+  expect(view.shows("label:复制")).toBe(false);
+  expect(view.shows("id:actions-user-harness-input")).toBe(true);
+}, 120_000);
+
+test("WEB: 1280 流式预览只是已提交正文的严格前缀——完整已提交正文保留，截断预览不渲染（#759 复核 P1-1）", async () => {
+  const view = await open("./message-markdown.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    width: 1280,
+    height: 900,
+    host: { params: { scenario: "running", phase: "streaming-prefix" } },
+  });
+  if (!(await browserTarget(view))) return;
+  await view.waitFor("text:/Keel/", { timeout: 30_000 });
+  const paragraph = "我来把这条视频交给 video-knowledge-miner，让它按 skill 中的 S1–S7 流程处理。";
+  const screen = view.texts().join("\n");
+  // The full committed paragraph is present exactly once; the truncated
+  // partial prefix does not replace it or paint a second block beside it.
+  expect(screen.split(paragraph).length - 1).toBe(1);
+  expect(screen.split("我来把这条视频交给").length - 1).toBe(1);
+  expect(screen.split("我来把").length - 1).toBe(1);
+}, 120_000);
+
+test("WEB: 1280 落定态——同一段正文只渲染一份，每个消息恰一处复制动作（Owner #759）", async () => {
+  const view = await open("./message-markdown.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    width: 1280,
+    height: 900,
+    host: { params: { scenario: "running", phase: "completed" } },
+  });
+  if (!(await browserTarget(view))) return;
+  await view.waitFor("text:/Keel/", { timeout: 30_000 });
+  const screen = view.texts().join("\n");
+  // The settled answer is one document (no partial preview beside it).
+  expect(screen.split("第一行说明。\nsecond line").length - 1).toBe(1);
+  expect(screen.split("嵌套列表").length - 1).toBe(1);
+  // One copy-answer action for the reply, one copy action for the user message.
+  expect(view.texts().filter((text) => text === "复制回答").length).toBe(1);
+  expect(view.texts().filter((text) => text === "复制").length).toBe(1);
+}, 120_000);

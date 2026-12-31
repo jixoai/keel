@@ -34,6 +34,38 @@ export function turnStreamPosition(state: TurnRowState, facts: { hasSegments: bo
   return facts.hasSegments ? "segment" : "float";
 }
 
+/** How the streaming partial relates to the last segment's committed text.
+ *
+ * The live preview is an overlay, never a second copy of the settled body:
+ *
+ *   - "none": no partial (or only whitespace) — the committed text is the
+ *     whole answer;
+ *   - "duplicate": the partial adds nothing to the committed text — it equals
+ *     the committed segment text (a resumed preview or a stale frame replaying
+ *     the committed body; Owner #759) OR is a strict prefix of it (the draft
+ *     has not caught up with the already-committed paragraph, e.g. a new step's
+ *     first token sharing the old prefix). The committed text is at least as
+ *     complete, so the committed paragraph renders once and the partial is
+ *     hidden (a strict prefix MUST NOT replace the longer committed body);
+ *   - "extend": the partial strictly continues the committed text (starts with
+ *     it and is longer), so the preview already contains the settled body;
+ *     only the preview renders (the committed block is suppressed);
+ *   - "preview": a genuinely new step's text follows the committed steps (a
+ *     multi-step tool turn), so it renders after the settled text.
+ */
+export function turnStreamPreview(
+  partialText: string | undefined,
+  committedText: string | undefined,
+): "none" | "duplicate" | "extend" | "preview" {
+  const partial = (partialText ?? "").trim();
+  if (!partial) return "none";
+  const committed = (committedText ?? "").trim();
+  if (committed === "") return "preview";
+  if (committed.startsWith(partial)) return "duplicate";
+  if (partial.startsWith(committed)) return "extend";
+  return "preview";
+}
+
 export function turnFactsOf(
   turn: TurnView,
   opts: { isLastRunning: boolean; waiting: boolean; partialText: string | undefined },

@@ -30,11 +30,13 @@ type PartialSource interface {
 	SubscribePartials(tenantID, sessionID uuid.UUID) (<-chan PartialFrame, func())
 	// SubscribePartialsAt is SubscribePartials gated on the resume pair the
 	// caller fixed before writing its committed backlog: the committed
-	// watermark and the source's snapshot generation. The source serves the
-	// snapshot text only while the generation is unchanged and the text's own
-	// boundary is committed at or below the watermark; otherwise it answers
-	// with an id-less empty replacement (or live-only) so a client is never
-	// seeded with text that its committed cursor cannot account for.
+	// watermark and the source's snapshot generation. The snapshot is the
+	// session's live UNCOMMITTED draft only, served (Replace set, whole draft)
+	// while the generation is unchanged; a committed assistant.message body is
+	// never served (the committed event stream owns it; replaying it painted
+	// the paragraph twice — issue #759). The watermark orders the committed
+	// backlog; it does not select snapshot text. A stale generation is
+	// live-only.
 	SubscribePartialsAt(tenantID, sessionID uuid.UUID, watermark int64, epoch uint64) (<-chan PartialFrame, func())
 	// Epoch returns the source's current snapshot generation.
 	Epoch(tenantID, sessionID uuid.UUID) uint64

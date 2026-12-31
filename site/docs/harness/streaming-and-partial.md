@@ -126,7 +126,7 @@ Properties, verbatim from the design:
 
 If a process needs to know whether partials are flowing, the hub exposes
 counters (published, dropped, subscribers) through its `Stats`
-(`internal/harnessext/turns.go:1124`).
+(`internal/harnessext/turns.go:1158`).
 
 ## 5. Draining a stream
 
