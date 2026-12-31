@@ -85,7 +85,13 @@ func TestRunUpdateRefusesDowngrade(t *testing.T) {
 
 func TestRunUpdateAlphaChannelCheck(t *testing.T) {
 	t.Setenv("KEEL_HOME", t.TempDir())
-	asset := cliAssetName("0.40.0-alpha.2")
+	// Alpha publishes darwin/arm64 and windows/amd64 only (issue #763); pin
+	// the updater platform so this test exercises the alpha lane on any host,
+	// including the Linux CI runners.
+	previousPlatform := updatePlatform
+	updatePlatform = func() (string, string) { return "darwin", "arm64" }
+	t.Cleanup(func() { updatePlatform = previousPlatform })
+	asset := "keel-0.40.0-alpha.2-darwin-arm64.tar.gz"
 	feed := `<?xml version="1.0" encoding="UTF-8"?>` +
 		`<feed xmlns="http://www.w3.org/2005/Atom">` +
 		`<entry><link rel="alternate" href="https://github.com/jixoai/keel/releases/tag/v0.40.0-alpha.1"/></entry>` +
@@ -148,6 +154,16 @@ func TestRunUpdateAlphaChannelCheck(t *testing.T) {
 	code = runUpdateCmd([]string{"--check", "--channel", "nightly", "--manifest", manifest}, &out, &errOut)
 	if code != 2 || !strings.Contains(errOut.String(), "invalid update channel") {
 		t.Fatalf("invalid channel exit=%d stderr=%q", code, errOut.String())
+	}
+
+	// A platform the alpha lane does not publish for (linux/amd64) sees the
+	// candidate but no installable asset, and refuses instead of fabricating one.
+	updatePlatform = func() (string, string) { return "linux", "amd64" }
+	out.Reset()
+	errOut.Reset()
+	code = runUpdateCmd([]string{"--check", "--channel", "alpha", "--manifest", manifest}, &out, &errOut)
+	if code != 1 || !strings.Contains(errOut.String(), "no installable asset for linux/amd64") {
+		t.Fatalf("unsupported platform exit=%d stderr=%q", code, errOut.String())
 	}
 }
 

@@ -22,6 +22,11 @@ import (
 // (see internal/selfupdate.ErrLegacyVariant).
 var updateAssetStem = assetStem
 
+// updatePlatform resolves the GOOS/GOARCH the updater selects release assets
+// for. It is a seam so tests can exercise the alpha lane (darwin/arm64 +
+// windows/amd64 only) or the unsupported-platform refusal on any host.
+var updatePlatform = func() (string, string) { return runtime.GOOS, runtime.GOARCH }
+
 func runUpdateCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("keel update", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -40,6 +45,7 @@ func runUpdateCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "keel update: %v\n", err)
 		return 2
 	}
+	goos, goarch := updatePlatform()
 	updater := selfupdate.New(selfupdate.Options{
 		CurrentVersion: version,
 		ManifestURL:    *manifest,
@@ -48,6 +54,8 @@ func runUpdateCmd(args []string, stdout, stderr io.Writer) int {
 		Force:          *force,
 		Home:           keelHome(),
 		AssetStem:      updateAssetStem,
+		GOOS:           goos,
+		GOARCH:         goarch,
 	})
 	ctx := context.Background()
 	result, err := updater.Check(ctx)
@@ -76,7 +84,7 @@ func runUpdateCmd(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	if !result.CanInstall {
-		fmt.Fprintf(stderr, "keel update: release %s has no installable asset for %s/%s\n", result.Latest, runtime.GOOS, runtime.GOARCH)
+		fmt.Fprintf(stderr, "keel update: release %s has no installable asset for %s/%s\n", result.Latest, goos, goarch)
 		return 1
 	}
 	if *check {
