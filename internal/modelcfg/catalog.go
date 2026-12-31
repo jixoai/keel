@@ -282,7 +282,7 @@ func ParseSelection(raw []byte) (Selection, error) {
 // vocabulary is the whole contract. providerType and surfaceKind are picker
 // hints: resolution never routes on them, but they are accepted so a client can
 // record which surface a demo or newly registered provider opens.
-var selectionKeys = []string{"providerId", "modelId", "reasoningLevel", "providerType", "surfaceKind", "options"}
+var selectionKeys = []string{"providerId", "modelId", "reasoningLevel", "providerType", "surfaceKind", "options", "nativeWebSearch"}
 
 // selectionBindingKeys is the input-fact vocabulary: the model keys plus the
 // execution binding. botId/teamBotId say *which configured Bot or TeamBot*
@@ -409,14 +409,15 @@ func decodeSelection(raw any) (Selection, error) {
 		return Selection{}, err
 	}
 	var decoded struct {
-		ProviderID     string `json:"providerId"`
-		ModelID        string `json:"modelId"`
-		ReasoningLevel string `json:"reasoningLevel"`
-		ProviderType   string `json:"providerType"`
-		SurfaceKind    string `json:"surfaceKind"`
-		BotID          string `json:"botId"`
-		TeamBotID      string `json:"teamBotId"`
-		Options        *struct {
+		ProviderID      string `json:"providerId"`
+		ModelID         string `json:"modelId"`
+		ReasoningLevel  string `json:"reasoningLevel"`
+		ProviderType    string `json:"providerType"`
+		SurfaceKind     string `json:"surfaceKind"`
+		BotID           string `json:"botId"`
+		TeamBotID       string `json:"teamBotId"`
+		NativeWebSearch *bool  `json:"nativeWebSearch"`
+		Options         *struct {
 			ReasoningLevel string `json:"reasoningLevel"`
 		} `json:"options"`
 	}
@@ -432,13 +433,14 @@ func decodeSelection(raw any) (Selection, error) {
 		return Selection{}, err
 	}
 	selection := Selection{
-		ProviderID:     strings.TrimSpace(decoded.ProviderID),
-		ModelID:        strings.TrimSpace(decoded.ModelID),
-		ReasoningLevel: strings.TrimSpace(decoded.ReasoningLevel),
-		ProviderType:   providerType,
-		SurfaceKind:    surfaceKind,
-		BotID:          strings.TrimSpace(decoded.BotID),
-		TeamBotID:      strings.TrimSpace(decoded.TeamBotID),
+		ProviderID:      strings.TrimSpace(decoded.ProviderID),
+		ModelID:         strings.TrimSpace(decoded.ModelID),
+		ReasoningLevel:  strings.TrimSpace(decoded.ReasoningLevel),
+		ProviderType:    providerType,
+		SurfaceKind:     surfaceKind,
+		BotID:           strings.TrimSpace(decoded.BotID),
+		TeamBotID:       strings.TrimSpace(decoded.TeamBotID),
+		NativeWebSearch: decoded.NativeWebSearch,
 	}
 	if selection.ReasoningLevel == "" && decoded.Options != nil {
 		selection.ReasoningLevel = strings.TrimSpace(decoded.Options.ReasoningLevel)

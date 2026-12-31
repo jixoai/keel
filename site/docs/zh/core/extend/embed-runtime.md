@@ -47,7 +47,7 @@ Go 的 `internal/` 规则意味着这些包只能被模块 `github.com/jixoai/ke
    全部 `ACTIVE`，并启动回收过期代际的宿主 ticker（`cmd/runtime/main.go:434`、
    `internal/servicehost/host.go:254`）。
 5. `httpapi.New(httpapi.Config{...})` —— HTTP/SSE 壳从**服务实例**取投影与写路径句柄，而不是从全局
-   （`cmd/runtime/main.go:555`）。
+   （`cmd/runtime/main.go:581`）。
 
 `servicehost.Config` 就是嵌入面（`internal/servicehost/host.go:161`）：
 

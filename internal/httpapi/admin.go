@@ -186,6 +186,7 @@ type tenantUsageRow struct {
 	CacheReadTokens    int64  `json:"cacheReadTokens"`
 	CacheWriteTokens   int64  `json:"cacheWriteTokens"`
 	ReasoningTokens    int64  `json:"reasoningTokens"`
+	WebSearchRequests  int64  `json:"webSearchRequests"`
 }
 
 // tenantUsageTotals is the tenant-wide sum over every row.
@@ -197,6 +198,7 @@ type tenantUsageTotals struct {
 	CacheReadTokens    int64 `json:"cacheReadTokens"`
 	CacheWriteTokens   int64 `json:"cacheWriteTokens"`
 	ReasoningTokens    int64 `json:"reasoningTokens"`
+	WebSearchRequests  int64 `json:"webSearchRequests"`
 }
 
 // getTenantUsage aggregates the usage ledger by session/provider/model and
@@ -236,6 +238,7 @@ func (s *Server) getTenantUsage(w http.ResponseWriter, r *http.Request) {
 			CacheReadTokens:    group.CacheReadTokens,
 			CacheWriteTokens:   group.CacheWriteTokens,
 			ReasoningTokens:    group.ReasoningTokens,
+			WebSearchRequests:  group.WebSearchRequests,
 		})
 		totals.Entries += group.Entries
 		totals.UnaccountedEntries += group.UnaccountedEntries
@@ -244,6 +247,7 @@ func (s *Server) getTenantUsage(w http.ResponseWriter, r *http.Request) {
 		totals.CacheReadTokens += group.CacheReadTokens
 		totals.CacheWriteTokens += group.CacheWriteTokens
 		totals.ReasoningTokens += group.ReasoningTokens
+		totals.WebSearchRequests += group.WebSearchRequests
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"tenantId": tenantID,

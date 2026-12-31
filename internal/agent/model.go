@@ -52,6 +52,10 @@ type ActiveModel struct {
 	// dispatcher reads MediaCaps, not the token, so a custom gateway inherits its
 	// wire's shapes.
 	APIType string
+	// NativeWebSearch is the effective provider-native web search switch for
+	// this attempt (issue #761): true when the model declares support and no
+	// tenant/selection switch disabled it.
+	NativeWebSearch bool
 }
 
 // ModelProperties is the capability fact sheet of an attempt's model, as plain
@@ -62,6 +66,10 @@ type ModelProperties struct {
 	SupportsToolCall         bool
 	SupportsJSONSchemaOutput bool
 	SupportsNativeWebSearch  bool
+	// NativeWebSearchEnabled is the resolved effective switch (capability
+	// narrowed by tenant and selection switches); the runner forwards it to the
+	// provider driver instead of re-deriving it.
+	NativeWebSearchEnabled bool
 	// Input modalities. These mirror modelcfg.Properties.InputFormat exactly:
 	// the product layer copies the declaration, the runtime only reads it. A nil
 	// Properties means "unknown" (the static/fake path) and the attachment

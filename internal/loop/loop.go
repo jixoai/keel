@@ -911,7 +911,9 @@ func runCompaction(ctx context.Context, msgs agentcore.MessageList, cfg *RunConf
 	// primary turn: the resolved model's options (reasoning level patch, vendor
 	// keys) belong to the model, not to the caller. The compaction policy still
 	// overrides max_tokens with its own bound.
-	scfg := provider.StreamConfig{APIKey: key, ThinkingLevel: cfg.ThinkingLevel, Extra: cfg.Extra}
+	// NativeWebSearch is intentionally false: a compaction summary is an
+	// internal text rewrite and must never trigger provider-native web search.
+	scfg := provider.StreamConfig{APIKey: key, ThinkingLevel: cfg.ThinkingLevel, Extra: cfg.Extra, ProviderID: cfg.Provider, NativeWebSearch: false}
 	return compaction.Compact(ctx, stream, model, msgs, cfg.Compaction, -1, nil, "", scfg)
 }
 

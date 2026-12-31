@@ -37,15 +37,16 @@ const usageLedgerTimeout = 5 * time.Second
 
 // UsageRecord is one provider request's token accounting.
 type UsageRecord struct {
-	RequestID        string
-	Seq              int64
-	Provider         string
-	Model            string
-	InputTokens      int
-	OutputTokens     int
-	CacheReadTokens  int
-	CacheWriteTokens int
-	ReasoningTokens  int
+	RequestID         string
+	Seq               int64
+	Provider          string
+	Model             string
+	InputTokens       int
+	OutputTokens      int
+	CacheReadTokens   int
+	CacheWriteTokens  int
+	ReasoningTokens   int
+	WebSearchRequests int
 	// Settled is false for the pre-request crash marker and true for the
 	// terminal usage report.
 	Settled bool
@@ -205,11 +206,12 @@ func (o *usageObserver) settle(ctx context.Context, requestID, modelName, provid
 	}
 	record := UsageRecord{
 		RequestID: requestID, Seq: o.seq, Provider: providerName, Model: modelName, Settled: true,
-		InputTokens:      usage.InputTokens,
-		OutputTokens:     usage.OutputTokens,
-		CacheReadTokens:  usage.CacheReadTokens,
-		CacheWriteTokens: usage.CacheWriteTokens,
-		ReasoningTokens:  usage.ReasoningTokens,
+		InputTokens:       usage.InputTokens,
+		OutputTokens:      usage.OutputTokens,
+		CacheReadTokens:   usage.CacheReadTokens,
+		CacheWriteTokens:  usage.CacheWriteTokens,
+		ReasoningTokens:   usage.ReasoningTokens,
+		WebSearchRequests: usage.WebSearchRequests,
 	}
 	o.record(ctx, record)
 }

@@ -442,6 +442,11 @@ type Selection struct {
 	// refused at the edge instead of silently selecting nothing.
 	BotID     string `json:"botId,omitempty"`
 	TeamBotID string `json:"teamBotId,omitempty"`
+	// NativeWebSearch is the per-selection provider-native web search switch
+	// (issue #761). Nil inherits the tenant default; true requires a model that
+	// declares support and fails closed otherwise; false disables the wire's
+	// native search construct for this selection.
+	NativeWebSearch *bool `json:"nativeWebSearch,omitempty"`
 }
 
 // Issue is one configuration problem tied to a dotted field path.
@@ -545,6 +550,10 @@ type ActiveModel struct {
 	ReasoningLevel  string         `json:"reasoningLevel"`
 	MaxOutputTokens int            `json:"maxOutputTokens"`
 	RequestPatch    map[string]any `json:"requestPatch"`
+	// NativeWebSearchEnabled is the effective provider-native web search switch
+	// of this attempt (issue #761): true only when the model declares support
+	// and neither the tenant nor the selection disabled it.
+	NativeWebSearchEnabled bool `json:"nativeWebSearchEnabled"`
 }
 
 // LegacyAgent is the flat host.AgentConfig subset that predates provider

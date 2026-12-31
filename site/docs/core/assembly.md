@@ -107,26 +107,26 @@ and `Reload` are library APIs today — no production caller and no HTTP entry p
 ## 6. Capability seams
 
 Five seams are a closed set — `fs`, `shell`, `subprocess`, `exec-surface`, `terminal` — and each
-seam has a closed capability set a provider may declare (`docs/ASSEMBLY.md:261`). `Prepare` checks
+seam has a closed capability set a provider may declare (`docs/ASSEMBLY.md:262`). `Prepare` checks
 the requirements against the registry before the assembly is returned; unsupported combinations are
 typed `unsupported_capability` / `invalid_capability` and there is no fallback chain
-(`docs/ASSEMBLY.md:291`).
+(`docs/ASSEMBLY.md:292`).
 
 ## 7. What production wires today
 
 | Function | Effect | Source |
 |---|---|---|
 | `ServiceRowID` | `keel.<service>#service` — the stable row id for a service | `internal/loadout/assembly.go:38` |
-| `AssemblyBase` | maps `DefaultServices()` to base rows; `Requires` derived from the service graph | `docs/ASSEMBLY.md:300` |
-| `AssemblyMode` | wires `serve` only; `headless`/`tui`/`sdk` return an error | `docs/ASSEMBLY.md:302` |
-| `AssemblyConfig` | maps the tenant document to the `config` stage (disabled services become absent rows) | `docs/ASSEMBLY.md:303` |
-| `AssembledServices` | `base → serve → config`, then reads the service set from the active rows; `Blocked` fails the loadout | `docs/ASSEMBLY.md:304` |
-| `configfile.Open` / `OverlayTenant` | startup load; settings overlay onto the boot tenant document | `docs/ASSEMBLY.md:306` |
+| `AssemblyBase` | maps `DefaultServices()` to base rows; `Requires` derived from the service graph | `docs/ASSEMBLY.md:301` |
+| `AssemblyMode` | wires `serve` only; `headless`/`tui`/`sdk` return an error | `docs/ASSEMBLY.md:305` |
+| `AssemblyConfig` | maps the tenant document to the `config` stage (disabled services become absent rows) | `docs/ASSEMBLY.md:305` |
+| `AssembledServices` | `base → serve → config`, then reads the service set from the active rows; `Blocked` fails the loadout | `docs/ASSEMBLY.md:305` |
+| `configfile.Open` / `OverlayTenant` | startup load; settings overlay onto the boot tenant document | `docs/ASSEMBLY.md:307` |
 
 So "which services exist" is decided by the overlay, not by a second set of if/else branches —
 `servicegraph` remains the only loader/activator. What is not wired: non-service `config.toml`
 rows do not reach the production service graph, there is no production rotation caller, and the
-other mode bundles plus real seam-provider registration are still open work (`docs/ASSEMBLY.md:316`).
+other mode bundles plus real seam-provider registration are still open work (`docs/ASSEMBLY.md:317`).
 
 ## 8. Verify
 
@@ -139,4 +139,4 @@ go test ./internal/architecture
 go test ./cmd/keel
 ```
 
-(`docs/ASSEMBLY.md:320`)
+(`docs/ASSEMBLY.md:321`)

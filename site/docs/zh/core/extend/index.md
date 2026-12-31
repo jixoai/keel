@@ -48,7 +48,7 @@ Keel 只有两种扩展哲学，适用哪一种取决于**你要改的是什么�
 | 外部 backend | 租户文档（`external.backends`）+ 一个 provider 进程 | `go test -race ./internal/gateway ./internal/externalgw` + `scripts/external-gateway-smoke.sh` |
 | provider 适配器 | `internal/provider` + 注册表条目 | provider 流测试；有凭据则跑真模型 E2E |
 | 插件包 | `plugin.yaml`（官方插件另加 `extensibility.json`）、你的入口/UI 资产 | `go test -race ./internal/pluginpkg ./internal/harnessext`；再到运行实例上 `POST /v1/plugins/install` 安装 |
-| 装配行覆盖 | base/mode/preset 文档或 `config.toml` | `go test -race ./internal/assembly ./internal/configfile`；校验命令清单见 `docs/ASSEMBLY.md:320` |
+| 装配行覆盖 | base/mode/preset 文档或 `config.toml` | `go test -race ./internal/assembly ./internal/configfile`；校验命令清单见 `docs/ASSEMBLY.md:321` |
 | 新事件 kind | `kindRegistry`、store 常量、转录/SSE/R1 规则 | R1 差分（白名单之外零差异）+ 完整 `acceptance-all.sh` |
 
 这些门本身见[测试与验收](/zh/core/extend/testing)。

@@ -499,7 +499,7 @@ another change claims the same version.
   service. `keel serve --project` serves the SQLite-mounted product graph, and
   `keel admin ... --project <dir>` opens the same project's SQLite control/tenant
   files (bootstrap, reset, tenant and quota commands). SQLite now carries the
-  `usage_ledger` (tenant schema v34) so `cmd/runtime` and `keel admin usage` work on
+  `usage_ledger` (tenant schema v36) so `cmd/runtime` and `keel admin usage` work on
   SQLite. The kernel's external-session seam (`kernel.ExternalStore`) is implemented
   by `SQLiteStore` (`internal/kernel/sqlite_external.go`), and the stale header claims
   that SQLite lacked placement admission/promotion or compaction tasks are corrected:
@@ -1093,7 +1093,7 @@ and the store's `sqlite_capability_matrix.go`). What remains is deliberate:
 The SQLite product graph (`keel serve --project`, SQLite storage) is the default
 deployment, `keel admin ... --project` opens the same SQLite files for
 bootstrap/reset/tenant/quota, and `cmd/runtime` runs the same SQLite kernel
-(`kernel.NewSQLite`, SQLite placement, SQLite handoff, usage_ledger v34). A
+(`kernel.NewSQLite`, SQLite placement, SQLite handoff, usage_ledger v36). A
 `-dsn postgres://...` is refused at startup with `store.ErrBackendUnsupported`
 before any pool is opened, not a request-time 500. The legacy `keel admin` path
 without `--project` resolves the global mount document the same way.

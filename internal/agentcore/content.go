@@ -59,6 +59,12 @@ const (
 	// always inline base64 (the Chat Completions input_audio shape); Format is the
 	// wire format ("wav"/"mp3"), not the MIME type.
 	ContentTypeAudio = "audio"
+	// ContentTypeWebSearch is the durable record of one provider-native web
+	// search performed during an assistant turn (issue #761). Providers fill
+	// Results/Citations/Replay; the transcript stores it and the Anthropic
+	// encoder replays Replay verbatim on later turns. It is never sent as a
+	// function tool on the OpenAI wires.
+	ContentTypeWebSearch = "webSearch"
 )
 
 // MediaReference kinds classify a durable attachment by the input modality it
@@ -126,11 +132,54 @@ func lowerExtension(name string) string {
 	return ""
 }
 
+// TextCitation is one inline web citation attached to a text block. Indexes
+// are character offsets in the provider's text when reported; URL and title
+// are the citable facts. EncryptedIndex is the provider-native replay token
+// (Anthropic web_search_result_location) echoed back on later turns.
+type TextCitation struct {
+	Type           string `json:"type,omitempty"`
+	URL            string `json:"url"`
+	Title          string `json:"title,omitempty"`
+	StartIndex     int    `json:"startIndex,omitempty"`
+	EndIndex       int    `json:"endIndex,omitempty"`
+	CitedText      string `json:"citedText,omitempty"`
+	EncryptedIndex string `json:"encryptedIndex,omitempty"`
+}
+
+// WebSearchResult is one web result returned by a provider-native search.
+// PageAge is the provider's published age string when present; Content and
+// EncryptedContent exist only on providers that return them (Anthropic replay
+// requires encrypted_content verbatim).
+type WebSearchResult struct {
+	URL              string `json:"url"`
+	Title            string `json:"title,omitempty"`
+	PageAge          string `json:"pageAge,omitempty"`
+	EncryptedContent string `json:"encryptedContent,omitempty"`
+	Content          string `json:"content,omitempty"`
+}
+
+// WebSearchContent records one provider-native web search of an assistant
+// turn: the queries issued, the result list, or a provider error. Replay
+// carries the provider-native blocks (Anthropic server_tool_use +
+// web_search_tool_result, Responses web_search_call) verbatim so a later turn
+// can echo them back, but only while the current request has native search
+// enabled and carries the matching wire's tool. It is durable transcript
+// content, never a model-facing function tool call.
+type WebSearchContent struct {
+	Type     string            `json:"type"`
+	Provider string            `json:"provider,omitempty"`
+	Queries  []string          `json:"queries,omitempty"`
+	Results  []WebSearchResult `json:"results,omitempty"`
+	Error    string            `json:"error,omitempty"`
+	Replay   []json.RawMessage `json:"replay,omitempty"`
+}
+
 // TextContent is a plain text block.
 type TextContent struct {
-	Type          string `json:"type"`
-	Text          string `json:"text"`
-	TextSignature string `json:"textSignature,omitempty"`
+	Type          string         `json:"type"`
+	Text          string         `json:"text"`
+	TextSignature string         `json:"textSignature,omitempty"`
+	Citations     []TextCitation `json:"citations,omitempty"`
 }
 
 // ThinkingContent is a reasoning/thinking block. Never folded into text.
@@ -247,14 +296,15 @@ type AudioContent struct {
 	Name     string `json:"name,omitempty"`
 }
 
-func (TextContent) isContent()     {}
-func (ThinkingContent) isContent() {}
-func (ToolCallContent) isContent() {}
-func (ImageContent) isContent()    {}
-func (ImageRefContent) isContent() {}
-func (MediaRefContent) isContent() {}
-func (FileContent) isContent()     {}
-func (AudioContent) isContent()    {}
+func (TextContent) isContent()      {}
+func (WebSearchContent) isContent() {}
+func (ThinkingContent) isContent()  {}
+func (ToolCallContent) isContent()  {}
+func (ImageContent) isContent()     {}
+func (ImageRefContent) isContent()  {}
+func (MediaRefContent) isContent()  {}
+func (FileContent) isContent()      {}
+func (AudioContent) isContent()     {}
 
 // MarshalJSON encodes a ToolCallContent, tolerating malformed Arguments. A
 // model can stream syntactically invalid tool-call JSON (a truncated or
@@ -308,6 +358,11 @@ func NewThinkingContent(thinking string) ThinkingContent {
 // NewToolCallContent returns a ToolCallContent with the type discriminant set.
 func NewToolCallContent(id, name string, arguments json.RawMessage) ToolCallContent {
 	return ToolCallContent{Type: ContentTypeToolCall, ID: id, Name: name, Arguments: arguments}
+}
+
+// NewWebSearchContent returns a WebSearchContent with the type discriminant set.
+func NewWebSearchContent(provider string, queries []string, results []WebSearchResult) WebSearchContent {
+	return WebSearchContent{Type: ContentTypeWebSearch, Provider: provider, Queries: queries, Results: results}
 }
 
 // NewImageContent returns an ImageContent with the type discriminant set.
@@ -393,6 +448,12 @@ func decodeContent(raw json.RawMessage) (Content, error) {
 		return c, nil
 	case ContentTypeAudio:
 		var c AudioContent
+		if err := json.Unmarshal(raw, &c); err != nil {
+			return nil, err
+		}
+		return c, nil
+	case ContentTypeWebSearch:
+		var c WebSearchContent
 		if err := json.Unmarshal(raw, &c); err != nil {
 			return nil, err
 		}

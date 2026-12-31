@@ -28,6 +28,7 @@ agent:
   name: "tenant-agent"
   provider: "openai"        # 空 = fake provider
   model: "gpt-5"
+  nativeWebSearch: true     # 原生联网搜索开关：省略=按端点分档（首方端点默认启用，网关端点默认关闭，模型声明支持才生效）；false 全局关闭；true 打开网关；选择事实可覆盖。启动时读取一次（PUT /v1/tenants/{id}/config 写入的文档在下一次启动生效）；config.toml 的 [agent] nativeWebSearch 是其文件覆盖（随版本 pin，重启生效）
   systemPrompt: "You are ..."
 skills:
   enabled: true

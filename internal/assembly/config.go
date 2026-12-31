@@ -22,6 +22,12 @@ const configHashDomain = "keel-assembly-config-v1"
 // on the admin JSON document until their file representation is defined.
 const SettingFilesystemCaptureMode = "filesystem.capture.mode"
 
+// SettingAgentNativeWebSearch is the config.toml spelling of the tenant
+// agent.nativeWebSearch switch (issue #761): [agent] nativeWebSearch = true|false.
+// It overlays the tenant document's agent switch like filesystem.capture.mode
+// and participates in the content hash.
+const SettingAgentNativeWebSearch = "agent.nativeWebSearch"
+
 // Compaction settings the config.toml file may carry. They map onto the
 // tenant document's compaction section; the file is the outermost deployment
 // layer, so an operator can turn automatic checkpointing on (and tune its
@@ -388,6 +394,11 @@ func validateConfigSettings(settings ConfigSettings) []Issue {
 		where := "config.toml." + key
 		value := settings.Values[key]
 		switch key {
+		case SettingAgentNativeWebSearch:
+			if value != "true" && value != "false" {
+				issues = append(issues, Issue{Code: IssueConfigValue, Stage: StageConfig, Field: where,
+					Message: fmt.Sprintf("%s must be true or false", key)})
+			}
 		case SettingCompactionEnabled, SettingCompactionManualCompact:
 			if value != "true" && value != "false" {
 				issues = append(issues, Issue{Code: IssueConfigValue, Stage: StageConfig, Field: where,
@@ -489,6 +500,7 @@ func ParseConfig(data []byte) (Config, error) {
 	seenSettings := map[string]bool{}
 	seenCaptureTable := false
 	seenCompactionTable := false
+	seenAgentTable := false
 
 	issue := func(code string, line int, format string, args ...any) {
 		issues = append(issues, Issue{
@@ -591,7 +603,17 @@ func ParseConfig(data []byte) (Config, error) {
 				section = "compaction"
 				continue
 			}
-			issue(IssueConfigTable, lineNo, "unsupported table header %q (only [[rows]], [filesystem.capture] and [compaction] are defined)", line)
+			if line == "[agent]" {
+				if seenAgentTable {
+					issue(IssueConfigDuplicate, lineNo, "[agent] appears twice")
+					section = "table"
+					continue
+				}
+				seenAgentTable = true
+				section = "agent"
+				continue
+			}
+			issue(IssueConfigTable, lineNo, "unsupported table header %q (only [[rows]], [filesystem.capture], [compaction] and [agent] are defined)", line)
 			section = "table"
 			continue
 		}
@@ -648,6 +670,25 @@ func ParseConfig(data []byte) (Config, error) {
 				config.Settings.Values = map[string]string{}
 			}
 			config.Settings.Values[SettingFilesystemCaptureMode] = value
+		case "agent":
+			if key != "nativeWebSearch" {
+				issue(IssueConfigKey, lineNo, "unknown [agent] key %q", key)
+				continue
+			}
+			value := strings.TrimSpace(rawValue)
+			if value != "true" && value != "false" {
+				issue(IssueConfigValue, lineNo, "agent.nativeWebSearch must be true or false")
+				continue
+			}
+			if seenSettings[SettingAgentNativeWebSearch] {
+				issue(IssueConfigDuplicate, lineNo, "agent.nativeWebSearch is declared twice")
+				continue
+			}
+			seenSettings[SettingAgentNativeWebSearch] = true
+			if config.Settings.Values == nil {
+				config.Settings.Values = map[string]string{}
+			}
+			config.Settings.Values[SettingAgentNativeWebSearch] = value
 		case "compaction":
 			setting, ok := compactionSettingKey(key)
 			if !ok {

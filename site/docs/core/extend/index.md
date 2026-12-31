@@ -55,7 +55,7 @@ a pass. If you replace the loop, run the suite and declare it deliberately
 | External backend | tenant document (`external.backends`) + a provider process | `go test -race ./internal/gateway ./internal/externalgw` + `scripts/external-gateway-smoke.sh` |
 | Provider adapter | `internal/provider` + registry entry | provider stream tests; real-model E2E if credentials allow |
 | Plugin package | `plugin.yaml` (+ `extensibility.json` for an official plugin), your entrypoint/UI assets | `go test -race ./internal/pluginpkg ./internal/harnessext`; then install it on a running instance via `POST /v1/plugins/install` |
-| Assembly row override | a base/mode/preset document or `config.toml` | `go test -race ./internal/assembly ./internal/configfile`; `docs/ASSEMBLY.md:320` lists the validation commands |
+| Assembly row override | a base/mode/preset document or `config.toml` | `go test -race ./internal/assembly ./internal/configfile`; `docs/ASSEMBLY.md:321` lists the validation commands |
 | New event kind | `kindRegistry`, store constants, transcript/SSE/R1 rules | R1 diff (whitelist outside zero difference) + full `acceptance-all.sh` |
 
 The gates themselves are documented in [Test and accept](/core/extend/testing).

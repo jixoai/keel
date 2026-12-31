@@ -124,6 +124,12 @@ type AgentConfig struct {
 	// pre-feature request bytes; the breakpoint is before the transcript, so
 	// memory hygiene cannot invalidate it.
 	PromptCache *bool `json:"promptCache,omitempty"`
+	// NativeWebSearch is the tenant switch for provider-native web search
+	// (issue #761). Nil/true leaves it on for any model that declares support;
+	// an explicit false disables it for every selection (a per-selection switch
+	// still wins). It is not the capability itself: an unsupported model stays
+	// search-less unless a selection explicitly asks and fails closed.
+	NativeWebSearch *bool `json:"nativeWebSearch,omitempty"`
 }
 
 // PromptSection is one named system-prompt section, rendered as
@@ -532,18 +538,19 @@ func LoadModelsDocument(path string) (json.RawMessage, error) {
 func Merge(defaults, tenant TenantConfig) TenantConfig {
 	out := TenantConfig{
 		Agent: AgentConfig{
-			Name:          pickString(defaults.Agent.Name, tenant.Agent.Name),
-			Provider:      pickString(defaults.Agent.Provider, tenant.Agent.Provider),
-			Model:         pickString(defaults.Agent.Model, tenant.Agent.Model),
-			BaseURL:       pickString(defaults.Agent.BaseURL, tenant.Agent.BaseURL),
-			Protocol:      pickString(defaults.Agent.Protocol, tenant.Agent.Protocol),
-			APIKeyRef:     pickString(defaults.Agent.APIKeyRef, tenant.Agent.APIKeyRef),
-			SystemPrompt:  pickString(defaults.Agent.SystemPrompt, tenant.Agent.SystemPrompt),
-			Sections:      cloneSections(defaults.Agent.Sections),
-			Thinking:      pickString(defaults.Agent.Thinking, tenant.Agent.Thinking),
-			MaxTurns:      pickInt(defaults.Agent.MaxTurns, tenant.Agent.MaxTurns),
-			ContextWindow: pickInt(defaults.Agent.ContextWindow, tenant.Agent.ContextWindow),
-			PromptCache:   pickBool(defaults.Agent.PromptCache, tenant.Agent.PromptCache),
+			Name:            pickString(defaults.Agent.Name, tenant.Agent.Name),
+			Provider:        pickString(defaults.Agent.Provider, tenant.Agent.Provider),
+			Model:           pickString(defaults.Agent.Model, tenant.Agent.Model),
+			BaseURL:         pickString(defaults.Agent.BaseURL, tenant.Agent.BaseURL),
+			Protocol:        pickString(defaults.Agent.Protocol, tenant.Agent.Protocol),
+			APIKeyRef:       pickString(defaults.Agent.APIKeyRef, tenant.Agent.APIKeyRef),
+			SystemPrompt:    pickString(defaults.Agent.SystemPrompt, tenant.Agent.SystemPrompt),
+			Sections:        cloneSections(defaults.Agent.Sections),
+			Thinking:        pickString(defaults.Agent.Thinking, tenant.Agent.Thinking),
+			MaxTurns:        pickInt(defaults.Agent.MaxTurns, tenant.Agent.MaxTurns),
+			ContextWindow:   pickInt(defaults.Agent.ContextWindow, tenant.Agent.ContextWindow),
+			PromptCache:     pickBool(defaults.Agent.PromptCache, tenant.Agent.PromptCache),
+			NativeWebSearch: pickBool(defaults.Agent.NativeWebSearch, tenant.Agent.NativeWebSearch),
 		},
 		Models: cloneRawMessage(defaults.Models),
 		Skills: SkillsConfig{

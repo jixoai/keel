@@ -38,32 +38,34 @@ namespaces (board/superagent/plugins with `tenant_isolation` policies and the `r
 were deleted with issue #749; the board and plugin namespace stores are SQLite files now.
 
 The schema lives in `internal/store/sqliteadapter` / `internal/kernel/sqlite.go` migrations with
-its own ledger; a foreign or newer ledger fails closed. The tenant schema is at version 34
+its own ledger; a foreign or newer ledger fails closed. The tenant schema is at version 36
 (`internal/store/sqliteadapter/schema.go:94`): v33 added `assistant_drafts` and four partial
 event indexes (`internal/store/sqliteadapter/schema_v33.go:17`), v34 added `usage_ledger`
-(`internal/store/sqliteadapter/schema_v34.go:13`); the control schema is at v5, adding
+(`internal/store/sqliteadapter/schema_v34.go:13`), v35 added `sessions.access_mode`
+(`internal/store/sqliteadapter/schema_v35.go:9`), v36 added `usage_ledger.web_search_requests`
+(`internal/store/sqliteadapter/schema_v36.go:10`); the control schema is at v5, adding
 `mcp_app_audit` (nullable tenant/session, monotonic `audit_id`).
 
 | Table | Purpose | Notable detail |
 |---|---|---|
-| `tenants` | tenant row + `config` + `config_revision` | the revision is the change identity; no ETag/mtime semantics on top (`internal/store/sqliteadapter/schema.go:320`, `internal/store/sqliteadapter/schema.go:425`) |
-| `sessions` | one row per session; `next_seq` allocates the event sequence | also carries the external marks: `state_owner`, `external_backend`, `external_ref`, `external_status`, `metering` (`internal/store/sqliteadapter/schema.go:488`, `internal/store/sqliteadapter/schema.go:642`) |
-| `events` | **the ledger**: `(tenant_id, session_id, seq)` primary key, `kind`, `payload`, `dedupe_key` | partial unique index `events_dedupe` on `(tenant_id, session_id, dedupe_key)` where not null (`internal/store/sqliteadapter/schema.go:520`); partial indexes on `events` for `user.message`/`compaction`/`config.rotated`/`skill.loaded` keep bounded fact queries indexed (`internal/store/sqliteadapter/schema_v33.go:31`) |
+| `tenants` | tenant row + `config` + `config_revision` | the revision is the change identity; no ETag/mtime semantics on top (`internal/store/sqliteadapter/schema.go:322`, `internal/store/sqliteadapter/schema.go:427`) |
+| `sessions` | one row per session; `next_seq` allocates the event sequence | also carries the external marks: `state_owner`, `external_backend`, `external_ref`, `external_status`, `metering` (`internal/store/sqliteadapter/schema.go:490`, `internal/store/sqliteadapter/schema.go:644`) |
+| `events` | **the ledger**: `(tenant_id, session_id, seq)` primary key, `kind`, `payload`, `dedupe_key` | partial unique index `events_dedupe` on `(tenant_id, session_id, dedupe_key)` where not null (`internal/store/sqliteadapter/schema.go:522`); partial indexes on `events` for `user.message`/`compaction`/`config.rotated`/`skill.loaded` keep bounded fact queries indexed (`internal/store/sqliteadapter/schema_v33.go:31`) |
 | `assistant_drafts` | bounded streaming output chunks (text/thinking/tool), keyed by `(tenant_id, session_id, attempt_id, seq)` | ≤64KiB per chunk, 4MiB per session; recovery evidence only — never read into model context, transcript, checkpoint or SSE replay (`internal/kernel/drafts.go:54`) |
 | `checkpoints` | compaction summaries up to `upto_seq` | a projection, never a source of truth |
 | `submissions` | request idempotency `(tenant_id, session_id, request_id)` | one submission per retried request |
-| `tasks` | durable task rows (submissions/generation/nested tools, structured output) | the durable project state (`internal/store/sqliteadapter/schema.go:788`) |
+| `tasks` | durable task rows (submissions/generation/nested tools, structured output) | the durable project state (`internal/store/sqliteadapter/schema.go:790`) |
 | `runs` | one run row per session: `status`, `attempts`, `cursor_seq`, `last_error`, `pending_input`, `read_watermark`, `loadout_*` | SQLite claims inside one `BEGIN IMMEDIATE` transaction per file (no `FOR UPDATE SKIP LOCKED`); the attempt lease lives in `run_attempts` (`internal/store/sqliteadapter/schema_v31.go:53`) |
 | `blobs` / `blob_chunks` / `blob_refs` | blob metadata + 64KiB chunk rows + refcount keyed by the owning event | `UNIQUE (tenant_id, sha256)` dedupes uploads; chunk rows are ordinary SQLite BLOB columns |
 | `resource_blobs` | identity-document blob refs (`bots.avatar`, `projects.logo`) | one row per `(tenant_id, resource_type, resource_id)`; the sweeper excludes a named blob even when its `expires_at` is past |
 | `usage_ledger` | one row per provider request, keyed by the runner-generated `request_id` | **no price columns** by design; `unaccounted` rows are upgraded in place when usage is recovered (`internal/store/sqliteadapter/schema_v34.go:13`) |
-| `mcp_oauth_pending` / `mcp_oauth_credentials` | MCP OAuth state machine and encrypted credentials | AES-256-GCM with AAD = tenant+server (`internal/store/sqliteadapter/schema.go:1599`) |
+| `mcp_oauth_pending` / `mcp_oauth_credentials` | MCP OAuth state machine and encrypted credentials | AES-256-GCM with AAD = tenant+server (`internal/store/sqliteadapter/schema.go:1601`) |
 | `model_settings` / `model_settings_history` / `tenant_secrets` | tenant model document + secret storage | secrets are encrypted; only references appear in configuration |
-| `groups` / `session_placement` | placement containers and each session's lease (`epoch` + `lease_until`) | run slots are counted from `runs` per group and the tenant quota across groups, so two workers cannot oversell a group (`internal/store/sqliteadapter/schema.go:1132`, `internal/store/sqliteadapter/schema.go:1153`) |
-| `file_manifest` / `session_snapshot` | the file plugin's path → hash projection and the tree hash recorded per event seq | both are projections: `fs.write` commits before the manifest changes, and a fork/snapshot materializes the prefix from the tree (`internal/store/sqliteadapter/schema.go:897`, `internal/store/sqliteadapter/schema.go:913`) |
-| `task_cards` / `task_events` | the task panel's card rows and their event stream | a card is UI memory; a durable `tasks` row is scheduling bookkeeping (`internal/store/sqliteadapter/schema.go:583`, `internal/store/sqliteadapter/schema.go:815`) |
-| `plugins` / `plugin_audit` | installed plugin inventory and its append-only audit | process-level on purpose: plugin enablement is not a tenant fact; the tables live in the control file, every row still carries `tenant_id` (`internal/store/sqliteadapter/schema.go:436`, `internal/store/sqliteadapter/schema.go:455`) |
-| `notifications` | per-tenant notification rows | `push_attempted_at` is the compare-and-set that makes "push once" survive restarts (`internal/store/sqliteadapter/schema.go:974`) |
+| `groups` / `session_placement` | placement containers and each session's lease (`epoch` + `lease_until`) | run slots are counted from `runs` per group and the tenant quota across groups, so two workers cannot oversell a group (`internal/store/sqliteadapter/schema.go:1134`, `internal/store/sqliteadapter/schema.go:1155`) |
+| `file_manifest` / `session_snapshot` | the file plugin's path → hash projection and the tree hash recorded per event seq | both are projections: `fs.write` commits before the manifest changes, and a fork/snapshot materializes the prefix from the tree (`internal/store/sqliteadapter/schema.go:899`, `internal/store/sqliteadapter/schema.go:915`) |
+| `task_cards` / `task_events` | the task panel's card rows and their event stream | a card is UI memory; a durable `tasks` row is scheduling bookkeeping (`internal/store/sqliteadapter/schema.go:585`, `internal/store/sqliteadapter/schema.go:817`) |
+| `plugins` / `plugin_audit` | installed plugin inventory and its append-only audit | process-level on purpose: plugin enablement is not a tenant fact; the tables live in the control file, every row still carries `tenant_id` (`internal/store/sqliteadapter/schema.go:438`, `internal/store/sqliteadapter/schema.go:457`) |
+| `notifications` | per-tenant notification rows | `push_attempted_at` is the compare-and-set that makes "push once" survive restarts (`internal/store/sqliteadapter/schema.go:976`) |
 
 Two store behaviours matter for the runtime:
 
@@ -109,7 +111,7 @@ decoded transcript (`internal/agent/stream.go:372`).
 |---|---|---|
 | `streamModelView` run path | loads the newest anchored checkpoint, validates it with indexed probes, then decodes the `kept_from_seq..` tail page by page; raw pages released, no `[]store.Event` for the full log (`TestRunPathDoesNotLoadFullLog`). Without a usable checkpoint it streams page by page from seq 1 and decoded messages accumulate as the model context | `internal/agent/stream.go:379`, `internal/agent/streaming_memory_test.go:307` |
 | `kernel.BoundedReader` | single-row lookups, indexed existence/count probes and narrow fact queries (`LatestEventSeq`, `EventAt`, `LastEventOfKind`, `CountEventsOfKindAfter`, `EventsOfKindAfter`, `ExistsEventKindBetween`, `LatestAssistantAnswerSeq`, `CompactionForRequest`) answer from the `(tenant, session, seq)` or partial-kind index instead of a full log slice (`internal/kernel/bounded.go:47`). `UnreadInputs` and `LatestSelection` are narrow queries but not strictly bounded-memory: `UnreadInputs` walks all `user.message` rows into a slice and pages assistant facts up to 200 pages then fails closed (`ErrUnreadInputScanTruncated`); `LatestSelection` pages backwards 100 candidates at a time | `internal/kernel/bounded.go:47`, `internal/kernel/sqlite_bounded.go:264` |
-| Streaming provider request body | incremental JSON encoder writes into an `io.Pipe` chunked body (OpenAI/Anthropic), one message resident at a time | `internal/provider/requeststream.go:295` |
+| Streaming provider request body | incremental JSON encoder writes into an `io.Pipe` chunked body (OpenAI/Anthropic), one message resident at a time | `internal/provider/requeststream.go:349` |
 | Streaming HTTP event list | `streamingEventList` writes the session events list one page at a time (the first page ≤200 events is loaded before headers so 404/400 still map; each next page is loaded, written and released); `writeJSONStream` encodes maps/slices node by node | `internal/httpapi/streamjson.go:226`, `internal/httpapi/streamjson.go:52` |
 | Durable streaming drafts | `assistant_drafts`: ≤64KiB chunks (`draftChunkCut`, UTF-8 rune-safe), 4MiB per session (`PruneDrafts`); cleared on commit/attempt start, never read back into context/transcript/checkpoint/SSE | `internal/agent/drafts.go:31`, `internal/kernel/drafts.go:54` |
 | Memory gate | `TestRunAttemptHeapBoundedByCheckpointTail`: 2,200 turns / ~190MiB log with an anchored checkpoint; retained growth ~1.2–1.4 MiB, peak growth ~1.9 MiB (ceiling 32 MiB) | `internal/agent/streaming_memory_test.go:169` |

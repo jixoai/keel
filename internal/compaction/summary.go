@@ -256,13 +256,17 @@ func serializeConversation(msgs []agentcore.Message) string {
 				parts = append(parts, "[User]: "+s)
 			}
 		case agentcore.AssistantMessage:
-			var textParts, toolCalls []string
+			var textParts, toolCalls, searches []string
 			for _, block := range m.Content {
 				switch c := block.(type) {
 				case agentcore.TextContent:
 					textParts = append(textParts, c.Text)
 				case agentcore.ToolCallContent:
 					toolCalls = append(toolCalls, formatToolCall(c))
+				case agentcore.WebSearchContent:
+					for _, query := range c.Queries {
+						searches = append(searches, query)
+					}
 				}
 			}
 			if len(textParts) > 0 {
@@ -270,6 +274,9 @@ func serializeConversation(msgs []agentcore.Message) string {
 			}
 			if len(toolCalls) > 0 {
 				parts = append(parts, "[Assistant tool calls]: "+strings.Join(toolCalls, "; "))
+			}
+			if len(searches) > 0 {
+				parts = append(parts, "[Assistant web searches]: "+strings.Join(searches, "; "))
 			}
 		case agentcore.ToolResultMessage:
 			if s := textOf(m.Content); s != "" {

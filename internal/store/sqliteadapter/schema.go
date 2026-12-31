@@ -91,7 +91,7 @@ var controlSpec = schemaSpec{
 var tenantSpec = schemaSpec{
 	name:          "tenant",
 	applicationID: 0x4B454C54, // "KELT"
-	version:       35,
+	version:       36,
 	tenantGuard:   true,
 	migrations: []migration{
 		{version: 1, statements: tenantSchemaV1},
@@ -129,6 +129,7 @@ var tenantSpec = schemaSpec{
 		{version: 33, statements: tenantSchemaV33},
 		{version: 34, statements: tenantSchemaV34},
 		{version: 35, statements: tenantSchemaV35},
+		{version: 36, statements: tenantSchemaV36},
 	},
 	requiredTables: []string{
 		"schema_migrations",
@@ -220,6 +221,7 @@ var tenantSpec = schemaSpec{
 		{"sessions", "spawn_root_run_id"},
 		{"sessions", "spawn_state"},
 		{"sessions", "access_mode"},
+		{"usage_ledger", "web_search_requests"},
 		{"task_cards", "idempotency_key"},
 		{"runs", "run_id"},
 		{"runs", "session_id"},

@@ -59,6 +59,10 @@ type OpenAIDecoder struct {
 	reasoningTokens  int
 	stopReason       string // mapped pigo stop reason (empty until finish_reason)
 	done             bool
+	// Native web search (issue #761): streamed url_citation annotations and
+	// the search request counter reported on the usage chunk.
+	citations         []agentcore.TextCitation
+	webSearchRequests int
 }
 
 // NewOpenAIDecoder builds a fresh decoder for one streamed response.
@@ -73,6 +77,9 @@ type openaiChunk struct {
 	Choices []struct {
 		Delta struct {
 			Content string `json:"content"`
+			// Annotations carries url_citation entries on web-search models
+			// (OpenAI / OpenRouter). A citation-only chunk may have empty content.
+			Annotations []openaiAnnotation `json:"annotations"`
 			// ReasoningContent carries the model's reasoning/thinking stream on the
 			// OpenAI wire (DeepSeek-R1, Kimi, and other reasoning models put their
 			// chain-of-thought here). Some gateways name it "reasoning" instead, so
@@ -99,12 +106,39 @@ type openaiChunk struct {
 		CompletionTokensDetails *struct {
 			ReasoningTokens int `json:"reasoning_tokens"`
 		} `json:"completion_tokens_details"`
+		// WebSearchRequests is the provider-reported native search call count
+		// (tool_usage / server_tool_use_details / web_search_requests variants
+		// seen on gateways and OpenRouter).
+		WebSearchRequests    int `json:"web_search_requests"`
+		ServerToolUseDetails *struct {
+			WebSearchRequests int `json:"web_search_requests"`
+		} `json:"server_tool_use_details"`
+		ToolUsage *struct {
+			WebSearchRequests int `json:"web_search_requests"`
+		} `json:"tool_usage"`
 	} `json:"usage"`
 	// Some gateways surface an error object inline on the stream.
 	Error *struct {
 		Message string `json:"message"`
 		Type    string `json:"type"`
 	} `json:"error"`
+}
+
+// openaiAnnotation is one streamed message annotation: url_citation for web
+// search results.
+type openaiAnnotation struct {
+	Type        string `json:"type"`
+	URLCitation struct {
+		URL        string `json:"url"`
+		Title      string `json:"title"`
+		StartIndex int    `json:"start_index"`
+		EndIndex   int    `json:"end_index"`
+	} `json:"url_citation"`
+	// Some gateways expose the fields at the annotation level.
+	URL        string `json:"url"`
+	Title      string `json:"title"`
+	StartIndex int    `json:"start_index"`
+	EndIndex   int    `json:"end_index"`
 }
 
 type openaiToolDelta struct {
@@ -165,6 +199,14 @@ func (d *OpenAIDecoder) Decode(payload []byte) ([]StreamEvent, error) {
 		} else {
 			d.reasoningTokens = 0
 		}
+		switch {
+		case chunk.Usage.WebSearchRequests > 0:
+			d.webSearchRequests = chunk.Usage.WebSearchRequests
+		case chunk.Usage.ServerToolUseDetails != nil && chunk.Usage.ServerToolUseDetails.WebSearchRequests > 0:
+			d.webSearchRequests = chunk.Usage.ServerToolUseDetails.WebSearchRequests
+		case chunk.Usage.ToolUsage != nil && chunk.Usage.ToolUsage.WebSearchRequests > 0:
+			d.webSearchRequests = chunk.Usage.ToolUsage.WebSearchRequests
+		}
 	}
 
 	var events []StreamEvent
@@ -185,6 +227,20 @@ func (d *OpenAIDecoder) Decode(payload []byte) ([]StreamEvent, error) {
 		for _, tc := range choice.Delta.ToolCalls {
 			d.applyToolDelta(tc)
 			events = append(events, StreamToolCallEvent{Partial: d.partial()})
+		}
+		addedCitation := false
+		for _, annotation := range choice.Delta.Annotations {
+			citation, ok := openaiAnnotationCitation(annotation)
+			if !ok {
+				continue
+			}
+			d.citations = append(d.citations, citation)
+			addedCitation = true
+		}
+		if addedCitation {
+			// A citation-only chunk has empty content; still surface the update
+			// so the partial carries the citation before the next text delta.
+			events = append(events, StreamTextEvent{Partial: d.partial()})
 		}
 		if choice.FinishReason != "" {
 			d.stopReason = mapOpenAIFinishReason(choice.FinishReason)
@@ -244,20 +300,28 @@ func (d *OpenAIDecoder) partial() agentcore.AssistantMessage {
 		ResponseModel: d.responseModel,
 	}
 	if d.inputTokens != 0 || d.outputTokens != 0 || d.cacheReadTokens != 0 ||
-		d.cacheWriteTokens != 0 || d.reasoningTokens != 0 {
+		d.cacheWriteTokens != 0 || d.reasoningTokens != 0 || d.webSearchRequests != 0 {
 		msg.Usage = &agentcore.Usage{
-			InputTokens:      d.inputTokens,
-			OutputTokens:     d.outputTokens,
-			CacheReadTokens:  d.cacheReadTokens,
-			CacheWriteTokens: d.cacheWriteTokens,
-			ReasoningTokens:  d.reasoningTokens,
+			InputTokens:       d.inputTokens,
+			OutputTokens:      d.outputTokens,
+			CacheReadTokens:   d.cacheReadTokens,
+			CacheWriteTokens:  d.cacheWriteTokens,
+			ReasoningTokens:   d.reasoningTokens,
+			WebSearchRequests: d.webSearchRequests,
 		}
 	}
 	if d.thinking.Len() > 0 {
 		msg.Content = append(msg.Content, agentcore.NewThinkingContent(d.thinking.String()))
 	}
 	if d.text.Len() > 0 {
-		msg.Content = append(msg.Content, agentcore.NewTextContent(d.text.String()))
+		text := agentcore.NewTextContent(d.text.String())
+		text.Citations = dedupeCitations(d.citations)
+		msg.Content = append(msg.Content, text)
+	}
+	if citations := dedupeCitations(d.citations); len(citations) > 0 {
+		block := agentcore.WebSearchContent{Type: agentcore.ContentTypeWebSearch, Provider: "openai"}
+		block.Results = citationsToResults(citations)
+		msg.Content = appendNativeSearchContent(msg.Content, block)
 	}
 
 	idx := make([]int, len(d.toolOrder))

@@ -51,6 +51,11 @@ type Usage struct {
 	// ReasoningTokens counts reasoning/thinking tokens when the provider reports
 	// them separately. They are usually already included in OutputTokens.
 	ReasoningTokens int `json:"reasoningTokens,omitempty"`
+	// WebSearchRequests counts provider-native web search tool calls when the
+	// provider reports them (Anthropic usage.server_tool_use.web_search_requests,
+	// OpenAI Responses server_tool_use_details.web_search_requests). Zero means
+	// the provider reported none or does not publish the counter.
+	WebSearchRequests int `json:"webSearchRequests,omitempty"`
 }
 
 // UserMessage is input from the user. Content is restricted at construction to

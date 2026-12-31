@@ -86,7 +86,7 @@ External providers are declared in the same tenant configuration document as eve
   (`docs/LOADOUT.md:66`).
 - **Secret references only.** `env`/`headers` values accept exactly `${NAME}`, `env:NAME` or
   `secret:NAME`; a literal secret — including `Bearer <token>` — is rejected and never stored in
-  the schema (`docs/HOST.md:61`).
+  the schema (`docs/HOST.md:62`).
 - **Environment is minimal.** A stdio provider gets `MinimalEnv` (an allowlist: PATH, HOME, …)
   plus exactly the variables it declared (`internal/gateway/process.go:103`); `RedactEnv` scrubs
   the audit copy. The reference sidecar has `-forbid-env=A,B` / `-require-env=C` flags to prove
@@ -99,7 +99,7 @@ External providers are declared in the same tenant configuration document as eve
 ## 4. State ownership: marked, never faked
 
 External sessions live in the same `sessions` table but carry marks that keep them out of the native
-machinery (`internal/store/sqliteadapter/schema.go:642`):
+machinery (`internal/store/sqliteadapter/schema.go:644`):
 
 | Mark | Meaning |
 |---|---|

@@ -442,12 +442,14 @@ func main() {
 	// the override is read once at boot for the tenant named explicitly by
 	// KEEL_MODELS_TENANT; without that variable the deployment document is the
 	// only source, exactly as before.
+	var storedSettingsTenant uuid.UUID
 	if raw := strings.TrimSpace(os.Getenv("KEEL_MODELS_TENANT")); raw != "" {
 		settingsTenant, err := uuid.Parse(raw)
 		if err != nil {
 			log.Error("KEEL_MODELS_TENANT is not a UUID", "err", err)
 			os.Exit(2)
 		}
+		storedSettingsTenant = settingsTenant
 		document, revision, _, found, err := st.GetModelSettings(ctx, settingsTenant)
 		if err != nil {
 			log.Error("load stored model settings", "err", err)
@@ -462,15 +464,39 @@ func main() {
 	// from this one struct (host.TenantConfig): model selection, prompt, skills,
 	// MCP servers, telemetry, quota and external providers. There is no second
 	// configuration vocabulary between here and the service graph.
+	agentCfg := host.AgentConfig{
+		Provider:     os.Getenv("KEEL_PROVIDER"),
+		Model:        os.Getenv("KEEL_MODEL"),
+		BaseURL:      os.Getenv("KEEL_BASE_URL"),
+		Protocol:     os.Getenv("KEEL_PROTOCOL"),
+		SystemPrompt: envOr("KEEL_SYSTEM_PROMPT", defaultSystemPrompt),
+		Sections:     promptSections(sections),
+	}
+	// The tenant switch agent.nativeWebSearch (issue #761): the deployment
+	// default comes from KEEL_NATIVE_WEB_SEARCH (true/false), and the stored
+	// tenant document (when a models tenant is named) overrides it, matching the
+	// keel serve precedence.
+	if raw := strings.TrimSpace(os.Getenv("KEEL_NATIVE_WEB_SEARCH")); raw != "" {
+		value, err := strconv.ParseBool(raw)
+		if err != nil {
+			log.Error("KEEL_NATIVE_WEB_SEARCH must be true or false", "err", err)
+			os.Exit(2)
+		}
+		agentCfg.NativeWebSearch = &value
+	}
+	if settingsTenant := storedSettingsTenant; settingsTenant != uuid.Nil {
+		if record, err := st.GetTenantConfig(ctx, settingsTenant); err == nil {
+			if document, parseErr := host.ParseTenantConfig(record.Config); parseErr != nil {
+				log.Warn("stored tenant config is not usable at boot; keeping the deployment native-search switch", "tenant", settingsTenant.String(), "revision", record.Revision, "err", parseErr)
+			} else if document.Agent.NativeWebSearch != nil {
+				agentCfg.NativeWebSearch = document.Agent.NativeWebSearch
+			}
+		} else if !errors.Is(err, store.ErrNoTenant) {
+			log.Warn("stored tenant config could not be read at boot; keeping the deployment native-search switch", "tenant", settingsTenant.String(), "err", err)
+		}
+	}
 	tenantCfg := host.TenantConfig{
-		Agent: host.AgentConfig{
-			Provider:     os.Getenv("KEEL_PROVIDER"),
-			Model:        os.Getenv("KEEL_MODEL"),
-			BaseURL:      os.Getenv("KEEL_BASE_URL"),
-			Protocol:     os.Getenv("KEEL_PROTOCOL"),
-			SystemPrompt: envOr("KEEL_SYSTEM_PROMPT", defaultSystemPrompt),
-			Sections:     promptSections(sections),
-		},
+		Agent:  agentCfg,
 		Models: modelsDoc,
 		Skills: host.SkillsConfig{
 			Roots:        skillRoots(),

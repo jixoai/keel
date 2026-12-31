@@ -137,3 +137,34 @@ func TestValidateRejectsHandBuiltSettings(t *testing.T) {
 		t.Fatalf("valid capture setting rejected: %v", err)
 	}
 }
+
+// TestParseConfigReadsAgentNativeWebSearch pins the [agent] nativeWebSearch
+// setting (issue #761): it parses as a boolean, participates in the hash, and
+// rejects non-boolean/unknown keys.
+func TestParseConfigReadsAgentNativeWebSearch(t *testing.T) {
+	config := mustParseConfig(t, `
+version = 1
+[agent]
+nativeWebSearch = false
+`)
+	value, ok := config.Settings.Get(assembly.SettingAgentNativeWebSearch)
+	if !ok || value != "false" {
+		t.Fatalf("agent.nativeWebSearch = %q/%v, want false", value, ok)
+	}
+	changed := mustParseConfig(t, "version = 1\n[agent]\nnativeWebSearch = true\n")
+	if changed.Hash() == config.Hash() {
+		t.Fatal("a changed agent.nativeWebSearch must change the config hash")
+	}
+	issues := configIssues(t, "version = 1\n[agent]\nnativeWebSearch = \"maybe\"\n")
+	if !issues.HasCode(assembly.IssueConfigValue) {
+		t.Fatalf("codes = %v, want config-value", issues.Codes())
+	}
+	issues = configIssues(t, "version = 1\n[agent]\npromptCache = true\n")
+	if !issues.HasCode(assembly.IssueConfigKey) {
+		t.Fatalf("codes = %v, want config-key", issues.Codes())
+	}
+	issues = configIssues(t, "version = 1\n[agent]\nnativeWebSearch = true\n[agent]\nnativeWebSearch = false\n")
+	if !issues.HasCode(assembly.IssueConfigDuplicate) {
+		t.Fatalf("codes = %v, want config-duplicate", issues.Codes())
+	}
+}

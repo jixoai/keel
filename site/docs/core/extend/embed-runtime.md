@@ -54,7 +54,7 @@ Both entry points build the same pieces in the same order; `cmd/runtime` is the 
    host ticker that collects expired generations (`cmd/runtime/main.go:434`,
    `internal/servicehost/host.go:254`).
 5. `httpapi.New(httpapi.Config{...})` — the HTTP/SSE shell reads its projection and write-path
-   handles from the **service instances**, not from globals (`cmd/runtime/main.go:555`).
+   handles from the **service instances**, not from globals (`cmd/runtime/main.go:581`).
 
 `servicehost.Config` is the embedding surface (`internal/servicehost/host.go:161`):
 

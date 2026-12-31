@@ -1,12 +1,31 @@
 package modelcfg
 
+import "strings"
+
 // Mapping from one validated CSV catalog model to Keel's model-config sparse
 // patch and probe facts. These are the exact-catalog projections: resolution
 // applies them beneath exact user rules and above wildcard/baseline rules, and
 // the probe uses them for exact (provider, id) catalog matches only.
 
 // csvModelConfig renders one CSV model as Keel's model-config sparse patch.
+// An absent CSV webSearch cell falls through to the native search evidence
+// rules (issue #761): the snapshot's own cell wins when present, and a
+// protocol-independent family match fills the gap so the catalog layer carries
+// the capability instead of a wildcard false.
 func csvModelConfig(model CSVModel) map[string]any {
+	return csvModelConfigFor(model, "", "")
+}
+
+// csvModelConfigFor is csvModelConfig for one execution protocol. apiType and
+// providerID narrow the evidence rules to the wire the model will actually
+// execute on (an empty apiType keeps the protocol-independent family rules).
+func csvModelConfigFor(model CSVModel, providerID, apiType string) map[string]any {
+	return csvModelConfigForEndpoint(model, providerID, "", apiType)
+}
+
+// csvModelConfigForEndpoint is csvModelConfigFor with the provider endpoint, so
+// base-URL-recognized gateways (OpenRouter under another id) match the driver.
+func csvModelConfigForEndpoint(model CSVModel, providerID, baseURL, apiType string) map[string]any {
 	family := csvModelFamily(model)
 	caps := model.Capabilities
 	inputFormat := map[string]any{"text": false, "image": false, "video": false, "audio": false, "pdf": false}
@@ -44,8 +63,16 @@ func csvModelConfig(model CSVModel) map[string]any {
 	if caps.StructuredOutput != nil {
 		properties["supportsJsonSchemaOutput"] = csvBool(caps.StructuredOutput)
 	}
-	if caps.WebSearch != nil {
-		properties["supportsNativeWebSearch"] = csvBool(caps.WebSearch)
+	// supportsNativeWebSearch: the CSV webSearch cell is the primary evidence, a
+	// missing cell falls through to the protocol/family evidence rules (issue
+	// #761), and a wire that cannot carry a native search construct (first-party
+	// OpenAI Chat Completions on a non-search model) stays false.
+	rowProvider := strings.TrimSpace(providerID)
+	if rowProvider == "" {
+		rowProvider = model.Provider
+	}
+	if supported, provided := NativeWebSearchSupportForEndpoint(rowProvider, baseURL, model.ID, apiType, model, true); provided {
+		properties["supportsNativeWebSearch"] = supported
 	}
 	options := map[string]any{}
 	if caps.MaxOutput != nil {

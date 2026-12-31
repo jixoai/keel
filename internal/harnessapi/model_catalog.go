@@ -231,7 +231,7 @@ func (s *Server) modelCatalogResult(catalog *modelcfg.CSVCatalog, match modelcfg
 		Reasoning:                     model.Capabilities.Reasoning,
 		ToolCall:                      model.Capabilities.ToolCall,
 		StructuredOutput:              model.Capabilities.StructuredOutput,
-		WebSearch:                     model.Capabilities.WebSearch,
+		WebSearch:                     catalogWebSearchFacts(model),
 		SystemMessages:                model.Capabilities.SystemMessages,
 		MidConversationSystemMessages: model.Capabilities.MidConversationSystemMessages,
 		ReasoningModes:                append([]string(nil), model.Capabilities.ReasoningModes...),
@@ -244,6 +244,24 @@ func (s *Server) modelCatalogResult(catalog *modelcfg.CSVCatalog, match modelcfg
 	}
 	result.Config = catalog.CSVModelConfig(model)
 	return result
+}
+
+// catalogWebSearchFacts reports the CSV webSearch cell when present, falling
+// back to the native search evidence rules (issue #761) so a catalog lookup
+// for a model the snapshot omits the cell for still answers the capability.
+func catalogWebSearchFacts(model modelcfg.CSVModel) *bool {
+	// The facts answer the wire-whitelisted capability, not the raw CSV cell: a
+	// Google/xAI/Moonshot/Meta row whose webSearch=true describes the vendor's
+	// own API (grounding/live search) is not encodable by any Keel driver, so
+	// the lookup reports false instead of claiming a capability the runtime
+	// cannot send. A model the whitelist recognizes from family evidence
+	// (Claude, OpenAI Responses/Chat search, Perplexity) reports true.
+	supported, provided := modelcfg.NativeWebSearchSupportForID(model.Provider, model.ID, "", model, true)
+	if !provided {
+		return nil
+	}
+	value := supported
+	return &value
 }
 
 func subcategoryStrings(values []modelcfg.Subcategory) []string {

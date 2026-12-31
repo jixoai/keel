@@ -143,8 +143,8 @@ directory; the ledger does not contain plugin binaries.
 | Where plugins come from | bundled manifests embedded in the binary (`internal/pluginpkg/builtin/`, twelve of them) **plus** packages discovered under the plugins root at boot |
 | Install / update | `POST /v1/plugins/install` `{path}`; `POST /v1/plugins/{id}/update` `{path?}` — two-phase: `202` opens a durable approval (`POST /v1/plugin-approvals/{decisionId}` answers it), then the retry with `decisionId` answers `201`; a refusal is `409` |
 | Enable / disable / uninstall | `POST /v1/plugins/{id}/enable` (likewise `disable`, `uninstall`); uninstall requires `disabled` and no enabled dependents; bundled plugins are disabled, never uninstalled |
-| State | persisted in the `plugins` table (`internal/store/sqliteadapter/schema.go:436`): `installed`/`enabled`/`disabled`/`failed`/`invalid`; the row keeps its state when the package goes missing so the reason stays visible |
-| Audit | `GET /v1/plugins/audit` (`internal/store/sqliteadapter/schema.go:455`): every lifecycle action and every refused approval or permission denial, keyset-paginated by `after` |
+| State | persisted in the `plugins` table (`internal/store/sqliteadapter/schema.go:438`): `installed`/`enabled`/`disabled`/`failed`/`invalid`; the row keeps its state when the package goes missing so the reason stays visible |
+| Audit | `GET /v1/plugins/audit` (`internal/store/sqliteadapter/schema.go:457`): every lifecycle action and every refused approval or permission denial, keyset-paginated by `after` |
 | Visible at | `GET /v1/plugins` (`internal/harnessapi/plugins.go:56`) + the web plugin page; the plugin's UI at `/plugins/<id>/` for enabled plugins |
 | Persistence rule | a persisted disable survives restarts; only a first boot applies a bundled plugin's default enablement |
 
@@ -180,10 +180,10 @@ log query, not a debugging session (`internal/servicehost/audit.go`,
 The **handoff** shift change is a `cmd/runtime` feature: two `cmd/runtime`
 processes share one **SQLite** control database (`internal/handoff/runtime_process_test.go:1`;
 `cmd/runtime/main.go:231` builds the handoff registry from `st.ControlDB()`) and the coordinator is
-wired as the HTTP `Control` surface (`cmd/runtime/main.go:690`; full protocol in
+wired as the HTTP `Control` surface (`cmd/runtime/main.go:716`; full protocol in
 `docs/HANDOFF.md` and
 [Recovery and compaction](/harness/recovery-and-compaction) §3). `keel serve`
-never sets `httpapi.Config.Control` (`cmd/keel/serve.go:1969`), so
+never sets `httpapi.Config.Control` (`cmd/keel/serve.go:1989`), so
 `POST /v1/runtime/drain` and `GET /v1/runtime/status` answer 503 there
 (`internal/httpapi/runtime.go:211`, `:225`).
 

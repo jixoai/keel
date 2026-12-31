@@ -301,6 +301,11 @@ export interface ModelSelection {
   providerId?: string;
   modelId: string;
   reasoningLevel?: string;
+  /** Per-selection provider-native web search switch (issue #761): absent
+   * inherits the model capability (tenant switch may narrow); false disables
+   * the wire's native search construct; true requires a model that declares
+   * support (the server refuses an unsupported model rather than dropping it). */
+  nativeWebSearch?: boolean;
   /** The surface this selection opens (`keel-session-surfaces-v1`). The server
    * resolves it from the provider descriptor when absent; the client carries it
    * so a newly registered provider can render before a session starts. */

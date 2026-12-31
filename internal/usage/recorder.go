@@ -40,18 +40,19 @@ func (r *Recorder) RecordUsage(ctx context.Context, scope kernel.Scope, record a
 		status = store.UsageSettled
 	}
 	_, err := r.Store.AppendUsage(ctx, store.UsageRecord{
-		TenantID:         scope.TenantID,
-		SessionID:        scope.SessionID,
-		RequestID:        record.RequestID,
-		Seq:              record.Seq,
-		Provider:         record.Provider,
-		Model:            record.Model,
-		InputTokens:      int64(record.InputTokens),
-		OutputTokens:     int64(record.OutputTokens),
-		CacheReadTokens:  int64(record.CacheReadTokens),
-		CacheWriteTokens: int64(record.CacheWriteTokens),
-		ReasoningTokens:  int64(record.ReasoningTokens),
-		Status:           status,
+		TenantID:          scope.TenantID,
+		SessionID:         scope.SessionID,
+		RequestID:         record.RequestID,
+		Seq:               record.Seq,
+		Provider:          record.Provider,
+		Model:             record.Model,
+		InputTokens:       int64(record.InputTokens),
+		OutputTokens:      int64(record.OutputTokens),
+		CacheReadTokens:   int64(record.CacheReadTokens),
+		CacheWriteTokens:  int64(record.CacheWriteTokens),
+		ReasoningTokens:   int64(record.ReasoningTokens),
+		WebSearchRequests: int64(record.WebSearchRequests),
+		Status:            status,
 	})
 	return err
 }

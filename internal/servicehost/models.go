@@ -23,6 +23,7 @@ import (
 	"github.com/jixoai/keel/internal/host"
 	"github.com/jixoai/keel/internal/kernel"
 	"github.com/jixoai/keel/internal/modelcfg"
+	"github.com/jixoai/keel/internal/nativesearch"
 	"github.com/jixoai/keel/internal/provider"
 	"github.com/jixoai/keel/internal/servicegraph"
 )
@@ -72,6 +73,11 @@ type modelsService struct {
 	// environment instead.
 	lookupSecret func(string) (string, bool)
 	wrapStream   func(provider.StreamFn) provider.StreamFn
+	// nativeWebSearch is the tenant agent.nativeWebSearch switch (issue #761).
+	// Nil keeps the endpoint-scoped default (first-party endpoints on when the
+	// model declares support, gateways off); false disables it for every
+	// selection in the generation; true opts gateways in as well.
+	nativeWebSearch *bool
 }
 
 var _ agent.ModelResolver = (*modelsService)(nil)
@@ -134,14 +140,15 @@ func buildModelsService(tenant host.TenantConfig, llm LLMOptions, wrap func(prov
 		return nil, fmt.Errorf("model configuration: %w", err)
 	}
 	return &modelsService{
-		factory:      factory,
-		resolution:   resolution,
-		document:     append(json.RawMessage(nil), tenant.Models...),
-		selection:    overlay.Selection(),
-		legacyKey:    llm.APIKey,
-		lookup:       llm.LookupEnv,
-		lookupSecret: llm.LookupSecret,
-		wrapStream:   wrap,
+		factory:         factory,
+		resolution:      resolution,
+		document:        append(json.RawMessage(nil), tenant.Models...),
+		selection:       overlay.Selection(),
+		legacyKey:       llm.APIKey,
+		lookup:          llm.LookupEnv,
+		lookupSecret:    llm.LookupSecret,
+		wrapStream:      wrap,
+		nativeWebSearch: tenant.Agent.NativeWebSearch,
 	}, nil
 }
 
@@ -411,13 +418,51 @@ func (m *modelsService) resolveActive(raw json.RawMessage) (modelcfg.ActiveModel
 			// model half). Another model keeps its own default.
 			selection.ReasoningLevel = m.selection.ReasoningLevel
 		}
+		if selection.NativeWebSearch == nil {
+			// The tenant document's default selection switch is part of the
+			// tenant's model policy, not a per-model capability: a fact that
+			// names a model but no switch keeps it (a per-fact true/false still
+			// wins).
+			selection.NativeWebSearch = m.selection.NativeWebSearch
+		}
 	case fact.ProviderID != "":
 		return modelcfg.ActiveModel{}, fmt.Errorf(
 			"selection: providerId %q is not enough to choose a model: modelId is required", fact.ProviderID)
-	case fact.ReasoningLevel != "":
-		selection.ReasoningLevel = fact.ReasoningLevel
+	default:
+		if fact.ReasoningLevel != "" {
+			selection.ReasoningLevel = fact.ReasoningLevel
+		}
+		if fact.NativeWebSearch != nil {
+			selection.NativeWebSearch = fact.NativeWebSearch
+		}
 	}
-	return m.factory.Resolve(selection)
+	// The tenant agent.nativeWebSearch switch (issue #761) narrows every
+	// selection: an explicit false disables native search globally; nil leaves
+	// the model capability as the default. A per-selection switch still wins
+	// over the tenant.
+	tenantEnabled := false
+	if selection.NativeWebSearch == nil && m.nativeWebSearch != nil {
+		if !*m.nativeWebSearch {
+			disabled := false
+			selection.NativeWebSearch = &disabled
+		} else {
+			tenantEnabled = true
+		}
+	}
+	active, err := m.factory.Resolve(selection)
+	if err != nil {
+		return modelcfg.ActiveModel{}, err
+	}
+	if tenantEnabled && !active.NativeWebSearchEnabled && active.Properties.SupportsNativeWebSearch &&
+		nativesearch.WireNativeSearchSupported(active.API.Type, active.ProviderID, active.API.BaseURL, active.ModelID) {
+		// The tenant explicitly opted gateways in: the factory keeping the
+		// default off for a non-first-party endpoint is lifted here (a model
+		// that does not declare support or whose wire cannot encode it stays
+		// off; an explicit selection false was handled above and never reaches
+		// this branch).
+		active.NativeWebSearchEnabled = true
+	}
+	return active, nil
 }
 
 // isTenantModel reports whether the fact names the tenant document's own
@@ -473,13 +518,14 @@ func (m *modelsService) attemptModel(active modelcfg.ActiveModel) (agent.ActiveM
 	// the general one must not be able to disagree.
 	mediaCaps := provider.MediaCapsForAPI(active.API.Type)
 	return agent.ActiveModel{
-		ProviderID:    active.ProviderID,
-		Model:         active.ModelID,
-		APIKey:        key,
-		Stream:        stream,
-		ThinkingLevel: level,
-		ContextWindow: m.contextWindow(active),
-		RequestPatch:  active.RequestPatch,
+		ProviderID:      active.ProviderID,
+		NativeWebSearch: active.NativeWebSearchEnabled,
+		Model:           active.ModelID,
+		APIKey:          key,
+		Stream:          stream,
+		ThinkingLevel:   level,
+		ContextWindow:   m.contextWindow(active),
+		RequestPatch:    active.RequestPatch,
 		// The capability facts travel with the identity: the runtime enforces what
 		// the configuration declares (the tool gate and the input-modality gate),
 		// and it must not have to re-derive them.
@@ -487,6 +533,7 @@ func (m *modelsService) attemptModel(active modelcfg.ActiveModel) (agent.ActiveM
 			SupportsToolCall:         active.Properties.SupportsToolCall,
 			SupportsJSONSchemaOutput: active.Properties.SupportsJSONSchemaOutput,
 			SupportsNativeWebSearch:  active.Properties.SupportsNativeWebSearch,
+			NativeWebSearchEnabled:   active.NativeWebSearchEnabled,
 			TextInput:                active.Properties.InputFormat.Text,
 			ImageInput:               active.Properties.InputFormat.Image,
 			VideoInput:               active.Properties.InputFormat.Video,

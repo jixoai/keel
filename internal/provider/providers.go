@@ -89,6 +89,16 @@ func (d *openAICompatDriver) StreamCompletion(ctx context.Context, req Completio
 	if err := checkImageSupport(d.name, req.Model, d.models, req.Context.Messages); err != nil {
 		return nil, err
 	}
+	// The configured provider identity is the wire routing fact; the flat
+	// legacy path may omit it, so the driver's own name is the fallback. Stamp
+	// it on the request so the body encoder (OpenRouter server tool vs
+	// web_search_options) and the capability gate always agree.
+	req.Config.ProviderID = providerIdentity(req.Config.ProviderID, d.name)
+	req.Config.ProviderBaseURL = providerBaseURL(req.Config.ProviderBaseURL, d.baseURL)
+	if req.Config.NativeWebSearch && !openAIChatNativeSearchSupported(req.Config.ProviderID, req.Config.ProviderBaseURL, req.Model) {
+		return nil, unsupportedNativeWebSearch(req.Config.ProviderID, req.Model,
+			"Chat Completions native web search requires OpenRouter (web-search model families only), an OpenAI *-search-* model, or a Perplexity sonar model on the Perplexity endpoint")
+	}
 	// Preflight the envelope fields once (model/stream/tools/overlay) so a
 	// structurally invalid request fails before any connection is attempted;
 	// the transcript itself streams message-by-message into the request body
@@ -123,7 +133,7 @@ func (d *openAICompatDriver) StreamCompletion(ctx context.Context, req Completio
 // model identity, transcript, streaming contract and the encoded tool list. A
 // caller overlay may add or extend anything else (max_tokens, reasoning_effort,
 // vendor extensions) but cannot rewrite these.
-var openAIChatManagedKeys = []string{"model", "messages", "stream", "stream_options", "tools"}
+var openAIChatManagedKeys = []string{"model", "messages", "stream", "stream_options", "tools", "web_search_options"}
 
 // encodeOpenAIRequest serializes a CompletionRequest into an OpenAI Chat
 // Completions JSON body with streaming enabled and usage requested.
@@ -384,6 +394,11 @@ func (d *anthropicCompatDriver) StreamCompletion(ctx context.Context, req Comple
 	if err := checkImageSupport(d.name, req.Model, d.models, req.Context.Messages); err != nil {
 		return nil, err
 	}
+	req.Config.ProviderID = providerIdentity(req.Config.ProviderID, d.name)
+	if req.Config.NativeWebSearch && !anthropicNativeSearchSupported(req.Config.ProviderID, req.Model) {
+		return nil, unsupportedNativeWebSearch(req.Config.ProviderID, req.Model,
+			"Anthropic Messages carries the web_search_20250305 server tool only for claude-* models")
+	}
 	// Preflight the envelope fields once; messages stream into the body.
 	if _, err := json.Marshal(anthropicRequestMeta(req, d.models)); err != nil {
 		return nil, fmt.Errorf("%s: build request body: %w", d.name, err)
@@ -523,7 +538,7 @@ func anthropicThinkingBudget(level agentcore.ThinkingLevel) int {
 // encodeAnthropicMessage maps one pigo message onto the Anthropic Messages
 // wire shape. Assistant tool calls become tool_use blocks; tool results become
 // a user message carrying a tool_result block (Anthropic's convention).
-func encodeAnthropicMessage(m agentcore.Message) map[string]any {
+func encodeAnthropicMessage(m agentcore.Message, nativeSearch bool) map[string]any {
 	switch msg := m.(type) {
 	case agentcore.UserMessage:
 		return map[string]any{"role": "user", "content": anthropicUserContent(msg.Content)}
@@ -554,13 +569,36 @@ func encodeAnthropicMessage(m agentcore.Message) map[string]any {
 				blocks = append(blocks, block)
 			}
 		}
+		// Provider-native web search blocks replay verbatim ONLY while native
+		// search is enabled: Anthropic requires the server_tool_use and
+		// web_search_tool_result blocks (with their encrypted content) echoed
+		// exactly as received on later turns (issue #761), but a request that
+		// does not carry the web_search tool must not contain those blocks or
+		// citations either (the upstream rejects them without the tool). The
+		// blocks come from the Anthropic wire only; a block recorded by another
+		// provider is never replayed here. Thinking blocks stay first: the
+		// Messages API wants the prior thinking block (with its signature)
+		// echoed before the turn's server/tool blocks.
+		if nativeSearch {
+			for _, c := range msg.Content {
+				if ws, ok := c.(agentcore.WebSearchContent); ok {
+					blocks = append(blocks, replayAnthropicWebSearch(ws)...)
+				}
+			}
+		}
 		for _, c := range msg.Content {
 			switch b := c.(type) {
 			case agentcore.TextContent:
 				if b.Text == "" {
 					continue
 				}
-				blocks = append(blocks, map[string]any{"type": "text", "text": b.Text})
+				block := map[string]any{"type": "text", "text": b.Text}
+				if nativeSearch {
+					if citations := anthropicCitationsParam(b.Citations); len(citations) > 0 {
+						block["citations"] = citations
+					}
+				}
+				blocks = append(blocks, block)
 			case agentcore.ToolCallContent:
 				var input any
 				_ = json.Unmarshal(b.Arguments, &input)

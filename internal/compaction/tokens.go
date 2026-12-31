@@ -122,6 +122,19 @@ func contentListChars(content agentcore.ContentList) int {
 			// (name, MIME, size, dimensions and the tool instruction), so it is
 			// priced as a small text ceiling rather than as image-sized cost.
 			chars += mediaRefChars
+		case agentcore.WebSearchContent:
+			// Native web search results are durable content the model saw on the
+			// provider side and that may be replayed (Anthropic) on later turns;
+			// price queries, results (URL/title/content) and the replay payload.
+			for _, query := range c.Queries {
+				chars += len(query)
+			}
+			for _, result := range c.Results {
+				chars += len(result.URL) + len(result.Title) + len(result.Content)
+			}
+			for _, raw := range c.Replay {
+				chars += len(raw)
+			}
 		case agentcore.FileContent, agentcore.AudioContent:
 			// Wire-only forms: the request boundary produces them from a reference
 			// and they never enter a committed transcript. Pricing them defensively

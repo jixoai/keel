@@ -106,7 +106,8 @@ func (p *PiLoop) Run(ctx context.Context, in Input) (*RunStream, error) {
 			// keel.prompt-cache is an explicit input opt-in: it only
 			// canonicalizes the tool list and lets a wire with an explicit cache
 			// breakpoint use it, so off stays byte-identical to the old request.
-			PromptCache: in.Model.PromptCache,
+			PromptCache:     in.Model.PromptCache,
+			NativeWebSearch: in.Model.NativeWebSearch,
 		},
 		Batch:                    batch,
 		GetFollowUpMessages:      in.Hooks.GetFollowUpMessages,

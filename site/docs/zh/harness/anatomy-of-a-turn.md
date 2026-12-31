@@ -67,7 +67,7 @@ claim 是「恰好一个写者」成立的根源：attempt 的每次提交都携
    内核保证每个 `toolCallId` 恰好一条结果（`internal/agent/runner.go:974`）；
 7. **把未读输入挪到最后**：上一 attempt 运行期间到达的输入在日志里位于该 attempt 的答案
    *之前*；runner 把未读输入移到转录末尾，让模型把它当作自己的 prompt 而不是「已答过的
-   内容」（`internal/agent/runner.go:2126`、`internal/agent/runner.go:1049`）。
+   内容」（`internal/agent/runner.go:2127`、`internal/agent/runner.go:1049`）。
 
 ## 5. ⑤ loop 运行
 
@@ -77,10 +77,10 @@ stop reason 决定回合收束（`internal/loop/loop.go`）。Harness 在其外�
 - **压缩**：当 loadout 的 compaction 服务提供设置时启用
   （`internal/agent/runner.go:588`、`:467`）；
 - **guide 注入**：loop 在首个请求前、每个完成的回合之后（所有 sibling 工具结果已提交）以及
-  `PrepareNextTurn` 之后轮询 steering 供给（`internal/agent/runner.go:1267`）；
+  `PrepareNextTurn` 之后轮询 steering 供给（`internal/agent/runner.go:1268`）；
 - **请求边界快照**：`PrepareRequest` 钉住每个请求实际呈现的内容，消费事实按请求顺序推导，
   绝不通过读取实时状态——loop 会借助事件缓冲跑到前面
-  （`internal/agent/runner.go:1273`）。
+  （`internal/agent/runner.go:1274`）。
 
 ## 6. ⑥ 提交：账本里落了什么
 
@@ -89,9 +89,9 @@ loop 产出的每条事件都通过 `Committer.Commit` 携带 run 的 fencing �
 
 | 事件 | 幂等键 | 载荷要点 | 出处 |
 | --- | --- | --- | --- |
-| `assistant.message` | `generationId`（`u<promptSeq>-a<ordinal>`） | pi `AssistantMessage` + **`inputSeqs`** + usage/stopReason | `internal/agent/runner.go:1635`、`internal/agent/runner.go:1637` |
-| `tool.result` | `toolCallId` | 结果 content/details、`isError` | `internal/agent/runner.go:2705` |
-| `compaction` | — | `summary`、`firstKept`、`summarized`、`timestamp` | `internal/agent/runner.go:1492` |
+| `assistant.message` | `generationId`（`u<promptSeq>-a<ordinal>`） | pi `AssistantMessage` + **`inputSeqs`** + usage/stopReason | `internal/agent/runner.go:1636`、`internal/agent/runner.go:1638` |
+| `tool.result` | `toolCallId` | 结果 content/details、`isError` | `internal/agent/runner.go:2706` |
+| `compaction` | — | `summary`、`firstKept`、`summarized`、`timestamp` | `internal/agent/runner.go:1493` |
 | `run.finished` | — | attempt 摘要（见下） | `internal/agent/worker.go:419` |
 
 `inputSeqs` 是整个设计的承重事实：`assistant.message.payload.inputSeqs` 列出该请求呈现给

@@ -379,3 +379,31 @@ func TestConcurrentPinAndRotate(t *testing.T) {
 	}
 	wait.Wait()
 }
+
+// TestConfigFileAgentNativeWebSearchOverlaysTheTenantDocument pins the
+// config.toml [agent] nativeWebSearch overlay (issue #761): the file setting
+// wins over the tenant document and a plain file leaves it untouched.
+func TestConfigFileAgentNativeWebSearchOverlaysTheTenantDocument(t *testing.T) {
+	path := filepath.Join(t.TempDir(), configfile.FileName)
+	writeFile(t, path, "version = 1\n[agent]\nnativeWebSearch = false\n")
+	loader := openLoader(t, path)
+	enabled := true
+	stored := host.TenantConfig{Agent: host.AgentConfig{NativeWebSearch: &enabled}}
+	overlaid, applied, err := configfile.OverlayTenant(loader.Pin(), stored)
+	if err != nil {
+		t.Fatalf("OverlayTenant: %v", err)
+	}
+	if !applied || overlaid.Agent.NativeWebSearch == nil || *overlaid.Agent.NativeWebSearch {
+		t.Fatalf("overlaid agent switch = %+v applied=%v, want false", overlaid.Agent.NativeWebSearch, applied)
+	}
+	if stored.Agent.NativeWebSearch == nil || !*stored.Agent.NativeWebSearch {
+		t.Fatal("OverlayTenant mutated its input")
+	}
+	plain := filepath.Join(t.TempDir(), configfile.FileName)
+	writeFile(t, plain, "version = 1\n")
+	plainLoader := openLoader(t, plain)
+	overlaid, applied, err = configfile.OverlayTenant(plainLoader.Pin(), stored)
+	if err != nil || applied || overlaid.Agent.NativeWebSearch == nil || !*overlaid.Agent.NativeWebSearch {
+		t.Fatalf("plain overlay = %+v applied=%v err=%v", overlaid.Agent.NativeWebSearch, applied, err)
+	}
+}

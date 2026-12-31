@@ -759,17 +759,18 @@ func runAdminUsageShow(args []string, stdout, stderr io.Writer) int {
 	if len(tokens) == 0 {
 		fmt.Fprintln(stdout, "  none")
 	}
-	var in, out, entries int64
+	var in, out, entries, webSearch int64
 	for _, group := range tokens {
 		in += group.InputTokens
 		out += group.OutputTokens
 		entries += group.Entries
-		fmt.Fprintf(stdout, "  %s %s/%s: entries=%d in=%d out=%d cacheRead=%d cacheWrite=%d reasoning=%d unaccounted=%d\n",
+		webSearch += group.WebSearchRequests
+		fmt.Fprintf(stdout, "  %s %s/%s: entries=%d in=%d out=%d cacheRead=%d cacheWrite=%d reasoning=%d webSearchRequests=%d unaccounted=%d\n",
 			group.SessionID, group.Provider, group.Model, group.Entries,
 			group.InputTokens, group.OutputTokens, group.CacheReadTokens,
-			group.CacheWriteTokens, group.ReasoningTokens, group.UnaccountedEntries)
+			group.CacheWriteTokens, group.ReasoningTokens, group.WebSearchRequests, group.UnaccountedEntries)
 	}
-	fmt.Fprintf(stdout, "  total: entries=%d input=%d output=%d\n", entries, in, out)
+	fmt.Fprintf(stdout, "  total: entries=%d input=%d output=%d webSearchRequests=%d\n", entries, in, out, webSearch)
 	fmt.Fprintln(stdout, "\nbytes:")
 	if len(bytes) == 0 {
 		fmt.Fprintln(stdout, "  none")

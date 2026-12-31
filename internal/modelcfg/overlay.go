@@ -82,10 +82,10 @@ func OverlayFromDocument(raw []byte, legacy LegacyAgent) (Overlay, error) {
 
 	selection = overlay.selection
 	if selection.ModelID == "" {
-		selection = Selection{
-			ProviderID: provider.ID,
-			ModelID:    strings.TrimSpace(legacy.Model),
-		}
+		// Keep the document selection's other fields (nativeWebSearch, hints)
+		// and fill only the missing model identity from the legacy agent.
+		selection.ProviderID = provider.ID
+		selection.ModelID = strings.TrimSpace(legacy.Model)
 	} else if selection.ProviderID == "" {
 		selection.ProviderID = provider.ID
 	}
@@ -347,6 +347,9 @@ func selectionToMap(selection Selection) map[string]any {
 	}
 	if selection.SurfaceKind != "" {
 		out["surfaceKind"] = selection.SurfaceKind
+	}
+	if selection.NativeWebSearch != nil {
+		out["nativeWebSearch"] = *selection.NativeWebSearch
 	}
 	return out
 }

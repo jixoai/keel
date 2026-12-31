@@ -268,11 +268,11 @@ updates follow `keel-<ver>-<os>-<arch>` and stay on the one binary.
 For a `cmd/runtime` deployment, the upgrade primitive is a **shift change**, not a
 hot swap: two `cmd/runtime` processes share one **SQLite** control database
 (`cmd/runtime/main.go:231` builds the handoff registry from `st.ControlDB()`), and
-the coordinator is wired as the HTTP control surface (`cmd/runtime/main.go:690`).
+the coordinator is wired as the HTTP control surface (`cmd/runtime/main.go:716`).
 Drain the old process, then start the new one. New and old writers must never
 coexist, because the old write path does not pass through the fencing check
 (`docs/HANDOFF.md:30`). `keel serve` never sets `httpapi.Config.Control`
-(`cmd/keel/serve.go:1969`), so `/v1/runtime/drain` and `/v1/runtime/status` answer
+(`cmd/keel/serve.go:1989`), so `/v1/runtime/drain` and `/v1/runtime/status` answer
 503 there: with `keel serve` or the desktop product, stop the old process, replace
 the binary and start it again. Never point two writers at the same SQLite files.
 

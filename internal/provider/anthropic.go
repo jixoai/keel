@@ -36,7 +36,7 @@ import (
 // Anthropic content-block index. text/thinking append their deltas; tool_use
 // accumulates a partial JSON string parsed lazily when the block is realized.
 type anthropicBlock struct {
-	kind        string // "text" | "thinking" | "tool_use" | "redacted_thinking"
+	kind        string // "text" | "thinking" | "tool_use" | "redacted_thinking" | "server_tool_use" | "web_search_tool_result"
 	text        strings.Builder
 	thinking    strings.Builder
 	thinkingSig string
@@ -45,6 +45,11 @@ type anthropicBlock struct {
 	toolName    string
 	toolJSON    strings.Builder
 	redacted    bool
+	// Native web search (issue #761).
+	citations  []agentcore.TextCitation
+	searchRaw  json.RawMessage // web_search_tool_result content (results array or error object)
+	searchID   string          // web_search_tool_result tool_use_id (or server_tool_use id)
+	searchName string          // server_tool_use name
 }
 
 // AnthropicDecoder is the stateful SSE decoder for the Anthropic Messages API.
@@ -62,6 +67,8 @@ type AnthropicDecoder struct {
 	cacheWriteTokens int
 	stopReason       string // mapped pigo stop reason (empty until message_delta)
 	done             bool   // message_stop / done already emitted
+	// Native web search (issue #761): provider-reported search call count.
+	webSearchRequests int
 }
 
 // NewAnthropicDecoder builds a fresh decoder for one streamed response.
@@ -87,9 +94,15 @@ type anthropicEvent struct {
 		Text string `json:"text"`
 		// thinking
 		Thinking string `json:"thinking"`
-		// tool_use
-		ID   string `json:"id"`
-		Name string `json:"name"`
+		// tool_use / server_tool_use
+		ID        string `json:"id"`
+		Name      string `json:"name"`
+		ToolUseID string `json:"tool_use_id"`
+		// web_search_tool_result: the content is either a result array or an
+		// error object; RawMessage keeps both shapes for parsing at block stop.
+		Content json.RawMessage `json:"content"`
+		// citations may already ride on a text block start.
+		Citations []anthropicCitation `json:"citations"`
 	} `json:"content_block"`
 
 	Delta *struct {
@@ -104,6 +117,10 @@ type anthropicEvent struct {
 		PartialJSON string `json:"partial_json"`
 		// message_delta
 		StopReason string `json:"stop_reason"`
+		// web_search_tool_result delta content (gateway variant).
+		Content json.RawMessage `json:"content"`
+		// citations_delta: one web_search_result_location citation.
+		Citation *anthropicCitation `json:"citation"`
 	} `json:"delta"`
 
 	Usage *anthropicUsage `json:"usage"`
@@ -123,6 +140,20 @@ type anthropicUsage struct {
 	// 1:1 without normalization.
 	CacheReadInputTokens     int `json:"cache_read_input_tokens"`
 	CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
+	// ServerToolUse counts provider-executed tools (web search, web fetch).
+	ServerToolUse *struct {
+		WebSearchRequests int `json:"web_search_requests"`
+		WebFetchRequests  int `json:"web_fetch_requests"`
+	} `json:"server_tool_use"`
+}
+
+// anthropicCitation is one web_search_result_location citation.
+type anthropicCitation struct {
+	Type           string `json:"type"`
+	URL            string `json:"url"`
+	Title          string `json:"title"`
+	CitedText      string `json:"cited_text"`
+	EncryptedIndex string `json:"encrypted_index"`
 }
 
 // Decode turns one Anthropic SSE data payload into zero or more StreamEvents.
@@ -184,6 +215,9 @@ func (d *AnthropicDecoder) onMessageStart(ev anthropicEvent) []StreamEvent {
 			d.outputTokens = ev.Message.Usage.OutputTokens
 			d.cacheReadTokens = ev.Message.Usage.CacheReadInputTokens
 			d.cacheWriteTokens = ev.Message.Usage.CacheCreationInputTokens
+			if ev.Message.Usage.ServerToolUse != nil && ev.Message.Usage.ServerToolUse.WebSearchRequests > 0 {
+				d.webSearchRequests = ev.Message.Usage.ServerToolUse.WebSearchRequests
+			}
 		}
 	}
 	return []StreamEvent{StreamStartEvent{Partial: d.partial()}}
@@ -204,13 +238,27 @@ func (d *AnthropicDecoder) onBlockStart(ev anthropicEvent) []StreamEvent {
 	case "tool_use":
 		b.toolID = ev.ContentBlock.ID
 		b.toolName = ev.ContentBlock.Name
+	case "server_tool_use":
+		b.toolID = ev.ContentBlock.ID
+		b.toolName = ev.ContentBlock.Name
+		b.searchID = ev.ContentBlock.ID
+		b.searchName = ev.ContentBlock.Name
+	case "web_search_tool_result":
+		b.toolID = ev.ContentBlock.ToolUseID
+		b.searchRaw = ev.ContentBlock.Content
+		b.searchID = ev.ContentBlock.ToolUseID
+	}
+	if len(ev.ContentBlock.Citations) > 0 {
+		b.citations = append(b.citations, toAgentCitations(ev.ContentBlock.Citations)...)
 	}
 	d.putBlock(ev.Index, b)
 
 	switch ev.ContentBlock.Type {
 	case "thinking", "redacted_thinking":
 		return []StreamEvent{StreamThinkingEvent{Partial: d.partial()}}
-	case "tool_use":
+	case "tool_use", "server_tool_use":
+		return []StreamEvent{StreamToolCallEvent{Partial: d.partial()}}
+	case "web_search_tool_result":
 		return []StreamEvent{StreamToolCallEvent{Partial: d.partial()}}
 	default:
 		return []StreamEvent{StreamTextEvent{Partial: d.partial()}}
@@ -241,6 +289,19 @@ func (d *AnthropicDecoder) onBlockDelta(ev anthropicEvent) []StreamEvent {
 	case "input_json_delta":
 		b.toolJSON.WriteString(ev.Delta.PartialJSON)
 		return []StreamEvent{StreamToolCallEvent{Partial: d.partial()}}
+	case "citations_delta":
+		if ev.Delta.Citation != nil {
+			b.citations = append(b.citations, toAgentCitation(*ev.Delta.Citation))
+			return []StreamEvent{StreamTextEvent{Partial: d.partial()}}
+		}
+		return nil
+	case "web_search_tool_result":
+		// Some gateways stream the result as a delta instead of at block start.
+		if b.kind == "web_search_tool_result" {
+			b.searchRaw = ev.Delta.Content
+			return []StreamEvent{StreamToolCallEvent{Partial: d.partial()}}
+		}
+		return nil
 	default:
 		return nil
 	}
@@ -264,6 +325,9 @@ func (d *AnthropicDecoder) onMessageDelta(ev anthropicEvent) []StreamEvent {
 		}
 		if ev.Usage.CacheCreationInputTokens != 0 {
 			d.cacheWriteTokens = ev.Usage.CacheCreationInputTokens
+		}
+		if ev.Usage.ServerToolUse != nil && ev.Usage.ServerToolUse.WebSearchRequests > 0 {
+			d.webSearchRequests = ev.Usage.ServerToolUse.WebSearchRequests
 		}
 	}
 	// No standalone event kind for usage/stop-reason accumulation; the values
@@ -305,12 +369,13 @@ func (d *AnthropicDecoder) partial() agentcore.AssistantMessage {
 		ResponseID:    d.responseID,
 		ResponseModel: d.responseModel,
 	}
-	if d.inputTokens != 0 || d.outputTokens != 0 || d.cacheReadTokens != 0 || d.cacheWriteTokens != 0 {
+	if d.inputTokens != 0 || d.outputTokens != 0 || d.cacheReadTokens != 0 || d.cacheWriteTokens != 0 || d.webSearchRequests != 0 {
 		msg.Usage = &agentcore.Usage{
-			InputTokens:      d.inputTokens,
-			OutputTokens:     d.outputTokens,
-			CacheReadTokens:  d.cacheReadTokens,
-			CacheWriteTokens: d.cacheWriteTokens,
+			InputTokens:       d.inputTokens,
+			OutputTokens:      d.outputTokens,
+			CacheReadTokens:   d.cacheReadTokens,
+			CacheWriteTokens:  d.cacheWriteTokens,
+			WebSearchRequests: d.webSearchRequests,
 		}
 	}
 
@@ -335,13 +400,123 @@ func (d *AnthropicDecoder) partial() agentcore.AssistantMessage {
 				args = json.RawMessage("{}")
 			}
 			msg.Content = append(msg.Content, agentcore.NewToolCallContent(b.toolID, b.toolName, args))
+		case "server_tool_use", "web_search_tool_result":
+			// Native web search blocks are recorded on the webSearch content
+			// block below, never as client tool calls.
+			continue
 		default: // text
 			tc := agentcore.NewTextContent(b.text.String())
 			tc.TextSignature = b.textSig
+			tc.Citations = dedupeCitations(b.citations)
 			msg.Content = append(msg.Content, tc)
 		}
 	}
+	if block, ok := d.nativeWebSearchBlock(); ok {
+		msg.Content = appendNativeSearchContent(msg.Content, block)
+	}
 	return msg
+}
+
+// nativeWebSearchBlock builds the durable webSearch block from the server tool
+// blocks of this turn (issue #761): queries from server_tool_use, results or
+// error from web_search_tool_result, and the verbatim replay blocks.
+func (d *AnthropicDecoder) nativeWebSearchBlock() (agentcore.WebSearchContent, bool) {
+	block := agentcore.WebSearchContent{Type: agentcore.ContentTypeWebSearch, Provider: "anthropic"}
+	idx := make([]int, len(d.order))
+	copy(idx, d.order)
+	sort.Ints(idx)
+	sawSearch := false
+	for _, i := range idx {
+		b := d.blocks[i]
+		if b == nil {
+			continue
+		}
+		switch b.kind {
+		case "server_tool_use":
+			if b.toolName != "web_search" {
+				continue
+			}
+			sawSearch = true
+			query := anthropicToolUseQuery(b.toolJSON.String())
+			if query != "" {
+				block.Queries = append(block.Queries, query)
+			}
+			replay, err := json.Marshal(map[string]any{
+				"type":  "server_tool_use",
+				"id":    b.searchID,
+				"name":  b.searchName,
+				"input": anthropicToolUseInput(b.toolJSON.String()),
+			})
+			if err == nil {
+				block.Replay = append(block.Replay, replay)
+			}
+		case "web_search_tool_result":
+			sawSearch = true
+			result := anthropicWebSearchResultBlock(i, b.searchRaw)
+			block.Results = append(block.Results, result.Results...)
+			if result.Error != "" {
+				block.Error = result.Error
+			}
+			replay, err := json.Marshal(map[string]any{
+				"type":        "web_search_tool_result",
+				"tool_use_id": b.searchID,
+				"content":     b.searchRaw,
+			})
+			if err == nil && len(b.searchRaw) > 0 {
+				block.Replay = append(block.Replay, replay)
+			}
+		}
+	}
+	if !sawSearch {
+		return agentcore.WebSearchContent{}, false
+	}
+	return block, true
+}
+
+// anthropicToolUseQuery extracts the query from a server_tool_use block's input.
+func anthropicToolUseQuery(inputJSON string) string {
+	var input struct {
+		Query string `json:"query"`
+	}
+	trimmed := strings.TrimSpace(inputJSON)
+	if trimmed == "" {
+		return ""
+	}
+	if err := json.Unmarshal([]byte(trimmed), &input); err != nil {
+		return ""
+	}
+	return input.Query
+}
+
+func toAgentCitation(citation anthropicCitation) agentcore.TextCitation {
+	return agentcore.TextCitation{
+		Type:           citation.Type,
+		URL:            citation.URL,
+		Title:          citation.Title,
+		CitedText:      citation.CitedText,
+		EncryptedIndex: citation.EncryptedIndex,
+	}
+}
+
+func toAgentCitations(citations []anthropicCitation) []agentcore.TextCitation {
+	out := make([]agentcore.TextCitation, 0, len(citations))
+	for _, citation := range citations {
+		out = append(out, toAgentCitation(citation))
+	}
+	return out
+}
+
+// anthropicToolUseInput parses the accumulated server_tool_use input JSON.
+func anthropicToolUseInput(inputJSON string) map[string]any {
+	trimmed := strings.TrimSpace(inputJSON)
+	if trimmed == "" {
+		return map[string]any{}
+	}
+	var input map[string]any
+	if err := json.Unmarshal([]byte(trimmed), &input); err != nil || input == nil {
+		return map[string]any{}
+	}
+	return input
 }
 
 // mapAnthropicStopReason maps an Anthropic stop_reason to the pigo StopReason

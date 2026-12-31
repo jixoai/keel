@@ -63,6 +63,7 @@ func (s *runtimeSampler) Sample(ctx context.Context, request mcphost.SamplingReq
 	stream := s.fallback
 	model := s.fallbackID
 	apiKey := s.fallbackKey
+	activeProviderID := s.fallbackName
 	level := agentcore.ThinkingMinimal
 	if s.models != nil {
 		// The runner stamps the attempt's selection fact and (tenant, session)
@@ -81,6 +82,7 @@ func (s *runtimeSampler) Sample(ctx context.Context, request mcphost.SamplingReq
 		stream = active.Stream
 		model = active.Model
 		apiKey = active.APIKey
+		activeProviderID = active.ProviderID
 		if active.ThinkingLevel != "" {
 			level = active.ThinkingLevel
 		}
@@ -110,6 +112,10 @@ func (s *runtimeSampler) Sample(ctx context.Context, request mcphost.SamplingReq
 	}, provider.StreamConfig{
 		APIKey:        apiKey,
 		ThinkingLevel: level,
+		ProviderID:    activeProviderID,
+		// NativeWebSearch is intentionally false: MCP sampling returns plain
+		// text to the MCP server and must not trigger provider-native search.
+		NativeWebSearch: false,
 		// The server's maxTokens is a cap, not a suggestion: the executor has
 		// already clamped it (DefaultSamplingMaxTokens); carrying it in Extra is
 		// the provider drivers' one request-overlay seam. A request without a

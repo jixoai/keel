@@ -233,9 +233,9 @@ KEEL_DOWNLOAD_MIRROR='https://mirror.example/fetch?url={url}' ./keel update
 
 对 `cmd/runtime` 部署，升级原语是**换班**，不是热拔插：两个 `cmd/runtime` 进程共享同一个
 **SQLite** 控制库（`cmd/runtime/main.go:231` 从 `st.ControlDB()` 构建 handoff 注册表），协调器
-作为 HTTP 控制面接线（`cmd/runtime/main.go:690`）。先把旧进程排水，再启动新进程。新旧写者绝不能
+作为 HTTP 控制面接线（`cmd/runtime/main.go:716`）。先把旧进程排水，再启动新进程。新旧写者绝不能
 并存，因为旧写路径不经过 fencing 检查（`docs/HANDOFF.md:30`）。`keel serve` 从不设置
-`httpapi.Config.Control`（`cmd/keel/serve.go:1969`），因此那里 `/v1/runtime/drain` 与
+`httpapi.Config.Control`（`cmd/keel/serve.go:1989`），因此那里 `/v1/runtime/drain` 与
 `/v1/runtime/status` 答 503：用 `keel serve` 或桌面产品时，停掉旧进程、替换二进制后再启动；
 绝不要让两个写者指向同一组 SQLite 文件。
 

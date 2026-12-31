@@ -366,6 +366,10 @@ func (r *Runner) CompactNow(ctx context.Context, lease kernel.Lease, requestID s
 		APIKey:        active.APIKey,
 		ThinkingLevel: active.ThinkingLevel,
 		Extra:         active.RequestPatch,
+		ProviderID:    active.ProviderID,
+		// NativeWebSearch is intentionally false: manual compaction is an
+		// internal summary request and must not trigger provider-native search.
+		NativeWebSearch: false,
 	}
 	var res *compaction.CompactionResult
 	if resumed {
