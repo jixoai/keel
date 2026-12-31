@@ -170,6 +170,8 @@ jixoai/keel#746 tracks — and the new consumer test-practice gate was absent.
   `open-intelligent-render`) declares tests the scanner does not see. Keel does
   not add multi-open code behind those aliases; `windows-nav.tui.test.tsx` uses
   literal `test(...)`/`test.skip(...)` calls so the gate sees its three cases.
+  Upstream issue jixoai/nsh-solid-glass#203 tracks making the scanner follow
+  alias bindings (filed 2026-12-31 from this PR).
 - Android predictive-back preview / real-device back is not run in Keel;
   `longbridge/nsh#9242` (nsh 0.12.0 false-return suppression) is upstream; Keel
   stays on nsh 0.11.1 and passes no shell `onBack`.

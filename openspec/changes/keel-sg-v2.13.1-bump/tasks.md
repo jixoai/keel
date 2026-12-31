@@ -147,7 +147,8 @@
 - [x] 5b.4 Alias-defined suite note: Keel has ~12 alias suites (`pixelTest`
       ×5, `nativeSuite` ×6, `webFallbackSuite`, `rendererVisibleTest`) that the
       upstream scanner does not recognize; documented in the proposal/PR body as
-      an upstream boundary (no upstream issue filed).
+      an upstream boundary — upstream issue jixoai/nsh-solid-glass#203 filed
+      for alias-binding recognition (2026-12-31).
 
 ## 6. Not covered / follow-ups
 
