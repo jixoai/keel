@@ -167,6 +167,28 @@ pixelTest("HEADLESS: 390 timed-out approval card keeps muted body and fits the c
   expect(timedOut!.x - card!.x).toBeGreaterThanOrEqual(16);
 }, 120_000);
 
+pixelTest("HEADLESS: 1280 expired approval card disables options and mutes the body", async () => {
+  const app = await openedHarness("expired");
+  await app.waitFor("id:approval-card", { timeout: 60_000 });
+  const card = app.layout("id:approval-card");
+  const question = app.layout("id:approval-question");
+  expect(card).toBeDefined();
+  expect(question).toBeDefined();
+  expect(question!.x - card!.x).toBeGreaterThanOrEqual(16);
+  expect(app.texts()).toContain("已超时");
+  // Expired is an open but non-answerable state: the question drops to muted
+  // body ink at 15px and every option is a disabled sg button.
+  const qStyle = app.spanStyle("id:approval-question >> text:Release Keel 0.1.0 to production?");
+  expect(qStyle?.fontSize).toBe(15);
+  expect(qStyle?.color).toBe(color.mutedForeground);
+  for (const optionId of ["approve", "hold"] as const) {
+    const option = app.layout(`id:approval-option-${optionId}`);
+    expect(option).toBeDefined();
+    expect(option!.height).toBeGreaterThanOrEqual(56);
+    expect(app.accessibility(`id:approval-option-${optionId}`)?.disabled).toBe(true);
+  }
+}, 120_000);
+
 pixelTest("HEADLESS: batch question rows are divided by an sg Separator", async () => {
   const app = await open("./approval-batch.harness.tsx", {
     locale: "zh-CN",
