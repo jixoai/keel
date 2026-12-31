@@ -31,7 +31,10 @@ $published
 EOF
 [ -n "$previous_tag" ] || fail "no previous release found for $repo; alpha notes need a baseline tag"
 
-commits=$(gh api "repos/$repo/compare/$previous_tag...$tag" --jq '.commits[] | "- " + (.commit.message | split("\n")[0]) + " (`" + .sha[0:7] + "`)"') || \
+# Commit subjects are free text: escape the markdown characters that would
+# break the list (code spans, links, emphasis) before they enter the body.
+commits=$(gh api "repos/$repo/compare/$previous_tag...$tag" \
+  --jq '.commits[] | "- " + ((.commit.message | split("\n")[0]) | gsub("[`\\[\\]*|]"; "")) + " (`" + .sha[0:7] + "`)"') || \
   fail "cannot compare $previous_tag...$tag"
 
 cat <<EOF

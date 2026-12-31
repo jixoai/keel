@@ -21,6 +21,7 @@ import {
   space,
   typeScale,
   weight,
+  type SelectItem,
 } from "../../ui/kit";
 import { t } from "nsh/i18n";
 import { can, permissionHint } from "../../data/permissions";
@@ -148,7 +149,10 @@ const updateProgressLabel = (status: UpdateStatus | null): string => {
   }
 };
 
-const CHANNEL_ITEMS = [
+/** The channel options; built per render so `t()` follows a locale change
+ * instead of evaluating once at module load (other panels build items in
+ * render functions). */
+const channelItems = (): SelectItem[] => [
   { value: "stable", title: t("settings.update.channelStable") },
   { value: "alpha", title: t("settings.update.channelAlpha") },
 ];
@@ -309,7 +313,7 @@ export function UpdatePanel(props: {
                         <Select
                           testID="settings-update-channel"
                           accessibilityLabel={t("settings.update.channelA11y")}
-                          items={CHANNEL_ITEMS}
+                          items={channelItems()}
                           value={updateChannelDraft()}
                           size="field"
                           onChange={(value) => {

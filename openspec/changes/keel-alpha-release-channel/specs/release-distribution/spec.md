@@ -44,16 +44,20 @@ need a release-prep PR.
 ### Requirement: The alpha version gate
 
 For an alpha tag the version gate MUST verify the tag commit equals main's
-HEAD or is an ancestor of main, and `keel version` reports the base `X.Y.Z`.
-The Go build MUST stamp the base version while archive names carry the full
-`version`. Stable keeps HEAD == tag and `keel version == tag`.
+HEAD or is an ancestor of main, the source version constant equals the base
+`X.Y.Z` (no bump), and a build stamped with the tag's full `X.Y.Z-alpha.N`
+version reports that full version. Alpha builds MUST stamp the full version
+(`main.version`, archive names, runtime dir, `keel version`) while the native
+client manifest stays at the base. Stable keeps HEAD == tag and full-version
+match.
 
 #### Scenario: alpha version gate
 
 - **WHEN** `v0.41.0-alpha.1` points at main and main's version constant is
   `0.41.0`
-- **THEN** the gate passes and builds a binary reporting `0.41.0`
-- **AND** a binary reporting `0.40.9` or a tag not on main fails the gate
+- **THEN** the gate passes and builds a binary reporting `0.41.0-alpha.1`
+- **AND** a source constant other than `0.41.0` or a tag not on main fails the
+  gate
 
 ### Requirement: Stable path stays stable
 

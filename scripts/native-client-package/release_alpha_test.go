@@ -80,18 +80,38 @@ func TestReleaseWorkflowAlphaLane(t *testing.T) {
 	}
 
 	// version-gate: stable checks HEAD == tag commit; alpha checks the tag is
-	// on main and the binary reports the base version.
+	// on main, the source constant is the base, and a build stamped with the
+	// full alpha version reports that full version.
 	gate := stripComments(jobBlock(t, workflow, "version-gate"))
 	for _, want := range []string{
 		`ALPHA="${{ needs.plan.outputs.alpha }}"`,
 		`BASE="${{ needs.plan.outputs.base }}"`,
 		`identical|behind`,
-		`BUILT" != "$BASE"`,
+		`SOURCE" != "$BASE"`,
+		`go run -ldflags "-X main.version=$VERSION"`,
+		`BUILT" != "$VERSION"`,
 		`does not point at the checked-out source`,
 	} {
 		if !strings.Contains(gate, want) {
 			t.Errorf("version-gate lost %q:\n%s", want, gate)
 		}
+	}
+
+	// The Go build stamps the full release version (identity for keel version
+	// and the updater), never the base.
+	if strings.Contains(goBuild, "BINARY_VERSION") {
+		t.Errorf("go-build still overrides the binary version with the base:\n%s", goBuild)
+	}
+	if !strings.Contains(goBuild, `-X main.version=$VERSION`) {
+		t.Errorf("go-build does not stamp the full release version:\n%s", goBuild)
+	}
+	// The web payload is stamped with the full release version too, and the
+	// reuse check verifies against it.
+	if !strings.Contains(stripComments(jobBlock(t, workflow, "web-client")), "KEEL_WEB_RELEASE_VERSION: ${{ needs.plan.outputs.version }}") {
+		t.Error("web-client does not stamp the full release version")
+	}
+	if !strings.Contains(goBuild, `--expected "${{ needs.version-gate.outputs.version }}"`) {
+		t.Error("the reused web payload check does not verify the full release version")
 	}
 
 	// release: prerelease title/flag for alpha, notes file only for stable, and

@@ -134,14 +134,24 @@ func selectAlphaTag(body []byte, repo string) (tag, notes string, err error) {
 		}
 	}
 	if best == "" {
-		return "", "", errors.New("selfupdate: no vX.Y.Z-alpha.N release found in the alpha release feed")
+		// Known limitation: GitHub's Atom feed lists only the latest 10
+		// releases. If ten releases (stable or alpha) are published after the
+		// newest alpha, this feed no longer names it and the check reports
+		// this error instead of "up to date". The feed is used because it
+		// needs no token and is not subject to the API's 60/h limit.
+		return "", "", errors.New("selfupdate: no vX.Y.Z-alpha.N release found in the latest 10 entries of the alpha release feed")
 	}
 	return best, bestNotes, nil
 }
 
 // alphaEntryTag returns one entry's alpha tag when its alternate link points
-// at /<repo>/releases/tag/<vX.Y.Z-alpha.N>.
+// at /<repo>/releases/tag/<vX.Y.Z-alpha.N> in the configured repository. An
+// entry whose link names no repository (an unrelated host, a bare path) or
+// another repository is refused, never accepted by default.
 func alphaEntryTag(entry atomEntry, wantRepo string) (string, bool) {
+	if wantRepo == "" {
+		return "", false
+	}
 	for _, link := range entry.Links {
 		if link.Rel != "" && link.Rel != "alternate" {
 			continue
@@ -150,11 +160,17 @@ func alphaEntryTag(entry atomEntry, wantRepo string) (string, bool) {
 		if err != nil || parsed.Host == "" {
 			continue
 		}
+		// A feed entry must point at the GitHub release page of the configured
+		// repository: another host with a look-alike path is refused, not
+		// trusted.
+		if !isGitHubHost(parsed) {
+			continue
+		}
 		tag, _, ok := releaseFromURL(parsed)
 		if !ok {
 			continue
 		}
-		if repo := repoFromURL(parsed); repo != "" && repo != wantRepo {
+		if repoFromURL(parsed) != wantRepo {
 			continue
 		}
 		if !validAlphaTag(tag) {
@@ -163,6 +179,14 @@ func alphaEntryTag(entry atomEntry, wantRepo string) (string, bool) {
 		return tag, true
 	}
 	return "", false
+}
+
+// alphaPlatformSupported reports whether the alpha channel publishes an asset
+// for a platform. Alpha releases build only darwin/arm64 and windows/amd64
+// (issue #763); any other platform must not be told an installable update
+// exists.
+func alphaPlatformSupported(goos, goarch string) bool {
+	return (goos == "darwin" && goarch == "arm64") || (goos == "windows" && goarch == "amd64")
 }
 
 // plainNotes turns the Atom entry's HTML body into bounded plain text: block
@@ -243,6 +267,14 @@ func (u *Updater) checkAlpha(ctx context.Context, result Result) (Result, error)
 		return result, nil
 	}
 	result.UpdateAvailable = comparison > 0 || u.opts.Force
+	if !alphaPlatformSupported(u.goos, u.goarch) {
+		// The alpha lane publishes darwin/arm64 + windows/amd64 only. Other
+		// platforms still see the candidate tag, but cannot install it and
+		// no nonexistent asset URL is constructed.
+		result.AssetStem = u.assetStem
+		result.CanInstall = false
+		return result, nil
+	}
 	fillReleaseResult(&result, doc, u)
 	return result, nil
 }

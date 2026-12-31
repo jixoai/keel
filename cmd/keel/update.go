@@ -68,6 +68,10 @@ func runUpdateCmd(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	if !result.UpdateAvailable {
+		if result.Prerelease && effectiveChannel == string(selfupdate.ChannelStable) {
+			fmt.Fprintf(stdout, "keel %s is up to date (%s channel; latest %s is a prerelease and is skipped)\n", version, effectiveChannel, result.Latest)
+			return 0
+		}
 		fmt.Fprintf(stdout, "keel %s is up to date (%s channel, latest %s)\n", version, effectiveChannel, result.Latest)
 		return 0
 	}

@@ -187,3 +187,24 @@ func TestEnsureRuntimeStagesMacIcon(t *testing.T) {
 		}
 	}
 }
+
+// TestRuntimeRootAndWebSignatureUseFullVersion pins the alpha identity
+// (issue #763): runtimeRoot and webSignature key on the binary's full version,
+// so an alpha build gets its own runtime dir and a different web payload
+// re-extracts instead of serving stale bytes.
+func TestRuntimeRootAndWebSignatureUseFullVersion(t *testing.T) {
+	old := version
+	version = "0.40.0-alpha.2"
+	t.Cleanup(func() { version = old })
+	payload := tarGzFixture(t, map[string]string{"index.html": "<html>alpha</html>"})
+	swapBundledAssets(t, map[string][]byte{embeddedWebArchive: payload})
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	if got, want := runtimeRoot(), filepath.Join(home, "runtime", "0.40.0-alpha.2"); got != want {
+		t.Fatalf("runtimeRoot=%q want %q", got, want)
+	}
+	sig := webSignature()
+	if !strings.Contains(sig, "0.40.0-alpha.2") {
+		t.Fatalf("webSignature=%q does not carry the full alpha version", sig)
+	}
+}

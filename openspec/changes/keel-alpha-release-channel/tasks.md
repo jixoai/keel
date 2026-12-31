@@ -39,7 +39,7 @@
 - [x] 3.2 Alpha discovery from `releases.atom` (no API token, no 60/h limit);
       tag + notes only, download URLs from the configured release prefix;
       stable channel refuses prereleases and never fetches the feed.
-- [x] 3.3 `Apply` verifies the alpha binary reports the base version.
+- [x] 3.3 `Apply` verifies the alpha binary reports the full `vX.Y.Z-alpha.N` version.
 - [x] 3.4 `cmd/keel/update.go`: `--channel`, `--json` on `--check`, channel and
       prerelease in text/JSON output; invalid channel exits 2.
 - [x] 3.5 `PUT /v1/settings/update/settings` accepts `channel`; Settings → About

@@ -1,8 +1,8 @@
 package selfupdate
 
 // Tests for the alpha channel (issue #763): tag forms, version comparison,
-// channel precedence, Atom feed discovery, prerelease refusal on stable, and
-// the full apply path where the binary reports the base version.
+// channel precedence, Atom feed discovery, prerelease skipping on stable, and
+// the full apply path where the binary reports the full alpha version.
 
 import (
 	"context"
@@ -252,8 +252,9 @@ func TestAlphaCheckDiscovery(t *testing.T) {
 	}
 }
 
-// TestStableChannelSkipsPrerelease: the stable channel never offers a
-// prerelease, even when a custom manifest or API document names one.
+// TestStableChannelSkipsPrerelease: the stable channel never installs a
+// prerelease, even when a custom manifest or API document names one: it
+// reports up-to-date with Prerelease set and CanInstall false.
 func TestStableChannelSkipsPrerelease(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(releaseDoc{TagName: "v0.41.0-alpha.2", Assets: []releaseAsset{
@@ -264,8 +265,12 @@ func TestStableChannelSkipsPrerelease(t *testing.T) {
 	defer srv.Close()
 	u := New(Options{CurrentVersion: "0.40.0", GOOS: "darwin", GOARCH: "arm64",
 		Home: t.TempDir(), ManifestURL: srv.URL})
-	if _, err := u.Check(context.Background()); err == nil || !strings.Contains(err.Error(), "prerelease") {
-		t.Fatalf("stable check accepted a prerelease: err=%v", err)
+	res, err := u.Check(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.UpdateAvailable || res.CanInstall || !res.Prerelease || res.Comparison != 0 {
+		t.Fatalf("stable check offered a prerelease: %+v", res)
 	}
 }
 
@@ -344,15 +349,15 @@ func TestAlphaCheckMirrorRewritesFeedAndBuildsCanonicalURLs(t *testing.T) {
 	}
 }
 
-// TestAlphaApplyVerifiesBaseVersion: an alpha archive is named
-// keel-0.40.0-alpha.1-* while its binary reports 0.40.0 (the base constant).
-// Apply must accept that pairing and still reject a wrong base.
-func TestAlphaApplyVerifiesBaseVersion(t *testing.T) {
+// TestAlphaApplyVerifiesFullVersion: an alpha binary is built with the full
+// vX.Y.Z-alpha.N version (main.version = tag version), so Apply accepts a
+// matching binary and rejects one reporting the base or another version.
+func TestAlphaApplyVerifiesFullVersion(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the fixture binary is a POSIX shell script")
 	}
 	asset := "keel-0.40.0-alpha.1-" + runtime.GOOS + "-" + runtime.GOARCH + ".tar.gz"
-	archive := tarGzWithKeel(t, []byte("#!/bin/sh\necho 'keel 0.40.0'\n"))
+	archive := tarGzWithKeel(t, []byte("#!/bin/sh\necho 'keel 0.40.0-alpha.1'\n"))
 	sum := sha256.Sum256(archive)
 	feed := alphaAtomFeed("v0.40.0-alpha.1")
 	var srv *httptest.Server
@@ -384,41 +389,28 @@ func TestAlphaApplyVerifiesBaseVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(body), "keel 0.40.0") {
+	if !strings.Contains(string(body), "keel 0.40.0-alpha.1") {
 		t.Fatalf("target=%q", body)
 	}
 
-	// A binary reporting a different base fails closed: the release is not
-	// what the archive says.
-	badArchive := tarGzWithKeel(t, []byte("#!/bin/sh\necho 'keel 0.39.9'\n"))
-	badSum := sha256.Sum256(badArchive)
+	// A binary reporting only the base version (the old identity) is refused:
+	// the release and the binary must carry the same full version.
+	baseArchive := tarGzWithKeel(t, []byte("#!/bin/sh\necho 'keel 0.40.0'\n"))
+	baseSum := sha256.Sum256(baseArchive)
 	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/jixoai/keel/releases.atom":
 			_, _ = w.Write(feed)
 		case "/jixoai/keel/releases/download/v0.40.0-alpha.1/SHA256SUMS.txt":
-			_, _ = w.Write([]byte(hex.EncodeToString(badSum[:]) + "  " + asset + "\n"))
+			_, _ = w.Write([]byte(hex.EncodeToString(baseSum[:]) + "  " + asset + "\n"))
 		case "/jixoai/keel/releases/download/v0.40.0-alpha.1/" + asset:
-			_, _ = w.Write(badArchive)
+			_, _ = w.Write(baseArchive)
 		default:
 			http.NotFound(w, r)
 		}
 	})
-	if _, err := u.Apply(context.Background()); err == nil || !strings.Contains(err.Error(), "reports 0.39.9") {
-		t.Fatalf("wrong-base binary error=%v", err)
-	}
-}
-
-func TestPlainNotes(t *testing.T) {
-	got := plainNotes("<p>hello &amp; welcome</p><ul><li>one</li><li>two</li></ul>")
-	if got != "hello & welcome\none\ntwo" {
-		t.Fatalf("plainNotes=%q", got)
-	}
-	if got := plainNotes("   "); got != "" {
-		t.Fatalf("blank notes=%q", got)
-	}
-	if got := plainNotes(""); got != "" {
-		t.Fatalf("empty notes=%q", got)
+	if _, err := u.Apply(context.Background()); err == nil || !strings.Contains(err.Error(), "reports 0.40.0, release is 0.40.0-alpha.1") {
+		t.Fatalf("base-version binary error=%v", err)
 	}
 }
 
@@ -448,5 +440,140 @@ func TestAlphaFeedEntryWithNonAlphaRepoIgnored(t *testing.T) {
 	tag, _, err := selectAlphaTag(feed, alphaRepo)
 	if err != nil || tag != "v0.41.0-alpha.3" {
 		t.Fatalf("tag=%q err=%v", tag, err)
+	}
+}
+
+// TestAlphaIdentityUsesFullVersion: an alpha binary carries the full
+// vX.Y.Z-alpha.N version (main.version = tag version). After installing
+// alpha.1 the same feed must report up-to-date, never an endless reinstall;
+// only a newer serial is an update; and a higher installed serial never
+// reports a lower feed tag as an update.
+func TestAlphaIdentityUsesFullVersion(t *testing.T) {
+	feed := alphaAtomFeed("v0.40.0-alpha.1", "v0.40.0-alpha.2")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/jixoai/keel/releases.atom":
+			_, _ = w.Write(feed)
+		case "/jixoai/keel/releases/download/v0.40.0-alpha.2/SHA256SUMS.txt":
+			_, _ = w.Write([]byte(strings.Repeat("a", 64) + "  keel-0.40.0-alpha.2-darwin-arm64.tar.gz\n"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	check := func(current string) (Result, error) {
+		u := New(Options{CurrentVersion: current, Channel: "alpha", GOOS: "darwin", GOARCH: "arm64",
+			Home: t.TempDir(), ManifestURL: srv.URL + "/jixoai/keel/releases/latest"})
+		return u.Check(context.Background())
+	}
+
+	// Running alpha.1 with alpha.2 in the feed: the only upgrade.
+	res, err := check("0.40.0-alpha.1")
+	if err != nil || !res.UpdateAvailable || res.Latest != "0.40.0-alpha.2" || !res.CanInstall {
+		t.Fatalf("alpha.1 current result=%+v err=%v", res, err)
+	}
+	// Running alpha.2 (the feed's newest): up to date, no reinstall loop.
+	res, err = check("0.40.0-alpha.2")
+	if err != nil || res.UpdateAvailable || res.CanInstall || res.Latest != "0.40.0-alpha.2" {
+		t.Fatalf("alpha.2 current result=%+v err=%v", res, err)
+	}
+	// Running a newer alpha than the feed names: never a downgrade target.
+	res, err = check("0.40.0-alpha.3")
+	if err != nil || res.UpdateAvailable || res.Comparison >= 0 {
+		t.Fatalf("alpha.3 current result=%+v err=%v", res, err)
+	}
+	// A newer stable install is not downgraded to an older-base alpha.
+	res, err = check("0.41.0")
+	if err != nil || res.UpdateAvailable || res.Comparison >= 0 {
+		t.Fatalf("0.41.0 current result=%+v err=%v", res, err)
+	}
+}
+
+// TestStableSwitchFromAlphaOffersStable: switching back to the stable channel
+// from an alpha build of the same base offers the stable build; from the
+// stable build it is up to date.
+func TestStableSwitchFromAlphaOffersStable(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/jixoai/keel/releases/tag/v0.40.0" {
+			http.Redirect(w, r, "/manifest.json", http.StatusFound)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(releaseDoc{TagName: "v0.40.0", Assets: []releaseAsset{
+			{Name: "keel-0.40.0-darwin-arm64.tar.gz", BrowserDownloadURL: "https://example.com/a"},
+			{Name: "SHA256SUMS.txt", BrowserDownloadURL: "https://example.com/SHA256SUMS.txt"},
+		}})
+	}))
+	defer srv.Close()
+	fromAlpha := New(Options{CurrentVersion: "0.40.0-alpha.1", GOOS: "darwin", GOARCH: "arm64",
+		Home: t.TempDir(), ManifestURL: srv.URL + "/jixoai/keel/releases/latest"})
+	res, err := fromAlpha.Check(context.Background())
+	if err != nil || !res.UpdateAvailable || res.Latest != "0.40.0" || res.Channel != "stable" {
+		t.Fatalf("from alpha result=%+v err=%v", res, err)
+	}
+	fromStable := New(Options{CurrentVersion: "0.40.0", GOOS: "darwin", GOARCH: "arm64",
+		Home: t.TempDir(), ManifestURL: srv.URL + "/jixoai/keel/releases/latest"})
+	res, err = fromStable.Check(context.Background())
+	if err != nil || res.UpdateAvailable || res.Comparison != 0 {
+		t.Fatalf("from stable result=%+v err=%v", res, err)
+	}
+}
+
+// TestAlphaEntryRequiresConfiguredRepo: an entry whose link names no repository
+// (unrelated host, path without /releases/) or another repository is refused.
+func TestAlphaEntryRequiresConfiguredRepo(t *testing.T) {
+	for _, body := range []string{
+		`<feed xmlns="http://www.w3.org/2005/Atom"><entry><link rel="alternate" href="https://example.com/jixoai/keel/releases/tag/v9.9.9-alpha.1"/></entry></feed>`,
+		`<feed xmlns="http://www.w3.org/2005/Atom"><entry><link rel="alternate" href="https://github.com/other/repo/releases/tag/v9.9.9-alpha.1"/></entry></feed>`,
+		`<feed xmlns="http://www.w3.org/2005/Atom"><entry><link rel="alternate" href="/releases/tag/v9.9.9-alpha.1"/></entry></feed>`,
+	} {
+		if tag, _, err := selectAlphaTag([]byte(body), "jixoai/keel"); err == nil {
+			t.Fatalf("selected %q from an entry not in the configured repository: %s", tag, body)
+		}
+	}
+}
+
+// TestAlphaPlatformLimit: only darwin/arm64 and windows/amd64 are installable
+// on the alpha lane; other platforms see the tag but never CanInstall or a
+// fabricated asset URL.
+func TestAlphaPlatformLimit(t *testing.T) {
+	srv := testAlphaServer(t, alphaAtomFeed("v0.41.0-alpha.1"), map[string][]byte{
+		"/jixoai/keel/releases/download/v0.41.0-alpha.1/SHA256SUMS.txt": []byte("x"),
+	})
+	defer srv.Close()
+	for _, tc := range []struct {
+		goos, goarch string
+		canInstall   bool
+	}{
+		{"darwin", "arm64", true},
+		{"windows", "amd64", true},
+		{"linux", "amd64", false},
+		{"darwin", "amd64", false},
+		{"windows", "arm64", false},
+	} {
+		u := New(Options{CurrentVersion: "0.40.0", Channel: "alpha", GOOS: tc.goos, GOARCH: tc.goarch,
+			Home: t.TempDir(), ManifestURL: srv.URL + "/jixoai/keel/releases/latest"})
+		res, err := u.Check(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.CanInstall != tc.canInstall {
+			t.Errorf("%s/%s CanInstall=%v want %v", tc.goos, tc.goarch, res.CanInstall, tc.canInstall)
+		}
+		if !tc.canInstall && res.AssetURL != "" {
+			t.Errorf("%s/%s constructed an asset URL %q", tc.goos, tc.goarch, res.AssetURL)
+		}
+	}
+}
+
+// TestCorruptPersistedChannelFailsClosed: an invalid channel in update.json
+// fails the check naming the channel instead of silently running as stable.
+func TestCorruptPersistedChannelFailsClosed(t *testing.T) {
+	home := t.TempDir()
+	if err := os.WriteFile(SettingsPath(home), []byte(`{"channel":"nightly"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	u := New(Options{CurrentVersion: "0.40.0", Home: home, ManifestURL: "https://example.com/jixoai/keel/releases/latest"})
+	if _, err := u.Check(context.Background()); err == nil || !strings.Contains(err.Error(), "invalid update channel") {
+		t.Fatalf("corrupt channel check err=%v", err)
 	}
 }

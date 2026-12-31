@@ -20,7 +20,6 @@
       "189": "a6851fecbaade009cecec21bd9e18edf8249578e2960a63b4085b08e8192b18c",
       "194": "b1386254e2fb29f0244fca66390510000d73b9b4d6ae8bcbe130893fcde7b03f",
       "517": "60a8d8ce7fa6cfc2f2ca0cac9d0e8e57baaf446be45686da89664f02dd48e366",
-      "520": "433e9066b208229dd5c787fdb3410c3d91e238f43d92490e957d73991ae00f34",
       "521": "5b1c0703ab89db7bf1a890af3aacbeec7e7899fbd24e24c79d90feb4f74ed976"
     },
     "cmd/keel/plugins_ui.go": {
@@ -2515,7 +2514,7 @@
       "web/README.md:298"
     ],
     "docs/zh/harness/plugins/index.md": [
-      "cmd/keel/main.go:520",
+      "cmd/keel/main.go:521",
       "cmd/keel/plugins_ui.go:17",
       "cmd/keel/serve.go:3860",
       "cmd/keel/serve.go:3860",

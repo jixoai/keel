@@ -161,15 +161,23 @@ func EffectiveChannelLabel(u *Updater, result Result) string {
 	return string(ChannelStable)
 }
 
-// binaryVersionOf is the version a downloaded binary reports. An alpha
-// release v<base>-alpha.N is built from the base version constant (no bump,
-// issue #763), so the binary reports <base> while the asset name carries the
-// full tag version.
-func binaryVersionOf(releaseVersion string) string {
-	if i := strings.IndexAny(releaseVersion, "-+"); i >= 0 {
-		return releaseVersion[:i]
+// compareStableVersions compares a stable latest release to the running
+// version on the stable channel. Numeric comparison as usual; on the same
+// base, a stable release supersedes a running prerelease of that base (so
+// switching from alpha back to stable offers the stable build of the same
+// base), while equal stable versions are equal.
+func compareStableVersions(latest, current string) (int, error) {
+	cmp, err := compareVersions(latest, current)
+	if err != nil {
+		return 0, err
 	}
-	return releaseVersion
+	if cmp != 0 {
+		return cmp, nil
+	}
+	if isPrereleaseTag(current) && !isPrereleaseTag(latest) {
+		return 1, nil
+	}
+	return 0, nil
 }
 
 // baseVersion strips the v prefix and any -prerelease / +build suffix.

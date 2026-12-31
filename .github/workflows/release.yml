@@ -434,6 +434,11 @@ jobs:
       - name: build the web client
         # A failed web build fails the release: v0.2.0 shipped without its zip
         # because this step was continue-on-error.
+        env:
+          # Alpha stamps the full vX.Y.Z-alpha.N version into the page
+          # (__KEEL_VERSION__) while the source constant and nsh.json stay the
+          # base: the updater's identity is the full version.
+          KEEL_WEB_RELEASE_VERSION: ${{ needs.plan.outputs.version }}
         run: |
           set -euo pipefail
           # 0.11 packages the official nsh-extra module (speech) from Rust/wasm.
@@ -450,7 +455,7 @@ jobs:
           wasm-bindgen --version
           ./scripts/package-web.sh "$RUNNER_TEMP/webdist"
           mkdir -p "$RUNNER_TEMP/web-artifact"
-          REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"; VERSION="${{ needs.plan.outputs.base }}"
+          REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"; VERSION="${{ needs.plan.outputs.version }}"
           (cd "$RUNNER_TEMP/webdist" && zip -q -r "$RUNNER_TEMP/web-artifact/keel-web-$VERSION.zip" .)
           # The standalone zip above keeps NSH's full static-hosting tree
           # (raw + .gz + .br sidecars) for browsers/CDNs. The embedded payload
@@ -484,7 +489,10 @@ jobs:
     # Stable (vX.Y.Z): HEAD must equal the tag commit and keel version == tag.
     # Alpha (vX.Y.Z-alpha.N): the tag commit must be main's HEAD or an ancestor
     # of it (an alpha tag points straight at main, so it does not have to be
-    # HEAD at build time), and keel version == base X.Y.Z (no version bump).
+    # HEAD at build time); the source version constant must still equal the
+    # base X.Y.Z (no bump), and a build stamped with the tag's full version
+    # must report that full version (the identity `keel version` and the
+    # updater compare).
     needs: [plan]
     runs-on: ubuntu-latest
     outputs:
@@ -525,12 +533,17 @@ jobs:
                 exit 1
                 ;;
             esac
-            BUILT="$(go run ./cmd/keel version | sed -n 's/^keel //p' | head -1)"
-            if [ "$BUILT" != "$BASE" ]; then
-              echo "::error::alpha tag $REF carries base $BASE but keel version reports '$BUILT' — alpha does not bump the version constant"
+            SOURCE="$(go run ./cmd/keel version | sed -n 's/^keel //p' | head -1)"
+            if [ "$SOURCE" != "$BASE" ]; then
+              echo "::error::alpha tag $REF carries base $BASE but the source version constant reports '$SOURCE' — alpha does not bump the version constant"
               exit 1
             fi
-            echo "✓ alpha tag $REF is on main and keel version $BUILT == base $BASE"
+            BUILT="$(go run -ldflags "-X main.version=$VERSION" ./cmd/keel version | sed -n 's/^keel //p' | head -1)"
+            if [ "$BUILT" != "$VERSION" ]; then
+              echo "::error::alpha build stamped with $VERSION reports '$BUILT'"
+              exit 1
+            fi
+            echo "✓ alpha tag $REF is on main, source constant $SOURCE == base $BASE, stamped build reports $BUILT"
             exit 0
           fi
           if [ "$(git rev-parse HEAD)" != "$(git rev-parse "${REF}^{commit}")" ]; then
@@ -631,16 +644,12 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/reused-web"
           tar -xzf "$RUNNER_TEMP/web-client/web.tar.gz" -C "$RUNNER_TEMP/reused-web"
-          node scripts/inject-web-version.mjs --verify "$RUNNER_TEMP/reused-web"
+          node scripts/inject-web-version.mjs --verify "$RUNNER_TEMP/reused-web" --expected "${{ needs.version-gate.outputs.version }}"
       - name: build the single keel binary (${{ matrix.target.goos }}/${{ matrix.target.goarch }})
         env:
           NATIVE_CLIENT_DIR: ${{ runner.temp }}/native-client
           WEB_TAR: ${{ runner.temp }}/web-client/web.tar.gz
           VERSION: ${{ needs.version-gate.outputs.version }}
-          # Alpha keeps the base version constant (issue #763): the binary
-          # reports X.Y.Z while the archive carries the full vX.Y.Z-alpha.N
-          # version. Stable has base == version.
-          BINARY_VERSION: ${{ needs.plan.outputs.base }}
           GOOS_TARGET: ${{ matrix.target.goos }}
           GOARCH_TARGET: ${{ matrix.target.goarch }}
         run: |
@@ -689,7 +698,7 @@ jobs:
           # keel_lite are gone).
           echo "→ $GOOS_TARGET/$GOARCH_TARGET keel"
           CGO_ENABLED=0 GOOS="$GOOS_TARGET" GOARCH="$GOARCH_TARGET" go build \
-            -buildvcs=false -trimpath -ldflags "-s -w -X main.version=$BINARY_VERSION" \
+            -buildvcs=false -trimpath -ldflags "-s -w -X main.version=$VERSION" \
             -o "$DIR/$OUT" ./cmd/keel
 
           ARCHIVE="dist/keel-$VERSION-$GOOS_TARGET-$GOARCH_TARGET"

@@ -20,12 +20,15 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --dry-run) dry_run=1; shift ;;
     -h|--help)
-      sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     ''|*[!0-9]*) die "unexpected argument: $1" ;;
     *)
       [ -z "$serial" ] || die "only one alpha serial may be given"
+      case "$1" in
+        0|0[0-9]*) die "alpha serial must not have leading zeros (got '$1')" ;;
+      esac
       serial=$1
       shift
       ;;
@@ -57,6 +60,10 @@ else
   [ "$serial" -gt "$max" ] || die "alpha serial $serial is not greater than the latest existing $max (v${base}-alpha.${max})"
 fi
 tag="v${base}-alpha.${serial}"
+
+# Validate the final tag with the same classifier the release workflow runs,
+# so an invalid shape can never be pushed.
+bash "$(dirname "$0")/release-plan.sh" --tag "$tag" >/dev/null || die "tag $tag is not a valid alpha release tag"
 
 if git rev-parse -q --verify "refs/tags/$tag" >/dev/null || printf '%s\n' "$remote_tags" | grep -qx "$tag"; then
   die "tag $tag already exists"

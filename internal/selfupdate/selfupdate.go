@@ -328,14 +328,19 @@ func (u *Updater) Check(ctx context.Context) (Result, error) {
 	if isPrereleaseTag(latest) {
 		// The stable channel never installs a prerelease. GitHub's
 		// /releases/latest already excludes them; a custom manifest or API
-		// document that names one is refused instead of silently treated as a
-		// stable release.
-		return result, fmt.Errorf("selfupdate: release %s is a prerelease; the stable channel does not install prereleases (use --channel alpha)", latest)
+		// document that names one is reported as not-an-update, never
+		// installed as a stable release.
+		result.Latest = latest
+		result.Prerelease = true
+		result.Comparison = 0
+		result.UpdateAvailable = false
+		result.CanInstall = false
+		return result, nil
 	}
 	result.Latest = latest
 	result.Notes = u.releaseNotes(ctx, doc, finalURL)
 
-	comparison, err := compareVersions(latest, u.opts.CurrentVersion)
+	comparison, err := compareStableVersions(latest, u.opts.CurrentVersion)
 	if err != nil {
 		return result, err
 	}
@@ -428,7 +433,7 @@ func (u *Updater) Apply(ctx context.Context) (Result, error) {
 	if err := os.Chmod(binaryPath, 0o755); err != nil {
 		return result, err
 	}
-	if err := verifyStagedBinary(ctx, binaryPath, binaryVersionOf(result.Latest)); err != nil {
+	if err := verifyStagedBinary(ctx, binaryPath, result.Latest); err != nil {
 		return result, err
 	}
 

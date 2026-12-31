@@ -3,8 +3,9 @@
 # target matrix for the release workflow (issue #763).
 #
 #   stable: vX.Y.Z            -> all five targets, version == binary version
-#   alpha:  vX.Y.Z-alpha.N    -> darwin/arm64 + windows/amd64 only; the binary
-#                                keeps reporting base X.Y.Z (no bump, no prep PR)
+#   alpha:  vX.Y.Z-alpha.N    -> darwin/arm64 + windows/amd64 only; source
+#                                constant stays base X.Y.Z (no bump, no prep PR)
+#                                and the release build stamps full version
 #
 # Usage: scripts/release-plan.sh --tag <tag> [--github-output]
 # Prints key=value lines (tag, version, base, alpha, targets) to stdout.
@@ -57,9 +58,11 @@ else
   fail "tag $tag is neither a stable vX.Y.Z release nor an alpha vX.Y.Z-alpha.N release"
 fi
 
+if [ "$github_output" = 1 ] && [ -z "${GITHUB_OUTPUT:-}" ]; then
+  fail "--github-output needs GITHUB_OUTPUT"
+fi
 out=$(printf 'tag=%s\nversion=%s\nbase=%s\nalpha=%s\ntargets=%s\n' "$tag" "$version" "$base" "$alpha" "$targets")
 printf '%s\n' "$out"
 if [ "$github_output" = 1 ]; then
-  [ -n "${GITHUB_OUTPUT:-}" ] || fail "--github-output needs GITHUB_OUTPUT"
   printf '%s\n' "$out" >> "$GITHUB_OUTPUT"
 fi

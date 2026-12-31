@@ -44,4 +44,20 @@ GITHUB_OUTPUT="$tmp" bash "$plan" --tag v0.41.0-alpha.2 --github-output >/dev/nu
 grep -qx 'alpha=true' "$tmp" || fail "GITHUB_OUTPUT missing alpha=true"
 grep -qx 'version=0.41.0-alpha.2' "$tmp" || fail "GITHUB_OUTPUT missing version"
 
+# 5. release-alpha.sh argument guards run before any network/git fetch:
+# --help prints only comments, and a leading-zero serial is refused.
+alpha="$root/scripts/release-alpha.sh"
+help_out="$(bash "$alpha" --help)"
+printf '%s\n' "$help_out" | grep -q '^Usage: scripts/release-alpha.sh' || fail "--help lost the usage line"
+if printf '%s\n' "$help_out" | grep -q '^set -euo pipefail\|^die()'; then
+  fail "--help leaked non-comment lines: $help_out"
+fi
+if bash "$alpha" 08 --dry-run >/dev/null 2>"$root/.release-alpha-err.$$"; then
+  rm -f "$root/.release-alpha-err.$$"
+  fail "accepted leading-zero serial 08"
+else
+  grep -q 'leading zeros' "$root/.release-alpha-err.$$" || fail "leading-zero error missing: $(cat "$root/.release-alpha-err.$$")"
+  rm -f "$root/.release-alpha-err.$$"
+fi
+
 echo "release-plan fixture: OK"

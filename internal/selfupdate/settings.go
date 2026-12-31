@@ -88,7 +88,11 @@ func LoadSettings(home string) (Settings, error) {
 	settings.ManifestURL = strings.TrimSpace(settings.ManifestURL)
 	settings.Channel = canonicalChannel(settings.Channel)
 	if err := settings.Validate(); err != nil {
-		return Settings{}, err
+		// Return the syntactically parsed channel so an invalid persisted
+		// channel fails the check closed (the spec requires an unknown channel
+		// to fail rather than silently become stable), while the transport
+		// fields stay at their defaults for any other validation error.
+		return Settings{Channel: settings.Channel}, err
 	}
 	return settings, nil
 }

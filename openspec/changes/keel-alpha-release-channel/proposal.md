@@ -37,8 +37,11 @@ review, or a version bump.
   real notes from the commit list since the previous release
   (`scripts/release-alpha-notes.sh`, fail-closed — never a placeholder).
 - **Alpha version gate**: the tag commit must be main's HEAD or an ancestor of
-  main (GitHub compare status `identical`/`behind`), and `keel version` must
-  equal the base `X.Y.Z`. Stable keeps HEAD == tag and version == tag.
+  main (GitHub compare status `identical`/`behind`), the source constant must
+  equal the base `X.Y.Z`, and the build stamped with the full
+  `X.Y.Z-alpha.N` version must report it (`keel version`, Info.plist, runtime
+  dir, web payload and the updater all carry the full version). Stable keeps
+  HEAD == tag and version == tag.
 - **Anti-mistake**: a `vX.Y.Z-alpha.N` tag never enters the stable path
   (stable still requires `docs/releases/<tag>.md`, all five targets and its
   release-prep flow); a stable `vX.Y.Z` tag never uses alpha assets.

@@ -165,13 +165,32 @@ export function injectHtml(html, src = `/${BUILD_INFO_FILE}`) {
   return cleaned.replace("</head>", `  ${tag}\n</head>`);
 }
 
+/** The release version stamped into the page: the full `vX.Y.Z` or
+ * `vX.Y.Z-alpha.N` the workflow publishes. The source constant and nsh.json
+ * stay the base `X.Y.Z` (alpha never bumps it); the injected fact and the
+ * updater's identity are the full release version. With no override this is
+ * the source constant (stable). */
+export function resolveReleaseVersion(productVersion, releaseVersion) {
+  const raw = (releaseVersion ?? process.env.KEEL_WEB_RELEASE_VERSION ?? "").trim();
+  if (!raw) return productVersion;
+  if (raw === productVersion) return raw;
+  const alpha = raw.match(/^([0-9]+\.[0-9]+\.[0-9]+)-alpha\.([1-9][0-9]*)$/);
+  if (!alpha || alpha[1] !== productVersion) {
+    throw new Error(
+      `release version ${raw} is neither the source version ${productVersion} nor alpha of it`,
+    );
+  }
+  return raw;
+}
+
 /** Inject the facts into a packaged site and rewrite its index sidecars.
  * Returns the facts it wrote. Throws on any contract violation (version drift,
  * missing index), so the packaging step fails instead of shipping a guess. */
-export function injectWebVersion({ root, outDir, nshVersion }) {
+export function injectWebVersion({ root, outDir, nshVersion, releaseVersion }) {
   // Same read/compare as `--check`: the PR gate and packaging cannot disagree
   // about what a drift is.
   const { productVersion } = checkVersionDrift({ root });
+  const stampedVersion = resolveReleaseVersion(productVersion, releaseVersion);
   const resolvedNsh = nshVersion ?? readNshToolVersion();
   if (typeof resolvedNsh !== "string" || resolvedNsh.trim() === "") {
     throw new Error("nsh version is empty");
@@ -186,7 +205,7 @@ export function injectWebVersion({ root, outDir, nshVersion }) {
   const index = path.join(webRoot, "index.html");
   const html = injectHtml(readFileSync(index, "utf8"));
   const bytes = Buffer.from(html, "utf8");
-  const factFile = Buffer.from(buildInfoScript({ version: productVersion, nshVersion: resolvedNsh }), "utf8");
+  const factFile = Buffer.from(buildInfoScript({ version: stampedVersion, nshVersion: resolvedNsh }), "utf8");
 
   writeFileSync(path.join(webRoot, BUILD_INFO_FILE), factFile);
   writeFileSync(index, bytes);
@@ -201,7 +220,7 @@ export function injectWebVersion({ root, outDir, nshVersion }) {
     }),
   );
 
-  return { webRoot, index, productVersion, nshVersion: resolvedNsh };
+  return { webRoot, index, productVersion, releaseVersion: stampedVersion, nshVersion: resolvedNsh };
 }
 
 // A checkout can be reached through a symlinked path (`/Users/…/Development`
@@ -257,11 +276,21 @@ if (isMain) {
   if (process.argv[2] === "--verify") {
     const webRoot = process.argv[3];
     if (!webRoot) {
-      console.error("inject-web-version: --verify needs a packaged web root");
+      console.error("inject-web-version: --verify needs a packaged web root (and optional --expected <version>)");
       process.exit(2);
     }
     try {
-      const expected = readProductVersion(ROOT);
+      // A reused payload must carry the exact release version being published
+      // (full vX.Y.Z-alpha.N for alpha, vX.Y.Z for stable). Without --expected
+      // the source constant is the reference.
+      let expected = readProductVersion(ROOT);
+      if (process.argv[4] === "--expected") {
+        if (!process.argv[5]) {
+          console.error("inject-web-version: --expected needs a version");
+          process.exit(2);
+        }
+        expected = process.argv[5];
+      }
       const actual = readPackagedVersion(path.resolve(webRoot));
       if (actual !== expected) {
         throw new Error(
@@ -279,7 +308,8 @@ if (isMain) {
   if (!out) {
     console.error(
       "inject-web-version: usage: scripts/inject-web-version.mjs <packaged-web-root>\n" +
-        "                    or: scripts/inject-web-version.mjs --check [repo-root]",
+        "                    or: scripts/inject-web-version.mjs --check [repo-root]\n" +
+        "                    or: scripts/inject-web-version.mjs --verify <root> [--expected <version>]",
     );
     process.exit(2);
   }

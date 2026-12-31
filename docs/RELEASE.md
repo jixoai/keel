@@ -44,14 +44,20 @@ tag before any build):
   `keel-<version>-windows-amd64.zip`, `SHA256SUMS.txt` — no standalone
   `keel-web-<version>.zip`.
 - **Version gate**: the tag commit must be main's HEAD or an ancestor of main,
-  and `keel version` must report the base `X.Y.Z` (the Go build stamps the
-  base, archive names carry the full `version`). A wrong base or an
-  off-main tag fails in seconds.
+  the source version constant must equal the base `X.Y.Z` (alpha never bumps
+  it), and the build is stamped with the full `X.Y.Z-alpha.N` version
+  (`main.version`, archive names, `keel version`, Info.plist, runtime dir and
+  the updater's `CurrentVersion` all carry the full version; only the native
+  client manifest stays at the base because `web/nsh.json` is not bumped). A
+  wrong base, a wrong stamp or an off-main tag fails in seconds.
 - **Publish**: GitHub Release marked `--prerelease`, title
   `keel <version> (alpha)`, notes generated from the real commit list since the
   previous release (`scripts/release-alpha-notes.sh`). Because it is a
   prerelease it never becomes `releases/latest`: the one-line installers and
-  the stable `keel update` channel ignore it.
+  the stable `keel update` channel ignore it. `keel update --channel alpha`
+  compares the full version, so installing `alpha.1` reports up-to-date until
+  `alpha.2` exists; switching back to the stable channel offers the stable
+  release of the same base.
 
 Stable `vX.Y.Z` releases are unchanged: five targets, the
 `docs/releases/vX.Y.Z.md` notes file required (hard failure when absent), and
@@ -224,16 +230,21 @@ one run.
 
 `keel update --channel alpha`, `KEEL_UPDATE_CHANNEL=alpha`, or the persisted
 `update.json` `channel` (precedence: flag > persisted > env > stable; default
-stable; an unknown value fails the check). The stable channel keeps reading
-`/releases/latest` and refuses a prerelease document. The alpha channel reads
-the repository's Atom release feed (`https://github.com/jixoai/keel/releases.atom`)
-— no token, no API 60/h limit — and selects the highest `vX.Y.Z-alpha.N` in
-the configured repository; asset and checksum URLs are still built from the
-configured release prefix, so mirrors apply once and feed URLs are never
-downloaded. `keel update --check [--json]` reports the channel and whether the
-candidate is a prerelease. The one-line installers stay on stable
-(`releases/latest` never returns a prerelease); there is no installer alpha
-flag.
+stable; an unknown value fails the check, including an invalid persisted
+`channel`). The stable channel keeps reading `/releases/latest` and reports a
+prerelease document as not-an-update (never installs it). The alpha channel
+reads the repository's Atom release feed
+(`https://github.com/jixoai/keel/releases.atom`) — no token, no API 60/h
+limit; GitHub lists only the latest 10 releases, so if ten newer releases push
+an alpha out of the feed the check reports that rather than "up to date" — and
+selects the highest `vX.Y.Z-alpha.N` in the configured repository (links on
+another host or repository are refused). Asset and checksum URLs are still
+built from the configured release prefix, so mirrors apply once and feed URLs
+are never downloaded. Only `darwin/arm64` and `windows/amd64` are installable
+on the alpha lane; other platforms see the tag with `canInstall=false`.
+`keel update --check [--json]` reports the channel and whether the candidate is
+a prerelease. The one-line installers stay on stable (`releases/latest` never
+returns a prerelease); there is no installer alpha flag.
 
 On a native NSH host whose app declares an `updater` block, the About card
 delegates to `nsh/updater`: that path verifies the signed manifest whose origin

@@ -25,10 +25,10 @@ MUST fail the check instead of silently staying on stable.
 
 The alpha channel MUST discover the newest `vX.Y.Z-alpha.N` prerelease in the
 configured repository from its Atom release feed (no API token, no 60/h API
-limit), ignoring stable entries, other repositories and other tag shapes.
-Asset and checksum URLs MUST come from the configured release prefix, never
-from feed URLs. The stable channel MUST NOT install a prerelease and MUST NOT
-fetch the alpha feed.
+limit), considering only GitHub-hosted links in that repository. Asset and
+checksum URLs MUST come from the configured release prefix, never from feed
+URLs. Only `darwin/arm64` and `windows/amd64` are installable on alpha. The
+stable channel MUST NOT install a prerelease and MUST NOT fetch the feed.
 
 #### Scenario: alpha check discovers the highest alpha tag
 
@@ -39,11 +39,12 @@ fetch the alpha feed.
 - **AND** the asset and `SHA256SUMS.txt` URLs are built from
   `/releases/download/<tag>/` under the configured release prefix
 
-#### Scenario: alpha apply verifies the base version
+#### Scenario: alpha identity uses the full version
 
 - **WHEN** an alpha archive named `keel-0.40.0-alpha.1-*` is applied
-- **THEN** the downloaded binary must report `0.40.0` (the base, no bump)
-- **AND** a binary reporting another base fails closed
+- **THEN** the downloaded binary must report `0.40.0-alpha.1` (the full tag)
+- **AND** after installing it, the same feed reports up to date
+- **AND** switching to stable offers `0.40.0`
 
 #### Scenario: stable channel skips prereleases
 
