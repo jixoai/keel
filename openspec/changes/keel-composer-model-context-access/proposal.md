@@ -63,15 +63,15 @@ Three composer-dock gaps on main:
 
 ### 3. Access mode (完全访问 / 自动 / 询问) — real server contract
 
-New per-session field `accessMode` on the SQLite/PG tenant session row:
+New per-session field `accessMode` on the SQLite tenant session row:
 `ask` (default) | `auto` | `full`.
 
 - **Persistence**: `sessions.access_mode` (`text NOT NULL DEFAULT 'ask'`, CHECK
-  in `ask|auto|full`); SQLite tenant migration v35; PostgreSQL
-  tenant schema v35 (`internal/store/sqliteadapter/schema_v35.go`); SQLite is the
-  only engine (#749).
-  Sub-agent/fork children inherit the parent's mode (`CreateSessionLikeParent`,
-  `CreateSpawnedSession`).
+  in `ask|auto|full`); SQLite tenant migration v35
+  (`internal/store/sqliteadapter/schema_v35.go`); SQLite is the only engine
+  (#749), so there is no PostgreSQL DDL.
+  Sub-agent/fork children inherit the parent's mode in the same INSERT as the
+  child row (`CreateSessionLikeParent`, `CreateSpawnedSession`).
 - **API**:
   - `GET /v1/sessions/{id}` (`internal/httpapi/pending_inputs.go`) returns
     `accessMode` alongside `pendingInputs`.
