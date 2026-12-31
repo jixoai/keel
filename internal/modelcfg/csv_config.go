@@ -1,5 +1,7 @@
 package modelcfg
 
+import "strings"
+
 // Mapping from one validated CSV catalog model to Keel's model-config sparse
 // patch and probe facts. These are the exact-catalog projections: resolution
 // applies them beneath exact user rules and above wildcard/baseline rules, and
@@ -59,8 +61,11 @@ func csvModelConfigFor(model CSVModel, providerID, apiType string) map[string]an
 	// missing cell falls through to the protocol/family evidence rules (issue
 	// #761), and a wire that cannot carry a native search construct (first-party
 	// OpenAI Chat Completions on a non-search model) stays false.
-	if supported, provided := NativeWebSearchSupportForID(model.Provider, model.ID, apiType, model, true); provided {
-		_ = providerID
+	rowProvider := strings.TrimSpace(providerID)
+	if rowProvider == "" {
+		rowProvider = model.Provider
+	}
+	if supported, provided := NativeWebSearchSupportForID(rowProvider, model.ID, apiType, model, true); provided {
 		properties["supportsNativeWebSearch"] = supported
 	}
 	options := map[string]any{}

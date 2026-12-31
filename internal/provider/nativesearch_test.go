@@ -656,3 +656,327 @@ func TestFixtureSSEResponsesNativeWebSearch(t *testing.T) {
 		t.Fatalf("webSearch block = %+v", search)
 	}
 }
+
+// --- Review round negative / fail-closed tests (P1-1, P1-2) ---
+
+func TestOpenAIChatNativeSearchSupportedWhitelist(t *testing.T) {
+	allowed := []struct{ provider, model string }{
+		{"openrouter", "openai/gpt-4o"},
+		{"openai", "gpt-5-search-api"},
+		{"openai", "gpt-4o-search-preview"},
+		{"perplexity", "sonar-pro"},
+		{"perplexity", "sonar"},
+		{"some-gateway", "gpt-5-search-api"},
+	}
+	for _, tc := range allowed {
+		if !openAIChatNativeSearchSupported(tc.provider, tc.model) {
+			t.Fatalf("%s/%s should be supported", tc.provider, tc.model)
+		}
+	}
+	denied := []struct{ provider, model string }{
+		{"google", "gemini-3.1-pro-preview"},
+		{"x-ai", "grok-4.20"},
+		{"moonshotai", "kimi-k3.2-flash"},
+		{"meta", "muse-spark-1.1"},
+		{"anthropic", "claude-sonnet-4-5"},
+		{"mygw", "deepseek-v4.1-flash"},
+		{"openai", "gpt-4o"},
+	}
+	for _, tc := range denied {
+		if openAIChatNativeSearchSupported(tc.provider, tc.model) {
+			t.Fatalf("%s/%s must be refused on Chat Completions", tc.provider, tc.model)
+		}
+	}
+}
+
+func TestChatCompletionsNativeWebSearchFailClosedUnknownProviders(t *testing.T) {
+	cases := []struct {
+		provider string
+		model    string
+	}{
+		{"google", "gemini-3.1-pro-preview"},
+		{"x-ai", "grok-4.20"},
+		{"moonshotai", "kimi-k3.2-flash"},
+		{"meta", "muse-spark-1.1"},
+		{"anthropic", "claude-sonnet-4-5"},
+		{"unknown-gateway", "gpt-4o"},
+		{"", "gpt-4o"},
+	}
+	for _, tc := range cases {
+		driver := &openAICompatDriver{name: tc.provider, baseURL: "https://example.invalid/v1", requiresAuth: true}
+		req := userPromptRequest(tc.model, nil)
+		req.Config.NativeWebSearch = true
+		req.Config.ProviderID = tc.provider
+		req.Config.APIKey = "test-key"
+		_, err := driver.StreamCompletion(t.Context(), req)
+		if err == nil || !errors.Is(err, ErrNativeWebSearchUnsupported) {
+			t.Fatalf("%s/%s err = %v, want ErrNativeWebSearchUnsupported", tc.provider, tc.model, err)
+		}
+		if !strings.Contains(err.Error(), tc.model) {
+			t.Fatalf("%s/%s err = %q, want model id named", tc.provider, tc.model, err)
+		}
+	}
+}
+
+func TestResponsesNativeWebSearchFailClosed(t *testing.T) {
+	cases := []struct {
+		provider string
+		model    string
+	}{
+		{"google", "gemini-3.1-pro-preview"},
+		{"openai", "gpt-oss-120b"},
+		{"openai", "gpt-5-search-api"},
+		{"x-ai", "grok-4.20"},
+		{"deepseek", "deepseek-v4.1-flash"},
+		{"anthropic", "claude-sonnet-4-5"},
+	}
+	for _, tc := range cases {
+		driver := NewOpenAIResponsesProvider(tc.provider, "https://example.invalid/v1", nil)
+		req := userPromptRequest(tc.model, nil)
+		req.Config.NativeWebSearch = true
+		req.Config.ProviderID = tc.provider
+		req.Config.APIKey = "test-key"
+		_, err := driver.StreamCompletion(t.Context(), req)
+		if err == nil || !errors.Is(err, ErrNativeWebSearchUnsupported) {
+			t.Fatalf("%s/%s err = %v, want ErrNativeWebSearchUnsupported", tc.provider, tc.model, err)
+		}
+	}
+	// A supported model builds the request body with the web_search tool.
+	req := userPromptRequest("gpt-5", nil)
+	req.Config.NativeWebSearch = true
+	params, err := buildResponsesParams(req)
+	if err != nil {
+		t.Fatalf("supported model refused: %v", err)
+	}
+	raw, err := params.MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools, _ := decodeBody(t, raw)["tools"].([]any)
+	if len(tools) != 1 || tools[0].(map[string]any)["type"] != "web_search" {
+		t.Fatalf("tools = %#v, want web_search", tools)
+	}
+}
+
+func TestAnthropicNativeWebSearchFailClosed(t *testing.T) {
+	cases := []struct {
+		provider string
+		model    string
+	}{
+		{"anthropic", "deepseek-v4.1-flash"},
+		{"google", "gemini-3.1-pro-preview"},
+		{"minimax", "minimax-m2"},
+		{"anthropic", "gpt-5"},
+	}
+	for _, tc := range cases {
+		driver := NewAnthropicProtocolProvider(tc.provider, "https://example.invalid/v1", AuthBearer, nil)
+		req := userPromptRequest(tc.model, nil)
+		req.Config.NativeWebSearch = true
+		req.Config.ProviderID = tc.provider
+		req.Config.APIKey = "test-key"
+		_, err := driver.StreamCompletion(t.Context(), req)
+		if err == nil || !errors.Is(err, ErrNativeWebSearchUnsupported) {
+			t.Fatalf("%s/%s err = %v, want ErrNativeWebSearchUnsupported", tc.provider, tc.model, err)
+		}
+	}
+}
+
+func TestChatCompletionsWebSearchOptionsIsManagedKey(t *testing.T) {
+	req := userPromptRequest("gpt-4o-search-preview", map[string]any{
+		"web_search_options": map[string]any{"search_context_size": "low"},
+	})
+	req.Config.NativeWebSearch = true
+	req.Config.ProviderID = "openai"
+	raw, err := encodeOpenAIRequest(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := decodeBody(t, raw)
+	options, ok := body["web_search_options"].(map[string]any)
+	if !ok || options["search_context_size"] != "medium" {
+		t.Fatalf("overlay rewrote the managed web_search_options: %#v", body["web_search_options"])
+	}
+	// Disabled request cannot inject one through the overlay either.
+	off := userPromptRequest("gpt-4o", map[string]any{"web_search_options": map[string]any{"search_context_size": "low"}})
+	rawOff, err := encodeOpenAIRequest(off)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, present := decodeBody(t, rawOff)["web_search_options"]; present {
+		t.Fatal("web_search_options injected while native search disabled")
+	}
+}
+
+func TestChatCompletionsUsageServerToolUseDetails(t *testing.T) {
+	d := NewOpenAIDecoder()
+	chunks := []string{
+		`{"id":"chatcmpl-or","model":"gpt-5","choices":[{"delta":{"role":"assistant","content":"hi"}}]}`,
+		`{"id":"chatcmpl-or","choices":[{"delta":{},"finish_reason":"stop"}]}`,
+		`{"id":"chatcmpl-or","choices":[],"usage":{"prompt_tokens":10,"completion_tokens":5,"server_tool_use_details":{"web_search_requests":4}}}`,
+	}
+	for _, chunk := range chunks {
+		if _, err := d.Decode([]byte(chunk)); err != nil {
+			t.Fatalf("Decode(%s): %v", chunk, err)
+		}
+	}
+	terminal, err := d.Finish()
+	if err != nil {
+		t.Fatal(err)
+	}
+	done, ok := terminal[0].(StreamDoneEvent)
+	if !ok {
+		t.Fatalf("terminal = %#v", terminal[0])
+	}
+	if done.Message.Usage == nil || done.Message.Usage.WebSearchRequests != 4 {
+		t.Fatalf("usage = %+v, want webSearchRequests 4", done.Message.Usage)
+	}
+}
+
+func TestResponsesUsageToolUsageWebSearchRequests(t *testing.T) {
+	driver := &responsesDriver{name: "openai"}
+	raw := []byte(`{
+	  "id": "resp_usage",
+	  "model": "gpt-5",
+	  "output": [],
+	  "usage": {
+	    "input_tokens": 10,
+	    "output_tokens": 5,
+	    "input_tokens_details": {"cached_tokens": 0},
+	    "output_tokens_details": {"reasoning_tokens": 0},
+	    "tool_usage": {"web_search": {"num_requests": 3}},
+	    "total_tokens": 15
+	  }
+	}`)
+	var resp responses.Response
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		t.Fatal(err)
+	}
+	msg := driver.mapResponse(&resp)
+	if msg.Usage == nil || msg.Usage.WebSearchRequests != 3 {
+		t.Fatalf("usage = %+v, want webSearchRequests 3 from tool_usage.web_search.num_requests", msg.Usage)
+	}
+}
+
+func TestResponsesWebSearchItemsReplayAndPartialFallback(t *testing.T) {
+	driver := &responsesDriver{name: "openai"}
+	// mapResponse records the web_search_call item verbatim in Replay.
+	raw := []byte(`{
+	  "id": "resp_replay",
+	  "model": "gpt-5",
+	  "status": "completed",
+	  "output": [
+	    {"type": "web_search_call", "id": "ws_1", "status": "completed", "action": {"type": "search", "query": "keel"}},
+	    {"type": "message", "id": "msg_1", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "answer", "annotations": []}]}
+	  ]
+	}`)
+	var resp responses.Response
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		t.Fatal(err)
+	}
+	msg := driver.mapResponse(&resp)
+	_, search := findSearchContent(msg)
+	if search == nil || len(search.Replay) != 1 {
+		t.Fatalf("replay = %+v, want one web_search_call item", search)
+	}
+	var item map[string]any
+	if err := json.Unmarshal(search.Replay[0], &item); err != nil || item["type"] != "web_search_call" || item["id"] != "ws_1" {
+		t.Fatalf("replay item = %s", search.Replay[0])
+	}
+	// A following turn replays the item verbatim as an input item.
+	req := userPromptRequest("gpt-5", nil)
+	req.Context.Messages = agentcore.MessageList{
+		agentcore.UserMessage{RoleField: agentcore.RoleUser, Content: agentcore.ContentList{agentcore.NewTextContent("q")}},
+		msg,
+		agentcore.UserMessage{RoleField: agentcore.RoleUser, Content: agentcore.ContentList{agentcore.NewTextContent("follow up")}},
+	}
+	params, err := buildResponsesParams(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := params.MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := decodeBody(t, encoded)
+	input, _ := body["input"].([]any)
+	found := false
+	for _, entry := range input {
+		object, _ := entry.(map[string]any)
+		if object["type"] == "web_search_call" && object["id"] == "ws_1" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("input = %v, want the replayed web_search_call", body["input"])
+	}
+}
+
+func TestResponsesIncompleteStopsWithLengthAndKeepsSearch(t *testing.T) {
+	driver := &responsesDriver{name: "openai"}
+	raw := []byte(`{
+	  "id": "resp_incomplete",
+	  "model": "gpt-5",
+	  "status": "incomplete",
+	  "incomplete_details": {"reason": "max_output_tokens"},
+	  "output": [
+	    {"type": "web_search_call", "id": "ws_inc", "status": "completed", "action": {"type": "search", "query": "keel"}}
+	  ]
+	}`)
+	var resp responses.Response
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		t.Fatal(err)
+	}
+	msg := driver.mapResponse(&resp)
+	if msg.StopReason != agentcore.StopReasonLength {
+		t.Fatalf("stop reason = %q, want length for an incomplete response", msg.StopReason)
+	}
+	_, search := findSearchContent(msg)
+	if search == nil || len(search.Queries) != 1 || search.Queries[0] != "keel" {
+		t.Fatalf("search block = %+v, want the search call preserved", search)
+	}
+}
+
+func TestResponsesFailedEventCarriesPartialSearchContent(t *testing.T) {
+	sse := strings.Join([]string{
+		`event: response.created`,
+		`data: {"type":"response.created","sequence_number":0,"response":{"id":"resp_fail","object":"response","created_at":0,"status":"in_progress","model":"gpt-5","output":[],"parallel_tool_calls":true,"tool_choice":"auto","tools":[],"error":null,"incomplete_details":null,"instructions":null,"metadata":{},"temperature":1,"top_p":1}}`,
+		``,
+		`event: response.output_item.done`,
+		`data: {"type":"response.output_item.done","sequence_number":1,"output_index":0,"item":{"id":"ws_fail","type":"web_search_call","status":"completed","action":{"type":"search","query":"keel"}}}`,
+		``,
+		`event: response.failed`,
+		`data: {"type":"response.failed","sequence_number":2,"response":{"id":"resp_fail","object":"response","created_at":0,"status":"failed","model":"gpt-5","output":[{"id":"ws_fail","type":"web_search_call","status":"completed","action":{"type":"search","query":"keel"}}],"parallel_tool_calls":true,"tool_choice":"auto","tools":[],"error":{"code":"server_error","message":"boom"},"incomplete_details":null,"instructions":null,"metadata":{},"temperature":1,"top_p":1}}`,
+		``,
+		``,
+	}, "\n")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, sse)
+	}))
+	defer server.Close()
+	driver := NewOpenAIResponsesProvider("openai", server.URL, nil)
+	req := userPromptRequest("gpt-5", nil)
+	req.Config.APIKey = "test-key"
+	req.Config.ProviderID = "openai"
+	stream, err := driver.StreamCompletion(context.Background(), req)
+	if err != nil {
+		t.Fatalf("StreamCompletion: %v", err)
+	}
+	var terminal *agentcore.AssistantMessage
+	for ev := range stream.Events() {
+		if e, ok := ev.(StreamErrorEvent); ok {
+			msg := e.Message
+			terminal = &msg
+		}
+	}
+	if terminal == nil {
+		t.Fatal("no StreamErrorEvent")
+	}
+	if terminal.StopReason != agentcore.StopReasonError || !strings.Contains(terminal.ErrorMessage, "boom") {
+		t.Fatalf("terminal = %+v, want error with upstream message", terminal)
+	}
+	_, search := findSearchContent(*terminal)
+	if search == nil || len(search.Queries) != 1 || search.Queries[0] != "keel" {
+		t.Fatalf("failed event lost search content: %+v", search)
+	}
+}

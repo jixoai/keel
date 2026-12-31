@@ -22,8 +22,8 @@ the event that named it, and bytes no committed event references are garbage.
 | | Session files | Uploaded blobs |
 |---|---|---|
 | Identity | `(tenant_id, session_id, path)` → content hash | `(tenant_id, blob_id)`, unique `(tenant_id, sha256)` |
-| Path projection | `file_manifest` (`internal/store/sqliteadapter/schema.go:898`) | none — payloads carry `blobId` / `fileId` |
-| Snapshot | `session_snapshot` records the tree hash at a `seq` (`internal/store/sqliteadapter/schema.go:914`) | per-blob `expires_at`, reference rows keyed by event seq |
+| Path projection | `file_manifest` (`internal/store/sqliteadapter/schema.go:899`) | none — payloads carry `blobId` / `fileId` |
+| Snapshot | `session_snapshot` records the tree hash at a `seq` (`internal/store/sqliteadapter/schema.go:915`) | per-blob `expires_at`, reference rows keyed by event seq |
 | Bytes | layerfs CAS, two object kinds: file bytes and canonical tree listings (`internal/layerfs/doc.go:5`) | 64KiB chunk rows or local CAS large objects |
 | Written by | the file plugin (`keel.file.read/write/edit/capture`) | `POST /v1/files` (`internal/httpapi/server.go:310`) |
 | Settled by | `fs.write`, `fs.capture` events | event append automatically retains a referenced blob (`docs/BLOB-LIFECYCLE.md:34`) |
@@ -36,7 +36,7 @@ an attachment must survive being referenced by any event in any session (it is a
 
 `file_manifest` is the mount, not the bytes. One row per `(tenant, session, path)` carries the hash,
 mode, size, the `updated_seq` that established it, and an optional `last_task_id`
-(`internal/store/sqliteadapter/schema.go:898`). The bytes live in the layerfs CAS as **file objects**; a directory
+(`internal/store/sqliteadapter/schema.go:899`). The bytes live in the layerfs CAS as **file objects**; a directory
 listing is a **tree object**, a canonical rendering addressed by its own hash
 (`internal/layerfs/tree.go:147`).
 
@@ -132,7 +132,7 @@ which only visits `<2-hex>/<2-hex>/<64-hex>` files older than the grace window a
 |---|---|---|
 | TTL sweep | `KEEL_BLOB_GC_INTERVAL=1m` | claim expired, unreferenced, complete rows (`internal/blob/gc.go:86`) |
 | Orphan CAS scan | `KEEL_BLOB_ORPHAN_INTERVAL=30m`, grace 1h | retry unlinks and crash leftovers (`docs/BLOB-LIFECYCLE.md:140`) |
-| Thumbnail scan | `KEEL_BLOB_THUMB_INTERVAL=30s` | claim `pending` thumbnails (`cmd/keel/serve.go:1948`) |
+| Thumbnail scan | `KEEL_BLOB_THUMB_INTERVAL=30s` | claim `pending` thumbnails (`cmd/keel/serve.go:1964`) |
 
 ## 7. Thumbnails
 
@@ -153,7 +153,7 @@ for this blob) or `409` (failed, or ready without an object) (`internal/httpapi/
 ## 8. Quota
 
 Storage quota is per tenant and measured, not cached: `tenants.quota_storage_bytes` defaults to `0`
-(= unlimited) (`internal/store/sqliteadapter/schema.go:326`), and `AdmitStorage` sums the tenant's stored bytes
+(= unlimited) (`internal/store/sqliteadapter/schema.go:327`), and `AdmitStorage` sums the tenant's stored bytes
 before admitting a write (`internal/quota/edge.go:295`). The upload path is wrapped by the edge quota
 middleware, which charges the declared size of `POST /v1/files`
 (`cmd/keel/edge_quota.go:58`); an over-quota upload answers **413**, while stream/concurrency quotas
@@ -202,10 +202,10 @@ Configuration that matters:
 
 | Setting | Effect | Anchor |
 |---|---|---|
-| `KEEL_CAS_DIR` | CAS root for large blobs and layerfs; unset = ephemeral temp root with a warning | `cmd/keel/serve.go:4250` |
-| `KEEL_BLOB_GC_INTERVAL` / `KEEL_BLOB_ORPHAN_INTERVAL` | TTL sweep and orphan scan cadence | `cmd/keel/serve.go:1952` |
-| `KEEL_BLOB_THUMB_INTERVAL` | thumbnail scan cadence | `cmd/keel/serve.go:1948` |
-| `tenants.quota_storage_bytes` | per-tenant storage ceiling, `0` = unlimited | `internal/store/sqliteadapter/schema.go:326` |
+| `KEEL_CAS_DIR` | CAS root for large blobs and layerfs; unset = ephemeral temp root with a warning | `cmd/keel/serve.go:4266` |
+| `KEEL_BLOB_GC_INTERVAL` / `KEEL_BLOB_ORPHAN_INTERVAL` | TTL sweep and orphan scan cadence | `cmd/keel/serve.go:1968` |
+| `KEEL_BLOB_THUMB_INTERVAL` | thumbnail scan cadence | `cmd/keel/serve.go:1964` |
+| `tenants.quota_storage_bytes` | per-tenant storage ceiling, `0` = unlimited | `internal/store/sqliteadapter/schema.go:327` |
 
 ## 10. Where the details live
 

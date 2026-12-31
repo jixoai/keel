@@ -97,24 +97,24 @@ absent = true
 ## 6. 能力 seam
 
 五个 seam 是闭集——`fs`、`shell`、`subprocess`、`exec-surface`、`terminal`——每个 seam 的能力也是闭集，
-provider 只能声明所属 seam 的能力（`docs/ASSEMBLY.md:261`）。`Prepare` 在返回 assembly 之前按注册表检查
+provider 只能声明所属 seam 的能力（`docs/ASSEMBLY.md:262`）。`Prepare` 在返回 assembly 之前按注册表检查
 requirements；不支持的组合以 `unsupported_capability` / `invalid_capability` 类型化拒绝，没有 fallback
-链（`docs/ASSEMBLY.md:291`）。
+链（`docs/ASSEMBLY.md:292`）。
 
 ## 7. 生产今天接线了什么
 
 | 函数 | 效果 | 出处 |
 |---|---|---|
 | `ServiceRowID` | `keel.<service>#service`——服务的稳定 row id | `internal/loadout/assembly.go:38` |
-| `AssemblyBase` | 把 `DefaultServices()` 映射为 base rows；`Requires` 由服务图推导 | `docs/ASSEMBLY.md:300` |
-| `AssemblyMode` | 只接线 `serve`；`headless`/`tui`/`sdk` 直接报错 | `docs/ASSEMBLY.md:302` |
-| `AssemblyConfig` | 把租户文档映射到 `config` stage（未启用的服务 → absent row） | `docs/ASSEMBLY.md:303` |
-| `AssembledServices` | `base → serve → config` 后从 active rows 取服务清单；`Blocked` 视为 loadout 失败 | `docs/ASSEMBLY.md:304` |
-| `configfile.Open` / `OverlayTenant` | 启动加载；把文件 setting 叠加到启动期租户文档 | `docs/ASSEMBLY.md:306` |
+| `AssemblyBase` | 把 `DefaultServices()` 映射为 base rows；`Requires` 由服务图推导 | `docs/ASSEMBLY.md:301` |
+| `AssemblyMode` | 只接线 `serve`；`headless`/`tui`/`sdk` 直接报错 | `docs/ASSEMBLY.md:305` |
+| `AssemblyConfig` | 把租户文档映射到 `config` stage（未启用的服务 → absent row） | `docs/ASSEMBLY.md:305` |
+| `AssembledServices` | `base → serve → config` 后从 active rows 取服务清单；`Blocked` 视为 loadout 失败 | `docs/ASSEMBLY.md:305` |
+| `configfile.Open` / `OverlayTenant` | 启动加载；把文件 setting 叠加到启动期租户文档 | `docs/ASSEMBLY.md:307` |
 
 也就是说「哪些服务存在」由覆盖决定，而不是第二套 if/else——`servicegraph` 仍是唯一的加载/激活器。
 尚未接线的是：非 service 的 `config.toml` row 不进入生产服务图、没有生产轮转调用者，其余 mode bundle
-与真实 seam provider 注册仍是未完成工作（`docs/ASSEMBLY.md:316`）。
+与真实 seam provider 注册仍是未完成工作（`docs/ASSEMBLY.md:317`）。
 
 ## 8. 校验
 
@@ -127,4 +127,4 @@ go test ./internal/architecture
 go test ./cmd/keel
 ```
 
-（`docs/ASSEMBLY.md:320`）
+（`docs/ASSEMBLY.md:321`）

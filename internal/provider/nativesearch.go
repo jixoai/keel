@@ -25,6 +25,7 @@ import (
 	"github.com/openai/openai-go/responses"
 
 	"github.com/jixoai/keel/internal/agentcore"
+	"github.com/jixoai/keel/internal/nativesearch"
 )
 
 // ErrNativeWebSearchUnsupported is the early "cannot build the stream" error
@@ -57,6 +58,16 @@ func (e *NativeWebSearchUnsupportedError) Unwrap() error { return ErrNativeWebSe
 
 func unsupportedNativeWebSearch(providerName, model, reason string) error {
 	return &NativeWebSearchUnsupportedError{Provider: providerName, Model: model, Reason: reason}
+}
+
+// providerIdentity picks the configured provider id for a driver-side native
+// search capability check, falling back to the driver's own name when the
+// config carries none (the flat legacy path).
+func providerIdentity(configured, driverName string) string {
+	if strings.TrimSpace(configured) != "" {
+		return strings.TrimSpace(configured)
+	}
+	return strings.TrimSpace(driverName)
 }
 
 // nativeWebSearchToolAnthropic is the Anthropic server tool definition sent
@@ -150,6 +161,9 @@ func searchCallFromItem(item responses.ResponseFunctionWebSearch) agentcore.WebS
 	if query := responsesSearchQuery(item); query != "" {
 		block.Queries = []string{query}
 	}
+	if raw := item.RawJSON(); raw != "" && raw != "null" {
+		block.Replay = []json.RawMessage{json.RawMessage(raw)}
+	}
 	return block
 }
 
@@ -159,6 +173,7 @@ func webSearchFromResponses(calls []agentcore.WebSearchContent, citations []agen
 	block := agentcore.WebSearchContent{Type: agentcore.ContentTypeWebSearch, Provider: "openai"}
 	for _, call := range calls {
 		block.Queries = append(block.Queries, call.Queries...)
+		block.Replay = append(block.Replay, call.Replay...)
 	}
 	if len(citations) > 0 {
 		block.Results = citationsToResults(citations)
@@ -205,23 +220,42 @@ func responsesTextAndCitations(resp *responses.Response) (string, []agentcore.Te
 }
 
 // responsesWebSearchRequests reads the provider-reported web search call count
-// from the Responses usage extra fields (server_tool_use_details or a
-// top-level web_search_requests counter).
+// from the Responses usage extra fields. Shapes seen upstream:
+//
+//   - top-level usage.web_search_requests (gateways)
+//   - usage.server_tool_use_details.web_search_requests (OpenRouter)
+//   - usage.tool_usage.web_search.num_requests (first-party OpenAI Responses;
+//     the pinned openai-go v1.12.0 ResponseUsage has no typed field for it, so
+//     it arrives in the JSON extra-field bag)
 func responsesWebSearchRequests(usage responses.ResponseUsage) int {
 	if field, ok := usage.JSON.ExtraFields["web_search_requests"]; ok {
 		if value := intField(field.Raw()); value > 0 {
 			return value
 		}
 	}
-	field, ok := usage.JSON.ExtraFields["server_tool_use_details"]
-	if !ok {
-		return 0
+	if field, ok := usage.JSON.ExtraFields["server_tool_use_details"]; ok {
+		var details struct {
+			WebSearchRequests int `json:"web_search_requests"`
+		}
+		if err := json.Unmarshal([]byte(field.Raw()), &details); err == nil && details.WebSearchRequests > 0 {
+			return details.WebSearchRequests
+		}
 	}
-	var details struct {
-		WebSearchRequests int `json:"web_search_requests"`
-	}
-	if err := json.Unmarshal([]byte(field.Raw()), &details); err == nil {
-		return details.WebSearchRequests
+	if field, ok := usage.JSON.ExtraFields["tool_usage"]; ok {
+		var usageTool struct {
+			WebSearchRequests int `json:"web_search_requests"`
+			WebSearch         struct {
+				NumRequests int `json:"num_requests"`
+			} `json:"web_search"`
+		}
+		if err := json.Unmarshal([]byte(field.Raw()), &usageTool); err == nil {
+			if usageTool.WebSearch.NumRequests > 0 {
+				return usageTool.WebSearch.NumRequests
+			}
+			if usageTool.WebSearchRequests > 0 {
+				return usageTool.WebSearchRequests
+			}
+		}
 	}
 	return 0
 }
@@ -322,21 +356,41 @@ func citationsToResults(citations []agentcore.TextCitation) []agentcore.WebSearc
 }
 
 // openAIChatNativeSearchSupported reports whether the Chat Completions wire of
-// this provider can carry the native search construct for model. OpenRouter
-// carries its server tool on any model; first-party OpenAI Chat Completions
-// accepts web_search_options only on dedicated search models (gpt-4o-search,
-// gpt-4o-mini-search, gpt-5-search-api); any other gateway is OpenAI-compatible
-// and takes web_search_options as its extension. The driver fails closed for
-// the first-party non-search case instead of sending a parameter the API
-// rejects with a 400.
+// this provider can carry the native search construct for model. The whitelist
+// is deliberately narrow and shared with the modelcfg inference rules (the same
+// NativeWebSearchEvidenceForID evidence): a capability is authorized only where
+// the wire can encode it.
+//
+//   - OpenRouter carries its openrouter:web_search server tool on any model.
+//   - First-party OpenAI Chat Completions accepts web_search_options only on
+//     dedicated *-search-* models (gpt-4o-search-preview, gpt-5-search-api).
+//   - Every other provider is refused unless the model is one of those
+//     dedicated search models or a Perplexity sonar/online model. A CSV row
+//     whose webSearch=true describes the vendor's own API (Google grounding,
+//     xAI live search, Moonshot/Meta search) does not make web_search_options
+//     encodable on this wire; the driver fails closed with a typed error
+//     instead of sending a parameter the endpoint rejects with a 400.
 func openAIChatNativeSearchSupported(providerID, model string) bool {
-	if isOpenRouterProvider(providerID) {
+	if nativesearch.OpenRouterProvider(providerID) {
 		return true
 	}
-	if strings.EqualFold(strings.TrimSpace(providerID), "openai") {
-		return strings.Contains(strings.ToLower(model), "search")
-	}
-	return true
+	return nativesearch.OpenAIChatSearchModel(model) || nativesearch.PerplexitySearchModel(model)
+}
+
+// responsesNativeSearchSupported reports whether the Responses wire can carry
+// the web_search tool for model. It mirrors the modelcfg openai-responses
+// evidence rule: OpenAI GPT/o-series chat families only (gpt-oss, dedicated
+// *-search-* Chat models and audio/image/realtime variants are excluded). A
+// manual capability override on any other model fails closed in the driver.
+func responsesNativeSearchSupported(_ string, model string) bool {
+	return nativesearch.OpenAIResponsesSearchModel(model)
+}
+
+// anthropicNativeSearchSupported reports whether the Anthropic Messages wire
+// can carry the web_search_20250305 server tool for model: claude-* models
+// only (the same rule as the modelcfg protocol.anthropic.claude evidence).
+func anthropicNativeSearchSupported(_ string, model string) bool {
+	return nativesearch.ClaudeModel(model)
 }
 
 // replayAnthropicWebSearch returns the verbatim Anthropic blocks recorded on a

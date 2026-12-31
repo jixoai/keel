@@ -12,9 +12,11 @@
   (`claude-sonnet-4-5`, `claude-opus-4.7-fast`, `gpt-4o` on first-party Chat,
   `gpt-oss` negative, dedicated search names), manual false/true override,
   evidence counts over the embedded snapshot
-  (`evidence/inference-report.json`: 700 models, 118 supported; `csv.webSearch`=113,
+  (`evidence/inference-report.json`: 700 models, 97 supported after the
+  wire-whitelist review fix; `csv.webSearch` preview=113 published cells,
   `protocol.openai.responses`=60, `protocol.anthropic.claude`=25,
-  `model.perplexity.search`=12).
+  `model.perplexity.search`=12; Google/xAI/Moonshot/Meta CSV cells are not
+  claimed on wires Keel cannot encode).
 
 ## 2. Content and usage model
 
@@ -29,24 +31,36 @@
 
 - [x] 3.1 Chat Completions: `web_search_options` (OpenAI) / OpenRouter
   `openrouter:web_search` server tool encoding, `url_citation` annotation +
-  search-usage decoding, fail-closed first-party non-search refusal.
+  search-usage decoding (`web_search_requests` / `tool_usage` /
+  `server_tool_use_details`), whitelist fail-closed refusal for every
+  unsupported provider (Google/xAI/Moonshot/Meta/Anthropic-compat/generic
+  gateway), and `web_search_options` is a managed key the overlay cannot
+  rewrite.
 - [x] 3.2 OpenAI Responses: raw `web_search` tool injection through the request
-  overlay path, `web_search_call`/`url_citation` parsing,
-  `server_tool_use_details.web_search_requests` parsing.
+  overlay path, `web_search_call`/`url_citation` parsing, usage parsing
+  (`server_tool_use_details.web_search_requests` and first-party
+  `tool_usage.web_search.num_requests`), driver-level typed fail-closed for
+  non-OpenAI models, `web_search_call` replay on later turns, incomplete/failed
+  terminal handling.
 - [x] 3.3 Anthropic Messages: `web_search_20250305` tool encoding,
   `server_tool_use`/`web_search_tool_result`/`citations_delta`/usage parsing,
-  replay of server-tool blocks and encrypted content, typed refusal when
-  requested without support.
+  replay of server-tool blocks and encrypted content, driver-level typed
+  refusal for non-`claude-*` models.
 
 ## 4. Runtime switch
 
-- [x] 4.1 Tenant `agent.nativeWebSearch` (host config, merge, docs) and
-  per-selection `nativeWebSearch` (modelcfg selection vocabulary and
-  validation); effective default enabled only when the model declares support;
-  explicit true on unsupported fails closed; explicit false disables.
+- [x] 4.1 Tenant `agent.nativeWebSearch` (host config, merge, docs,
+  `config.toml` `[agent] nativeWebSearch`, stored admin tenant document boot
+  input in serve/runtime, `KEEL_NATIVE_WEB_SEARCH` in runtime) and
+  per-selection `nativeWebSearch` (modelcfg selection vocabulary, validation,
+  overlay/`selectionToMap` preservation); effective default enabled only when
+  the model declares support; explicit true on unsupported fails closed;
+  explicit false disables.
 - [x] 4.2 `StreamConfig.NativeWebSearch`/`LoopConfig.NativeWebSearch` plumbing
   through runner to providers; settings checkbox effect verified through the
-  model rule → resolution path (`TestNativeWebSearchResolutionAppliesInferenceAndOverride`).
+  model rule → resolution path (`TestNativeWebSearchResolutionAppliesInferenceAndOverride`);
+  internal summary/sampling sites (compaction loop, manual compaction, MCP
+  sampling, loop agent) pass explicit `NativeWebSearch: false` / provider id.
 
 ## 5. Sidecar boundary
 

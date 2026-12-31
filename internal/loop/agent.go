@@ -491,6 +491,8 @@ func (a *Agent) runConfig(model string, thinking agentcore.ThinkingLevel) RunCon
 			SummaryStream:    a.opts.LoopConfig.SummaryStream,
 			SummaryModel:     a.opts.LoopConfig.SummaryModel,
 			Extra:            a.opts.LoopConfig.Extra,
+			PromptCache:      a.opts.LoopConfig.PromptCache,
+			NativeWebSearch:  a.opts.LoopConfig.NativeWebSearch,
 		},
 		Batch:            a.opts.Batch,
 		FinishTurn:       a.opts.FinishTurn,

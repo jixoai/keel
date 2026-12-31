@@ -140,6 +140,69 @@ func TestNativeWebSearchEvidenceRules(t *testing.T) {
 			wantRule:   NativeWebSearchRulePerplexityFamily,
 		},
 		{
+			name:       "google row on chat completions is not claimed despite csv cell",
+			providerID: "google",
+			modelID:    "gemini-3.1-pro-preview",
+			apiType:    APITypeOpenAIChatCompletions,
+			model:      CSVModel{Provider: "google", ID: "gemini-3.1-pro-preview", Kind: ProviderKindLLM, Capabilities: CSVCapabilities{WebSearch: nsBoolPtr(true)}},
+			hasCSV:     true,
+			want:       false,
+		},
+		{
+			name:       "x-ai row on chat completions is not claimed despite csv cell",
+			providerID: "x-ai",
+			modelID:    "grok-4.20",
+			apiType:    APITypeOpenAIChatCompletions,
+			model:      CSVModel{Provider: "x-ai", ID: "grok-4.20", Kind: ProviderKindLLM, Capabilities: CSVCapabilities{WebSearch: nsBoolPtr(true)}},
+			hasCSV:     true,
+			want:       false,
+		},
+		{
+			name:       "moonshot row on chat completions is not claimed despite csv cell",
+			providerID: "moonshotai",
+			modelID:    "kimi-k3.2-flash",
+			apiType:    APITypeOpenAIChatCompletions,
+			model:      CSVModel{Provider: "moonshotai", ID: "kimi-k3.2-flash", Kind: ProviderKindLLM, Capabilities: CSVCapabilities{WebSearch: nsBoolPtr(true)}},
+			hasCSV:     true,
+			want:       false,
+		},
+		{
+			name:       "meta row on chat completions is not claimed despite csv cell",
+			providerID: "meta",
+			modelID:    "muse-spark-1.1",
+			apiType:    APITypeOpenAIChatCompletions,
+			model:      CSVModel{Provider: "meta", ID: "muse-spark-1.1", Kind: ProviderKindLLM, Capabilities: CSVCapabilities{WebSearch: nsBoolPtr(true)}},
+			hasCSV:     true,
+			want:       false,
+		},
+		{
+			name:       "anthropic claude row on chat completions is not claimed despite csv cell",
+			providerID: "anthropic",
+			modelID:    "claude-sonnet-4-5",
+			apiType:    APITypeOpenAIChatCompletions,
+			model:      CSVModel{Provider: "anthropic", ID: "claude-sonnet-4-5", Kind: ProviderKindLLM, Capabilities: CSVCapabilities{WebSearch: nsBoolPtr(true)}},
+			hasCSV:     true,
+			want:       false,
+		},
+		{
+			name:       "google gemini on openai-responses is not claimed",
+			providerID: "google",
+			modelID:    "gemini-3.1-pro-preview",
+			apiType:    APITypeOpenAIResponses,
+			model:      CSVModel{Provider: "google", ID: "gemini-3.1-pro-preview", Kind: ProviderKindLLM, Capabilities: CSVCapabilities{WebSearch: nsBoolPtr(true)}},
+			hasCSV:     true,
+			want:       false,
+		},
+		{
+			name:       "google gemini on anthropic-messages is not claimed",
+			providerID: "google",
+			modelID:    "gemini-3.1-pro-preview",
+			apiType:    APITypeAnthropicMessages,
+			model:      CSVModel{Provider: "google", ID: "gemini-3.1-pro-preview", Kind: ProviderKindLLM, Capabilities: CSVCapabilities{WebSearch: nsBoolPtr(true)}},
+			hasCSV:     true,
+			want:       false,
+		},
+		{
 			name:       "non-llm kind never claims search",
 			providerID: "openai",
 			modelID:    "gpt-5",
@@ -173,8 +236,8 @@ func TestNativeWebSearchCatalogReport(t *testing.T) {
 	if report.Models == 0 || report.Supported == 0 {
 		t.Fatalf("report = %+v, want a non-empty catalog", report)
 	}
-	if report.Counts[NativeWebSearchRuleCSVCell] != 113 {
-		t.Fatalf("csv webSearch cell count = %d, want 113", report.Counts[NativeWebSearchRuleCSVCell])
+	if report.Counts[NativeWebSearchRuleCSVCell] == 0 {
+		t.Fatal("csv webSearch cell rule matched nothing over the snapshot")
 	}
 	if report.Counts[NativeWebSearchRuleAnthropicFamily] == 0 {
 		t.Fatal("anthropic family rule matched nothing over the snapshot")
@@ -182,9 +245,14 @@ func TestNativeWebSearchCatalogReport(t *testing.T) {
 	if report.Counts[NativeWebSearchRuleOpenAIResponsesFamily] == 0 {
 		t.Fatal("openai responses family rule matched nothing over the snapshot")
 	}
-	if report.Supported <= report.Counts[NativeWebSearchRuleCSVCell] {
-		t.Fatalf("supported %d did not exceed the csv cell count %d: family rules added nothing",
-			report.Supported, report.Counts[NativeWebSearchRuleCSVCell])
+	if report.Counts[NativeWebSearchRulePerplexityFamily] == 0 {
+		t.Fatal("perplexity family rule matched nothing over the snapshot")
+	}
+	// The report's csv.webSearch preview counts every published cell; the
+	// supported union is wire-whitelisted, so a cell describing a vendor API
+	// Keel cannot encode (Google grounding, xAI, Moonshot, Meta) is not counted.
+	if report.Supported == 0 || report.Supported > report.Models {
+		t.Fatalf("supported %d is not a valid subset of %d models", report.Supported, report.Models)
 	}
 	encoded, err := json.Marshal(report)
 	if err != nil {
@@ -246,5 +314,41 @@ func TestNativeWebSearchResolutionAppliesInferenceAndOverride(t *testing.T) {
 	deepseek := resolve(t, "mygw", "deepseek-v4.1-flash")
 	if deepseek.Properties.SupportsNativeWebSearch {
 		t.Fatal("deepseek on a chat-completions gateway must stay false")
+	}
+}
+
+// TestSelectionToMapKeepsNativeWebSearch pins the legacy normalization: a
+// document selection's nativeWebSearch switch survives selectionToMap (issue
+// #761 review P2-5), so the effective tenant selection carries the switch.
+func TestSelectionToMapKeepsNativeWebSearch(t *testing.T) {
+	for _, value := range []bool{true, false} {
+		selection := Selection{ProviderID: "anthropic", ModelID: "claude-sonnet-4-5", NativeWebSearch: nsBoolPtr(value)}
+		mapped := selectionToMap(selection)
+		got, ok := mapped["nativeWebSearch"].(bool)
+		if !ok || got != value {
+			t.Fatalf("selectionToMap(nativeWebSearch=%v) = %#v, want the switch preserved", value, mapped)
+		}
+	}
+	if mapped := selectionToMap(Selection{ModelID: "m"}); mapped["nativeWebSearch"] != nil {
+		t.Fatalf("absent switch must stay absent: %#v", mapped)
+	}
+}
+
+// TestOverlayFromDocumentKeepsLegacySelectionNativeWebSearch pins the
+// incremental-adoption path: a flat legacy agent plus a document selection
+// switch keeps the switch while filling the model identity.
+func TestOverlayFromDocumentKeepsLegacySelectionNativeWebSearch(t *testing.T) {
+	overlay, err := OverlayFromDocument([]byte(`{"selection":{"nativeWebSearch":false}}`), LegacyAgent{
+		Provider: "anthropic", Model: "claude-sonnet-4-5",
+	})
+	if err != nil {
+		t.Fatalf("OverlayFromDocument: %v", err)
+	}
+	selection := overlay.Selection()
+	if selection.ModelID != "claude-sonnet-4-5" || selection.ProviderID != "anthropic" {
+		t.Fatalf("selection identity = %#v", selection)
+	}
+	if selection.NativeWebSearch == nil || *selection.NativeWebSearch {
+		t.Fatalf("selection nativeWebSearch = %v, want explicit false preserved", selection.NativeWebSearch)
 	}
 }

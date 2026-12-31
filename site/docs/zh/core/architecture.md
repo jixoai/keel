@@ -36,7 +36,7 @@
 
 会话状态就是严格有序的事件序列。`sessions.next_seq` 在追加事件的同一事务里分配下一个 `seq`，因此
 `(tenant_id, session_id, seq)` 是主键，顺序属于日志本身，而不是时间戳
-（`internal/store/sqliteadapter/schema.go:518`）。
+（`internal/store/sqliteadapter/schema.go:519`）。
 
 两个推论贯穿整个设计：
 
@@ -138,7 +138,7 @@ id 命中、last write wins，命中即**整行**替换（`impl` + `params`，pa
 
 `internal/assembly` 是纯模型——没有 goroutine、时钟或全局状态。`internal/loadout` 是唯一的服务适配层：
 它把默认蓝图映射为 base rows（`keel.<service>#service`，`internal/loadout/assembly.go:38`），把租户文档
-映射到 `config` stage，并把 `base → serve → config` 叠加成服务集合（`docs/ASSEMBLY.md:302`）。租户文档
+映射到 `config` stage，并把 `base → serve → config` 叠加成服务集合（`docs/ASSEMBLY.md:305`）。租户文档
 只是这个栈的**一个输入**，row 词汇本身属于装配（`docs/LOADOUT.md:51`）。
 
 `internal/configfile` 是租户 assembly `config.toml` 的唯一磁盘适配器；`keel serve` 从分层部署配置的
@@ -149,7 +149,7 @@ id 命中、last write wins，命中即**整行**替换（`impl` + `params`，pa
 
 两处边界是刻意保留、并在源文档里写明的：只有 `serve` mode bundle 接线（headless/tui/sdk 直接报错），
 `config.toml` 的 row 已被严格解析并随版本 pin，但非 service row 尚未进入生产服务图
-（`docs/ASSEMBLY.md:35`、`docs/ASSEMBLY.md:302`）。完整规则、错误码、能力矩阵与校验命令见
+（`docs/ASSEMBLY.md:35`、`docs/ASSEMBLY.md:305`）。完整规则、错误码、能力矩阵与校验命令见
 [装配](/zh/core/assembly)。
 
 默认蓝图是 `loadout.DefaultServices()`（`internal/loadout/loadout.go:83`）：
@@ -180,7 +180,7 @@ id 命中、last write wins，命中即**整行**替换（`impl` + `params`，pa
 **运行期 pin**。每个被 claim 的 run 调 `Engine.Acquire()`，得到带 generation/revision 的 lease；
 `pi-loop` 从该 lease 解析（不是全局 Lookup），`FinishRequest.Loadout` 把
 `loadout_id`/`revision`/`generation`/`owner_epoch` 写进 run 行
-（`internal/store/sqliteadapter/schema.go:1076`、`docs/LOADOUT.md:134`）。只读查询
+（`internal/store/sqliteadapter/schema.go:1077`、`docs/LOADOUT.md:134`）。只读查询
 `GET /v1/sessions/{id}/run/loadout` 返回该 pin。
 
 **Reload**。`Runtime.Reload` 应用新文档：新 run 用新 generation；在途 run 继续用旧实例；旧代进入

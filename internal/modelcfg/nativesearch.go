@@ -3,6 +3,8 @@ package modelcfg
 import (
 	"strconv"
 	"strings"
+
+	"github.com/jixoai/keel/internal/nativesearch"
 )
 
 // Provider-native web search capability inference (issue #761).
@@ -71,10 +73,23 @@ func (e NativeWebSearchEvidence) Rule(rule NativeWebSearchRule) bool {
 // provider and model ids so a gateway provider (for example an
 // anthropic-messages gateway serving claude-sonnet-4-5) is also recognized.
 //
-// An empty apiType (catalog lookup without a configured provider) reasons from
-// the model row alone: CSV evidence plus the protocol-independent model family
-// evidence (Claude, Perplexity sonar). A concrete apiType restricts the
-// protocol rules to the wire that will actually execute.
+// The inference is a WHITELIST per wire: a capability is claimed only when the
+// driver can actually encode the native construct for that provider/model:
+//
+//   - anthropic-messages: claude-* models (the Messages API server tool)
+//   - openai-responses: OpenAI gpt/o-series chat families (the web_search tool)
+//   - openai-chat-completions: OpenRouter (openrouter:web_search server tool),
+//     first-party OpenAI dedicated *-search-* models (web_search_options), and
+//     OpenAI *search* / Perplexity sonar/online models on other providers.
+//   - apiType == "": the protocol-independent natural-wire whitelist used by
+//     catalog lookups (Claude and OpenAI/Perplexity families; no arbitrary CSV
+//     cell claim for providers whose wire Keel cannot encode, such as Google
+//     grounding or xAI live search).
+//
+// A published CSV `webSearch=false` is an authoritative negative; a published
+// true never overrides the wire whitelist (Google/xAI/Moonshot/Meta rows stay
+// false on the Chat Completions wire instead of sending web_search_options the
+// endpoint rejects).
 func NativeWebSearchEvidenceForID(providerID, modelID, apiType string, csvModel CSVModel, hasCSV bool) NativeWebSearchEvidence {
 	evidence := NativeWebSearchEvidence{}
 	add := func(rule NativeWebSearchRule) {
@@ -91,49 +106,55 @@ func NativeWebSearchEvidenceForID(providerID, modelID, apiType string, csvModel 
 		id = id[i+1:]
 	}
 	provider := strings.ToLower(strings.TrimSpace(providerID))
-	isLLM := true
+	if provider == "" && hasCSV {
+		provider = strings.ToLower(strings.TrimSpace(csvModel.Provider))
+	}
 	if hasCSV {
 		if csvModel.Kind != "" && csvModel.Kind != ProviderKindLLM {
-			isLLM = false
+			// A non-text model never claims provider-native web search: the
+			// rules are a text-wire capability, and a stray CSV cell cannot
+			// make an image or audio model searchable.
+			return NativeWebSearchEvidence{}
 		}
-		if csvModel.Capabilities.WebSearch != nil && *csvModel.Capabilities.WebSearch {
-			add(NativeWebSearchRuleCSVCell)
-		}
-		if apiType == "" || apiType == APITypeOpenAIChatCompletions {
-			if hasNativeSearchParameter(csvModel.Capabilities.SupportedParameters) {
-				add(NativeWebSearchRuleCSVParameters)
-			}
-			if openRouterWebSearchPrice(csvModel.Pricing.Raw) > 0 {
-				add(NativeWebSearchRuleCSVOpenRouterPrice)
-			}
+		if csvModel.Capabilities.WebSearch != nil && !*csvModel.Capabilities.WebSearch {
+			// A published false is the provider's explicit answer; it is
+			// authoritative over family fills.
+			return NativeWebSearchEvidence{}
 		}
 	}
-	if !isLLM {
-		// A non-text model never claims provider-native web search: the rules
-		// are a text-wire capability, and a stray CSV cell cannot make an image
-		// or audio model searchable.
-		return NativeWebSearchEvidence{}
-	}
-	// Protocol family rules fill a missing CSV cell. They are gated on the wire
-	// that will execute so a capability is never claimed where the driver has no
-	// encoding: for example gpt-4o on a first-party Chat Completions provider
-	// accepts neither web_search_options nor a hosted tool.
+	csvCell := hasCSV && csvModel.Capabilities.WebSearch != nil && *csvModel.Capabilities.WebSearch
+	csvParams := hasCSV && hasNativeSearchParameter(csvModel.Capabilities.SupportedParameters)
+	csvPrice := hasCSV && openRouterWebSearchPrice(csvModel.Pricing.Raw) > 0
+
 	claude := hasIDPrefix(id, "claude-")
-	openAIResponses := openAIResponsesSearchModel(id)
 	openAIChatSearch := isOpenAIChatSearchModel(id)
+	openAIResponses := openAIResponsesSearchModel(id) && !openAIChatSearch
 	sonar := perplexitySearchModel(id)
 	openRouter := isOpenRouterProviderID(provider)
+
 	switch apiType {
 	case "":
-		if claude {
+		// No wire configured (catalog lookup): use the natural-wire whitelist.
+		switch {
+		case claude:
 			add(NativeWebSearchRuleAnthropicFamily)
-		} else if openAIResponses {
-			add(NativeWebSearchRuleOpenAIResponsesFamily)
-		} else if openAIChatSearch {
+		case openAIChatSearch:
 			add(NativeWebSearchRuleOpenAIChatSearch)
-		}
-		if sonar {
+		case openAIResponses:
+			add(NativeWebSearchRuleOpenAIResponsesFamily)
+		case sonar:
 			add(NativeWebSearchRulePerplexityFamily)
+		}
+		if openRouter && (csvCell || csvParams || csvPrice) {
+			if csvCell {
+				add(NativeWebSearchRuleCSVCell)
+			}
+			if csvParams {
+				add(NativeWebSearchRuleCSVParameters)
+			}
+			if csvPrice {
+				add(NativeWebSearchRuleCSVOpenRouterPrice)
+			}
 		}
 	case APITypeAnthropicMessages:
 		if claude {
@@ -146,19 +167,28 @@ func NativeWebSearchEvidenceForID(providerID, modelID, apiType string, csvModel 
 	case APITypeOpenAIChatCompletions:
 		switch {
 		case openRouter:
-			if openAIResponsesSearchModel(id) || openAIChatSearch || sonar || claude {
+			if openAIResponses || openAIChatSearch || sonar || claude {
 				add(NativeWebSearchRuleOpenRouterFamily)
+			}
+			if csvCell {
+				add(NativeWebSearchRuleCSVCell)
+			}
+			if csvParams {
+				add(NativeWebSearchRuleCSVParameters)
+			}
+			if csvPrice {
+				add(NativeWebSearchRuleCSVOpenRouterPrice)
 			}
 		case provider == "openai":
 			if openAIChatSearch {
 				add(NativeWebSearchRuleOpenAIChatSearch)
-			} else {
-				// First-party Chat Completions rejects web_search_options on
-				// non-search models; the CSV cell cannot override that wire fact.
-				return NativeWebSearchEvidence{}
 			}
 		default:
-			if openAIChatSearch || sonar {
+			// Unknown/generic providers: Chat Completions can only carry a
+			// native search construct for the dedicated search families. The
+			// CSV cell of Google/xAI/Moonshot/Meta rows (grounding/live search
+			// on their own APIs) never becomes web_search_options here.
+			if openAIChatSearch {
 				add(NativeWebSearchRuleOpenAIChatSearch)
 			}
 			if sonar {
@@ -166,36 +196,26 @@ func NativeWebSearchEvidenceForID(providerID, modelID, apiType string, csvModel 
 			}
 		}
 	}
+	if evidence.Supported && csvCell {
+		// The model row's own webSearch=true corroborates a wire-supported
+		// capability; it is listed after the protocol rule that authorized it.
+		add(NativeWebSearchRuleCSVCell)
+	}
 	return evidence
 }
 
-// NativeWebSearchSupportForID returns the inferred capability and whether the
-// inference produced an answer. A CSV cell present is authoritative; otherwise
-// the evidence rules decide. The exact user rule is applied after this by the
-// resolver and always wins.
+// NativeWebSearchSupportForID returns the inferred capability for one model
+// on one wire. A catalog LLM row always answers (provided=true) so a
+// non-whitelisted wire is recorded as an explicit false at the catalog layer;
+// a non-LLM row answers false. The exact user rule is applied after this by
+// the resolver and always wins (and an explicit selection true that reaches a
+// driver the wire cannot encode fails closed there with a typed error).
 func NativeWebSearchSupportForID(providerID, modelID, apiType string, csvModel CSVModel, hasCSV bool) (supported bool, provided bool) {
 	if hasCSV && csvModel.Kind != "" && csvModel.Kind != ProviderKindLLM {
-		// Native search is a text-wire capability; a stray cell on an image or
-		// audio model must not claim it.
 		return false, true
 	}
-	if hasCSV {
-		if apiType == APITypeOpenAIChatCompletions && strings.EqualFold(strings.TrimSpace(providerID), "openai") &&
-			!isOpenAIChatSearchModel(strings.ToLower(strings.TrimSpace(modelID))) {
-			return false, true
-		}
-		if csvModel.Capabilities.WebSearch != nil {
-			// A published false is the provider's explicit answer; a published
-			// true is capability evidence, but a wire that cannot encode native
-			// search still cannot claim it (checked below through the evidence
-			// rules for family-free rows).
-			if !*csvModel.Capabilities.WebSearch {
-				return false, true
-			}
-		}
-	}
 	evidence := NativeWebSearchEvidenceForID(providerID, modelID, apiType, csvModel, hasCSV)
-	return evidence.Supported, evidence.Supported
+	return evidence.Supported, evidence.Supported || hasCSV
 }
 
 // hasNativeSearchParameter reports whether the models-json supportedParameters
@@ -255,66 +275,20 @@ func numericPrice(value any) float64 {
 	return 0
 }
 
-// openAIResponsesSearchModel matches OpenAI chat/reasoning families that the
-// Responses API serves with the web_search tool. Open-weights gpt-oss and
-// audio/image/realtime/embedding variants are excluded.
-func openAIResponsesSearchModel(id string) bool {
-	if strings.HasPrefix(id, "gpt-oss") {
-		return false
-	}
-	for _, prefix := range []string{
-		"gpt-4o", "gpt-4.1", "gpt-5", "gpt-6", "gpt-chat", "o1", "o3", "o4",
-	} {
-		if hasIDPrefix(id, prefix) {
-			return true
-		}
-	}
-	return false
-}
+// openAIResponsesSearchModel, isOpenAIChatSearchModel, perplexitySearchModel,
+// isOpenRouterProvider and hasIDPrefix delegate to the leaf rules package so
+// the provider drivers share one definition of the wire whitelist.
+func openAIResponsesSearchModel(id string) bool { return nativesearch.OpenAIResponsesSearchModel(id) }
 
-// hasIDPrefix reports whether id starts with prefix on a version boundary: the
-// next character is a separator or a version digit. Audio/realtime/search
-// variants are excluded from the chat families.
-func hasIDPrefix(id, prefix string) bool {
-	if !strings.HasPrefix(id, prefix) {
-		return false
-	}
-	rest := id[len(prefix):]
-	if rest == "" {
-		return true
-	}
-	// A prefix ending in a separator already marks the boundary (claude-).
-	if last := prefix[len(prefix)-1]; last == '-' || last == '.' || last == '_' {
-		return true
-	}
-	switch {
-	case rest[0] == '-' || rest[0] == '.' || rest[0] == '_':
-	case rest[0] >= '0' && rest[0] <= '9':
-	default:
-		return false
-	}
-	for _, excluded := range []string{"-audio", "-realtime", "-transcribe", "-tts", "-image", "-live", "-embedding"} {
-		if strings.HasPrefix(rest, excluded) {
-			return false
-		}
-	}
-	return true
-}
+func isOpenAIChatSearchModel(id string) bool { return nativesearch.OpenAIChatSearchModel(id) }
 
-// isOpenAIChatSearchModel matches the dedicated OpenAI search models served by
-// Chat Completions with web_search_options (gpt-4o-search-preview,
-// gpt-4o-mini-search-preview, gpt-5-search-api).
-func isOpenAIChatSearchModel(id string) bool {
-	return strings.Contains(id, "search") && hasIDPrefix(id, "gpt-")
-}
-
-func perplexitySearchModel(id string) bool {
-	return strings.Contains(id, "sonar") || strings.Contains(id, "online")
-}
+func perplexitySearchModel(id string) bool { return nativesearch.PerplexitySearchModel(id) }
 
 func isOpenRouterProviderID(providerID string) bool {
-	return strings.EqualFold(strings.TrimSpace(providerID), "openrouter")
+	return nativesearch.OpenRouterProvider(providerID)
 }
+
+func hasIDPrefix(id, prefix string) bool { return nativesearch.HasIDPrefix(id, prefix) }
 
 // NativeWebSearchReport is the evidence summary over the active catalog:
 // per-rule match counts and the union. It is the evidence artifact for the

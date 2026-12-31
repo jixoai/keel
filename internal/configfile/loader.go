@@ -223,6 +223,14 @@ func OverlayTenant(pinned assembly.Pinned, tenant host.TenantConfig) (host.Tenan
 		applied = true
 	}
 	settings := pinned.Config.Settings
+	if raw, ok := settings.Get(assembly.SettingAgentNativeWebSearch); ok {
+		value, err := strconv.ParseBool(raw)
+		if err != nil {
+			return host.TenantConfig{}, false, fmt.Errorf("configfile: agent.nativeWebSearch: %w", err)
+		}
+		tenant.Agent.NativeWebSearch = &value
+		applied = true
+	}
 	if raw, ok := settings.Get(assembly.SettingCompactionEnabled); ok {
 		value, err := strconv.ParseBool(raw)
 		if err != nil {

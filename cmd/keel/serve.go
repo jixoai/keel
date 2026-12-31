@@ -1198,6 +1198,22 @@ func runServe(parent context.Context, opts serveOptions) error {
 			overrideRevision = revision
 		}
 	}
+	// The admin-written tenant document's agent switch (issue #761): a stored
+	// agent.nativeWebSearch is the production input path for settings that the
+	// admin API exposes (PUT /v1/tenants/{id}/config), overlaid by config.toml
+	// [agent] nativeWebSearch below. A tenant without a stored document keeps
+	// the deployment default (nil = model capability decides).
+	if opts.TenantID != uuid.Nil {
+		if record, err := st.GetTenantConfig(ctx, opts.TenantID); err == nil {
+			document, parseErr := host.ParseTenantConfig(record.Config)
+			if parseErr != nil {
+				return fmt.Errorf("stored tenant config: %w", parseErr)
+			}
+			tenantCfg.Agent.NativeWebSearch = document.Agent.NativeWebSearch
+		} else if !errors.Is(err, store.ErrNoTenant) {
+			return fmt.Errorf("load stored tenant config: %w", err)
+		}
+	}
 	// The config.toml file is loaded once at startup and fails closed: an
 	// unreadable or invalid document stops the process instead of leaving a
 	// half-applied policy. A missing file is an empty optional document. The

@@ -12,9 +12,9 @@ Keel 是多租户的。**SQLite 是唯一存储引擎**（issue #749 删除了 P
 
 ## 1. 租户行
 
-`tenants` 保存身份与边缘限额（`internal/store/sqliteadapter/schema.go:321`），以及配置文档和每次写入都会变动的
-revision（`internal/store/sqliteadapter/schema.go:426`）。`quota_storage_bytes` 是控制 schema 的列，让既有库收敛而不是
-重建（`internal/store/sqliteadapter/schema.go:326`）。
+`tenants` 保存身份与边缘限额（`internal/store/sqliteadapter/schema.go:322`），以及配置文档和每次写入都会变动的
+revision（`internal/store/sqliteadapter/schema.go:427`）。`quota_storage_bytes` 是控制 schema 的列，让既有库收敛而不是
+重建（`internal/store/sqliteadapter/schema.go:327`）。
 
 ## 2. 没有 RLS 的隔离
 

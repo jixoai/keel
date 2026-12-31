@@ -42,24 +42,24 @@ ledger；外来或更新的 ledger 一律 fail closed。租户 schema 当前为 
 
 | 表 | 用途 | 关键细节 |
 |---|---|---|
-| `tenants` | 租户行 + `config` + `config_revision` | revision 是变更身份；不叠加 ETag/mtime 语义（`internal/store/sqliteadapter/schema.go:321`、`internal/store/sqliteadapter/schema.go:426`） |
-| `sessions` | 每会话一行；`next_seq` 分配事件序号 | 同时承载外部标记：`state_owner`、`external_backend`、`external_ref`、`external_status`、`metering`（`internal/store/sqliteadapter/schema.go:489`、`internal/store/sqliteadapter/schema.go:643`） |
-| `events` | **账本**：`(tenant_id, session_id, seq)` 主键，`kind`、`payload`、`dedupe_key` | 部分唯一索引 `events_dedupe`（`(tenant_id, session_id, dedupe_key)`，非空时生效，`internal/store/sqliteadapter/schema.go:521`）；`events` 上对 `user.message`/`compaction`/`config.rotated`/`skill.loaded` 的部分索引让有界事实查询走索引（`internal/store/sqliteadapter/schema_v33.go:31`） |
+| `tenants` | 租户行 + `config` + `config_revision` | revision 是变更身份；不叠加 ETag/mtime 语义（`internal/store/sqliteadapter/schema.go:322`、`internal/store/sqliteadapter/schema.go:427`） |
+| `sessions` | 每会话一行；`next_seq` 分配事件序号 | 同时承载外部标记：`state_owner`、`external_backend`、`external_ref`、`external_status`、`metering`（`internal/store/sqliteadapter/schema.go:490`、`internal/store/sqliteadapter/schema.go:644`） |
+| `events` | **账本**：`(tenant_id, session_id, seq)` 主键，`kind`、`payload`、`dedupe_key` | 部分唯一索引 `events_dedupe`（`(tenant_id, session_id, dedupe_key)`，非空时生效，`internal/store/sqliteadapter/schema.go:522`）；`events` 上对 `user.message`/`compaction`/`config.rotated`/`skill.loaded` 的部分索引让有界事实查询走索引（`internal/store/sqliteadapter/schema_v33.go:31`） |
 | `assistant_drafts` | 有界流式输出分片（text/thinking/tool），按 `(tenant_id, session_id, attempt_id, seq)` 键控 | 每片 ≤64KiB、每会话 4MiB 上限；仅作恢复证据——永不读入模型上下文、转录、checkpoint 或 SSE 回放（`internal/kernel/drafts.go:54`） |
 | `checkpoints` | 压缩摘要，落到 `upto_seq` | 投影，永不是真值源 |
 | `submissions` | 请求幂等 `(tenant_id, session_id, request_id)` | 重试的请求只有一条 submission |
-| `tasks` | durable 任务行（submission/生成/嵌套工具/结构化输出） | durable 项目状态（`internal/store/sqliteadapter/schema.go:789`） |
+| `tasks` | durable 任务行（submission/生成/嵌套工具/结构化输出） | durable 项目状态（`internal/store/sqliteadapter/schema.go:790`） |
 | `runs` | 每会话一行：`status`、`attempts`、`cursor_seq`、`last_error`、`pending_input`、`read_watermark`、`loadout_*` | SQLite 在每个文件的单个 `BEGIN IMMEDIATE` 事务内领取（没有 `FOR UPDATE SKIP LOCKED`）；attempt 租约在 `run_attempts`（`internal/store/sqliteadapter/schema_v31.go:53`） |
 | `blobs` / `blob_chunks` / `blob_refs` | blob 元数据 + 64KiB 分块行 + 以事件为键的引用计数 | `UNIQUE (tenant_id, sha256)` 去重上传；分块行是普通 SQLite BLOB 列 |
 | `resource_blobs` | 身份文档 blob 引用（`bots.avatar`、`projects.logo`） | 每个 `(tenant_id, resource_type, resource_id)` 一行；即使 `expires_at` 已过期，sweeper 也排除被它命名的 blob |
 | `usage_ledger` | 每次 provider 请求一行，以 runner 生成的 `request_id` 为键 | 刻意**没有价格列**；usage 恢复后把 `unaccounted` 行原地升级（`internal/store/sqliteadapter/schema_v34.go:13`） |
-| `mcp_oauth_pending` / `mcp_oauth_credentials` | MCP OAuth 状态机与加密凭据 | AES-256-GCM，AAD = tenant+server（`internal/store/sqliteadapter/schema.go:1600`） |
+| `mcp_oauth_pending` / `mcp_oauth_credentials` | MCP OAuth 状态机与加密凭据 | AES-256-GCM，AAD = tenant+server（`internal/store/sqliteadapter/schema.go:1601`） |
 | `model_settings` / `model_settings_history` / `tenant_secrets` | 租户模型文档 + 密钥存储 | 密钥加密存储；配置里只出现引用 |
-| `groups` / `session_placement` | 放置容器与每个会话的租约（`epoch` + `lease_until`） | run 槽位按组从 `runs` 计数、租户配额跨组计数，两个 worker 无法超卖同一组（`internal/store/sqliteadapter/schema.go:1133`、`internal/store/sqliteadapter/schema.go:1154`） |
-| `file_manifest` / `session_snapshot` | 文件插件的 path → hash 投影，以及按事件 seq 记录 tree hash | 两者都是投影：`fs.write` 先落账再改 manifest，fork/快照按 tree 物化前缀（`internal/store/sqliteadapter/schema.go:898`、`internal/store/sqliteadapter/schema.go:914`） |
-| `task_cards` / `task_events` | 任务面板的卡片行与其事件流 | 卡片是 UI 记忆；durable 的 `tasks` 行才是调度记账（`internal/store/sqliteadapter/schema.go:584`、`internal/store/sqliteadapter/schema.go:816`） |
-| `plugins` / `plugin_audit` | 已安装插件清单与 append-only 审计 | 刻意是进程级：插件启用不是租户事实；表在控制库，每行仍带 `tenant_id`（`internal/store/sqliteadapter/schema.go:437`、`internal/store/sqliteadapter/schema.go:456`） |
-| `notifications` | 按租户的通知行 | `push_attempted_at` 是让「只推一次」跨重启成立的 compare-and-set（`internal/store/sqliteadapter/schema.go:975`） |
+| `groups` / `session_placement` | 放置容器与每个会话的租约（`epoch` + `lease_until`） | run 槽位按组从 `runs` 计数、租户配额跨组计数，两个 worker 无法超卖同一组（`internal/store/sqliteadapter/schema.go:1134`、`internal/store/sqliteadapter/schema.go:1155`） |
+| `file_manifest` / `session_snapshot` | 文件插件的 path → hash 投影，以及按事件 seq 记录 tree hash | 两者都是投影：`fs.write` 先落账再改 manifest，fork/快照按 tree 物化前缀（`internal/store/sqliteadapter/schema.go:899`、`internal/store/sqliteadapter/schema.go:915`） |
+| `task_cards` / `task_events` | 任务面板的卡片行与其事件流 | 卡片是 UI 记忆；durable 的 `tasks` 行才是调度记账（`internal/store/sqliteadapter/schema.go:585`、`internal/store/sqliteadapter/schema.go:817`） |
+| `plugins` / `plugin_audit` | 已安装插件清单与 append-only 审计 | 刻意是进程级：插件启用不是租户事实；表在控制库，每行仍带 `tenant_id`（`internal/store/sqliteadapter/schema.go:438`、`internal/store/sqliteadapter/schema.go:457`） |
+| `notifications` | 按租户的通知行 | `push_attempted_at` 是让「只推一次」跨重启成立的 compare-and-set（`internal/store/sqliteadapter/schema.go:976`） |
 
 两处存储侧行为对运行时很重要：
 

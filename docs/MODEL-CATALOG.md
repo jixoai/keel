@@ -106,7 +106,7 @@ schema 不新增 `wire`/`model` 参数（wire 是部署配置，不是模型选�
 
 | 规则 | 证据 | 条件 |
 |---|---|---|
-| `csv.webSearch` | models-json `capabilities.webSearch` | 显式 `true`；显式 `false` 为权威否定 |
+| `csv.webSearch` | models-json `capabilities.webSearch` | 显式 `true` 且该协议可编码（不单独授权）；显式 `false` 为权威否定 |
 | `csv.supportedParameters` | `supportedParameters` 含 `web_search_options` 等 | Chat Completions 协议 |
 | `csv.pricing.raw.openrouter.web_search` | OpenRouter 按次搜索计价 > 0 | Chat Completions 协议 |
 | `protocol.anthropic.claude` | `claude-*` 模型 | `anthropic-messages` 线（含网关） |
@@ -115,13 +115,21 @@ schema 不新增 `wire`/`model` 参数（wire 是部署配置，不是模型选�
 | `provider.openrouter` | OpenRouter provider + 家族证据 | `openai-chat-completions` 线，走 `openrouter:web_search` 服务端工具 |
 | `model.perplexity.search` | `sonar*` / `*online*` 模型 | 搜索内建于模型 |
 
-一条**线事实**优先于推断：OpenAI 一方 Chat Completions 非搜索模型（如 `gpt-4o`）即使
-CSV 行写了 `webSearch=true` 也不宣称能力（该端点会 400 拒绝 `web_search_options`）；非文本
-类别（image/audio/video…）永不宣称。`NativeWebSearchCatalogReport()` 输出各规则计数
-（固定快照：700 模型、118 支持；`csv.webSearch`=113，`protocol.openai.responses`=60，
-`protocol.anthropic.claude`=25，`model.perplexity.search`=12）。
+推断是**按线的白名单**（`internal/nativesearch` 为 modelcfg 与 driver 共用的唯一判定）：
+一条 CSV `webSearch=true` 只在对应线能编码时才生效——Google grounding、xAI live search、
+Moonshot、Meta 等厂商自有 API 的搜索能力在 Keel 的 Chat Completions / Responses /
+Anthropic 线上不能被编码，默认能力保持 `false`（即使 CSV 行写了 `true`）。OpenAI 一方
+Chat Completions 非搜索模型（如 `gpt-4o`）同样不宣称（该端点会 400 拒绝
+`web_search_options`）；非文本类别（image/audio/video…）永不宣称。`NativeWebSearchCatalogReport()`
+输出各规则计数（固定快照：700 模型、97 支持；`csv.webSearch` 预览=113 个 published 单元格，
+`protocol.openai.responses`=60，`protocol.anthropic.claude`=25，`model.perplexity.search`=12）。
+driver 侧同样 fail closed：Chat Completions 只接受 OpenRouter / OpenAI `*-search-*` /
+Perplexity sonar/online；Responses 只接受 OpenAI GPT/o 家族；Anthropic 只接受 `claude-*`；
+其余组合（含手动覆盖 `true` 落到不支持的模型/线）返回 typed
+`ErrNativeWebSearchUnsupported`，不会发出会被上游 400 拒绝的参数。
 
-运行时开关：租户 `agent.nativeWebSearch`（`config.toml`/租户文档）与选择事实
+运行时开关：租户 `agent.nativeWebSearch`（`config.toml` `[agent] nativeWebSearch` / 管理端
+租户文档 `agent.nativeWebSearch` / runtime 的 `KEEL_NATIVE_WEB_SEARCH`）与选择事实
 `selection.nativeWebSearch` 逐级收窄；默认「模型声明支持即启用」，显式 `false` 关闭；
 显式 `true` 落在不支持模型上 fail closed（`nativeWebSearch: model does not support
 provider-native web search`）。启用时各线发出原生搜索构造（Chat Completions

@@ -52,7 +52,7 @@ The sidecar row is implemented by the loader
 comes from the external gateway: a spawned process gets `MinimalEnv` plus
 explicitly declared variables, with references resolved from `${NAME}` /
 `env:NAME` / `secret:NAME` and **literal secrets refused at validation time**
-(`internal/gateway/process.go:106`, `internal/servicehost/models.go:595`,
+(`internal/gateway/process.go:106`, `internal/servicehost/models.go:602`,
 `internal/host/config.go:228`). The same discipline protects model credentials
 today: `secret:` references fail closed when the tenant secret store is
 unavailable — nothing is ever stored or served in plaintext
@@ -112,7 +112,7 @@ result**, and is queryable through `GET /v1/plugins/audit`
 (`internal/harnessapi/plugins.go:256`). A refusal is a
 `*PermissionDeniedError` (`errors.Is ErrPermissionDenied`) and writes one row
 with action `deny`, result `refused` and detail `{kind,target,reason}` — the
-same table the lifecycle actions use (`internal/store/sqliteadapter/schema.go:456`).
+same table the lifecycle actions use (`internal/store/sqliteadapter/schema.go:457`).
 
 The plugin audit reuses the style the codebase already applies elsewhere:
 bounded records, identifiers only, no payloads or secrets. The trigger audit

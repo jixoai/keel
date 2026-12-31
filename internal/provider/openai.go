@@ -107,9 +107,13 @@ type openaiChunk struct {
 			ReasoningTokens int `json:"reasoning_tokens"`
 		} `json:"completion_tokens_details"`
 		// WebSearchRequests is the provider-reported native search call count
-		// (tool_usage / web_search_requests variants seen on gateways).
-		WebSearchRequests int `json:"web_search_requests"`
-		ToolUsage         *struct {
+		// (tool_usage / server_tool_use_details / web_search_requests variants
+		// seen on gateways and OpenRouter).
+		WebSearchRequests    int `json:"web_search_requests"`
+		ServerToolUseDetails *struct {
+			WebSearchRequests int `json:"web_search_requests"`
+		} `json:"server_tool_use_details"`
+		ToolUsage *struct {
 			WebSearchRequests int `json:"web_search_requests"`
 		} `json:"tool_usage"`
 	} `json:"usage"`
@@ -195,9 +199,12 @@ func (d *OpenAIDecoder) Decode(payload []byte) ([]StreamEvent, error) {
 		} else {
 			d.reasoningTokens = 0
 		}
-		if chunk.Usage.WebSearchRequests > 0 {
+		switch {
+		case chunk.Usage.WebSearchRequests > 0:
 			d.webSearchRequests = chunk.Usage.WebSearchRequests
-		} else if chunk.Usage.ToolUsage != nil && chunk.Usage.ToolUsage.WebSearchRequests > 0 {
+		case chunk.Usage.ServerToolUseDetails != nil && chunk.Usage.ServerToolUseDetails.WebSearchRequests > 0:
+			d.webSearchRequests = chunk.Usage.ServerToolUseDetails.WebSearchRequests
+		case chunk.Usage.ToolUsage != nil && chunk.Usage.ToolUsage.WebSearchRequests > 0:
 			d.webSearchRequests = chunk.Usage.ToolUsage.WebSearchRequests
 		}
 	}

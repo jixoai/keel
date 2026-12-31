@@ -121,8 +121,8 @@ TUI 是同一个客户端（同一份 TSX、同一个 Harness API）在终端宿
 | 插件从哪来 | 二进制内嵌的内置清单（`internal/pluginpkg/builtin/`，共十二个）**加上**启动时在插件根下发现的包 |
 | 安装 / 升级 | `POST /v1/plugins/install` `{path}`；`POST /v1/plugins/{id}/update` `{path?}`——两阶段：`202` 打开 durable 审批（由 `POST /v1/plugin-approvals/{decisionId}` 作答），带 `decisionId` 重试回答 `201`；拒绝为 `409` |
 | 启用 / 停用 / 卸载 | `POST /v1/plugins/{id}/enable`（同理 `disable`、`uninstall`）；卸载要求先 `disabled` 且无启用依赖方；内置插件只能停用，不能卸载 |
-| 状态 | 持久化在 `plugins` 表（`internal/store/sqliteadapter/schema.go:437`）：`installed`/`enabled`/`disabled`/`failed`/`invalid`；包消失时行保留状态，让原因可见 |
-| 审计 | `GET /v1/plugins/audit`（`internal/store/sqliteadapter/schema.go:456`）：每次生命周期动作、每次被拒审批或权限拒绝，按 `after` 做 keyset 分页 |
+| 状态 | 持久化在 `plugins` 表（`internal/store/sqliteadapter/schema.go:438`）：`installed`/`enabled`/`disabled`/`failed`/`invalid`；包消失时行保留状态，让原因可见 |
+| 审计 | `GET /v1/plugins/audit`（`internal/store/sqliteadapter/schema.go:457`）：每次生命周期动作、每次被拒审批或权限拒绝，按 `after` 做 keyset 分页 |
 | 在哪可见 | `GET /v1/plugins`（`internal/harnessapi/plugins.go:56`）+ web 插件页；已启用插件的 UI 在 `/plugins/<id>/` |
 | 持久化规则 | 持久化的停用状态跨重启保留；只有首次启动才应用内置插件的默认启用值 |
 
@@ -154,9 +154,9 @@ TUI 是同一个客户端（同一份 TSX、同一个 Harness API）在终端宿
 
 **handoff** 换班是 `cmd/runtime` 的能力：两个 `cmd/runtime` 进程共享同一个 **SQLite** 控制库
 （`internal/handoff/runtime_process_test.go:1`；`cmd/runtime/main.go:231` 从 `st.ControlDB()` 构建 handoff 注册表），协调器作为 HTTP `Control`
-面接线（`cmd/runtime/main.go:690`；完整协议见 `docs/HANDOFF.md` 与
+面接线（`cmd/runtime/main.go:720`；完整协议见 `docs/HANDOFF.md` 与
 [恢复与压缩](/zh/harness/recovery-and-compaction) §3）。`keel serve` 从不设置
-`httpapi.Config.Control`（`cmd/keel/serve.go:1969`），因此那里 `POST /v1/runtime/drain` 与
+`httpapi.Config.Control`（`cmd/keel/serve.go:1985`），因此那里 `POST /v1/runtime/drain` 与
 `GET /v1/runtime/status` 答 503（`internal/httpapi/runtime.go:211`、`:225`）。
 
 ```bash

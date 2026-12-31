@@ -40,9 +40,15 @@ Verified at `origin/main` `866e182e3` (v0.40.0), re-checked after rebase onto
    present and positive; and known native-search protocol/model families
    (Anthropic `claude-*` on `anthropic-messages`, OpenAI `gpt-4o/gpt-4.1/gpt-5/*`
    families on `openai-responses` plus dedicated `*-search-*` names on Chat
-   Completions, Google `gemini-2.5+/3+`, Perplexity `sonar*`, xAI `grok-4.2+`).
-   Exact user rules (settings checkbox / `providerModelRules`) remain the manual
-   override and win. A catalog report returns per-rule evidence counts.
+   Completions, OpenRouter's `openrouter:web_search` server tool, Perplexity
+   `sonar*`). The rules are a per-wire whitelist: a CSV `webSearch=true` row for
+   a vendor whose own API offers search (Google grounding, xAI live search,
+   Moonshot, Meta) stays false on Keel's Chat Completions/Responses/Anthropic
+   wires because the driver has no encoding for it. Exact user rules (settings
+   checkbox / `providerModelRules`) remain the manual override and win; an
+   override that reaches a driver unable to encode it fails closed with a typed
+   `ErrNativeWebSearchUnsupported`. A catalog report returns per-rule evidence
+   counts.
 2. **Real provider-native search on every text wire.**
    - Chat Completions: `web_search_options`; parse `url_citation` annotations
      and search usage counters.
@@ -78,7 +84,10 @@ Verified at `origin/main` `866e182e3` (v0.40.0), re-checked after rebase onto
 
 - Web/MCP fetch (`keel.web`), page content extraction, or new UI screens; the
   settings checkbox and existing model editor are the only UI touchpoints
-  (none rewritten).
+  (none rewritten). Follow-up: the web client's wire `ContentBlock` does not
+  yet render the durable `webSearch` block/citations in the conversation
+  (search results are persisted and returned by events; rendering belongs to
+  the UI lane).
 - models-json repository changes; the inference works from the pinned snapshot
   fields and records the upstream schema proposal in #761.
 - Non-text wires (image/video/realtime) and provider-native search on those.

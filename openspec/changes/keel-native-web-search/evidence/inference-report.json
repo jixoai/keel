@@ -1,10 +1,11 @@
 {
   "models": 700,
-  "supported": 118,
+  "supported": 97,
   "counts": {
     "csv.webSearch": 113,
     "model.perplexity.search": 12,
     "protocol.anthropic.claude": 25,
     "protocol.openai.responses": 60
-  }
+  },
+  "notes": "wire-whitelisted inference: csv.webSearch is a preview count of every published cell (113); only cells whose wire Keel can encode (OpenAI Responses/Chat search, Anthropic claude on anthropic-messages, Perplexity sonar/online, OpenRouter) are supported. Google/xAI/Moonshot/Meta CSV cells stay false on Keel wires."
 }

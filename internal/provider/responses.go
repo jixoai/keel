@@ -79,6 +79,11 @@ func (d *responsesDriver) StreamCompletion(ctx context.Context, req CompletionRe
 		// Early "cannot build the stream": reference the provider, never a value.
 		return nil, fmt.Errorf("%s: missing API key (set %s)", d.name, APIKeyEnvHint(d.name))
 	}
+	req.Config.ProviderID = providerIdentity(req.Config.ProviderID, d.name)
+	if req.Config.NativeWebSearch && !responsesNativeSearchSupported(req.Config.ProviderID, req.Model) {
+		return nil, unsupportedNativeWebSearch(d.name, req.Model,
+			"OpenAI Responses carries the web_search tool only for OpenAI GPT/o-series chat models")
+	}
 
 	opts := make([]option.RequestOption, 0, len(d.clientOpts)+2)
 	if d.baseURL != "" {
@@ -135,6 +140,9 @@ func (d *responsesDriver) pump(ctx context.Context, stream *AssistantMessageEven
 		case responses.ResponseTextDeltaEvent:
 			text.WriteString(variant.Delta)
 			partial := d.buildPartial(thinking.String(), text.String(), toolCalls)
+			if len(searchCalls) > 0 {
+				partial.Content = appendNativeSearchContent(partial.Content, webSearchFromResponses(searchCalls, nil))
+			}
 			if err := stream.Emit(ctx, StreamTextEvent{Partial: partial}); err != nil {
 				return
 			}
@@ -171,11 +179,40 @@ func (d *responsesDriver) pump(ctx context.Context, stream *AssistantMessageEven
 		case responses.ResponseCompletedEvent:
 			r := variant.Response
 			completed = &r
+		case responses.ResponseIncompleteEvent:
+			// A response truncated by the provider (max_output_tokens /
+			// content_filter) is still a completed terminal payload: map what
+			// arrived (including search calls/citations) and report the
+			// incomplete reason on the message rather than dropping it.
+			r := variant.Response
+			completed = &r
 		case responses.ResponseFailedEvent:
-			d.emitError(stream, fmt.Errorf("response failed"))
+			// The failed payload carries whatever output/search items arrived
+			// before the failure; surface them on the error message so search
+			// results are not lost.
+			r := variant.Response
+			partial := d.buildPartial(thinking.String(), text.String(), toolCalls)
+			if len(r.Output) > 0 {
+				mapped := d.mapResponse(&r)
+				if len(mapped.Content) > 0 {
+					partial = mapped
+				}
+			}
+			if len(searchCalls) > 0 {
+				partial.Content = appendNativeSearchContent(partial.Content, webSearchFromResponses(searchCalls, nil))
+			}
+			errMsg := fmt.Errorf("response failed")
+			if r.Error.Message != "" {
+				errMsg = fmt.Errorf("response failed: %s", r.Error.Message)
+			}
+			d.emitErrorWithMessage(stream, errMsg, partial)
 			return
 		case responses.ResponseErrorEvent:
-			d.emitError(stream, fmt.Errorf("%s", variant.Message))
+			partial := d.buildPartial(thinking.String(), text.String(), toolCalls)
+			if len(searchCalls) > 0 {
+				partial.Content = appendNativeSearchContent(partial.Content, webSearchFromResponses(searchCalls, nil))
+			}
+			d.emitErrorWithMessage(stream, fmt.Errorf("%s", variant.Message), partial)
 			return
 		}
 	}
@@ -189,6 +226,9 @@ func (d *responsesDriver) pump(ctx context.Context, stream *AssistantMessageEven
 		msg = d.mapResponse(completed)
 	} else {
 		msg = d.buildPartial(thinking.String(), text.String(), toolCalls)
+		if len(searchCalls) > 0 {
+			msg.Content = appendNativeSearchContent(msg.Content, webSearchFromResponses(searchCalls, nil))
+		}
 		msg.StopReason = agentcore.StopReasonEndTurn
 		if len(toolCalls) > 0 {
 			msg.StopReason = agentcore.StopReasonToolUse
@@ -217,15 +257,20 @@ func (d *responsesDriver) buildPartial(thinking, text string, toolCalls []agentc
 // emitError emits a terminal StreamErrorEvent tagged for this provider. Uses a
 // background context so the emit isn't dropped when ctx is already cancelled.
 func (d *responsesDriver) emitError(stream *AssistantMessageEventStream, err error) {
+	d.emitErrorWithMessage(stream, err, d.newPartial())
+}
+
+// emitErrorWithMessage emits a terminal StreamErrorEvent carrying any partial
+// content (search calls/citations) that arrived before the failure.
+func (d *responsesDriver) emitErrorWithMessage(stream *AssistantMessageEventStream, err error, partial agentcore.AssistantMessage) {
+	if partial.RoleField == "" {
+		partial = d.newPartial()
+	}
+	partial.StopReason = agentcore.StopReasonError
+	partial.ErrorMessage = err.Error()
 	stream.Emit(context.Background(), StreamErrorEvent{
-		Message: agentcore.AssistantMessage{
-			RoleField:    agentcore.RoleAssistant,
-			API:          "openai",
-			Provider:     d.name,
-			StopReason:   agentcore.StopReasonError,
-			ErrorMessage: err.Error(),
-		},
-		Err: fmt.Errorf("%s: %w", d.name, err),
+		Message: partial,
+		Err:     fmt.Errorf("%s: %w", d.name, err),
 	})
 }
 
@@ -252,7 +297,7 @@ func (d *responsesDriver) mapResponse(resp *responses.Response) agentcore.Assist
 		msg.Content = append(msg.Content, agentcore.NewThinkingContent(thinking))
 	}
 	// Output text and its url_citation annotations travel per message item
-	// (Resp���ns API output_text parts carry annotations). Annotations are the
+	// (Responses API output_text parts carry annotations). Annotations are the
 	// citations of web search results.
 	text, citations := responsesTextAndCitations(resp)
 	if text != "" {
@@ -277,12 +322,18 @@ func (d *responsesDriver) mapResponse(resp *responses.Response) agentcore.Assist
 			if query := responsesSearchQuery(ws); query != "" {
 				block.Queries = append(block.Queries, query)
 			}
+			if raw := ws.RawJSON(); raw != "" && raw != "null" {
+				block.Replay = append(block.Replay, json.RawMessage(raw))
+			}
 		}
 		block.Results = citationsToResults(citations)
 		msg.Content = appendNativeSearchContent(msg.Content, block)
 	}
 	if sawToolCall {
 		msg.StopReason = agentcore.StopReasonToolUse
+	}
+	if resp.Status == "incomplete" {
+		msg.StopReason = agentcore.StopReasonLength
 	}
 	cacheRead := int(resp.Usage.InputTokensDetails.CachedTokens)
 	cacheWrite := responsesCacheWriteTokens(resp.Usage)
@@ -465,6 +516,29 @@ func buildResponsesTools(tools []agentcore.AgentTool) []responses.ToolUnionParam
 	return out
 }
 
+// webSearchCallReplayItems extracts the stored web_search_call items of a
+// previous assistant turn as Responses input params.
+func webSearchCallReplayItems(content agentcore.ContentList) []responses.ResponseInputItemUnionParam {
+	var out []responses.ResponseInputItemUnionParam
+	for _, c := range content {
+		block, ok := c.(agentcore.WebSearchContent)
+		if !ok || block.Provider != "openai" {
+			continue
+		}
+		for _, raw := range block.Replay {
+			var item struct {
+				Type string `json:"type"`
+			}
+			if err := json.Unmarshal(raw, &item); err != nil || item.Type != "web_search_call" {
+				continue
+			}
+			// The union's Overrides() path carries the raw item JSON verbatim.
+			out = append(out, param.Override[responses.ResponseInputItemUnionParam](json.RawMessage(raw)))
+		}
+	}
+	return out
+}
+
 // appendInputItems replays one pigo message as its Responses input item(s).
 func appendInputItems(items responses.ResponseInputParam, m agentcore.Message) responses.ResponseInputParam {
 	switch msg := m.(type) {
@@ -481,6 +555,14 @@ func appendInputItems(items responses.ResponseInputParam, m agentcore.Message) r
 		for _, call := range msg.ToolCalls() {
 			items = append(items, responses.ResponseInputItemParamOfFunctionCall(
 				string(call.Arguments), call.ID, call.Name))
+		}
+		// Provider-native web search items replay verbatim: the Responses API
+		// requires the previous turn's web_search_call item (id, status, action)
+		// to be echoed back so the model can refer to its own search; the SDK's
+		// param type has no action union for arbitrary raw objects, so the raw
+		// item JSON travels through param.Override.
+		for _, search := range webSearchCallReplayItems(msg.Content) {
+			items = append(items, search)
 		}
 	default:
 		// A user (or other non-assistant) message with media is replayed as a

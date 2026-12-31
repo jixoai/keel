@@ -221,6 +221,7 @@ var tenantSpec = schemaSpec{
 		{"sessions", "spawn_root_run_id"},
 		{"sessions", "spawn_state"},
 		{"sessions", "access_mode"},
+		{"usage_ledger", "web_search_requests"},
 		{"task_cards", "idempotency_key"},
 		{"runs", "run_id"},
 		{"runs", "session_id"},

@@ -99,7 +99,7 @@ External providers are declared in the same tenant configuration document as eve
 ## 4. State ownership: marked, never faked
 
 External sessions live in the same `sessions` table but carry marks that keep them out of the native
-machinery (`internal/store/sqliteadapter/schema.go:643`):
+machinery (`internal/store/sqliteadapter/schema.go:644`):
 
 | Mark | Meaning |
 |---|---|

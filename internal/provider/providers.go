@@ -89,8 +89,14 @@ func (d *openAICompatDriver) StreamCompletion(ctx context.Context, req Completio
 	if err := checkImageSupport(d.name, req.Model, d.models, req.Context.Messages); err != nil {
 		return nil, err
 	}
+	// The configured provider identity is the wire routing fact; the flat
+	// legacy path may omit it, so the driver's own name is the fallback. Stamp
+	// it on the request so the body encoder (OpenRouter server tool vs
+	// web_search_options) and the capability gate always agree.
+	req.Config.ProviderID = providerIdentity(req.Config.ProviderID, d.name)
 	if req.Config.NativeWebSearch && !openAIChatNativeSearchSupported(req.Config.ProviderID, req.Model) {
-		return nil, unsupportedNativeWebSearch(d.name, req.Model, "OpenAI Chat Completions supports web search only on dedicated *-search-* models")
+		return nil, unsupportedNativeWebSearch(d.name, req.Model,
+			"OpenAI Chat Completions can send web_search_options only for dedicated *-search-* models or Perplexity sonar/online models (OpenRouter uses its own server tool)")
 	}
 	// Preflight the envelope fields once (model/stream/tools/overlay) so a
 	// structurally invalid request fails before any connection is attempted;
@@ -126,7 +132,7 @@ func (d *openAICompatDriver) StreamCompletion(ctx context.Context, req Completio
 // model identity, transcript, streaming contract and the encoded tool list. A
 // caller overlay may add or extend anything else (max_tokens, reasoning_effort,
 // vendor extensions) but cannot rewrite these.
-var openAIChatManagedKeys = []string{"model", "messages", "stream", "stream_options", "tools"}
+var openAIChatManagedKeys = []string{"model", "messages", "stream", "stream_options", "tools", "web_search_options"}
 
 // encodeOpenAIRequest serializes a CompletionRequest into an OpenAI Chat
 // Completions JSON body with streaming enabled and usage requested.
@@ -386,6 +392,11 @@ func (d *anthropicCompatDriver) StreamCompletion(ctx context.Context, req Comple
 	}
 	if err := checkImageSupport(d.name, req.Model, d.models, req.Context.Messages); err != nil {
 		return nil, err
+	}
+	req.Config.ProviderID = providerIdentity(req.Config.ProviderID, d.name)
+	if req.Config.NativeWebSearch && !anthropicNativeSearchSupported(req.Config.ProviderID, req.Model) {
+		return nil, unsupportedNativeWebSearch(d.name, req.Model,
+			"Anthropic Messages carries the web_search_20250305 server tool only for claude-* models")
 	}
 	// Preflight the envelope fields once; messages stream into the body.
 	if _, err := json.Marshal(anthropicRequestMeta(req, d.models)); err != nil {

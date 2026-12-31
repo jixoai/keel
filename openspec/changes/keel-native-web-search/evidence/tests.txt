@@ -1,15 +1,16 @@
-# Evidence: keel-native-web-search (#761)
+# Evidence: keel-native-web-search (#761) — review round fixes (P1-1/P1-2/P2/P3)
 
-## Capability inference report (embedded snapshot)
+## Capability inference report (embedded snapshot, wire-whitelisted)
 {
   "models": 700,
-  "supported": 118,
+  "supported": 97,
   "counts": {
     "csv.webSearch": 113,
     "model.perplexity.search": 12,
     "protocol.anthropic.claude": 25,
     "protocol.openai.responses": 60
-  }
+  },
+  "notes": "wire-whitelisted inference: csv.webSearch is a preview count of every published cell (113); only cells whose wire Keel can encode (OpenAI Responses/Chat search, Anthropic claude on anthropic-messages, Perplexity sonar/online, OpenRouter) are supported. Google/xAI/Moonshot/Meta CSV cells stay false on Keel wires."
 }
 
 ## Focused test run
@@ -28,14 +29,48 @@
 === RUN   TestNativeWebSearchEvidenceRules/openrouter_chat_carries_its_server_tool_on_any_model
 === RUN   TestNativeWebSearchEvidenceRules/openrouter_chat_family_with_empty_csv_cell
 === RUN   TestNativeWebSearchEvidenceRules/perplexity_sonar
+=== RUN   TestNativeWebSearchEvidenceRules/google_row_on_chat_completions_is_not_claimed_despite_csv_cell
+=== RUN   TestNativeWebSearchEvidenceRules/x-ai_row_on_chat_completions_is_not_claimed_despite_csv_cell
+=== RUN   TestNativeWebSearchEvidenceRules/moonshot_row_on_chat_completions_is_not_claimed_despite_csv_cell
+=== RUN   TestNativeWebSearchEvidenceRules/meta_row_on_chat_completions_is_not_claimed_despite_csv_cell
+=== RUN   TestNativeWebSearchEvidenceRules/anthropic_claude_row_on_chat_completions_is_not_claimed_despite_csv_cell
+=== RUN   TestNativeWebSearchEvidenceRules/google_gemini_on_openai-responses_is_not_claimed
+=== RUN   TestNativeWebSearchEvidenceRules/google_gemini_on_anthropic-messages_is_not_claimed
 === RUN   TestNativeWebSearchEvidenceRules/non-llm_kind_never_claims_search
 --- PASS: TestNativeWebSearchEvidenceRules (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/csv_webSearch_cell_true (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/csv_webSearch_cell_false_is_authoritative (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/csv_supportedParameters_web_search_options (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/csv_openrouter_web_search_price (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/anthropic_family_on_anthropic-messages (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/anthropic_family_through_a_gateway_provider (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/claude_on_chat_completions_is_not_claimed (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/openai_responses_family (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/openai_gpt-oss_is_not_search_capable (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/openai_chat_dedicated_search_model (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/first-party_openai_chat_non-search_model_is_not_claimed (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/openrouter_chat_carries_its_server_tool_on_any_model (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/openrouter_chat_family_with_empty_csv_cell (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/perplexity_sonar (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/google_row_on_chat_completions_is_not_claimed_despite_csv_cell (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/x-ai_row_on_chat_completions_is_not_claimed_despite_csv_cell (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/moonshot_row_on_chat_completions_is_not_claimed_despite_csv_cell (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/meta_row_on_chat_completions_is_not_claimed_despite_csv_cell (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/anthropic_claude_row_on_chat_completions_is_not_claimed_despite_csv_cell (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/google_gemini_on_openai-responses_is_not_claimed (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/google_gemini_on_anthropic-messages_is_not_claimed (0.00s)
+    --- PASS: TestNativeWebSearchEvidenceRules/non-llm_kind_never_claims_search (0.00s)
 === RUN   TestNativeWebSearchCatalogReport
+    nativesearch_test.go:261: native web search catalog report: {"models":700,"supported":97,"counts":{"csv.webSearch":113,"model.perplexity.search":12,"protocol.anthropic.claude":25,"protocol.openai.responses":60}}
 --- PASS: TestNativeWebSearchCatalogReport (0.01s)
 === RUN   TestNativeWebSearchResolutionAppliesInferenceAndOverride
 --- PASS: TestNativeWebSearchResolutionAppliesInferenceAndOverride (0.00s)
+=== RUN   TestSelectionToMapKeepsNativeWebSearch
+--- PASS: TestSelectionToMapKeepsNativeWebSearch (0.00s)
+=== RUN   TestOverlayFromDocumentKeepsLegacySelectionNativeWebSearch
+--- PASS: TestOverlayFromDocumentKeepsLegacySelectionNativeWebSearch (0.00s)
 PASS
-ok  	github.com/jixoai/keel/internal/modelcfg	0.453s
+ok  	github.com/jixoai/keel/internal/modelcfg	0.362s
 === RUN   TestChatCompletionsNativeWebSearchRequest
 --- PASS: TestChatCompletionsNativeWebSearchRequest (0.00s)
 === RUN   TestChatCompletionsNativeWebSearchFailClosed
@@ -60,29 +95,47 @@ ok  	github.com/jixoai/keel/internal/modelcfg	0.453s
 --- PASS: TestFixtureSSEAnthropicNativeWebSearch (0.00s)
 === RUN   TestFixtureSSEResponsesNativeWebSearch
 --- PASS: TestFixtureSSEResponsesNativeWebSearch (0.00s)
+=== RUN   TestOpenAIChatNativeSearchSupportedWhitelist
+--- PASS: TestOpenAIChatNativeSearchSupportedWhitelist (0.00s)
+=== RUN   TestChatCompletionsNativeWebSearchFailClosedUnknownProviders
+--- PASS: TestChatCompletionsNativeWebSearchFailClosedUnknownProviders (0.00s)
+=== RUN   TestResponsesNativeWebSearchFailClosed
+--- PASS: TestResponsesNativeWebSearchFailClosed (0.00s)
+=== RUN   TestAnthropicNativeWebSearchFailClosed
+--- PASS: TestAnthropicNativeWebSearchFailClosed (0.00s)
+=== RUN   TestChatCompletionsWebSearchOptionsIsManagedKey
+--- PASS: TestChatCompletionsWebSearchOptionsIsManagedKey (0.00s)
+=== RUN   TestChatCompletionsUsageServerToolUseDetails
+--- PASS: TestChatCompletionsUsageServerToolUseDetails (0.00s)
+=== RUN   TestResponsesUsageToolUsageWebSearchRequests
+--- PASS: TestResponsesUsageToolUsageWebSearchRequests (0.00s)
+=== RUN   TestResponsesWebSearchItemsReplayAndPartialFallback
+--- PASS: TestResponsesWebSearchItemsReplayAndPartialFallback (0.00s)
+=== RUN   TestResponsesIncompleteStopsWithLengthAndKeepsSearch
+--- PASS: TestResponsesIncompleteStopsWithLengthAndKeepsSearch (0.00s)
+=== RUN   TestResponsesFailedEventCarriesPartialSearchContent
+--- PASS: TestResponsesFailedEventCarriesPartialSearchContent (0.00s)
 PASS
-ok  	github.com/jixoai/keel/internal/provider	0.439s
-=== RUN   TestNativeWebSearchUnsupportedWireIsNotCapable
---- PASS: TestNativeWebSearchUnsupportedWireIsNotCapable (0.01s)
-PASS
-ok  	github.com/jixoai/keel/internal/servicehost	0.443s
-PASS
-ok  	github.com/jixoai/keel/internal/agentcore	0.341s [no tests to run]
-PASS
-ok  	github.com/jixoai/keel/internal/compaction	0.359s [no tests to run]
-PASS
-ok  	github.com/jixoai/keel/internal/host	0.464s [no tests to run]
-PASS
-ok  	github.com/jixoai/keel/internal/loop	0.365s [no tests to run]
-PASS
-ok  	github.com/jixoai/keel/internal/agentloop	0.427s [no tests to run]
+ok  	github.com/jixoai/keel/internal/provider	0.207s
 === RUN   TestModelServiceNativeWebSearchDefaultOnAndSelectionOff
 --- PASS: TestModelServiceNativeWebSearchDefaultOnAndSelectionOff (0.01s)
 === RUN   TestModelServiceNativeWebSearchTenantSwitchDisables
 --- PASS: TestModelServiceNativeWebSearchTenantSwitchDisables (0.00s)
+=== RUN   TestNativeWebSearchUnsupportedWireIsNotCapable
+--- PASS: TestNativeWebSearchUnsupportedWireIsNotCapable (0.00s)
 PASS
-ok  	github.com/jixoai/keel/internal/servicehost	0.254s
+ok  	github.com/jixoai/keel/internal/servicehost	0.238s
+=== RUN   TestParseConfigReadsAgentNativeWebSearch
+--- PASS: TestParseConfigReadsAgentNativeWebSearch (0.00s)
+PASS
+ok  	github.com/jixoai/keel/internal/assembly	0.131s
+=== RUN   TestConfigFileAgentNativeWebSearchOverlaysTheTenantDocument
+--- PASS: TestConfigFileAgentNativeWebSearchOverlaysTheTenantDocument (0.00s)
+PASS
+ok  	github.com/jixoai/keel/internal/configfile	0.195s
 === RUN   TestTenantSchemaUpgradesFromV34ToV35
---- PASS: TestTenantSchemaUpgradesFromV34ToV35 (0.10s)
+--- PASS: TestTenantSchemaUpgradesFromV34ToV35 (0.07s)
+=== RUN   TestTenantSchemaUpgradesFromV35ToV36
+--- PASS: TestTenantSchemaUpgradesFromV35ToV36 (0.06s)
 PASS
-ok  	github.com/jixoai/keel/internal/store/sqliteadapter	0.502s
+ok  	github.com/jixoai/keel/internal/store/sqliteadapter	0.289s

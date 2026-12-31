@@ -416,6 +416,13 @@ func (m *modelsService) resolveActive(raw json.RawMessage) (modelcfg.ActiveModel
 			// model half). Another model keeps its own default.
 			selection.ReasoningLevel = m.selection.ReasoningLevel
 		}
+		if selection.NativeWebSearch == nil {
+			// The tenant document's default selection switch is part of the
+			// tenant's model policy, not a per-model capability: a fact that
+			// names a model but no switch keeps it (a per-fact true/false still
+			// wins).
+			selection.NativeWebSearch = m.selection.NativeWebSearch
+		}
 	case fact.ProviderID != "":
 		return modelcfg.ActiveModel{}, fmt.Errorf(
 			"selection: providerId %q is not enough to choose a model: modelId is required", fact.ProviderID)

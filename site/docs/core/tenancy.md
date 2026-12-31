@@ -14,10 +14,10 @@ enforced at three points.
 
 ## 1. The tenant row
 
-`tenants` holds the identity and the edge limits (`internal/store/sqliteadapter/schema.go:321`), plus the
+`tenants` holds the identity and the edge limits (`internal/store/sqliteadapter/schema.go:322`), plus the
 configuration document and the revision that changes on every accepted write
-(`internal/store/sqliteadapter/schema.go:426`). `quota_storage_bytes` is a control-schema column so an
-existing database converges instead of being recreated (`internal/store/sqliteadapter/schema.go:326`).
+(`internal/store/sqliteadapter/schema.go:427`). `quota_storage_bytes` is a control-schema column so an
+existing database converges instead of being recreated (`internal/store/sqliteadapter/schema.go:327`).
 
 ## 2. Isolation without RLS
 
