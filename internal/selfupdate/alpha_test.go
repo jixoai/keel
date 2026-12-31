@@ -356,7 +356,10 @@ func TestAlphaApplyVerifiesFullVersion(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the fixture binary is a POSIX shell script")
 	}
-	asset := "keel-0.40.0-alpha.1-" + runtime.GOOS + "-" + runtime.GOARCH + ".tar.gz"
+	// Alpha publishes darwin/arm64 and windows/amd64 only (issue #763); the
+	// fixture binary is a POSIX shell script, so darwin/arm64 is the alpha
+	// platform these tests exercise on every host.
+	asset := "keel-0.40.0-alpha.1-darwin-arm64.tar.gz"
 	archive := tarGzWithKeel(t, []byte("#!/bin/sh\necho 'keel 0.40.0-alpha.1'\n"))
 	sum := sha256.Sum256(archive)
 	feed := alphaAtomFeed("v0.40.0-alpha.1")
@@ -375,7 +378,7 @@ func TestAlphaApplyVerifiesFullVersion(t *testing.T) {
 	}))
 	defer srv.Close()
 	target := writeTempBinary(t)
-	u := New(Options{CurrentVersion: "0.40.0", Channel: "alpha",
+	u := New(Options{CurrentVersion: "0.40.0", Channel: "alpha", GOOS: "darwin", GOARCH: "arm64",
 		ManifestURL: srv.URL + "/jixoai/keel/releases/latest",
 		Home:        t.TempDir(), Executable: func() (string, error) { return target, nil }})
 	result, err := u.Apply(context.Background())
