@@ -1,7 +1,8 @@
 # gates evidence (issue #749 — keel-liustack-sqlite-only)
-date: 2026-12-31T03:27:58Z
-base: 839fc5feb4c2eb98d3933a7dcc568d847285cb69 (origin/main; branch rebased onto it)
-head: 7aa7b0515aa364689f58b233e844dda90b542979 (pre-final-amend snapshot; code tree identical to the PR head)
+date: 2026-12-31T03:27:58Z; re-verified 2026-12-31T09:00Z after rebase onto v0.40.0
+base: 866e182e3e6cd7afd11d550239e9070f6f81ab00 (origin/main, v0.40.0; branch rebased onto it)
+head-at-capture: 7aa7b0515aa364689f58b233e844dda90b542979 (pre-final-amend snapshot of the pre-rebase run; code tree identical to the PR head)
+head-post-rebase: 27017a9b0c665be64f06fc59582da0442e1cc89e (+ this evidence commit)
 env: macOS arm64, go go1.27.5, node v26.15.1, nsh nsh 0.11.1 (9b9260c)
 
 ## Go gates
@@ -83,3 +84,47 @@ ok  	github.com/jixoai/keel/cmd/keel	3.104s
 ### git diff --check origin/main HEAD: exit 0 (clean)
 ### scripts/keel-config-smoke.sh: result: ok
 ### openspec validate keel-liustack-sqlite-only --strict: 0 errors, 5 long-text warnings (same class as existing keel-liustack-cutover) -> see openspec-validate.txt
+
+## Post-rebase re-verification (2026-12-31T09:00Z, origin/main 866e182e3 = v0.40.0)
+### pin parity with main (#758 / 093da1036)
+$ git diff origin/main HEAD -- .github/workflows/ci.yml .github/workflows/release.yml docs/WEBUI.md | grep -E '^[+-].*(0\.2\.13|ps3|ps4|wasm_bindgen)'
+[empty above = no pin diff vs main]
+$ grep -n 'wasm_bindgen_version=\|wasm-bindgen-0\.2\.\|ps4' .github/workflows/ci.yml
+706:            wasm_bindgen_version="0.2.132"
+908:            wasm_bindgen_version="0.2.132"
+  (cache key wasm-bindgen-0.2.132-v1; nsh-web-tests-*-0.11.0-ps4-* at all 3 sites)
+### cmd/keel/main.go vs v0.40.0
+$ grep -n 'var version' cmd/keel/main.go
+31:var version = "0.40.0"
+$ git diff origin/main HEAD -- cmd/keel/main.go
+  only removals: line 482 `DSNs: project.Secrets.MountDSNs,` and line 490 `opts.DisableRLS = selection.DisableRLS`
+$ node scripts/inject-web-version.mjs --check
+inject-web-version: versions agree (cmd/keel/main.go=0.40.0 web/nsh.json=0.40.0 build=52)
+$ git diff origin/main HEAD -- docs/releases
+[empty above = docs/releases/v0.40.0.md untouched]
+### Go gates (rebased tree 27017a9b0)
+gofmt -l cmd internal: [empty]
+go build ./...: BUILD OK
+CGO_ENABLED=0 go build ./cmd/keel: CGO0_OK
+go vet ./...: VET_OK
+TMPDIR=/private/tmp/keel-desk-tmp go test ./internal/architecture ./internal/harnessapi ./internal/placement/wiring ./cmd/keel ./internal/storageengine ./internal/storagemount ./internal/deploymentconfig ./internal/storageregistry -count=1: all ok
+TMPDIR=/private/tmp/keel-desk-tmp go test ./internal/store -run 'CDC|Identity|CrossStore|Wakeup|Orphan|Bounded|Recovery|NilAdapter' -count=1: ok
+TMPDIR=/private/tmp/keel-desk-tmp go test -race ./internal/store -run 'StopDuringRecovery|NilAdapter|CrossStoreIdentityWakeup|CrossStoreSessionEventWakeup' -count=1: PASS (5 tests)
+full sweep TMPDIR=/private/tmp/keel-desk-tmp go test ./internal/... ./cmd/... -count=1: EXIT=0, 127 packages ok, 0 fail
+### Web / node gates (rebased tree)
+cd web && nsh check: No type errors in .
+cd web && nsh test --target tui (storage 4 files): 41 tests: 41 passed, 0 failed
+ui-alignment self-test/web: PASS / clean
+ui-doctrine-lint self-test/web: PASS / 0 新增违例 (baseline 570, 511 files)
+ui-composition-lint self-test/web: PASS / 0 新增违例 (baseline 72, 300 files)
+gen-weight-registry --check: up to date (6 domains)
+gen-weight-renderers --check: up to date (1 domain)
+kit-size-vocabulary --check --require-typings: current (89 members)
+kit-size-lint / kit-icon-lint / kit-imports (+test) / solid-glass-imports / kit-disposition / table-columns self-test+web: PASS / clean
+i18n-lint --web web: violations 2879 (baseline 2879, fresh 0, resolved 0), 500 files; i18n-lint.test.mjs: 35 passed, 0 failed
+check-test-practice.mjs --root .: clean — 260 test files
+check-citations.mjs: CITATIONS OK (1660)
+race-shards --check / --diff / race-shards.test.mjs: union equals go list ./... exactly; fixtures ok
+scripts/keel-config-smoke.sh: result: ok
+openspec validate keel-liustack-sqlite-only --strict: 0 errors, 5 warnings (see openspec-validate.txt)
+git diff --check: exit 0

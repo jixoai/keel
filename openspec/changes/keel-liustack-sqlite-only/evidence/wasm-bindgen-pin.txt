@@ -1,7 +1,11 @@
-# wasm-bindgen pin bump evidence (issue #749, PR #757)
+# wasm-bindgen pin bump evidence (issue #749, PR #757 -> landed via PR #758)
 date: 2026-12-31T04:40:01Z
-head-before: 0a384e57934991a5d299fa92a8f67b66dcf6918f
-origin/main: 839fc5feb4c2eb98d3933a7dcc568d847285cb69
+note: the pin fix was split to PR #758 (branch ci/wasm-bindgen-0.2.132, head 1b7244ee5)
+and merged to main as 093da1036; this file is kept on the #757 branch as the
+root-cause record. The rebased #757 branch carries no pin edits of its own
+(git diff origin/main HEAD for the 7 pin files is empty; the replayed commit
+4b3f11b44 only adds this file and tasks.md 6.6).
+origin/main-at-capture: 839fc5feb4c2eb98d3933a7dcc568d847285cb69 (now 866e182e3, v0.40.0)
 
 ## 1. Root cause
 PR #757 run 52894899045, job kit 163755600946 failed at step "build the product web package (preview-boundary subject)":
@@ -19,8 +23,8 @@ main kit run 52877279925 (01:26Z, job 163700692768) resolved 0.2.131 and passed:
   ✓ Ran wasm-bindgen 0.2.131 on the web runtime (536ms)
 PR kit run (03:36Z) resolved 0.2.132 against the 0.2.131 CLI pin -> external drift, not PR content.
 
-## 2. Fix (same shape as #637 pin bump 0.2.130 -> 0.2.131)
-$ git diff --name-only (this commit)
+## 2. Fix (same shape as #637 pin bump 0.2.130 -> 0.2.131), landed via PR #758 (093da1036)
+Files changed by PR #758 (7 files, +31/-29):
 .github/workflows/ci.yml
 .github/workflows/release.yml
 docs/WEBUI.md

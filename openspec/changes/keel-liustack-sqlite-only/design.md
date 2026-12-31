@@ -1,6 +1,6 @@
 # Design: keel-liustack-sqlite-only
 
-> Issue #749 / Owner 裁决。基线 `main` @ `839fc5feb`（rebase 后）；本 change 取代 #679 的「可选外部
+> Issue #749 / Owner 裁决。基线 `main` @ `866e182e3`（v0.40.0 合并后 rebase）；本 change 取代 #679 的「可选外部
 > PostgreSQL mount」口径。alpha 零兼容：不保留 PG 兼容层、翻译层或迁移垫片。
 
 ## 1. PostgreSQL 面审计与删除计划

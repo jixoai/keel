@@ -1,6 +1,6 @@
 # Tasks: keel-liustack-sqlite-only
 
-> Issue #749。只有实际跑过的才勾选；每项给出验收命令。基线 `main` @ `839fc5feb`（rebase 后）。
+> Issue #749。只有实际跑过的才勾选；每项给出验收命令。基线 `main` @ `866e182e3`（v0.40.0 合并后 rebase）。
 
 ## 1. PostgreSQL 删除（源码/配置/依赖）
 
@@ -102,7 +102,7 @@
 - [x] 6.5 提交（trailer）并推送分支；PR #757（`Refs #749`，注明取代 #679、关联 #744 与
   keel-board v0.3.0 PR #4）；不 merge。
 - [x] 6.6 PR #757 `kit` 失败（wasm-bindgen runtime 0.2.132 vs CLI pin 0.2.131，外部漂移）：pin
-  升到 0.2.132（`ci.yml` web-extras+kit、`release.yml`）、缓存键 `wasm-bindgen-0.2.132-v1`、
-  `nsh-web-tests-*-ps3-*`→`-ps4-*`、文本 pin（docs/WEBUI.md、web/README.md、
-  scripts/package-web.sh、board-phase2-gates.sh、motion-batch1-evidence.mjs）；证据
-  `evidence/wasm-bindgen-pin.txt`。
+  升到 0.2.132 已拆成独立 PR #758（`ci.yml` web-extras+kit、`release.yml`、缓存键
+  `wasm-bindgen-0.2.132-v1`、`nsh-web-tests-*-ps3-*`→`-ps4-*`、文本 pin docs/WEBUI.md/
+  web/README.md/scripts/package-web.sh/board-phase2-gates.sh/motion-batch1-evidence.mjs），
+  合入 main 为 `093da1036`；本分支不再含 pin 改动，只留根因记录 `evidence/wasm-bindgen-pin.txt`。

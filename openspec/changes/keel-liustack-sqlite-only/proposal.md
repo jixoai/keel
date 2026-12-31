@@ -1,6 +1,6 @@
 # Proposal: keel-liustack-sqlite-only
 
-> 立项：2026-12-29。基线：`main` @ `839fc5feb`（rebase 后）。Owner 裁决（issue #749）：
+> 立项：2026-12-29。基线：`main` @ `866e182e3`（v0.40.0 合并后 rebase）。Owner 裁决（issue #749）：
 > 「这个存储引擎是什么情况，怎么还有 PG，我 TM 都说了 PG 给我删干净，把 liustack/SQLite 作为
 > 内置数据引擎充分利用起来听不明白吗？它不是 SQLite，它是私有的 SQLite，有很多高级特性，
 > 不是你立即的那样。给我好好对接卧槽。」

@@ -1,6 +1,7 @@
 # ui-storage evidence (issue #749)
 date: 2026-12-31T03:26:56Z
 head: 7aa7b0515aa364689f58b233e844dda90b542979 (pre-final-amend snapshot; code tree identical to the PR head)
+post-rebase: storage TUI tests re-run 2026-12-31T09:00Z on the rebased tree (27017a9b0) -> 41 passed, 0 failed
 
 ## 1. `keel storage engines --json` (compiled-in engine registry; only sqlite)
 {
