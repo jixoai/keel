@@ -295,16 +295,18 @@ test("语音合成：头部状态与卡片状态必须一致（不得一处写�
   expect(all.join("\n")).not.toContain("TTS Provider 尚未配置");
 });
 
-test("语音工作台：mode 变化必须切换工作台（STT 模型不得停在 TTS 面板）", async () => {
+test("语音工作台：mode=stt 停在语音转写工作台（无 TTS 面板）", async () => {
   // STT and TTS both mount the speech surface, so switching between them does
   // not remount — a one-shot body statement would leave the previous workbench
-  // on screen. The harness reads `host.params.mode`, so two opens prove the
-  // initial mode; the live check is that the TTS-only controls are absent.
+  // on screen. The harness reads `host.params.mode`; one open per test
+  // (sg-v2.13.1 `check-test-practice`) proves its initial mode.
   const stt = await open("./speech-harness.tsx", { clock: {}, host: { params: { mode: "stt" } } });
   await stt.waitFor(ready());
   expect(stt.shows("id:speech-tts")).toBe(false);
   expect(stt.shows("id:speech-record")).toBe(true);
+});
 
+test("语音工作台：mode=tts 停在 TTS 面板（无转写收音）", async () => {
   const tts = await open("./speech-harness.tsx", { clock: {}, host: { params: { mode: "tts" } } });
   await tts.waitFor("id:speech-tts");
   expect(tts.shows("id:speech-record")).toBe(false);

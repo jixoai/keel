@@ -90,53 +90,58 @@ test("TUI: inventory counts appear once (status dock only; no subtitle or summar
   expect(summary.includes("公开 runtime")).toBe(false);
 });
 
-test("TUI: floating canvas around the gallery page — chrome/card/fill, in-card dock and no floating panels", async () => {
-  for (const width of [1440, 1280, 1024, 768, 390]) {
-    const app = await open("./KitGalleryHarness.tsx", { width, height: width === 390 ? 844 : 900 });
-    await app.waitFor("id:sg-shell-canvas");
-    const card = app.layout("id:sg-shell-canvas");
-    const fill = app.layout("id:sg-shell-fill");
-    const scroll = app.layout("id:kit-gallery-scroll");
-    const dock = app.layout("id:sg-shell-dock");
-    const ramp = app.layout("id:sg-shell-dock-ramp");
-    expect(`${width}:card:${!!card}`).toBe(`${width}:card:true`);
-    expect(`${width}:fill:${!!fill}`).toBe(`${width}:fill:true`);
-    expect(`${width}:scroll:${!!scroll}`).toBe(`${width}:scroll:true`);
-    expect(`${width}:dock:${!!dock}`).toBe(`${width}:dock:true`);
-    expect(`${width}:ramp:${!!ramp}`).toBe(`${width}:ramp:true`);
-    expect(`${width}:chrome:${app.shows("id:sg-shell-chrome")}`).toBe(`${width}:chrome:true`);
-    expect(`${width}:noPanels:${app.shows("id:sg-shell-panel-right") || app.shows("id:sg-shell-panel-bottom")}`).toBe(`${width}:noPanels:false`);
-    expect(`${width}:outerscroll:${app.shows("id:sg-shell-scroll")}`).toBe(`${width}:outerscroll:false`);
-    expect(`${width}:corners:${JSON.stringify(app.viewStyle("id:sg-shell-canvas")?.cornerRadii ?? null)}`).toBe(`${width}:corners:[18,18,18,18]`);
-    expect(`${width}:cardBg:${(app.viewStyle("id:sg-shell-canvas")?.backgroundColor ?? null) !== null}`).toBe(`${width}:cardBg:true`);
-    expect(`${width}:chromeBg:${(app.viewStyle("id:sg-shell-chrome")?.backgroundColor ?? null) !== null}`).toBe(`${width}:chromeBg:true`);
-    expect(`${width}:barBg:${app.viewStyle("id:sg-shell-bar")?.backgroundColor ?? null}`).toBe(`${width}:barBg:null`);
-    if (width !== 390) expect(`${width}:railBg:${app.viewStyle("id:sg-shell-rail")?.backgroundColor ?? null}`).toBe(`${width}:railBg:null`);
-    // The pixel layout below (fill/Scroll coinciding with the card, dock at the
-    // card's bottom edge) is real on the pixel targets; the terminal grid lays
-    // the same tree out in cells and skips it explicitly.
-    const terminal = await targetTerminal();
-    if (terminal) continue;
-    expect(`${width}:fillInCard:${fill!.x === card!.x && fill!.width === card!.width}`).toBe(`${width}:fillInCard:true`);
-    expect(`${width}:scrollInCard:${scroll!.x === card!.x && scroll!.width === card!.width}`).toBe(`${width}:scrollInCard:true`);
-    expect(`${width}:dockInCard:${dock!.x === card!.x && dock!.width === card!.width && dock!.y + dock!.height === card!.y + card!.height}`).toBe(`${width}:dockInCard:true`);
-    expect(`${width}:rampInCard:${ramp!.x === card!.x && ramp!.width === card!.width && ramp!.y + ramp!.height === dock!.y}`).toBe(`${width}:rampInCard:true`);
-  }
-}, 120_000);
-
-test("TUI: gallery dock-inside-card clearance — last row is above the in-card dock at every width", async () => {
+// One app per test (sg-v2.13.1 `check-test-practice`): each width is its own
+// declared case.
+for (const width of [1440, 1280, 1024, 768, 390]) {
+  test(`TUI: floating canvas around the gallery page @${width} — chrome/card/fill, in-card dock and no floating panels`, async () => {
+  const app = await open("./KitGalleryHarness.tsx", { width, height: width === 390 ? 844 : 900 });
+  await app.waitFor("id:sg-shell-canvas");
+  const card = app.layout("id:sg-shell-canvas");
+  const fill = app.layout("id:sg-shell-fill");
+  const scroll = app.layout("id:kit-gallery-scroll");
+  const dock = app.layout("id:sg-shell-dock");
+  const ramp = app.layout("id:sg-shell-dock-ramp");
+  expect(`${width}:card:${!!card}`).toBe(`${width}:card:true`);
+  expect(`${width}:fill:${!!fill}`).toBe(`${width}:fill:true`);
+  expect(`${width}:scroll:${!!scroll}`).toBe(`${width}:scroll:true`);
+  expect(`${width}:dock:${!!dock}`).toBe(`${width}:dock:true`);
+  expect(`${width}:ramp:${!!ramp}`).toBe(`${width}:ramp:true`);
+  expect(`${width}:chrome:${app.shows("id:sg-shell-chrome")}`).toBe(`${width}:chrome:true`);
+  expect(`${width}:noPanels:${app.shows("id:sg-shell-panel-right") || app.shows("id:sg-shell-panel-bottom")}`).toBe(`${width}:noPanels:false`);
+  expect(`${width}:outerscroll:${app.shows("id:sg-shell-scroll")}`).toBe(`${width}:outerscroll:false`);
+  expect(`${width}:corners:${JSON.stringify(app.viewStyle("id:sg-shell-canvas")?.cornerRadii ?? null)}`).toBe(`${width}:corners:[18,18,18,18]`);
+  expect(`${width}:cardBg:${(app.viewStyle("id:sg-shell-canvas")?.backgroundColor ?? null) !== null}`).toBe(`${width}:cardBg:true`);
+  expect(`${width}:chromeBg:${(app.viewStyle("id:sg-shell-chrome")?.backgroundColor ?? null) !== null}`).toBe(`${width}:chromeBg:true`);
+  expect(`${width}:barBg:${app.viewStyle("id:sg-shell-bar")?.backgroundColor ?? null}`).toBe(`${width}:barBg:null`);
+  if (width !== 390) expect(`${width}:railBg:${app.viewStyle("id:sg-shell-rail")?.backgroundColor ?? null}`).toBe(`${width}:railBg:null`);
+  // The pixel layout below (fill/Scroll coinciding with the card, dock at the
+  // card's bottom edge) is real on the pixel targets; the terminal grid lays
+  // the same tree out in cells and skips it explicitly.
   const terminal = await targetTerminal();
-  if (terminal) {
-    // Terminal grid: the tree carries the in-card dock/ramp and the single
-    // Scroll; the pixel clearance is asserted on the pixel targets below.
-    const app = await open("./KitGalleryHarness.tsx");
-    await app.waitFor("id:sg-shell-canvas");
-    expect(app.shows("id:sg-shell-dock")).toBe(true);
-    expect(app.shows("id:sg-shell-dock-ramp")).toBe(true);
-    expect(app.shows("id:kit-gallery-scroll")).toBe(true);
-    return;
-  }
-  for (const width of [1440, 1280, 1024, 768, 390]) {
+  if (terminal) return;
+  expect(`${width}:fillInCard:${fill!.x === card!.x && fill!.width === card!.width}`).toBe(`${width}:fillInCard:true`);
+  expect(`${width}:scrollInCard:${scroll!.x === card!.x && scroll!.width === card!.width}`).toBe(`${width}:scrollInCard:true`);
+  expect(`${width}:dockInCard:${dock!.x === card!.x && dock!.width === card!.width && dock!.y + dock!.height === card!.y + card!.height}`).toBe(`${width}:dockInCard:true`);
+  expect(`${width}:rampInCard:${ramp!.x === card!.x && ramp!.width === card!.width && ramp!.y + ramp!.height === dock!.y}`).toBe(`${width}:rampInCard:true`);
+  }, 120_000);
+}
+
+test("TUI: gallery dock-inside-card clearance — terminal tree has dock/ramp and single Scroll", async () => {
+  const terminal = await targetTerminal();
+  if (!terminal) return;
+  // Terminal grid: the tree carries the in-card dock/ramp and the single
+  // Scroll; the pixel clearance is asserted on the pixel targets below.
+  const app = await open("./KitGalleryHarness.tsx");
+  await app.waitFor("id:sg-shell-canvas");
+  expect(app.shows("id:sg-shell-dock")).toBe(true);
+  expect(app.shows("id:sg-shell-dock-ramp")).toBe(true);
+  expect(app.shows("id:kit-gallery-scroll")).toBe(true);
+});
+
+for (const width of [1440, 1280, 1024, 768, 390]) {
+  test(`TUI: gallery dock-inside-card clearance @${width} — last row is above the in-card dock`, async () => {
+    const terminal = await targetTerminal();
+    if (terminal) return;
     const app = await open("./KitGalleryHarness.tsx", { width, height: width === 390 ? 844 : 900 });
     await app.waitFor("id:sg-shell-canvas");
     const dock = app.layout("id:sg-shell-dock");
@@ -177,8 +182,8 @@ test("TUI: gallery dock-inside-card clearance — last row is above the in-card 
     // The in-card ramp sits above the dock; the reserved bottom padding keeps
     // the end of the content above the ramp top too.
     expect(`${width}:endAboveRamp:${lastBottomAtEnd <= ramp!.y}`).toBe(`${width}:endAboveRamp:true`);
-  }
-}, 120_000);
+  }, 120_000);
+}
 
 test("TUI: gallery card follows light/dark and keeps chrome + in-card dock", async () => {
   const app = await open("./KitGalleryHarness.tsx", { width: 1440, height: 900 });
@@ -216,19 +221,22 @@ test("TUI: gallery card follows light/dark and keeps chrome + in-card dock", asy
 // This file also runs under `nsh test --target web` (like the product
 // workspace web suite); on a terminal target the case returns early and is
 // skipped explicitly instead of passing vacuously.
-test("WEB: floating card geometry at 1440/1280/1024/768/390 — inset, content width, corners", async () => {
-  const terminal = await targetTerminal();
-  if (terminal) return;
-  // nsh's AppShell rail is 232 pt full / 64 pt compact / drawer; the card sits
-  // at rail + 12 (or 8 below the 960 px compact breakpoint), top 44 + 12 (8).
-  const EXPECT = [
-    { width: 1440, height: 900, x: 244, y: 56, w: 1184, inset: 12 },
-    { width: 1280, height: 900, x: 244, y: 56, w: 1024, inset: 12 },
-    { width: 1024, height: 900, x: 244, y: 56, w: 768, inset: 12 },
-    { width: 768, height: 900, x: 72, y: 52, w: 688, inset: 8 },
-    { width: 390, height: 844, x: 8, y: 52, w: 374, inset: 8 },
-  ];
-  for (const spec of EXPECT) {
+// Pixel-target geometry: the same floating card literals the product shell
+// has (design §3): 12 pt desktop inset / 8 pt compact inset, 18 pt corners.
+// One app per test (sg-v2.13.1 `check-test-practice`): each width is its own
+// declared case; on a terminal target the case returns early (skips vacuously).
+for (const spec of [
+  { width: 1440, height: 900, x: 244, y: 56, w: 1184, inset: 12 },
+  { width: 1280, height: 900, x: 244, y: 56, w: 1024, inset: 12 },
+  { width: 1024, height: 900, x: 244, y: 56, w: 768, inset: 12 },
+  { width: 768, height: 900, x: 72, y: 52, w: 688, inset: 8 },
+  { width: 390, height: 844, x: 8, y: 52, w: 374, inset: 8 },
+] as const) {
+  test(`WEB: floating card geometry @${spec.width} — inset, content width, corners`, async () => {
+    const terminal = await targetTerminal();
+    if (terminal) return;
+    // nsh's AppShell rail is 232 pt full / 64 pt compact / drawer; the card sits
+    // at rail + 12 (or 8 below the 960 px compact breakpoint), top 44 + 12 (8).
     const app = await open("./KitGalleryHarness.tsx", { width: spec.width, height: spec.height });
     await app.waitFor("id:sg-shell-canvas");
     const card = app.layout("id:sg-shell-canvas");
@@ -242,5 +250,5 @@ test("WEB: floating card geometry at 1440/1280/1024/768/390 — inset, content w
     expect(`${spec.width}:bottomInset:${Math.round(spec.height - (card!.y + card!.height))}`).toBe(`${spec.width}:bottomInset:${spec.inset}`);
     expect(`${spec.width}:dockBottom:${Math.round(dock!.y + dock!.height)}`).toBe(`${spec.width}:dockBottom:${spec.height - spec.inset}`);
     expect(`${spec.width}:corners:${JSON.stringify(app.viewStyle("id:sg-shell-canvas")?.cornerRadii ?? null)}`).toBe(`${spec.width}:corners:[18,18,18,18]`);
-  }
-}, 120_000);
+  }, 120_000);
+}

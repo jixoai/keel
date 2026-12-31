@@ -1724,3 +1724,59 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   current-pin text, `openspec/specs/app-shell/spec.md`; inventory `design.md`
   §9.9.20. `web/nsh.lock`/`web/kit/nsh.lock` untouched. Not merged;
   independent review follows.
+- [x] X.31 `sg-v2.13.1` consumer test-practice gate + NativeShell Windows
+  left-sidebar nav + NavPage back contract patch bump (separate PR
+  `chore/sg-v2.13.1-bump`, 2026-12-31, on base `30438c88f`; supersedes the
+  `chore/sg-v2.13.0-bump` draft): pinned the released tag `sg-v2.13.1`
+  (annotated tag object `df0bbca7f7db6ea6b34206a074eea20312699501` → commit
+  `989bed52c954e6d1fd733fc3e087e787440dc866`; tagger 2026-12-30T22:47:28Z;
+  GitHub release published 2026-12-30T22:48:34Z; assets macos 20754139 sha256
+  `1b3d166a…`, web 20152074 sha256 `7388a31d…`, SHA256SUMS 188 sha256
+  `4458720e…`) from `sg-v2.12.0` (`fd32d9d7…`), landing 1 upstream tag on top
+  of `sg-v2.13.0` (`379cf1c6…`) — PR #197 `feat-sg-testing-best-practice`
+  (issue #196 / longbridge/nsh#9240): `scripts/check-test-practice.mjs`
+  (`--self-test` 31 checks; consumer `--root <consumer-root>` mode skipping
+  pinned sg copies) enforcing one app per test, upstream suite refactor to
+  1001 tests / 79 files, no assertion removed; patch on `sg-v2.13.0`, no
+  `src/sg/**` product change except `src/sg/version.ts` + test files — and on
+  top of `sg-v2.12.0` PR #199 `fix-native-windows-left-rail` (issue #198 /
+  jixoai/keel#746) — NativeShell's Windows desktop windows keep first-level nav
+  in the LEFT sidebar (`full` / `collapsed` / `drawer`), `ShellMode` drops
+  `"horizontal"`, the `native-nav-strip` strip/testID and
+  `stripButton`/`navStrip` are removed, and `nativeToolbarBrandShown` narrows
+  its public mode union 5→4 (`"full" | "collapsed" | "drawer" | "mobile"`);
+  Windows chrome (frameless caption reserve 138 pt, Mica wash,
+  `chromeWindowsBlur(mica())`) unchanged — and PR #195 `refactor-navpage-back`
+  (issue #194): the three shells register their `nsh/mobile` `BackHandler`
+  listener only while their drawer/overlay is open or `onBack` is passed, and
+  the kit `NavPage` passes the official back contract (`popOnBack` /
+  `onBackPress` / `onDismiss` / `popOnSwipe`) straight through to `nsh/base` (no
+  API change). `SG_VERSION` `"2.12.0"` → `"2.13.1"`; `src/sg/index.ts` diff
+  empty; cumulative delta `sg-v2.12.0..sg-v2.13.1` 17 commits / 65 files
+  +3296/−558 (`sg-v2.13.0..sg-v2.13.1`: 11 commits / 49 files +2223/−362); 1001
+  tests / 79 files; contract gate 804 self-checks (rule (x) 782→800; rule (ab)
+  800→804); catalog 140 Preview entries / 280 components / 39 modules; state
+  matrix 61/99/160; ai-parity 114 unchanged; contrast gate 85 unchanged;
+  theme/ and `scripts/lint-solid-glass.mjs` diffs empty. **Keel impact:** no
+  call-site change (no Keel code consumes the narrowed `nativeToolbarBrandShown`
+  union or `native-nav-strip`, passes a shell `onBack`, or renders a product
+  `NavPage`); new headless `web-extras` test
+  `web/src/screens/windows-nav.tui.test.tsx` proves Windows
+  `platform: "windows"` → left sidebar at 1280 (`native-sidebar` x 0/192, no
+  strip, collapse/expand), narrow drawer at 700 (`chat-view.harness`
+  `shell: true`, `Open menu`) and phone 390 bottom bar — it registers an
+  explicit skip under `--target tui` (where `platform.os` is forced to
+  `"macos"`); smoke test asserts `SG_VERSION` `"2.13.1"` + a NavPage back
+  contract harness; the consumer test-practice gate (`--root .`) first reported
+  25 problems in 258 test files (multi-open/loop-open in `app-shell-s2a.tui`,
+  `KitGallery`, `ComponentsPreviewShell`, `conversation.tui/web`, `settings-ia`,
+  `motion`, `alignment`, `board.i18n`, `books.tui`, `bots-teams.tui`,
+  `plugin-top-panels`, `speech`, `preview/overlay-control`,
+  `preview/preview-canvas-full`), all 25 fixed (per-scenario tests, top-level
+  `for (...) test(...)` cases, no assertion removed), now clean, wired into CI
+  `gates`. Version refs -> `sg-v2.13.1`: NOTICE, PRODUCT-DESIGN, web/README,
+  smoke, kit comment pin wording, `scripts/kit-disposition.mjs`,
+  `s3-b0-form-contract.ts`, OpenSpec current-pin text,
+  `openspec/specs/app-shell/spec.md`; inventory `design.md` §9.9.21.
+  `web/nsh.lock`/`web/kit/nsh.lock` untouched. Not merged; independent review
+  follows.

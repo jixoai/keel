@@ -598,6 +598,10 @@ test("TUI: 记录权限面英文——能力名走 capabilityLabel", async () =>
   expect(text).toContain('requires the "View records" capability');
   expect(text).not.toContain("查看记录");
 
+});
+
+test("TUI: 记录 403 页门英文——能力名走 capabilityLabel，无导出/筛选条", async () => {
+  setLocale("en");
   // The same label on the in-page 403 face, whose key arrives with the error.
   const forbidden = await open("./books.harness.tsx", {
     width: 1440,

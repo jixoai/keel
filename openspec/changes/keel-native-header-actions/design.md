@@ -53,13 +53,32 @@ TitleBar (nsh/base, Rust component host)
   六张面板截图）。
 - 不改 `third_party/nsh-solid-glass` / `web/nsh.json` / `web/nsh.lock` / 产品代码。
 
-## 上游修复与当前 pin（2026-12-23 更新；2026-12-24 current pin sg-v2.4.2；2026-12-25 current pin sg-v2.9.1；2026-12-26 current pin sg-v2.9.3；2026-12-26 later current pin sg-v2.9.5；2026-12-26 later current pin sg-v2.9.6；2026-12-26 later current pin sg-v2.9.7；2026-12-26 later current pin sg-v2.9.8；2026-12-26 later current pin sg-v2.9.9；2026-12-26 latest current pin sg-v2.9.10；2026-12-26 later current pin sg-v2.9.11；2026-12-27 current pin sg-v2.9.12；2026-12-28 current pin sg-v2.9.13；2026-12-29 current pin sg-v2.10.0；2026-12-29 later current pin sg-v2.11.0）
+## 上游修复与当前 pin（2026-12-23 更新；2026-12-24 current pin sg-v2.4.2；2026-12-25 current pin sg-v2.9.1；2026-12-26 current pin sg-v2.9.3；2026-12-26 later current pin sg-v2.9.5；2026-12-26 later current pin sg-v2.9.6；2026-12-26 later current pin sg-v2.9.7；2026-12-26 later current pin sg-v2.9.8；2026-12-26 later current pin sg-v2.9.9；2026-12-26 latest current pin sg-v2.9.10；2026-12-26 later current pin sg-v2.9.11；2026-12-27 current pin sg-v2.9.12；2026-12-28 current pin sg-v2.9.13；2026-12-29 current pin sg-v2.10.0；2026-12-30 current pin sg-v2.12.0；2026-12-31 current pin sg-v2.13.1）
 
 - 上游修复已随 **`sg-v2.3.0`**（annotated tag `053c2298…` → commit `eaa9a674…`，
   2026-12-23T13:29:33Z 发布；issue #141 / PR #144：三个 shell 与 kit `TitleBar` 在
   mount 时一次性快照原生标题栏高度 `barHeightInitial`）与运行时 **nsh 0.11.0**
-  （`02c8f4f`）交付；当前 pin 为 **`sg-v2.12.0`**（`fd32d9d7…`，1 个 tag 在
-  `sg-v2.11.0` 之后：`sg-v2.12.0` — PR #191 PreviewPanel bay 有界滚动 + additive
+  （`02c8f4f`）交付；当前 pin 为 **`sg-v2.13.1`**（`989bed52…`，1 个 tag 在
+  `sg-v2.13.0` 之后：`sg-v2.13.1` — PR #197 消费者 test-practice 门
+  （`scripts/check-test-practice.mjs` + `--self-test` 31 checks + `--root`
+  消费者模式跳过 pinned sg 副本；one app per test；上游 suite 重构到 1001
+  tests / 79 files）— patch；`src/sg/**` 产品代码仅 `version.ts` + 测试文件
+  变更，`SG_VERSION` `"2.13.0"` → `"2.13.1"`；累计 delta
+  `sg-v2.12.0..sg-v2.13.1` 17 commits / 65 files +3296/−558；1001 tests / 79
+  files；`src/sg/index.ts` diff 为空；contract gate 804 self-checks；140
+  Preview entries / 280 components / 39 modules；state matrix 61/99/160；
+  theme/ 与 `scripts/lint-solid-glass.mjs` diff 为空）；它在 `sg-v2.12.0` 之上
+  含 PR #199 Windows 一级导航改回左侧栏（移除 `native-nav-strip`，`ShellMode`
+  去掉 `"horizontal"`，`nativeToolbarBrandShown` 联合类型 5→4，jixoai/keel#746
+  / sg#198）与 PR #195 NavPage 官方 back 契约 + shell `BackHandler` 条件注册
+  （sg#194）；Keel 侧无调用点变更（不消费收窄后的联合类型、不渲染
+  `native-nav-strip`、无 shell `onBack`、无产品 `NavPage`），新增 headless
+  `web-extras` 测试 `web/src/screens/windows-nav.tui.test.tsx` 证明 Windows →
+  左侧栏（`--target tui` 下诚实 skip）；消费者 test-practice 门 `--root .`
+  修复其 25 个初报问题后干净并接入 CI `gates`；前一个 pin：**`sg-v2.13.0`**
+  （`379cf1c6…`，PR #199 + PR #195，6 commits / 38 files +1179/−302；735 tests
+  / 79 files）；前一个 pin：**`sg-v2.12.0`**
+  （`fd32d9d7…`，1 个 tag 在 `sg-v2.11.0` 之后：`sg-v2.12.0` — PR #191 PreviewPanel bay 有界滚动 + additive
   `layer?: DialogLayer` 容器层（`"window" | "container"`，默认不变；nsh 0.11.1
   无 scoped modal host）与 PR #192 `ChartStatCard`（第 39 个 module）；`SG_VERSION`
   `"2.11.0"` → `"2.12.0"`，delta 9 commits / 47 files +3166/−214；731 tests / 78
@@ -215,7 +234,7 @@ TitleBar (nsh/base, Rust component host)
 ## 风险 / 未覆盖
 
 - 旧 pin（`sg-v2.2.0` + nsh 0.10.1）下该测试是**红的**（真实反映 #603）；这不是
-  回归，是上游当时未修复的事实。当前 pin（`sg-v2.12.0` + Keel runtime nsh 0.11.0；自
+  回归，是上游当时未修复的事实。当前 pin（`sg-v2.13.1` + Keel runtime nsh 0.11.0；自
   `sg-v2.3.0` 起转绿）下已转绿。
   CI 不跑 `--target macos`（#199），因此不会把 main 变红。
 - 快照 workaround 的语义：全屏切入/切出时系统标题栏 area 变化不再跟随；上游

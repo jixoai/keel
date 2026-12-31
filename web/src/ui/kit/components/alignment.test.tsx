@@ -102,11 +102,12 @@ test("触屏 44 外壳里 prefix 同轴", async () => {
   expect(Math.abs(center(input) - center(combobox)).toString()).toBe("0");
 });
 
-test("几何: prefix 与输入的像素盒子（1280/390，graphical target）", async () => {
-  // This is the assertion the TUI target cannot make: the terminal reports
-  // cell geometry (the 34px shell is 48px of cells). Graphical targets report
-  // the boxes the browser draws.
-  for (const width of [1280, 390]) {
+// This is the assertion the TUI target cannot make: the terminal reports
+// cell geometry (the 34px shell is 48px of cells). Graphical targets report
+// the boxes the browser draws. One app per test (sg-v2.13.1
+// `check-test-practice`): each width is its own declared case.
+for (const width of [1280, 390]) {
+  test(`几何: prefix 与输入的像素盒子 @${width}（graphical target）`, async () => {
     const app = await open("./alignment.harness.tsx", { width, height: 800, platform: "web" });
 
     const combobox = layout(app, "id:align-combobox");
@@ -136,5 +137,5 @@ test("几何: prefix 与输入的像素盒子（1280/390，graphical target）",
       expect(touchKind.height).toBe(32);
       expect(Math.abs(center(touchKind) - center(touch))).toBe(0);
     }
-  }
-});
+  });
+}

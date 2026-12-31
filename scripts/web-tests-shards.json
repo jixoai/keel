@@ -170,6 +170,7 @@
       "src/ui/run-state.test.ts",
       "src/weights/board/machines.test.ts",
       "src/weights/board/weights.tui.test.tsx",
+      "src/weights/books/misc.machines.test.ts",
       "src/weights/example/status-card.machine.test.ts"
     ],
     "c": [
@@ -233,6 +234,7 @@
       "src/screens/slice5-tui.evidence.test.tsx",
       "src/screens/tool-families.test.ts",
       "src/screens/transcript-ai-elements.tui.test.tsx",
+      "src/screens/windows-nav.tui.test.tsx",
       "src/screens/work-icon-tickets.test.tsx",
       "src/surfaces/mcp-app/reload-budget.test.ts",
       "src/surfaces/realtime/components/components.test.tsx",
@@ -248,6 +250,7 @@
       "src/ui/locale.test.ts",
       "src/ui/solid-glass.smoke.test.tsx",
       "src/ui/turn-error.test.ts",
+      "src/weights/books/misc-state.test.ts",
       "src/weights/books/weights.tui.test.tsx",
       "src/weights/settings/machines.test.ts"
     ]

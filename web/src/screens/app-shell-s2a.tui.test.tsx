@@ -83,7 +83,7 @@ test("TUI: 390 受限权限 2/3 项时 More 仍在，headerMeta 与设置可达"
   }
 });
 
-test("TUI: forceMobile 只在单列开启——768 为桌面侧栏，390 才是手机底栏", async () => {
+test("TUI: forceMobile 只在单列开启——768 为桌面侧栏", async () => {
   const pad = await open("../../App.tsx", {
     width: 768,
     locale: "zh-CN",
@@ -93,7 +93,9 @@ test("TUI: forceMobile 只在单列开启——768 为桌面侧栏，390 才是�
   await pad.waitFor("id:native-shell");
   expect(pad.shows("id:native-sidebar")).toBe(true);
   expect(pad.shows("id:native-mobile-nav")).toBe(false);
+});
 
+test("TUI: forceMobile 只在单列开启——390 才是手机底栏", async () => {
   const phone = await open("../../App.tsx", {
     width: 390,
     locale: "zh-CN",
@@ -110,8 +112,8 @@ test("TUI: forceMobile 只在单列开启——768 为桌面侧栏，390 才是�
 // out on a cell grid, so the exact inset/width literals live in the web suite
 // (`workspace-s2c.web.test.tsx`); these cases pin the structure, corners and
 // the opaque fallback at every width.
-test("TUI: floatingCanvas 结构——1440/1280/1024/768/390 的 chrome/卡片/圆角与不透明回退", async () => {
-  for (const width of [1440, 1280, 1024, 768, 390]) {
+for (const width of [1440, 1280, 1024, 768, 390]) {
+  test(`TUI: floatingCanvas 结构 @${width}——chrome/卡片/圆角与不透明回退`, async () => {
     const app = await open("../../App.tsx", {
       width,
       height: width <= 390 ? 844 : 900,
@@ -142,8 +144,8 @@ test("TUI: floatingCanvas 结构——1440/1280/1024/768/390 的 chrome/卡片/�
     if (width !== 390) {
       expect(`${width}:sidebarBg:${app.viewStyle("id:native-sidebar")?.backgroundColor ?? null}`).toBe(`${width}:sidebarBg:null`);
     }
-  }
-}, 120_000);
+  }, 120_000);
+}
 
 test("TUI: floatingCanvas 卡片明暗随主题切换，页面根面透明不遮蔽卡片面", async () => {
   const app = await open("../../App.tsx", {
@@ -283,12 +285,12 @@ test("TUI: active session exposes NativeShell headerActions and the 1280 three-c
   expect(app.shows("id:session-model-chip")).toBe(false);
 }, 60_000);
 
-test("TUI: right-pane toggle follows the floating card content width (1280 shown; 1100/1025/1024 hidden)", async () => {
-  // The old window-width gate (>1024) would show the toggle at 1100/1025;
-  // the card content pages there are 896/824 px, below the 1018 px gate
-  // (296 list + 480 reading floor + 240 pane floor + 2 separators), so the
-  // pairing proves the tests are not vacuous.
-  for (const [width, shown] of [[1280, true], [1100, false], [1025, false], [1024, false]] as const) {
+// The old window-width gate (>1024) would show the toggle at 1100/1025;
+// the card content pages there are 896/824 px, below the 1018 px gate
+// (296 list + 480 reading floor + 240 pane floor + 2 separators), so the
+// pairing proves the tests are not vacuous.
+for (const [width, shown] of [[1280, true], [1100, false], [1025, false], [1024, false]] as const) {
+  test(`TUI: right-pane toggle follows the floating card content width @${width} (${shown ? "shown" : "hidden"})`, async () => {
     const app = await open("../../App.tsx", {
       width,
       height: 900,
@@ -305,8 +307,8 @@ test("TUI: right-pane toggle follows the floating card content width (1280 shown
     expect(`${width}:card:${!!card && card.width >= 1018}`).toBe(`${width}:card:${shown}`);
     expect(`${width}:toggle:${app.shows("id:workspace-header-side-pane")}`).toBe(`${width}:toggle:${shown}`);
     expect(`${width}:pane:${app.shows("id:workspace-side-pane")}`).toBe(`${width}:pane:false`);
-  }
-}, 120_000);
+  }, 120_000);
+}
 
 test("TUI: 390 active session keeps model/share/back in the shell and no side-pane toggle", async () => {
   const app = await open("../../App.tsx", {

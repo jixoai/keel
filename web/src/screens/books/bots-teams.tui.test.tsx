@@ -895,6 +895,9 @@ test("TUI: 员工名单英文不伪造计数，错误/空态各有说法", async
   expect(english.texts()).toContain("New employee");
   expect(english.texts().join("\n")).toContain("No sessions yet");
 
+});
+
+test("TUI: 员工名单英文错误面——不伪造 0 employees", async () => {
   const error = await open("./bots.harness.tsx", {
     width: 1280,
     locale: "en",
@@ -906,12 +909,16 @@ test("TUI: 员工名单英文不伪造计数，错误/空态各有说法", async
   // A failed read is not "0 employees": the count is withheld.
   expect(errorText).not.toContain("0 employees");
   expect(error.texts()).toContain("Could not read the roster");
+});
 
+test("TUI: 员工名单英文空态——空态创建入口在、新建按钮不在", async () => {
   const empty = await harness(390, { scenario: "bot-empty", chapter: "bots" });
   await empty.waitFor("id:work-roster-empty");
   expect(empty.shows("id:work-new-bot")).toBe(false);
   expect(empty.shows("id:work-roster-empty-create")).toBe(true);
+});
 
+test("TUI: 团队索引英文空态——空态创建入口在、新建按钮不在", async () => {
   const teamsEmpty = await harness(390, { scenario: "team-empty", chapter: "teams" });
   await teamsEmpty.waitFor("id:teams-index-empty");
   expect(teamsEmpty.shows("id:teams-create")).toBe(false);

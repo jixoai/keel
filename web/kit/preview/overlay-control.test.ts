@@ -87,19 +87,20 @@ test("global spacing tokens are all 4px multiples and encode nested Gestalt hier
   expect(space.md).toBeGreaterThan(space.xs);
 });
 
-/** Forced overlay states must reach the real components through their controlled open props. */
-test("TUI: forced overlay states open the real Popover/DropdownMenu/ContextMenu/Tooltip/Toast/Select/Combobox/Command renderers", async () => {
-  const cases: { id: string; content?: string }[] = [
-    { id: "Command" },
-    { id: "Popover", content: "气泡内容" },
-    { id: "DropdownMenu", content: "重命名" },
-    { id: "ContextMenu", content: "复制路径" },
-    { id: "Tooltip", content: "保存并继续" },
-    { id: "Toast", content: "已保存" },
-    { id: "Select", content: "选项 B" },
-    { id: "Combobox", content: "选项 B" },
-  ];
-  for (const item of cases) {
+/** Forced overlay states must reach the real components through their controlled open props.
+ * One app per test (sg-v2.13.1 `check-test-practice`): each overlay is its own
+ * declared test case in this top-level loop. */
+for (const item of [
+  { id: "Command" },
+  { id: "Popover", content: "气泡内容" },
+  { id: "DropdownMenu", content: "重命名" },
+  { id: "ContextMenu", content: "复制路径" },
+  { id: "Tooltip", content: "保存并继续" },
+  { id: "Toast", content: "已保存" },
+  { id: "Select", content: "选项 B" },
+  { id: "Combobox", content: "选项 B" },
+] as { id: string; content?: string }[]) {
+  test(`TUI: forced overlay state renders ${item.id}`, async () => {
     const app = await open("./overlay-control-harness.tsx", { width: 1440, height: 1600 });
     expect(app.shows("id:canvas-overlay-trigger-Popover")).toBe(true);
     if (item.content) expect(app.shows(`text:${item.content}`)).toBe(false);
@@ -107,8 +108,8 @@ test("TUI: forced overlay states open the real Popover/DropdownMenu/ContextMenu/
     await app.press(`id:overlay-force-${item.id}`);
     if (item.content) await app.waitFor(`text:${item.content}`);
     else await app.waitFor(`id:canvas-local-overlay-${item.id}`);
-  }
-});
+  });
+}
 
 type LayoutNode = { testID?: string; frame?: { x: number; y: number; width: number; height: number }; children?: LayoutNode[] };
 const layoutNode = (nodes: LayoutNode[] | undefined, testID: string): LayoutNode | undefined => {

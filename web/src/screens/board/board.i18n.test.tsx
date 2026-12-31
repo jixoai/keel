@@ -191,6 +191,10 @@ test("English: channel management and owner sheet have no Chinese fallback", asy
   expect(text).not.toContain("所有者");
   expectNoChineseUi(view.texts());
 
+});
+
+test("English: a nested channel's inherited owner keeps its parent path (no Chinese fallback)", async () => {
+  en();
   // #203/#213: a nested channel's inherited owner keeps its parent path and
   // the group/Team Bot grants render as localized read-only labels.
   const inherited = await open("./harness.tsx", {
@@ -202,7 +206,7 @@ test("English: channel management and owner sheet have no Chinese fallback", asy
   await inherited.waitFor("id:board-channel-manage-row-work/production", { timeout: 20_000 });
   await inherited.press("id:board-channel-owners-work/production");
   await inherited.waitFor("text:/Inherited from work/", { timeout: 20_000 });
-  text = inherited.texts().join("\n");
+  const text = inherited.texts().join("\n");
   expect(text).toContain("Inherited from work");
   expectNoChineseUi(inherited.texts());
 }, 120_000);

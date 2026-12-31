@@ -562,45 +562,48 @@ test("TUI: 抽屉重开（<1280）不强制重开用户已收起的分组", asyn
   expect(app.accessibility(settingsTreeGroup("appearance"))?.expanded).toBe(true);
 }, 60_000);
 
-test("TUI: 设置树行在浅深两色均达 WCAG AA，选中行与普通行可区分", async () => {
-  for (const scheme of ["light", "dark"] as const) {
-    const app = await open("../../App.tsx", {
-      width: 1280,
-      height: 900,
-      locale: "zh-CN",
-      localeSettings: { languages: ["zh-CN"] },
-      storage: { "keel:appearance": scheme, "keel:settings:nav-expanded-groups": JSON.stringify(["models", "account"]) },
-      host: { params: { fixture: true } },
-    });
-    await app.waitFor("id:native-shell", { timeout: 30_000 });
-    await openSettings(app);
-    if (!app.shows("id:settings-home")) await backToSettingsHome(app);
-    await app.waitFor("id:settings-home");
-    const cardBg = app.viewStyle("id:native-canvas")?.backgroundColor ?? null;
-    expect({ scheme, cardBg: cardBg !== null }).toEqual({ scheme, cardBg: true });
-    if (scheme === "light") expect(cardBg).not.toBe("#0d0d0dff");
-    if (scheme === "dark") expect(cardBg).toBe("#0d0d0dff");
-    // The active destination row (models group on the home) wears the selected
-    // pane; a plain collapsed row has no fill of its own.
-    const activeRow = app.viewStyle(`id:settings-nav-tree >> role:treeitem[${settingsGroupLabel("models")}]`);
-    const plainRow = app.viewStyle(`id:settings-nav-tree >> role:treeitem[${settingsGroupLabel("team")}]`);
-    expect({ scheme, activeFill: activeRow?.backgroundColor !== undefined }).toEqual({ scheme, activeFill: true });
-    expect({ scheme, plainFill: plainRow?.backgroundColor ?? null }).toEqual({ scheme, plainFill: null });
-    const titles: Array<[string, string]> = [
-      ["tree-active", `id:settings-nav-tree >> role:treeitem[${settingsGroupLabel("models")}] >> text:${settingsGroupLabel("models")}`],
-      ["tree-plain", `id:settings-nav-tree >> role:treeitem[${settingsGroupLabel("team")}] >> text:${settingsGroupLabel("team")}`],
-      ["tree-section", `id:settings-nav-section-models >> text:${settingsSectionLabel("models")}`],
-      ["home-title", `id:settings-group-account >> text:${settingsGroupLabel("account")}`],
-      ["home-desc", `id:settings-group-account >> text:当前登录的账号，以及这台部署持有的密钥。`],
-    ];
-    for (const [name, selector] of titles) {
-      const ink = app.spanStyle(selector)?.color ?? null;
-      expect({ scheme, name, ink: ink !== null }).toEqual({ scheme, name, ink: true });
-      const ratio = contrastRatio(ink!, cardBg!);
-      expect({ scheme, name, aa: ratio >= 4.5, ratio: Number(ratio.toFixed(2)) }).toEqual({ scheme, name, aa: true, ratio: Number(ratio.toFixed(2)) });
-    }
+// One app per test (sg-v2.13.1 `check-test-practice`): each scheme is its
+// own declared case.
+for (const scheme of ["light", "dark"] as const) {
+  test(`TUI: 设置树行在 ${scheme} 色达 WCAG AA，选中行与普通行可区分`, async () => {
+  setLocale("zh-CN");
+  const app = await open("../../App.tsx", {
+    width: 1280,
+    height: 900,
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    storage: { "keel:appearance": scheme, "keel:settings:nav-expanded-groups": JSON.stringify(["models", "account"]) },
+    host: { params: { fixture: true } },
+  });
+  await app.waitFor("id:native-shell", { timeout: 30_000 });
+  await openSettings(app);
+  if (!app.shows("id:settings-home")) await backToSettingsHome(app);
+  await app.waitFor("id:settings-home");
+  const cardBg = app.viewStyle("id:native-canvas")?.backgroundColor ?? null;
+  expect({ scheme, cardBg: cardBg !== null }).toEqual({ scheme, cardBg: true });
+  if (scheme === "light") expect(cardBg).not.toBe("#0d0d0dff");
+  if (scheme === "dark") expect(cardBg).toBe("#0d0d0dff");
+  // The active destination row (models group on the home) wears the selected
+  // pane; a plain collapsed row has no fill of its own.
+  const activeRow = app.viewStyle(`id:settings-nav-tree >> role:treeitem[${settingsGroupLabel("models")}]`);
+  const plainRow = app.viewStyle(`id:settings-nav-tree >> role:treeitem[${settingsGroupLabel("team")}]`);
+  expect({ scheme, activeFill: activeRow?.backgroundColor !== undefined }).toEqual({ scheme, activeFill: true });
+  expect({ scheme, plainFill: plainRow?.backgroundColor ?? null }).toEqual({ scheme, plainFill: null });
+  const titles: Array<[string, string]> = [
+    ["tree-active", `id:settings-nav-tree >> role:treeitem[${settingsGroupLabel("models")}] >> text:${settingsGroupLabel("models")}`],
+    ["tree-plain", `id:settings-nav-tree >> role:treeitem[${settingsGroupLabel("team")}] >> text:${settingsGroupLabel("team")}`],
+    ["tree-section", `id:settings-nav-section-models >> text:${settingsSectionLabel("models")}`],
+    ["home-title", `id:settings-group-account >> text:${settingsGroupLabel("account")}`],
+    ["home-desc", `id:settings-group-account >> text:当前登录的账号，以及这台部署持有的密钥。`],
+  ];
+  for (const [name, selector] of titles) {
+    const ink = app.spanStyle(selector)?.color ?? null;
+    expect({ scheme, name, ink: ink !== null }).toEqual({ scheme, name, ink: true });
+    const ratio = contrastRatio(ink!, cardBg!);
+    expect({ scheme, name, aa: ratio >= 4.5, ratio: Number(ratio.toFixed(2)) }).toEqual({ scheme, name, aa: true, ratio: Number(ratio.toFixed(2)) });
   }
-}, 120_000);
+  }, 120_000);
+}
 
 test("TUI: 设置导航静态审计——树自绘、无设置 secondaryNav/页签，NativeShell 保持 floatingCanvas", async () => {
   const response = await fetch(appSourceUrl);
