@@ -61,9 +61,10 @@ func TestRunAttemptSummary(t *testing.T) {
 		t.Fatalf("tokens = %+v, want 11/4/15", res.Summary.Tokens)
 	}
 	// The loop declares the tool loadout as a system message before the prompt,
-	// so the final context is at least the user message plus the answer.
-	if res.Summary.Context.Messages < 2 || res.Summary.Context.Tokens != 11 {
-		t.Fatalf("context = %+v, want >=2 messages / 11 tokens", res.Summary.Context)
+	// so the final context is at least the user message plus the answer. The
+	// context size is the full request context (input 11 + output 4; no cache).
+	if res.Summary.Context.Messages < 2 || res.Summary.Context.Tokens != 15 {
+		t.Fatalf("context = %+v, want >=2 messages / 15 tokens", res.Summary.Context)
 	}
 	if res.Summary.StopReason != agentcore.StopReasonEndTurn {
 		t.Fatalf("stopReason = %q, want end_turn", res.Summary.StopReason)
