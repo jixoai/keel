@@ -784,8 +784,10 @@ export interface SecretSaved {
 
 /** Where a skill came from. `trusted`/`untrusted` are subscription sources;
  * `local` is a skill authored in this deployment (an agent's skills.manage
- * create, /learn, a manual install). */
-export type SkillTrust = "trusted" | "untrusted" | "local";
+ * create, /learn, a manual install); `builtin` is a manual shipped inside the
+ * keel binary (read-only fallback, overridable by a tenant skill of the same
+ * name). */
+export type SkillTrust = "trusted" | "untrusted" | "local" | "builtin";
 
 /** The update conflict codes the server publishes. They are rendered as a
  * badge and a sentence, never collapsed into "error". */
@@ -809,6 +811,8 @@ export interface SkillRecordView {
   name: string;
   description?: string;
   trust: SkillTrust | string;
+  /** `builtin` marks a binary-shipped manual; empty for tenant library records. */
+  source?: string;
   sourceId?: string;
   sourceKind?: string;
   sourceUrl?: string;

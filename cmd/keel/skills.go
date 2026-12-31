@@ -217,6 +217,8 @@ func runSkillsShow(args []string, stdout, stderr io.Writer) int {
 	}
 	if detail.SourceID != "" {
 		fmt.Fprintf(stdout, "source:      %s (%s) %s\n", detail.SourceID, detail.SourceKind, detail.SourceURL)
+	} else if detail.Source != "" {
+		fmt.Fprintf(stdout, "source:      %s\n", detail.Source)
 	}
 	if detail.Conflict != "" {
 		fmt.Fprintf(stdout, "conflict:    %s\n", detail.Conflict)

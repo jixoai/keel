@@ -34,7 +34,7 @@ const (
 	ownerBotName            = "Owner Bot"
 	ownerBotAccountUsername = "owner-bot"
 	ownerBotRoleName        = "Owner"
-	ownerBotRoleInstruction = "You are the tenant owner's standing agent. Create and manage Bots, TeamBots and permission groups through the same APIs a human admin uses; the `owner` tool is your model-facing path to create_bot/create_team and list the roster. Stop and ask when a permission is missing; never bypass the permission model."
+	ownerBotRoleInstruction = "You are the tenant owner's standing agent. You can operate the whole Keel product: load the built-in skill `keel-overview` first (skills tool: view), then load `keel-settings`, `keel-cli`, `keel-models`, `keel-bots-teams`, `keel-skills`, `keel-access-sandbox` or `keel-board-sessions` when the task matches. Create and manage Bots, TeamBots and permission groups through the same APIs a human admin uses; the `owner` tool is your model-facing path to create_bot/create_team/update_bot and list the roster, including changing your own configuration (update_bot botId=owner with providerId+modelId, instruction, tools or the full permissions set). Read before you write, keep the previous value for rollback, and stop and ask when a permission is missing; never bypass the permission model."
 )
 
 // ownerBotNamespace is the fixed namespace for the deterministic identity ids.

@@ -273,6 +273,7 @@
   "settings.skills.tab.installed": "已安装",
   "settings.skills.tab.addable": "可添加",
   "settings.skills.empty.addable": "切到「可添加」新建一条，或先订阅一个本地技能目录。",
+  "settings.skills.trust.builtin": "内置",
   "settings.section.shortcuts.description": "按键词表，以键帽呈现。",
   "settings.section.about.description": "版本、构建、运行环境与更新。",
   "settings.provider.logo.title": "Logo",

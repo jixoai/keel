@@ -246,17 +246,21 @@ func newPromptFactory(tenant host.TenantConfig, cfg Config) servicegraph.Factory
 			preamble = cfg.Prompt.Preamble
 		}
 		var roots []string
+		disableBuiltinSkills := false
 		if cfg.Tenant.Skills.Enabled == nil || *cfg.Tenant.Skills.Enabled {
 			roots = cfg.Tenant.Skills.Roots
+		} else {
+			disableBuiltinSkills = true
 		}
 		asm, warnings, err := host.New(host.Config{
-			Preamble:        preamble,
-			Sections:        sections,
-			SkillRoots:      roots,
-			FileReadTool:    cfg.Tenant.Skills.FileReadTool,
-			ExtraTools:      extra,
-			IncludeBuiltins: true,
-			ToolBackends:    backends,
+			Preamble:             preamble,
+			Sections:             sections,
+			SkillRoots:           roots,
+			DisableBuiltinSkills: disableBuiltinSkills,
+			FileReadTool:         cfg.Tenant.Skills.FileReadTool,
+			ExtraTools:           extra,
+			IncludeBuiltins:      true,
+			ToolBackends:         backends,
 			// The tenant document's tools.allow is the one filter over the
 			// assembled surface (builtins and plugin/external tools alike).
 			ToolsAllow: cfg.Tenant.Tools.Allow,

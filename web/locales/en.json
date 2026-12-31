@@ -273,6 +273,7 @@
   "settings.skills.tab.installed": "Installed",
   "settings.skills.tab.addable": "Addable",
   "settings.skills.empty.addable": "Switch to Addable to create one, or subscribe a local skill directory first.",
+  "settings.skills.trust.builtin": "Built-in",
   "settings.section.shortcuts.description": "The key vocabulary, as keycaps.",
   "settings.section.about.description": "Version, build, runtime and updates.",
   "settings.provider.logo.title": "Logo",

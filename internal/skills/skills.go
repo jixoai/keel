@@ -53,8 +53,14 @@ type Skill struct {
 	Metadata               map[string]string
 	AllowedTools           []string
 	DisableModelInvocation bool
-	Body                   string
-	Hash                   string
+	// Source marks where the skill came from when it is not a plain discovered
+	// root skill. Empty means an ordinary discovered skill; "builtin" marks a
+	// manual shipped inside the keel binary. Discover never sets this field;
+	// the host assigns it after discovery so existing discovery ordering and
+	// collision semantics stay unchanged.
+	Source string
+	Body   string
+	Hash   string
 }
 
 // Dir returns the skill directory (the parent of SKILL.md). Relative paths in
@@ -606,6 +612,11 @@ func FormatForPrompt(skills []Skill, fileReadTool string) string {
 		fmt.Fprintf(&b, "    <name>%s</name>\n", escapeXML(skill.Name))
 		fmt.Fprintf(&b, "    <description>%s</description>\n", escapeXML(skill.Description))
 		fmt.Fprintf(&b, "    <location>%s</location>\n", escapeXML(skill.Path))
+		// Source is additive and emitted only when set (built-in manuals), so
+		// the PI byte-exact output for ordinary skills is unchanged.
+		if source := strings.TrimSpace(skill.Source); source != "" {
+			fmt.Fprintf(&b, "    <source>%s</source>\n", escapeXML(source))
+		}
 		b.WriteString("  </skill>\n")
 	}
 	b.WriteString("</available_skills>")

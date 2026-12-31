@@ -7,6 +7,7 @@ import (
 
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/agenttool"
+	"github.com/jixoai/keel/internal/builtinskills"
 	"github.com/jixoai/keel/internal/skills"
 	"github.com/jixoai/keel/internal/toolsurface"
 )
@@ -14,10 +15,15 @@ import (
 // Config describes one host assembly. It is the static part of a tenant's
 // agent configuration; model credentials are injected separately.
 type Config struct {
-	Preamble     string
-	Sections     []Section
-	SkillRoots   []string
-	FileReadTool string
+	Preamble   string
+	Sections   []Section
+	SkillRoots []string
+	// DisableBuiltinSkills omits the manuals embedded in the binary. It is set
+	// only when the tenant configuration explicitly disables skill discovery
+	// (skills.enabled=false); every other assembly keeps them as the
+	// lowest-priority fallback root.
+	DisableBuiltinSkills bool
+	FileReadTool         string
 	// ExtraTools are host-provided tools (external providers, tenant tools and
 	// the tools approved plugins publish). MCP tools are no longer flattened
 	// into extras: the builtin `mcp` aggregate tool is the only MCP entry.
@@ -62,7 +68,7 @@ type Host struct {
 // New discovers skills and builds the tool registry. Skill discovery failures
 // are returned as warnings, not errors: a broken skill must not stop the host.
 func New(cfg Config) (*Host, []skills.Warning, error) {
-	discovered, warnings := skills.Discover(cfg.SkillRoots)
+	discovered, warnings := discoverSkills(cfg)
 	reg, err := buildRegistry(cfg, discovered)
 	if err != nil {
 		return nil, warnings, err
@@ -103,6 +109,43 @@ func buildRegistry(cfg Config, discovered []skills.Skill) (*agenttool.ToolRegist
 		return nil, fmt.Errorf("host: tool permission catalog: %w", err)
 	}
 	return reg, nil
+}
+
+// discoverSkills runs the configured roots first and appends the built-in
+// manuals as the lowest-priority fallback. The first discovered name wins:
+// a user root or tenant library skill overrides a same-name built-in silently
+// (builtins are the fallback, not a second source of collision warnings).
+// Existing roots' ordering and first-wins semantics inside skills.Discover are
+// untouched.
+func discoverSkills(cfg Config) ([]skills.Skill, []skills.Warning) {
+	discovered, warnings := skills.Discover(cfg.SkillRoots)
+	if cfg.DisableBuiltinSkills {
+		return discovered, warnings
+	}
+	builtins, err := builtinskills.Skills()
+	if err != nil {
+		// A built-in materialisation failure must not take the host down; the
+		// configured roots still answer. The warning names it without leaking a
+		// host path (the error is ours).
+		warnings = append(warnings, skills.Warning{Message: "builtin skills unavailable: " + err.Error()})
+		return discovered, warnings
+	}
+	if len(builtins) == 0 {
+		return discovered, warnings
+	}
+	names := make(map[string]struct{}, len(discovered))
+	for _, skill := range discovered {
+		names[skill.Name] = struct{}{}
+	}
+	out := append([]skills.Skill(nil), discovered...)
+	for _, skill := range builtins {
+		if _, exists := names[skill.Name]; exists {
+			continue
+		}
+		names[skill.Name] = struct{}{}
+		out = append(out, skill)
+	}
+	return out, warnings
 }
 
 // toolAllowList is the compiled tools.allow filter. A nil pattern list means
@@ -213,7 +256,7 @@ func (h *Host) RefreshSkills() ([]skills.Warning, error) {
 	h.mu.RLock()
 	cfg := h.cfg
 	h.mu.RUnlock()
-	discovered, warnings := skills.Discover(cfg.SkillRoots)
+	discovered, warnings := discoverSkills(cfg)
 	reg, err := buildRegistry(cfg, discovered)
 	if err != nil {
 		return warnings, err

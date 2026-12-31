@@ -144,7 +144,7 @@ func (s *Server) listSkills(w http.ResponseWriter, r *http.Request) {
 			"maxFileBytes": skills.MaxBundleFileBytes,
 		},
 		Policy: skillsPolicyOnWire{
-			TrustValues:     []string{skilllib.TrustTrusted, skilllib.TrustUntrusted, skilllib.TrustLocal},
+			TrustValues:     []string{skilllib.TrustTrusted, skilllib.TrustUntrusted, skilllib.TrustLocal, skilllib.TrustBuiltin},
 			SourceKinds:     []string{skilllib.SourceLocal},
 			MaxFiles:        skills.MaxBundleFiles,
 			MaxBytes:        skills.MaxBundleBytes,
@@ -488,7 +488,7 @@ func (s *Server) writeSkillError(w http.ResponseWriter, err error) {
 	case skilllib.CodeNotFound, skilllib.CodeVersionMissing:
 		status = http.StatusNotFound
 	case skilllib.CodeAlreadyExists, skilllib.CodeNameConflict, skilllib.CodeSourceInUse,
-		skilllib.CodePinned, skilllib.CodeBundleMismatch:
+		skilllib.CodePinned, skilllib.CodeBundleMismatch, skilllib.CodeBuiltinReadOnly:
 		status = http.StatusConflict
 	case skilllib.CodeUntrusted:
 		status = http.StatusForbidden

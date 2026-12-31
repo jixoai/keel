@@ -57,6 +57,10 @@ const (
 	TrustTrusted   = "trusted"
 	TrustUntrusted = "untrusted"
 	TrustLocal     = "local"
+	// TrustBuiltin marks a manual shipped inside the keel binary. It is not a
+	// subscription or install provenance: the record is read-only and is
+	// overridden by installing a tenant skill of the same name.
+	TrustBuiltin = "builtin"
 )
 
 // Source kinds. Only `local` is executable today; a remote kind is refused with
@@ -92,6 +96,7 @@ const (
 	CodeLibraryNotWired  = "not_wired"
 	CodeBundleMismatch   = "bundle_mismatch"
 	CodeNoSourceRecorded = "no_source"
+	CodeBuiltinReadOnly  = "builtin_read_only"
 )
 
 // Error is the typed failure of one library operation. Code is stable (the
@@ -131,6 +136,12 @@ type Options struct {
 	// unsubscribe). The hosting process uses it to rediscover skills so the next
 	// run's prompt sees the change.
 	OnChange func()
+	// Builtins are read-only manuals shipped inside the binary (built-in
+	// skills). They are listed with trust/source "builtin" alongside the
+	// tenant's own skills (same-name tenant skill shadows the builtin), are
+	// read-only through library operations, and are not stored in the tenant
+	// registry. Nil keeps the library tenant-only.
+	Builtins []skills.Skill
 }
 
 // Library is the tenant-scoped skill registry. It is safe for concurrent use
@@ -143,6 +154,7 @@ type Library struct {
 	now        func() time.Time
 	logger     *slog.Logger
 	onChange   func()
+	builtins   map[string]skills.Skill
 	mu         sync.Mutex
 }
 
@@ -162,7 +174,18 @@ func New(opts Options) *Library {
 	if sourceRoot == "" && root != "" {
 		sourceRoot = filepath.Join(root, "sources")
 	}
-	return &Library{root: root, sourceRoot: sourceRoot, now: now, logger: logger, onChange: opts.OnChange}
+	builtins := make(map[string]skills.Skill, len(opts.Builtins))
+	for _, skill := range opts.Builtins {
+		if strings.TrimSpace(skill.Name) == "" {
+			continue
+		}
+		skill.Source = TrustBuiltin
+		builtins[skill.Name] = skill
+	}
+	return &Library{
+		root: root, sourceRoot: sourceRoot, now: now, logger: logger, onChange: opts.OnChange,
+		builtins: builtins,
+	}
 }
 
 // SourceRoot is the managed subscription root (empty when not configured).
@@ -254,6 +277,10 @@ type Record struct {
 	// hash differs from CurrentHash. AvailableHash names it.
 	UpdateAvailable bool   `json:"updateAvailable"`
 	AvailableHash   string `json:"availableHash,omitempty"`
+	// Source is the provenance kind for a record that is not a tenant library
+	// entry; "builtin" marks a manual shipped inside the binary. Empty for a
+	// tenant library record.
+	Source string `json:"source,omitempty"`
 	// Conflict is one of the Conflict* codes when the installed state cannot be
 	// trusted as-is (a pin holds back an update, the active copy drifted, the
 	// source changed its name or disappeared).
@@ -484,12 +511,60 @@ func (l *Library) List(tenantID uuid.UUID, check bool) (Snapshot, error) {
 	if snapshot.Sources == nil {
 		snapshot.Sources = []Source{}
 	}
-	snapshot.Skills = make([]Record, 0, len(idx.Skills))
+	snapshot.Skills = make([]Record, 0, len(idx.Skills)+len(l.builtins))
+	present := make(map[string]struct{}, len(idx.Skills))
 	for _, item := range idx.Skills {
 		snapshot.Skills = append(snapshot.Skills, l.record(item, tenantRoot, check))
+		present[item.Name] = struct{}{}
+	}
+	for _, name := range l.builtinNames() {
+		if _, shadowed := present[name]; shadowed {
+			continue
+		}
+		snapshot.Skills = append(snapshot.Skills, l.builtinRecord(l.builtins[name]))
 	}
 	sort.Slice(snapshot.Skills, func(i, j int) bool { return snapshot.Skills[i].Name < snapshot.Skills[j].Name })
 	return snapshot, nil
+}
+
+func (l *Library) builtinNames() []string {
+	names := make([]string, 0, len(l.builtins))
+	for name := range l.builtins {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// builtinRecord projects one built-in manual as a read-only record. Hashes and
+// counts come from the materialised bundle when readable so `current` matches
+// the version identity the CLI and UI show for tenant skills; otherwise the raw
+// SKILL.md hash is the fallback. Path is logical, never a host path.
+func (l *Library) builtinRecord(skill skills.Skill) Record {
+	hash := skill.Hash
+	path := "builtin/" + skill.Name
+	var files int
+	var bytes int64
+	if bundle, err := skills.LoadBundle(skill.Dir()); err == nil {
+		hash = bundle.Hash
+		files = len(bundle.Files)
+		for _, file := range bundle.Files {
+			bytes += file.Size
+		}
+	}
+	return Record{
+		Name:        skill.Name,
+		Description: skill.Description,
+		Trust:       TrustBuiltin,
+		Source:      TrustBuiltin,
+		CurrentHash: hash,
+		Path:        path,
+		FileCount:   files,
+		Bytes:       bytes,
+		Versions: []Version{{
+			Hash: hash, Files: files, Bytes: bytes,
+		}},
+	}
 }
 
 func (l *Library) record(item entry, tenantRoot string, check bool) Record {
@@ -571,6 +646,10 @@ func (l *Library) Show(tenantID uuid.UUID, name string) (Detail, error) {
 	err := l.withIndex(tenantID, func(idx *index, tenantRoot string) (bool, error) {
 		item := idx.entry(name)
 		if item == nil {
+			if builtin, ok := l.builtins[name]; ok {
+				detail = l.builtinDetail(builtin)
+				return false, nil
+			}
 			return false, errorf(CodeNotFound, "no skill named %q", name)
 		}
 		record := l.record(*item, tenantRoot, false)
@@ -599,6 +678,35 @@ func (l *Library) Show(tenantID uuid.UUID, name string) (Detail, error) {
 		return false, nil
 	})
 	return detail, err
+}
+
+func (l *Library) builtinDetail(skill skills.Skill) Detail {
+	record := l.builtinRecord(skill)
+	detail := Detail{
+		Record:       record,
+		Body:         skill.Body,
+		AllowedTools: append([]string(nil), skill.AllowedTools...),
+	}
+	if bundle, err := skills.LoadBundle(skill.Dir()); err == nil {
+		detail.Files = bundle.Files
+	} else {
+		detail.Files = []skills.BundleFile{{Path: skills.SkillFileName, Size: int64(len(skill.Body))}}
+	}
+	return detail
+}
+
+// requireNotBuiltinOnly refuses an operation that addresses a built-in manual
+// when no tenant skill of that name exists. A tenant skill of the same name
+// shadows the manual, so the operation proceeds on the tenant record.
+func (l *Library) requireNotBuiltinOnly(idx *index, name string) error {
+	if idx.entry(name) != nil {
+		return nil
+	}
+	if _, ok := l.builtins[name]; ok {
+		return errorf(CodeBuiltinReadOnly,
+			"skill %q is a built-in manual shipped with keel; it is read-only. Install a tenant skill with the same name to override it", name)
+	}
+	return nil
 }
 
 // --- install / update / pin / remove -------------------------------------
@@ -724,6 +832,9 @@ func (l *Library) Update(tenantID uuid.UUID, name string, req UpdateRequest) (Up
 	err := l.withIndex(tenantID, func(idx *index, tenantRoot string) (bool, error) {
 		item := idx.entry(name)
 		if item == nil {
+			if err := l.requireNotBuiltinOnly(idx, name); err != nil {
+				return false, err
+			}
 			return false, errorf(CodeNotFound, "no skill named %q", name)
 		}
 		bundle, err := l.resolveUpdateBundle(*item, idx, req)
@@ -789,6 +900,9 @@ func (l *Library) Pin(tenantID uuid.UUID, name, hash string) (Record, error) {
 	err := l.withIndex(tenantID, func(idx *index, tenantRoot string) (bool, error) {
 		item := idx.entry(name)
 		if item == nil {
+			if err := l.requireNotBuiltinOnly(idx, name); err != nil {
+				return false, err
+			}
 			return false, errorf(CodeNotFound, "no skill named %q", name)
 		}
 		if hash == "" {
@@ -828,6 +942,9 @@ func (l *Library) Unpin(tenantID uuid.UUID, name string) (Record, error) {
 	err := l.withIndex(tenantID, func(idx *index, tenantRoot string) (bool, error) {
 		item := idx.entry(name)
 		if item == nil {
+			if err := l.requireNotBuiltinOnly(idx, name); err != nil {
+				return false, err
+			}
 			return false, errorf(CodeNotFound, "no skill named %q", name)
 		}
 		if item.Pinned == "" {
@@ -851,6 +968,9 @@ func (l *Library) Remove(tenantID uuid.UUID, name string) (bool, error) {
 	removed := false
 	err := l.withIndex(tenantID, func(idx *index, tenantRoot string) (bool, error) {
 		if idx.entry(name) == nil {
+			if err := l.requireNotBuiltinOnly(idx, name); err != nil {
+				return false, err
+			}
 			return false, errorf(CodeNotFound, "no skill named %q", name)
 		}
 		if err := os.RemoveAll(filepath.Join(tenantRoot, "active", name)); err != nil {
@@ -1293,6 +1413,9 @@ func (l *Library) Bundle(tenantID uuid.UUID, name string) (*skills.Bundle, error
 	err := l.withIndex(tenantID, func(idx *index, tenantRoot string) (bool, error) {
 		item := idx.entry(name)
 		if item == nil {
+			if err := l.requireNotBuiltinOnly(idx, name); err != nil {
+				return false, err
+			}
 			return false, errorf(CodeNotFound, "no skill named %q", name)
 		}
 		active, err := skills.LoadBundle(filepath.Join(tenantRoot, "active", name))
@@ -1325,6 +1448,12 @@ func (l *Library) SkillsForDiscovery(ctx context.Context, tenantID uuid.UUID) ([
 	}
 	out := make([]skills.Skill, 0, len(snapshot.Skills))
 	for _, record := range snapshot.Skills {
+		if record.Trust == TrustBuiltin {
+			if builtin, ok := l.builtins[record.Name]; ok {
+				out = append(out, builtin)
+			}
+			continue
+		}
 		bundle, err := skills.LoadBundle(record.ActivePath)
 		if err != nil {
 			l.logger.Warn("skilllib: skip unreadable active skill", "skill", record.Name, "error", err)
