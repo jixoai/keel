@@ -50,7 +50,9 @@
 - `web/src/weights/board/queue-weight.tsx`：五个零行空态（无频道-可创建 / 无频道-
   无权限 / 归档 / Project / 筛选 / 默认）全部改为 `<If when={...}>`，去掉
   body-level early return；首个频道创建后队列立刻从「还没有任务频道」切到
-  「队列是空的」。
+  「队列是空的」。归档分支优先于 Project 分支（与 `boardQueueStateOf` 一致）：
+  `!noChannels() && !props.archived && projectEmpty()`，避免归档+Project 同时
+  筛选时空队列同时渲染两个空态。
 
 ### 3. claim token 生成器改为标准 32 字节 base64url（根因 C）
 - `web/src/data/board.ts` 的 `newClaimToken()`：按 3 字节一组编码为 43 字符
@@ -60,9 +62,12 @@
 ### 4. 禁用提交给出可见原因（验收要求）
 - `board-new-task-reason` `StateNote`（info tone），由 `newTaskState` 的机器
   状态派生：无频道 → 「请先创建第一个频道」；未选频道 → 「请选择一个频道」；
-  缺说明文本 → 「请先用一句话描述任务」；label 非法 → 现有 label 错误文案；
-  上次创建失败 → 「上一次创建未成功」。
-- `web/locales/{en,zh-CN}.json` 新增 4 个 key（双语对等）。
+  缺说明文本 → 「请先用一句话描述任务」。
+- `label-invalid` 由字段级 `board-new-task-label-error`（紧贴 label 输入框）唯一显示，
+  不再在 `reason` 里重复同一句；`error` 面由 `board-new-task-error`（服务端失败文案）
+  承载，因此删除了不可达的 `blockedRecentError` 分支与 locale key。
+- `web/locales/{en,zh-CN}.json` 新增 3 个 key（`board.newTask.blockedNoChannel` /
+  `blockedChannelMissing` / `textRequired`，双语对等）。
 
 ### 5. 测试补齐（真实路径 + 负对照）
 - **WEB (`--target web`, 真浏览器)**

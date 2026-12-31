@@ -15,14 +15,15 @@
 - [x] 2.2 `ui/kit/components/sheet.tsx`：`Sheet` 的 `open` 包进 `computed`（值相等 memo），屏蔽同类抖动
 - [x] 2.3 `queue-weight.tsx`：`QueueEmpty` 全部改 `<If>` 响应式分支（去掉 body-level early return）
 - [x] 2.4 `data/board.ts`：`newClaimToken()` 改为标准 32 字节 unpadded base64url（43 字符）
-- [x] 2.5 `surface-weight.tsx` + locales：禁用提交显示原因（no-channel/channel-missing/invalid/label-invalid/error）
+- [x] 2.5 `surface-weight.tsx` + locales：禁用提交显示原因（no-channel/channel-missing/invalid；label-invalid 由字段级错误唯一显示；error 由失败 StateNote 承载，无死分支/死 key）
 
 ## 3. 测试（负对照已验证）
 - [x] 3.1 `board.web.test.tsx`（`--target web`）：「Sheet 键入首字符不重挂」；
       回退修复后失败 `expected "R" to be "Rep"`
-- [x] 3.2 `board.web.test.tsx`：「禁用时说明原因」
+- [x] 3.2 `board.web.test.tsx`：「禁用时说明原因」；`board.tui.test.tsx`：「新建任务禁用原因覆盖无频道/未选频道/缺说明/label 非法（文案不重复）」
 - [x] 3.3 `board.tui.test.tsx`：`no-channels` 增加「队列离开 zero-channel 空态」断言；
-      回退 `QueueEmpty` 后失败（timed out）
+      回退 `QueueEmpty` 后失败（timed out）；「归档 + Project 同时筛选的空队列只显示归档空态」
+      负对照：回退 `!props.archived` 后两空态同时出现
 - [x] 3.4 `board.test.ts`：claim token 形状回归（43 字符 / 解码 32 字节），两条生成路径
 - [x] 3.5 `cmd/keel/serve_lite_board_fresh_install_test.go`：
       `TestLiteBoardFreshInstallCreatePath`（真实 `keel serve` + SQLite：fresh 0 频道 →

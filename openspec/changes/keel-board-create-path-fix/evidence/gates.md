@@ -1,6 +1,6 @@
 # 门禁记录（issue #747，#747 lane）
 
-环境：macOS arm64（16GB），worktree `/private/tmp/keel-747-board`（`task/owner-747-board`，base `0a3822eab`）。
+环境：macOS arm64（16GB），worktree `/private/tmp/keel-747-board`（`task/owner-747-board`，base `0a3822eab`（PR #742 合并后；当前任务分支基于 `30438c88f`，见文末））。
 
 | 门禁 | 命令 | 结果 |
 |---|---|---|
@@ -54,4 +54,30 @@
 | `pages-coverage --check` | PASS |
 | `site/scripts/check-citations.mjs` | 1669 OK |
 | `git diff --check` | clean |
-| 真实 serve BEFORE/AFTER 复采 | `evidence/before/matrix.log`（仍 `emptyChannels:true`、`active:DIV`、值停在 `R`、claim 400）与 `evidence/after/matrix.log`（`emptyChannels:false`、`active:TEXTAREA`、`Reply`、claim 201）——与新基线一致 |
+| 真实 serve BEFORE/AFTER 复采 | `evidence/before/matrix.txt`（仍 `emptyChannels:true`、`active:DIV`、值停在 `R`、claim 400）与 `evidence/after/matrix.txt`（`emptyChannels:false`、`active:TEXTAREA`、`Reply`、claim 201）——与新基线一致 |
+
+## 第三轮 review 修复（P2/P3）与复跑
+
+基线：`origin/main` = `30438c88f`（`keel-chat-markdown-font-alignment` 与 settings 重构；与本次 board 文件无重叠），
+分支 `task/owner-747-board` 已 rebase 到 `30438c88f`（无冲突）。
+证据 bindings：本次 `evidence/` 的 BEFORE/AFTER 复采在 `0a3822eab` 下完成（BEFORE/AFTER 结论不变）；
+复采日志已重命名为 `evidence/{before,after}/matrix.txt` 提交（`.gitignore` 的 `*.log` 规则不再遮蔽）。
+
+| 门禁 | 命令 | 结果 |
+|---|---|---|
+| 类型 | `cd web && nsh check` | No type errors |
+| TUI 板 | `nsh test --target tui src/screens/board/board.tui.test.tsx` | 51 passed（新增 2 条：归档+Project 空态组合、禁用原因四分支） |
+| TUI 权重/数据 | `nsh test --target tui src/weights/board/weights.tui.test.tsx src/weights/board/machines.test.ts src/weights/board/manifest.test.ts src/data/board.test.ts src/data/board-sse.test.ts src/data/project-board.test.ts` | 85 passed |
+| WEB 板 | `nsh test --target web src/screens/board/board.web.test.tsx` | 17 passed |
+| Go | `gofmt -l cmd/keel internal` 空；`go vet ./cmd/keel/ ./internal/boardintegration/` 空；`go test ./cmd/keel/ -run TestLiteBoardFreshInstallCreatePath -count=1` ok | 通过 |
+| i18n | `node scripts/i18n-lint.mjs --web web`（fresh 0，移除 `board.newTask.blockedRecentError` 后仍对等）；`node scripts/i18n-lint.test.mjs` | 通过 |
+| composition / doctrine | `ui-composition-lint --self-test` + `--web web`；`ui-doctrine-lint` | 0 新增 |
+| registries | `gen-weight-registry --check`；`web/kit/gen-weight-renderers.mjs --check`；`pages-coverage --check`；`check-citations.mjs` | up to date / PASS / 1669 OK |
+| shards | `node scripts/web-tests-shards.mjs --check` | 246 files（无新文件，未改 manifest） |
+| hygiene | `git diff --check`；`openspec validate keel-board-create-path-fix --strict` | clean / valid |
+
+负对照（本轮新增）：
+- 回退 `queue-weight.tsx` 的 `!props.archived`：`归档 + Project 同时筛选的空队列只显示归档空态` 失败
+  （`expected true to be false`，两空态同时出现）。
+- `blockedReason` 去掉 `label-invalid` 分支后，label 非法由字段级 `board-new-task-label-error` 唯一显示，
+  `board-new-task-reason` 不再重复同一句；`error` 面由 `board-new-task-error` 承载。

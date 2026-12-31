@@ -849,7 +849,7 @@ function QueueEmpty(props: {
           onPrimary={props.onClear}
         />
       </If>
-      <If when={!noChannels() && projectEmpty()}>
+      <If when={!noChannels() && !props.archived && projectEmpty()}>
         {/* The Project filter is a client-side intersection over the loaded
             queue. The copy names that window instead of claiming the Project
             has no work at all; load-more stays reachable while the queue has

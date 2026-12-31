@@ -1326,7 +1326,6 @@
   "board.newTask.textRequired": "请先用一句话描述任务，才能创建。",
   "board.newTask.createFailed": "创建失败",
   "board.newTask.blockedNoChannel": "当前没有可用的任务频道。请先创建第一个频道，再在其中创建任务。",
-  "board.newTask.blockedRecentError": "上一次创建未成功，请检查输入后重试。",
   "board.channel.createDescription": "任务按频道隔离；你是这个频道的所有者，可以再邀请其他人加入。",
   "board.channel.cancelCreateA11y": "取消创建频道",
   "board.channel.creating": "创建中…",

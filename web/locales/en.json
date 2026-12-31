@@ -1326,7 +1326,6 @@
   "board.newTask.textRequired": "Write one sentence describing the task to enable Create.",
   "board.newTask.createFailed": "Create failed",
   "board.newTask.blockedNoChannel": "No task channel is available. Create the first channel, then create a task in it.",
-  "board.newTask.blockedRecentError": "The last create attempt failed. Fix the input or retry.",
   "board.channel.createDescription": "Tasks are isolated by channel; you are the owner of this channel and can invite others.",
   "board.channel.cancelCreateA11y": "Cancel channel creation",
   "board.channel.creating": "Creating…",
