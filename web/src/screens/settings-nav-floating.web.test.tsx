@@ -27,6 +27,7 @@ import {
   backToSettingsHome,
   settingsGroupLabel,
   settingsNavTree,
+  settingsSectionLabel,
   settingsTreeGroup,
   settingsTreeGroupRow,
   settingsTreeSection,
@@ -477,5 +478,46 @@ test("WEB: 1280 — tree ink, selected pane and drawer/button controls clear WCA
         ratio: Number(ratio.toFixed(2)),
       });
     }
+  }
+}, 120_000);
+
+test("WEB: 1280 — single selected face on the current section; row content fills the 44px row; group row not selected (#748)", async () => {
+  for (const scheme of ["light", "dark"] as const) {
+    const view = await app(1280, scheme, { [SETTINGS_NAV_EXPANDED_STORAGE_KEY]: JSON.stringify(["models", "skills", "deployment"]) });
+    if (!(await browserTarget(view))) return;
+    await openSettingsHome(view);
+    // Open 关于 from the tree (deployment is expanded by storage; expand if not).
+    if (!view.shows(settingsTreeSectionRow("about"))) {
+      await view.press(settingsTreeGroupRow("deployment"));
+      await view.wait(250);
+    }
+    await view.press(settingsTreeSectionRow("about"));
+    await view.waitFor("id:settings-about", { timeout: 30_000 });
+    await view.wait(300);
+    // The one selected face: only the current section treeitem is selected; the
+    // expanded owning group row is not.
+    expect(view.accessibility(settingsTreeSection("about"))?.selected).toBe(true);
+    expect(view.accessibility(settingsTreeGroup("deployment"))?.selected).not.toBe(true);
+    // Row content fills the 44px row and is centered (not top-aligned 16px).
+    const row = view.layout(`id:settings-nav-tree >> role:treeitem[${settingsSectionLabel("about")}]`);
+    const inner = view.layout(settingsTreeSectionRow("about"));
+    expect(row).not.toBeNull();
+    expect(inner).not.toBeNull();
+    expect(Math.abs(inner!.height - 44)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(inner!.y + inner!.height / 2 - (row!.y + row!.height / 2))).toBeLessThanOrEqual(0.5);
+    // No second self-drawn fill on the renderItem content; the selected pane
+    // is sg Tree's treeitem background.
+    expect(view.viewStyle(settingsTreeSectionRow("about"))?.backgroundColor ?? null).toBeNull();
+    expect(view.viewStyle(`id:settings-nav-tree >> role:treeitem[${settingsSectionLabel("about")}]`)?.backgroundColor ?? null).not.toBeNull();
+    expect(view.viewStyle(settingsTreeGroupRow("deployment"))?.backgroundColor ?? null).toBeNull();
+    // Re-expand path: collapsing then expanding the group via pointer keeps
+    // the current section as the selected row once shown again.
+    await view.press(settingsTreeGroupRow("deployment"));
+    await view.wait(300);
+    expect(view.accessibility(settingsTreeGroup("deployment"))?.selected).not.toBe(true);
+    await view.press(settingsTreeGroupRow("deployment"));
+    await view.wait(300);
+    expect(view.accessibility(settingsTreeSection("about"))?.selected).toBe(true);
+    expect(view.accessibility(settingsTreeGroup("deployment"))?.selected).not.toBe(true);
   }
 }, 120_000);

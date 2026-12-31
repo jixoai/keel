@@ -39,7 +39,7 @@ import {
   settingsTreeSectionId,
 } from "./settings-nav";
 import { settingsNavSheetMaxHeight } from "./settings-frame";
-import { settingsNavContentHeight } from "./settings-nav-tree";
+import { settingsDestinationTreeId, settingsNavContentHeight } from "./settings-nav-tree";
 
 test("settings IA: six groups in rail order", () => {
   expect(SETTINGS_GROUPS.map((group) => group.id)).toEqual([
@@ -229,5 +229,22 @@ test("settings tree (#713): group and section labels/icons are each unique; dire
   for (const row of settingsTreeNodeRows()) {
     for (const section of row.sections) expect(section.icon).not.toBe(row.group.icon);
     if (row.directSection) expect(row.directSection.icon).not.toBe(row.group.icon);
+  }
+});
+
+test("settings tree (#748): the destination tree id is the one selected face target", () => {
+  // Home: the remembered/active group row carries the destination; the open
+  // section names its own row; a direct group names its group row (#713).
+  expect(settingsDestinationTreeId(null, "models")).toBe(settingsTreeGroupId("models"));
+  expect(settingsDestinationTreeId("about", "deployment")).toBe(settingsTreeSectionId("about"));
+  expect(settingsDestinationTreeId("secrets", "account")).toBe(settingsTreeSectionId("secrets"));
+  expect(settingsDestinationTreeId("team", "team")).toBe(settingsTreeGroupId("team"));
+  // The destination is never a folder row for a section that has its own row:
+  // expanding/collapsing that folder must not move the selected face to it.
+  for (const section of SETTINGS_SECTIONS) {
+    const group = settingsGroupOf(section.id);
+    const id = settingsDestinationTreeId(section.id, group);
+    const direct = settingsGroupDirectSection(group) === section.id;
+    expect(id).toBe(direct ? settingsTreeGroupId(group) : settingsTreeSectionId(section.id));
   }
 });

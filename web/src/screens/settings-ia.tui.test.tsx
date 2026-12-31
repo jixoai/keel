@@ -714,3 +714,49 @@ test("TUI: 四个 Card 内折叠行使用 Collapsible variant=bare（Q7 单层�
   const modelStart = source.lastIndexOf("<Collapsible", modelAt);
   expect(source.slice(modelStart, modelAt).includes('variant="bare"')).toBe(false);
 });
+
+test("TUI: 展开组行后唯一选中面在当前分区；组行与 renderItem 内容不自绘底色", async () => {
+  // #748: the Owner screenshot showed the expanded folder row wearing the
+  // selected face while the current section had only a rail. Expanding by a
+  // pointer press must leave the one selected face on the destination row.
+  const app = await openShellAt("models", 1280);
+  await app.waitFor("id:settings-current");
+  await app.press(settingsTreeGroupRow("deployment"));
+  await app.waitFor(settingsTreeSectionRow("about"), { timeout: 10_000 });
+  await app.press(settingsTreeSectionRow("about"));
+  await app.waitFor("id:settings-about");
+  expect(app.accessibility(settingsTreeSection("about"))?.selected).toBe(true);
+  expect(app.accessibility(settingsTreeGroup("deployment"))?.selected).not.toBe(true);
+  // The selected surface belongs to sg Tree's row (`role=treeitem`); the
+  // renderItem content inside it paints no fill of its own (no second layer).
+  expect(app.viewStyle(settingsTreeSectionRow("about"))?.backgroundColor ?? null).toBeNull();
+  expect(app.viewStyle(settingsTreeGroupRow("deployment"))?.backgroundColor ?? null).toBeNull();
+  // Re-expanding the already expanded group must not move the selection to it.
+  await app.press(settingsTreeGroupRow("deployment"));
+  expect(app.accessibility(settingsTreeGroup("deployment"))?.expanded).toBe(false);
+  expect(app.accessibility(settingsTreeGroup("deployment"))?.selected).not.toBe(true);
+  // Collapsed group hint only: no selected pane on the group, the rail marks
+  // the hidden current section; expanding again restores the section row.
+  expect(hasNode(app, "settings-nav-current-group-deployment")).toBe(true);
+  expect(app.viewStyle(settingsTreeGroupRow("deployment"))?.backgroundColor ?? null).toBeNull();
+  await app.press(settingsTreeGroupRow("deployment"));
+  expect(app.accessibility(settingsTreeSection("about"))?.selected).toBe(true);
+  expect(app.accessibility(settingsTreeGroup("deployment"))?.selected).not.toBe(true);
+}, 60_000);
+
+test("TUI: 键盘光标仍由 sg Tree 驱动，离开目的地的光标不抢当前分区选中面", async () => {
+  // #748: keyboard cursor moves stay sg Tree's; the destination selected face
+  // follows the cursor while the current rail keeps naming the open section.
+  const app = await openShellAt("models", 1280);
+  await app.waitFor("id:settings-current");
+  await app.press(settingsTreeSectionRow("models"));
+  expect(app.accessibility(settingsTreeSection("models"))?.selected).toBe(true);
+  await app.keyboard.press("down");
+  // Down moves the selection to the next shown row (a group row: skills).
+  expect(app.accessibility(settingsTreeGroup("skills"))?.selected).toBe(true);
+  expect(app.accessibility(settingsTreeSection("models"))?.selected).not.toBe(true);
+  // The current-destination rail still names the open section.
+  expect(hasNode(app, "settings-nav-current-section-models")).toBe(true);
+  await app.keyboard.press("up");
+  expect(app.accessibility(settingsTreeSection("models"))?.selected).toBe(true);
+}, 60_000);

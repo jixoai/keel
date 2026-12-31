@@ -1,0 +1,978 @@
+{
+  "change": "keel-settings-nav-tree-selected-face",
+  "issue": "jixoai/keel#748",
+  "provenance": {
+    "codeCommit": "88b7a99a2bd537609911639d028c5721e2a7b9f7",
+    "baseCommit": "6005a34201914642da12d5e331696a4e06437e2b",
+    "branch": "task/owner-748-settings-nav-tree",
+    "generatedAt": "2026-12-31T00:24:59.880Z"
+  },
+  "sourceDirty": [],
+  "matrix": {
+    "viewports": [
+      1280,
+      390
+    ],
+    "themes": [
+      "dark",
+      "light"
+    ],
+    "states": [
+      "about-expanded",
+      "models",
+      "skills",
+      "collapsed",
+      "re-expanded"
+    ],
+    "locale": "zh-CN"
+  },
+  "captures": [
+    {
+      "name": "before-1280-dark-about-expanded",
+      "phase": "before",
+      "viewport": 1280,
+      "theme": "dark",
+      "state": "about-expanded",
+      "file": "shots/before-1280-dark-about-expanded.png",
+      "sha256": "b746e46c16b2de28",
+      "bytes": 101960
+    },
+    {
+      "name": "before-1280-dark-models",
+      "phase": "before",
+      "viewport": 1280,
+      "theme": "dark",
+      "state": "models",
+      "file": "shots/before-1280-dark-models.png",
+      "sha256": "e5083b76c19bcdb7",
+      "bytes": 141795
+    },
+    {
+      "name": "before-1280-dark-skills",
+      "phase": "before",
+      "viewport": 1280,
+      "theme": "dark",
+      "state": "skills",
+      "file": "shots/before-1280-dark-skills.png",
+      "sha256": "3e65828788b21cf4",
+      "bytes": 87133
+    },
+    {
+      "name": "before-1280-dark-collapsed",
+      "phase": "before",
+      "viewport": 1280,
+      "theme": "dark",
+      "state": "collapsed",
+      "file": "shots/before-1280-dark-collapsed.png",
+      "sha256": "842294479d9403e0",
+      "bytes": 96361
+    },
+    {
+      "name": "before-1280-dark-re-expanded",
+      "phase": "before",
+      "viewport": 1280,
+      "theme": "dark",
+      "state": "re-expanded",
+      "file": "shots/before-1280-dark-re-expanded.png",
+      "sha256": "65fafdd4dcfa8bc7",
+      "bytes": 101930
+    },
+    {
+      "name": "before-1280-light-about-expanded",
+      "phase": "before",
+      "viewport": 1280,
+      "theme": "light",
+      "state": "about-expanded",
+      "file": "shots/before-1280-light-about-expanded.png",
+      "sha256": "cf6473692ae99363",
+      "bytes": 417195
+    },
+    {
+      "name": "before-1280-light-models",
+      "phase": "before",
+      "viewport": 1280,
+      "theme": "light",
+      "state": "models",
+      "file": "shots/before-1280-light-models.png",
+      "sha256": "8009dcfc340cd674",
+      "bytes": 462346
+    },
+    {
+      "name": "before-1280-light-skills",
+      "phase": "before",
+      "viewport": 1280,
+      "theme": "light",
+      "state": "skills",
+      "file": "shots/before-1280-light-skills.png",
+      "sha256": "23c0f4baec2ac2dc",
+      "bytes": 395676
+    },
+    {
+      "name": "before-1280-light-collapsed",
+      "phase": "before",
+      "viewport": 1280,
+      "theme": "light",
+      "state": "collapsed",
+      "file": "shots/before-1280-light-collapsed.png",
+      "sha256": "445dee55998536b1",
+      "bytes": 407804
+    },
+    {
+      "name": "before-1280-light-re-expanded",
+      "phase": "before",
+      "viewport": 1280,
+      "theme": "light",
+      "state": "re-expanded",
+      "file": "shots/before-1280-light-re-expanded.png",
+      "sha256": "b84a7de2a618820f",
+      "bytes": 416815
+    },
+    {
+      "name": "before-390-dark-about-expanded",
+      "phase": "before",
+      "viewport": 390,
+      "theme": "dark",
+      "state": "about-expanded",
+      "file": "shots/before-390-dark-about-expanded.png",
+      "sha256": "e44ba4b01a881afd",
+      "bytes": 35662
+    },
+    {
+      "name": "before-390-dark-models",
+      "phase": "before",
+      "viewport": 390,
+      "theme": "dark",
+      "state": "models",
+      "file": "shots/before-390-dark-models.png",
+      "sha256": "3143999117865578",
+      "bytes": 38010
+    },
+    {
+      "name": "before-390-dark-skills",
+      "phase": "before",
+      "viewport": 390,
+      "theme": "dark",
+      "state": "skills",
+      "file": "shots/before-390-dark-skills.png",
+      "sha256": "a40fa46958b15afa",
+      "bytes": 33391
+    },
+    {
+      "name": "before-390-dark-collapsed",
+      "phase": "before",
+      "viewport": 390,
+      "theme": "dark",
+      "state": "collapsed",
+      "file": "shots/before-390-dark-collapsed.png",
+      "sha256": "fd4d8119cc81d415",
+      "bytes": 31560
+    },
+    {
+      "name": "before-390-dark-re-expanded",
+      "phase": "before",
+      "viewport": 390,
+      "theme": "dark",
+      "state": "re-expanded",
+      "file": "shots/before-390-dark-re-expanded.png",
+      "sha256": "d9bd2da71de784b5",
+      "bytes": 35677
+    },
+    {
+      "name": "before-390-light-about-expanded",
+      "phase": "before",
+      "viewport": 390,
+      "theme": "light",
+      "state": "about-expanded",
+      "file": "shots/before-390-light-about-expanded.png",
+      "sha256": "bc44c7472f2d8891",
+      "bytes": 84165
+    },
+    {
+      "name": "before-390-light-models",
+      "phase": "before",
+      "viewport": 390,
+      "theme": "light",
+      "state": "models",
+      "file": "shots/before-390-light-models.png",
+      "sha256": "6b7f82ecad6cc889",
+      "bytes": 89713
+    },
+    {
+      "name": "before-390-light-skills",
+      "phase": "before",
+      "viewport": 390,
+      "theme": "light",
+      "state": "skills",
+      "file": "shots/before-390-light-skills.png",
+      "sha256": "956fe83fa84d26cd",
+      "bytes": 75459
+    },
+    {
+      "name": "before-390-light-collapsed",
+      "phase": "before",
+      "viewport": 390,
+      "theme": "light",
+      "state": "collapsed",
+      "file": "shots/before-390-light-collapsed.png",
+      "sha256": "e37f668144bc8757",
+      "bytes": 79868
+    },
+    {
+      "name": "before-390-light-re-expanded",
+      "phase": "before",
+      "viewport": 390,
+      "theme": "light",
+      "state": "re-expanded",
+      "file": "shots/before-390-light-re-expanded.png",
+      "sha256": "1fa820f38d719c8d",
+      "bytes": 84165
+    },
+    {
+      "name": "after-1280-dark-about-expanded",
+      "phase": "after",
+      "viewport": 1280,
+      "theme": "dark",
+      "state": "about-expanded",
+      "file": "shots/after-1280-dark-about-expanded.png",
+      "sha256": "485e53a7a59590c1",
+      "bytes": 101136
+    },
+    {
+      "name": "after-1280-dark-models",
+      "phase": "after",
+      "viewport": 1280,
+      "theme": "dark",
+      "state": "models",
+      "file": "shots/after-1280-dark-models.png",
+      "sha256": "515e2a3c6dbaf25a",
+      "bytes": 141664
+    },
+    {
+      "name": "after-1280-dark-skills",
+      "phase": "after",
+      "viewport": 1280,
+      "theme": "dark",
+      "state": "skills",
+      "file": "shots/after-1280-dark-skills.png",
+      "sha256": "6fbed56073b36b30",
+      "bytes": 86763
+    },
+    {
+      "name": "after-1280-dark-collapsed",
+      "phase": "after",
+      "viewport": 1280,
+      "theme": "dark",
+      "state": "collapsed",
+      "file": "shots/after-1280-dark-collapsed.png",
+      "sha256": "f33bfec26dd9d210",
+      "bytes": 95609
+    },
+    {
+      "name": "after-1280-dark-re-expanded",
+      "phase": "after",
+      "viewport": 1280,
+      "theme": "dark",
+      "state": "re-expanded",
+      "file": "shots/after-1280-dark-re-expanded.png",
+      "sha256": "485e53a7a59590c1",
+      "bytes": 101136
+    },
+    {
+      "name": "after-1280-light-about-expanded",
+      "phase": "after",
+      "viewport": 1280,
+      "theme": "light",
+      "state": "about-expanded",
+      "file": "shots/after-1280-light-about-expanded.png",
+      "sha256": "02dc3573e1ba4269",
+      "bytes": 419488
+    },
+    {
+      "name": "after-1280-light-models",
+      "phase": "after",
+      "viewport": 1280,
+      "theme": "light",
+      "state": "models",
+      "file": "shots/after-1280-light-models.png",
+      "sha256": "30573fdc90e833f9",
+      "bytes": 462784
+    },
+    {
+      "name": "after-1280-light-skills",
+      "phase": "after",
+      "viewport": 1280,
+      "theme": "light",
+      "state": "skills",
+      "file": "shots/after-1280-light-skills.png",
+      "sha256": "4a544d84a970d9d2",
+      "bytes": 398257
+    },
+    {
+      "name": "after-1280-light-collapsed",
+      "phase": "after",
+      "viewport": 1280,
+      "theme": "light",
+      "state": "collapsed",
+      "file": "shots/after-1280-light-collapsed.png",
+      "sha256": "82e7eeb0d41ad8e5",
+      "bytes": 406556
+    },
+    {
+      "name": "after-1280-light-re-expanded",
+      "phase": "after",
+      "viewport": 1280,
+      "theme": "light",
+      "state": "re-expanded",
+      "file": "shots/after-1280-light-re-expanded.png",
+      "sha256": "02dc3573e1ba4269",
+      "bytes": 419488
+    },
+    {
+      "name": "after-390-dark-about-expanded",
+      "phase": "after",
+      "viewport": 390,
+      "theme": "dark",
+      "state": "about-expanded",
+      "file": "shots/after-390-dark-about-expanded.png",
+      "sha256": "277a3558e8b98b79",
+      "bytes": 35588
+    },
+    {
+      "name": "after-390-dark-models",
+      "phase": "after",
+      "viewport": 390,
+      "theme": "dark",
+      "state": "models",
+      "file": "shots/after-390-dark-models.png",
+      "sha256": "6fe4a9fc51bf285d",
+      "bytes": 38115
+    },
+    {
+      "name": "after-390-dark-skills",
+      "phase": "after",
+      "viewport": 390,
+      "theme": "dark",
+      "state": "skills",
+      "file": "shots/after-390-dark-skills.png",
+      "sha256": "6b93ea1d9b864c3c",
+      "bytes": 33318
+    },
+    {
+      "name": "after-390-dark-collapsed",
+      "phase": "after",
+      "viewport": 390,
+      "theme": "dark",
+      "state": "collapsed",
+      "file": "shots/after-390-dark-collapsed.png",
+      "sha256": "6ca76a27d944dace",
+      "bytes": 31160
+    },
+    {
+      "name": "after-390-dark-re-expanded",
+      "phase": "after",
+      "viewport": 390,
+      "theme": "dark",
+      "state": "re-expanded",
+      "file": "shots/after-390-dark-re-expanded.png",
+      "sha256": "277a3558e8b98b79",
+      "bytes": 35588
+    },
+    {
+      "name": "after-390-light-about-expanded",
+      "phase": "after",
+      "viewport": 390,
+      "theme": "light",
+      "state": "about-expanded",
+      "file": "shots/after-390-light-about-expanded.png",
+      "sha256": "6148e7e886bbabf3",
+      "bytes": 84058
+    },
+    {
+      "name": "after-390-light-models",
+      "phase": "after",
+      "viewport": 390,
+      "theme": "light",
+      "state": "models",
+      "file": "shots/after-390-light-models.png",
+      "sha256": "0389675e9e173135",
+      "bytes": 89655
+    },
+    {
+      "name": "after-390-light-skills",
+      "phase": "after",
+      "viewport": 390,
+      "theme": "light",
+      "state": "skills",
+      "file": "shots/after-390-light-skills.png",
+      "sha256": "159d6764b1021b8a",
+      "bytes": 75362
+    },
+    {
+      "name": "after-390-light-collapsed",
+      "phase": "after",
+      "viewport": 390,
+      "theme": "light",
+      "state": "collapsed",
+      "file": "shots/after-390-light-collapsed.png",
+      "sha256": "f34d598e672060d7",
+      "bytes": 79591
+    },
+    {
+      "name": "after-390-light-re-expanded",
+      "phase": "after",
+      "viewport": 390,
+      "theme": "light",
+      "state": "re-expanded",
+      "file": "shots/after-390-light-re-expanded.png",
+      "sha256": "6148e7e886bbabf3",
+      "bytes": 84058
+    }
+  ],
+  "checks": [
+    {
+      "name": "before 1280/dark: group row steals selection after re-expand (defect)",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-group-deployment\"]}"
+    },
+    {
+      "name": "before 1280/dark: renderItem content paints a second selected surface (defect)",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":1,\"selectedSurfaceRows\":[\"settings-nav-group-deployment\"]}"
+    },
+    {
+      "name": "before 1280/light: group row steals selection after re-expand (defect)",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-group-deployment\"]}"
+    },
+    {
+      "name": "before 1280/light: renderItem content paints a second selected surface (defect)",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":1,\"selectedSurfaceRows\":[\"settings-nav-group-deployment\"]}"
+    },
+    {
+      "name": "before 390/dark: group row steals selection after re-expand (defect)",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-group-deployment\"]}"
+    },
+    {
+      "name": "before 390/dark: renderItem content paints a second selected surface (defect)",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":1,\"selectedSurfaceRows\":[\"settings-nav-group-deployment\"]}"
+    },
+    {
+      "name": "before 390/light: group row steals selection after re-expand (defect)",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-group-deployment\"]}"
+    },
+    {
+      "name": "before 390/light: renderItem content paints a second selected surface (defect)",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":1,\"selectedSurfaceRows\":[\"settings-nav-group-deployment\"]}"
+    },
+    {
+      "name": "after 1280/dark/about-expanded: only the current section is the selected face",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-section-about\"],\"groupSelected\":null,\"currentId\":\"settings-nav-section-about\",\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 1280/dark/about-expanded: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 1280/dark/about-expanded: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":230,\"y\":638,\"w\":239,\"h\":44,\"cy\":660,\"cx\":349.5},\"row\":{\"x\":222,\"y\":638,\"w\":255,\"h\":44,\"cy\":660,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/dark/about-expanded: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-about\",\"guide\":{\"x\":247,\"y\":638,\"w\":1,\"h\":44,\"cy\":660,\"cx\":247.5},\"row\":{\"x\":222,\"y\":638,\"w\":255,\"h\":44,\"cy\":660,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/dark/about-expanded: rail slot reserves space (icon x matches sibling section)",
+      "ok": true,
+      "detail": "{\"icon\":{\"x\":269,\"y\":653,\"w\":14,\"h\":14,\"cy\":660,\"cx\":276},\"siblingIcon\":{\"x\":269,\"y\":169,\"w\":14,\"h\":14,\"cy\":176,\"cx\":276},\"sibling\":\"settings-nav-section-models\"}"
+    },
+    {
+      "name": "after 1280/dark/models: only the current section is the selected face",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-section-models\"],\"groupSelected\":null,\"currentId\":\"settings-nav-section-models\",\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 1280/dark/models: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 1280/dark/models: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":230,\"y\":154,\"w\":239,\"h\":44,\"cy\":176,\"cx\":349.5},\"row\":{\"x\":222,\"y\":154,\"w\":255,\"h\":44,\"cy\":176,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/dark/models: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-models\",\"guide\":{\"x\":247,\"y\":154,\"w\":1,\"h\":44,\"cy\":176,\"cx\":247.5},\"row\":{\"x\":222,\"y\":154,\"w\":255,\"h\":44,\"cy\":176,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/dark/models: rail slot reserves space (icon x matches sibling section)",
+      "ok": true,
+      "detail": "{\"icon\":{\"x\":269,\"y\":169,\"w\":14,\"h\":14,\"cy\":176,\"cx\":276},\"siblingIcon\":{\"x\":269,\"y\":257,\"w\":14,\"h\":14,\"cy\":264,\"cx\":276},\"sibling\":\"settings-nav-section-skills\"}"
+    },
+    {
+      "name": "after 1280/dark/skills: only the current section is the selected face",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-section-skills\"],\"groupSelected\":null,\"currentId\":\"settings-nav-section-skills\",\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 1280/dark/skills: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 1280/dark/skills: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":230,\"y\":242,\"w\":239,\"h\":44,\"cy\":264,\"cx\":349.5},\"row\":{\"x\":222,\"y\":242,\"w\":255,\"h\":44,\"cy\":264,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/dark/skills: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-skills\",\"guide\":{\"x\":247,\"y\":242,\"w\":1,\"h\":44,\"cy\":264,\"cx\":247.5},\"row\":{\"x\":222,\"y\":242,\"w\":255,\"h\":44,\"cy\":264,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/dark/skills: rail slot reserves space (icon x matches sibling section)",
+      "ok": true,
+      "detail": "{\"icon\":{\"x\":269,\"y\":257,\"w\":14,\"h\":14,\"cy\":264,\"cx\":276},\"siblingIcon\":{\"x\":269,\"y\":477,\"w\":14,\"h\":14,\"cy\":484,\"cx\":276},\"sibling\":\"settings-nav-section-storage\"}"
+    },
+    {
+      "name": "after 1280/dark/collapsed: collapsed group is not the selected row",
+      "ok": true,
+      "detail": "{\"selected\":[],\"groupSelected\":null,\"selectedSurfaceRows\":[],\"rails\":1}"
+    },
+    {
+      "name": "after 1280/dark/collapsed: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 1280/dark/collapsed: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":230,\"y\":418,\"w\":239,\"h\":44,\"cy\":440,\"cx\":349.5},\"row\":{\"x\":222,\"y\":418,\"w\":255,\"h\":44,\"cy\":440,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/dark/collapsed: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-models\",\"guide\":{\"x\":247,\"y\":154,\"w\":1,\"h\":44,\"cy\":176,\"cx\":247.5},\"row\":{\"x\":222,\"y\":154,\"w\":255,\"h\":44,\"cy\":176,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/dark/collapsed: group hint rail is a rail only (no selected pane)",
+      "ok": true,
+      "detail": "{\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 1280/dark/re-expanded: only the current section is the selected face",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-section-about\"],\"groupSelected\":null,\"currentId\":\"settings-nav-section-about\",\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 1280/dark/re-expanded: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 1280/dark/re-expanded: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":230,\"y\":638,\"w\":239,\"h\":44,\"cy\":660,\"cx\":349.5},\"row\":{\"x\":222,\"y\":638,\"w\":255,\"h\":44,\"cy\":660,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/dark/re-expanded: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-about\",\"guide\":{\"x\":247,\"y\":638,\"w\":1,\"h\":44,\"cy\":660,\"cx\":247.5},\"row\":{\"x\":222,\"y\":638,\"w\":255,\"h\":44,\"cy\":660,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/dark/re-expanded: rail slot reserves space (icon x matches sibling section)",
+      "ok": true,
+      "detail": "{\"icon\":{\"x\":269,\"y\":653,\"w\":14,\"h\":14,\"cy\":660,\"cx\":276},\"siblingIcon\":{\"x\":269,\"y\":169,\"w\":14,\"h\":14,\"cy\":176,\"cx\":276},\"sibling\":\"settings-nav-section-models\"}"
+    },
+    {
+      "name": "after 1280/light/about-expanded: only the current section is the selected face",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-section-about\"],\"groupSelected\":null,\"currentId\":\"settings-nav-section-about\",\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 1280/light/about-expanded: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 1280/light/about-expanded: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":230,\"y\":638,\"w\":239,\"h\":44,\"cy\":660,\"cx\":349.5},\"row\":{\"x\":222,\"y\":638,\"w\":255,\"h\":44,\"cy\":660,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/light/about-expanded: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-about\",\"guide\":{\"x\":247,\"y\":638,\"w\":1,\"h\":44,\"cy\":660,\"cx\":247.5},\"row\":{\"x\":222,\"y\":638,\"w\":255,\"h\":44,\"cy\":660,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/light/about-expanded: rail slot reserves space (icon x matches sibling section)",
+      "ok": true,
+      "detail": "{\"icon\":{\"x\":269,\"y\":653,\"w\":14,\"h\":14,\"cy\":660,\"cx\":276},\"siblingIcon\":{\"x\":269,\"y\":169,\"w\":14,\"h\":14,\"cy\":176,\"cx\":276},\"sibling\":\"settings-nav-section-models\"}"
+    },
+    {
+      "name": "after 1280/light/models: only the current section is the selected face",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-section-models\"],\"groupSelected\":null,\"currentId\":\"settings-nav-section-models\",\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 1280/light/models: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 1280/light/models: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":230,\"y\":154,\"w\":239,\"h\":44,\"cy\":176,\"cx\":349.5},\"row\":{\"x\":222,\"y\":154,\"w\":255,\"h\":44,\"cy\":176,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/light/models: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-models\",\"guide\":{\"x\":247,\"y\":154,\"w\":1,\"h\":44,\"cy\":176,\"cx\":247.5},\"row\":{\"x\":222,\"y\":154,\"w\":255,\"h\":44,\"cy\":176,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/light/models: rail slot reserves space (icon x matches sibling section)",
+      "ok": true,
+      "detail": "{\"icon\":{\"x\":269,\"y\":169,\"w\":14,\"h\":14,\"cy\":176,\"cx\":276},\"siblingIcon\":{\"x\":269,\"y\":257,\"w\":14,\"h\":14,\"cy\":264,\"cx\":276},\"sibling\":\"settings-nav-section-skills\"}"
+    },
+    {
+      "name": "after 1280/light/skills: only the current section is the selected face",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-section-skills\"],\"groupSelected\":null,\"currentId\":\"settings-nav-section-skills\",\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 1280/light/skills: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 1280/light/skills: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":230,\"y\":242,\"w\":239,\"h\":44,\"cy\":264,\"cx\":349.5},\"row\":{\"x\":222,\"y\":242,\"w\":255,\"h\":44,\"cy\":264,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/light/skills: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-skills\",\"guide\":{\"x\":247,\"y\":242,\"w\":1,\"h\":44,\"cy\":264,\"cx\":247.5},\"row\":{\"x\":222,\"y\":242,\"w\":255,\"h\":44,\"cy\":264,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/light/skills: rail slot reserves space (icon x matches sibling section)",
+      "ok": true,
+      "detail": "{\"icon\":{\"x\":269,\"y\":257,\"w\":14,\"h\":14,\"cy\":264,\"cx\":276},\"siblingIcon\":{\"x\":269,\"y\":477,\"w\":14,\"h\":14,\"cy\":484,\"cx\":276},\"sibling\":\"settings-nav-section-storage\"}"
+    },
+    {
+      "name": "after 1280/light/collapsed: collapsed group is not the selected row",
+      "ok": true,
+      "detail": "{\"selected\":[],\"groupSelected\":null,\"selectedSurfaceRows\":[],\"rails\":1}"
+    },
+    {
+      "name": "after 1280/light/collapsed: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 1280/light/collapsed: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":230,\"y\":418,\"w\":239,\"h\":44,\"cy\":440,\"cx\":349.5},\"row\":{\"x\":222,\"y\":418,\"w\":255,\"h\":44,\"cy\":440,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/light/collapsed: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-models\",\"guide\":{\"x\":247,\"y\":154,\"w\":1,\"h\":44,\"cy\":176,\"cx\":247.5},\"row\":{\"x\":222,\"y\":154,\"w\":255,\"h\":44,\"cy\":176,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/light/collapsed: group hint rail is a rail only (no selected pane)",
+      "ok": true,
+      "detail": "{\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 1280/light/re-expanded: only the current section is the selected face",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-section-about\"],\"groupSelected\":null,\"currentId\":\"settings-nav-section-about\",\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 1280/light/re-expanded: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 1280/light/re-expanded: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":230,\"y\":638,\"w\":239,\"h\":44,\"cy\":660,\"cx\":349.5},\"row\":{\"x\":222,\"y\":638,\"w\":255,\"h\":44,\"cy\":660,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/light/re-expanded: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-about\",\"guide\":{\"x\":247,\"y\":638,\"w\":1,\"h\":44,\"cy\":660,\"cx\":247.5},\"row\":{\"x\":222,\"y\":638,\"w\":255,\"h\":44,\"cy\":660,\"cx\":349.5}}"
+    },
+    {
+      "name": "after 1280/light/re-expanded: rail slot reserves space (icon x matches sibling section)",
+      "ok": true,
+      "detail": "{\"icon\":{\"x\":269,\"y\":653,\"w\":14,\"h\":14,\"cy\":660,\"cx\":276},\"siblingIcon\":{\"x\":269,\"y\":169,\"w\":14,\"h\":14,\"cy\":176,\"cx\":276},\"sibling\":\"settings-nav-section-models\"}"
+    },
+    {
+      "name": "after 390/dark/about-expanded: only the current section is the selected face",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-section-about\"],\"groupSelected\":null,\"currentId\":\"settings-nav-section-about\",\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 390/dark/about-expanded: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 390/dark/about-expanded: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":34,\"y\":640,\"w\":212,\"h\":44,\"cy\":662,\"cx\":140},\"row\":{\"x\":26,\"y\":640,\"w\":228,\"h\":44,\"cy\":662,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/dark/about-expanded: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-about\",\"guide\":{\"x\":51,\"y\":640,\"w\":1,\"h\":44,\"cy\":662,\"cx\":51.5},\"row\":{\"x\":26,\"y\":640,\"w\":228,\"h\":44,\"cy\":662,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/dark/about-expanded: rail slot reserves space (icon x matches sibling section)",
+      "ok": true,
+      "detail": "{\"icon\":{\"x\":73,\"y\":655,\"w\":14,\"h\":14,\"cy\":662,\"cx\":80},\"siblingIcon\":{\"x\":73,\"y\":171,\"w\":14,\"h\":14,\"cy\":178,\"cx\":80},\"sibling\":\"settings-nav-section-models\"}"
+    },
+    {
+      "name": "after 390/dark/models: only the current section is the selected face",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-section-models\"],\"groupSelected\":null,\"currentId\":\"settings-nav-section-models\",\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 390/dark/models: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 390/dark/models: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":34,\"y\":156,\"w\":212,\"h\":44,\"cy\":178,\"cx\":140},\"row\":{\"x\":26,\"y\":156,\"w\":228,\"h\":44,\"cy\":178,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/dark/models: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-models\",\"guide\":{\"x\":51,\"y\":156,\"w\":1,\"h\":44,\"cy\":178,\"cx\":51.5},\"row\":{\"x\":26,\"y\":156,\"w\":228,\"h\":44,\"cy\":178,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/dark/models: rail slot reserves space (icon x matches sibling section)",
+      "ok": true,
+      "detail": "{\"icon\":{\"x\":73,\"y\":171,\"w\":14,\"h\":14,\"cy\":178,\"cx\":80},\"siblingIcon\":{\"x\":73,\"y\":259,\"w\":14,\"h\":14,\"cy\":266,\"cx\":80},\"sibling\":\"settings-nav-section-skills\"}"
+    },
+    {
+      "name": "after 390/dark/skills: only the current section is the selected face",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-section-skills\"],\"groupSelected\":null,\"currentId\":\"settings-nav-section-skills\",\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 390/dark/skills: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 390/dark/skills: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":34,\"y\":244,\"w\":212,\"h\":44,\"cy\":266,\"cx\":140},\"row\":{\"x\":26,\"y\":244,\"w\":228,\"h\":44,\"cy\":266,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/dark/skills: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-skills\",\"guide\":{\"x\":51,\"y\":244,\"w\":1,\"h\":44,\"cy\":266,\"cx\":51.5},\"row\":{\"x\":26,\"y\":244,\"w\":228,\"h\":44,\"cy\":266,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/dark/skills: rail slot reserves space (icon x matches sibling section)",
+      "ok": true,
+      "detail": "{\"icon\":{\"x\":73,\"y\":259,\"w\":14,\"h\":14,\"cy\":266,\"cx\":80},\"siblingIcon\":{\"x\":73,\"y\":479,\"w\":14,\"h\":14,\"cy\":486,\"cx\":80},\"sibling\":\"settings-nav-section-storage\"}"
+    },
+    {
+      "name": "after 390/dark/collapsed: collapsed group is not the selected row",
+      "ok": true,
+      "detail": "{\"selected\":[],\"groupSelected\":null,\"selectedSurfaceRows\":[],\"rails\":1}"
+    },
+    {
+      "name": "after 390/dark/collapsed: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 390/dark/collapsed: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":34,\"y\":420,\"w\":212,\"h\":44,\"cy\":442,\"cx\":140},\"row\":{\"x\":26,\"y\":420,\"w\":228,\"h\":44,\"cy\":442,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/dark/collapsed: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-models\",\"guide\":{\"x\":51,\"y\":156,\"w\":1,\"h\":44,\"cy\":178,\"cx\":51.5},\"row\":{\"x\":26,\"y\":156,\"w\":228,\"h\":44,\"cy\":178,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/dark/collapsed: group hint rail is a rail only (no selected pane)",
+      "ok": true,
+      "detail": "{\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 390/dark/re-expanded: only the current section is the selected face",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-section-about\"],\"groupSelected\":null,\"currentId\":\"settings-nav-section-about\",\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 390/dark/re-expanded: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 390/dark/re-expanded: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":34,\"y\":640,\"w\":212,\"h\":44,\"cy\":662,\"cx\":140},\"row\":{\"x\":26,\"y\":640,\"w\":228,\"h\":44,\"cy\":662,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/dark/re-expanded: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-about\",\"guide\":{\"x\":51,\"y\":640,\"w\":1,\"h\":44,\"cy\":662,\"cx\":51.5},\"row\":{\"x\":26,\"y\":640,\"w\":228,\"h\":44,\"cy\":662,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/dark/re-expanded: rail slot reserves space (icon x matches sibling section)",
+      "ok": true,
+      "detail": "{\"icon\":{\"x\":73,\"y\":655,\"w\":14,\"h\":14,\"cy\":662,\"cx\":80},\"siblingIcon\":{\"x\":73,\"y\":171,\"w\":14,\"h\":14,\"cy\":178,\"cx\":80},\"sibling\":\"settings-nav-section-models\"}"
+    },
+    {
+      "name": "after 390/light/about-expanded: only the current section is the selected face",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-section-about\"],\"groupSelected\":null,\"currentId\":\"settings-nav-section-about\",\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 390/light/about-expanded: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 390/light/about-expanded: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":34,\"y\":640,\"w\":212,\"h\":44,\"cy\":662,\"cx\":140},\"row\":{\"x\":26,\"y\":640,\"w\":228,\"h\":44,\"cy\":662,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/light/about-expanded: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-about\",\"guide\":{\"x\":51,\"y\":640,\"w\":1,\"h\":44,\"cy\":662,\"cx\":51.5},\"row\":{\"x\":26,\"y\":640,\"w\":228,\"h\":44,\"cy\":662,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/light/about-expanded: rail slot reserves space (icon x matches sibling section)",
+      "ok": true,
+      "detail": "{\"icon\":{\"x\":73,\"y\":655,\"w\":14,\"h\":14,\"cy\":662,\"cx\":80},\"siblingIcon\":{\"x\":73,\"y\":171,\"w\":14,\"h\":14,\"cy\":178,\"cx\":80},\"sibling\":\"settings-nav-section-models\"}"
+    },
+    {
+      "name": "after 390/light/models: only the current section is the selected face",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-section-models\"],\"groupSelected\":null,\"currentId\":\"settings-nav-section-models\",\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 390/light/models: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 390/light/models: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":34,\"y\":156,\"w\":212,\"h\":44,\"cy\":178,\"cx\":140},\"row\":{\"x\":26,\"y\":156,\"w\":228,\"h\":44,\"cy\":178,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/light/models: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-models\",\"guide\":{\"x\":51,\"y\":156,\"w\":1,\"h\":44,\"cy\":178,\"cx\":51.5},\"row\":{\"x\":26,\"y\":156,\"w\":228,\"h\":44,\"cy\":178,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/light/models: rail slot reserves space (icon x matches sibling section)",
+      "ok": true,
+      "detail": "{\"icon\":{\"x\":73,\"y\":171,\"w\":14,\"h\":14,\"cy\":178,\"cx\":80},\"siblingIcon\":{\"x\":73,\"y\":259,\"w\":14,\"h\":14,\"cy\":266,\"cx\":80},\"sibling\":\"settings-nav-section-skills\"}"
+    },
+    {
+      "name": "after 390/light/skills: only the current section is the selected face",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-section-skills\"],\"groupSelected\":null,\"currentId\":\"settings-nav-section-skills\",\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 390/light/skills: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 390/light/skills: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":34,\"y\":244,\"w\":212,\"h\":44,\"cy\":266,\"cx\":140},\"row\":{\"x\":26,\"y\":244,\"w\":228,\"h\":44,\"cy\":266,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/light/skills: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-skills\",\"guide\":{\"x\":51,\"y\":244,\"w\":1,\"h\":44,\"cy\":266,\"cx\":51.5},\"row\":{\"x\":26,\"y\":244,\"w\":228,\"h\":44,\"cy\":266,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/light/skills: rail slot reserves space (icon x matches sibling section)",
+      "ok": true,
+      "detail": "{\"icon\":{\"x\":73,\"y\":259,\"w\":14,\"h\":14,\"cy\":266,\"cx\":80},\"siblingIcon\":{\"x\":73,\"y\":479,\"w\":14,\"h\":14,\"cy\":486,\"cx\":80},\"sibling\":\"settings-nav-section-storage\"}"
+    },
+    {
+      "name": "after 390/light/collapsed: collapsed group is not the selected row",
+      "ok": true,
+      "detail": "{\"selected\":[],\"groupSelected\":null,\"selectedSurfaceRows\":[],\"rails\":1}"
+    },
+    {
+      "name": "after 390/light/collapsed: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 390/light/collapsed: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":34,\"y\":420,\"w\":212,\"h\":44,\"cy\":442,\"cx\":140},\"row\":{\"x\":26,\"y\":420,\"w\":228,\"h\":44,\"cy\":442,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/light/collapsed: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-models\",\"guide\":{\"x\":51,\"y\":156,\"w\":1,\"h\":44,\"cy\":178,\"cx\":51.5},\"row\":{\"x\":26,\"y\":156,\"w\":228,\"h\":44,\"cy\":178,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/light/collapsed: group hint rail is a rail only (no selected pane)",
+      "ok": true,
+      "detail": "{\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 390/light/re-expanded: only the current section is the selected face",
+      "ok": true,
+      "detail": "{\"selected\":[\"settings-nav-section-about\"],\"groupSelected\":null,\"currentId\":\"settings-nav-section-about\",\"groupBg\":\"rgba(0, 0, 0, 0)\"}"
+    },
+    {
+      "name": "after 390/light/re-expanded: renderItem content paints no second selected surface",
+      "ok": true,
+      "detail": "{\"innerSelfPaintCount\":0}"
+    },
+    {
+      "name": "after 390/light/re-expanded: row content fills the 44px row, centred",
+      "ok": true,
+      "detail": "{\"inner\":{\"x\":34,\"y\":640,\"w\":212,\"h\":44,\"cy\":662,\"cx\":140},\"row\":{\"x\":26,\"y\":640,\"w\":228,\"h\":44,\"cy\":662,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/light/re-expanded: section indent guide spans the row height",
+      "ok": true,
+      "detail": "{\"id\":\"settings-nav-section-about\",\"guide\":{\"x\":51,\"y\":640,\"w\":1,\"h\":44,\"cy\":662,\"cx\":51.5},\"row\":{\"x\":26,\"y\":640,\"w\":228,\"h\":44,\"cy\":662,\"cx\":140}}"
+    },
+    {
+      "name": "after 390/light/re-expanded: rail slot reserves space (icon x matches sibling section)",
+      "ok": true,
+      "detail": "{\"icon\":{\"x\":73,\"y\":655,\"w\":14,\"h\":14,\"cy\":662,\"cx\":80},\"siblingIcon\":{\"x\":73,\"y\":171,\"w\":14,\"h\":14,\"cy\":178,\"cx\":80},\"sibling\":\"settings-nav-section-models\"}"
+    }
+  ],
+  "summary": {
+    "captures": 40,
+    "checks": 108,
+    "failed": 0
+  }
+}
