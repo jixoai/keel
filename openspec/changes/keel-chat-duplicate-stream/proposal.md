@@ -59,20 +59,27 @@ that compound:
   - `SubscribeResumeAt(tenant, session, watermark, epoch)` serves the draft
     (whole text, `Replace: true`) only while the generation is unchanged; it
     never serves committed text. A commit drops the draft and advances the
-    generation once, so a subscription that sampled the pre-commit generation
-    is live-only and the replayed event owns the body.
+    generation once (only when a draft was dropped), so a subscription that
+    sampled the pre-commit generation is live-only and the replayed event owns
+    the body. `StreamTee` releases its stream token BEFORE forwarding the
+    terminal `StreamDoneEvent`/`StreamErrorEvent` (review P2-1), giving the
+    runner's commit a strict happens-before so a provider-rewritten final
+    answer still drops its draft on commit (the deferred release covers the
+    cancel/cancel-error exits).
   - The SSE handler still subscribes only after the complete backlog through
     its watermark is on the wire (unchanged contract for ordering); the
     watermark no longer selects snapshot text.
 - **UI: the live preview overlays the committed answer, never duplicates it.**
   - New pure helper `turnStreamPreview(partialText, committedText)` in
     `web/src/weights/workspace-chat/turn-row.machine.ts`:
-    `none` (no/whitespace partial), `duplicate` (partial equals committed —
-    renders the committed paragraph once), `extend` (partial continues the
-    committed text — only the streaming preview renders), `preview` (a new
-    step's text after committed steps). `TurnRow` consumes it: the committed
-    `AssistantText` renders unless the preview extends it; the preview renders
-    only for `extend`/`preview`.
+    `none` (no/whitespace partial), `duplicate` (partial equals committed OR is
+    a strict prefix of it — the committed paragraph renders once and the partial
+    is hidden), `extend` (the partial strictly continues the committed text —
+    only the streaming preview renders), `preview` (a new step's text after
+    committed steps). `TurnRow` consumes it: the committed `AssistantText`
+    renders unless the preview extends it; the preview renders only for
+    `extend`/`preview`. A strict-prefix partial MUST NOT replace the longer
+    committed paragraph (review P1-1).
   - New pure helper `segmentHintKind(...)` in
     `web/src/weights/workspace-chat/messages.machine.ts`: the last segment's
     closed fold header hints at its evidence (thinking, then tool count) — its
@@ -83,7 +90,10 @@ that compound:
     for the user line, `turn:<turnId>` for the assistant line): hovering the
     reply reveals the reply's line only; hovering the user bubble reveals the
     user copy only. The `pinned` override (running turn's bottom row) still
-    keeps `复制回答` / status visible.
+    keeps `复制回答` / status visible. (Known pre-existing limitation: the
+    shared `hoveredTurn` key is session-unscoped, so two sessions with the same
+    turn id can share hover state while both are mounted; recorded, not changed
+    here.)
   - While the running turn's pinned bottom row carries the copyable answer
     (`copyText()` non-empty), the user message's own copy button is suppressed
     (its action line keeps time and place), so the running turn shows **one**
@@ -109,7 +119,10 @@ that compound:
     `segmentHintKind`.
   - Before/after: the new TUI/web cases fail on base (`message-markdown` base
     prints the paragraph twice and shows both 复制 and 复制回答; the web hover
-    case fails when hover keys are shared), then pass on head.
+    case fails when hover keys are shared; the prefix case reproduces the
+    truncated-partial defect of the old prefix classification), then pass on
+    head. `StreamTee`'s pre-Emit token release is pinned by a happens-before
+    test that fails when only the deferred release exists (review P2-1).
 
 ## Impact
 
@@ -136,8 +149,18 @@ that compound:
 
 - The Owner's screenshot shows a Windows desktop session; the evidence is the
   packaged web build (`nsh package --target web`) at 1280 dark/light and 390
-  with the production `messages.harness.tsx` running/settled states (the same
-  components the native shell mounts); macOS-native capture is not claimed.
+  with the production `messages.harness.tsx` running/settled/prefix states (the
+  same components the native shell mounts); macOS-native capture is not claimed.
 - A turn whose committed answer arrives while a *new* stream is already
   streaming (a fast multi-step turn) keeps the new draft; the settled body and
-  the new preview render per `turnStreamPreview` (`extend`/`preview`).
+  the new preview render per `turnStreamPreview` (`extend`/`preview`/`duplicate`).
+- Late-commit + new-stream reconnect transient: if a client reconnects in the
+  window between an old message's late commit callback and the new stream's
+  next delta, the snapshot can hold the new stream's draft at the old epoch
+  boundary; the new draft's first delta after reconnect is an id-less plain
+  suffix that appends to the resumed draft (normal accumulation) — recorded as
+  a transient, not a defect (the commit does not advance the generation when no
+  draft matched).
+- `hoveredTurn` is unscoped by session (pre-existing); per-message keys
+  (`user:<requestId>` / `turn:<turnId>`) fix the Owner #759 coupling within a
+  conversation; the cross-session collision is recorded for a later change.

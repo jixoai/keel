@@ -216,10 +216,12 @@ const sleepMs = sleep;
 
 const SCENE_PARAGRAPH = {
   streaming: "我来把这条视频交给",
+  prefix: "我来把这条视频交给",
   settled: "第一行说明。",
 };
 const SCENES = [
   { id: "streaming", phase: "streaming-committed" },
+  { id: "prefix", phase: "streaming-prefix" },
   { id: "settled", phase: "completed" },
 ];
 const VARIANTS = [
@@ -420,6 +422,14 @@ try {
             addCheck("before streaming: paragraph rendered twice (defect reproduced)", paragraphs === 2, { paragraphs }, runName);
             addCheck("before streaming: both 复制 and 复制回答 present (double copy)", probe.copyTexts === 1 && probe.copyAnswers === 1, { copyTexts: probe.copyTexts, copyAnswers: probe.copyAnswers }, runName);
             addCheck("before streaming: hovering the reply surfaces BOTH copies (defect reproduced)", hoverProbe?.copy === 1 && hoverProbe?.copyAnswer === 1, { hover: hoverProbe }, runName);
+          }
+          if (build === "after" && scene.id === "prefix") {
+            addCheck("after prefix: full committed paragraph stays once (P1-1)", paragraphs === 1, { paragraphs }, runName);
+            addCheck("after prefix: truncated partial is not rendered", captionRepeats === 1, { captionRepeats }, runName);
+            addCheck("after prefix: one 复制回答", probe.copyAnswers === 1, { copyAnswers: probe.copyAnswers }, runName);
+          }
+          if (build === "before" && scene.id === "prefix") {
+            addCheck("before prefix: base paints the truncated partial beside the committed paragraph (defect reproduced)", paragraphs === 1 && captionRepeats === 2, { paragraphs, captionRepeats }, runName);
           }
           if (build === "after" && scene.id === "settled") {
             addCheck("after settled: paragraph renders once", settledParagraphs === 1 && settledNested === 1, { settledParagraphs, settledNested }, runName);

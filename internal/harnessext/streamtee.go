@@ -49,14 +49,17 @@ func StreamTee(base provider.StreamFn, hub *PartialHub) provider.StreamFn {
 		token := hub.BeginStream(scope.TenantID, scope.SessionID)
 		out := provider.NewAssistantMessageEventStream(16)
 		go func() {
-			// The token is released when the provider stream really ends —
-			// before out.Close lets the runner commit the final message — so
-			// a provider-rewritten final answer still drops its draft on
-			// commit (issue #759) and a new stream still separates from this
-			// one.
-			// Defers run LIFO: out.Close is registered first so EndStream runs
-			// BEFORE the forwarded stream closes (and before the runner can
-			// commit).
+			// The token is released when the provider stream really ends, and
+			// BEFORE the terminal event is forwarded: the loop returns on
+			// StreamDoneEvent/StreamErrorEvent as soon as it reads that event
+			// and the runner may commit before this goroutine reaches its
+			// defers. Releasing the token before out.Emit gives the commit a
+			// strict happens-before: CommitMessage sees the producer stream as
+			// finished and drops the draft even when the provider rewrote the
+			// final text, so a divergent draft can never be served as a preview
+			// beside the committed paragraph (issue #759; review P2-1). The
+			// deferred release covers the cancel/cancel-error exits where no
+			// terminal event is emitted.
 			defer out.Close()
 			defer hub.EndStream(scope.TenantID, scope.SessionID, token)
 			last := map[string]string{}
@@ -66,6 +69,12 @@ func StreamTee(base provider.StreamFn, hub *PartialHub) provider.StreamFn {
 					publishDeltaForStream(hub, scope, PartialAssistantDelta, last, messageText(typed.Partial), token)
 				case provider.StreamThinkingEvent:
 					publishDeltaForStream(hub, scope, "thinking.delta", last, messageThinking(typed.Partial), token)
+				case provider.StreamDoneEvent:
+					// Terminal event: release the stream token before the loop
+					// can observe the message end and the runner commit.
+					hub.EndStream(scope.TenantID, scope.SessionID, token)
+				case provider.StreamErrorEvent:
+					hub.EndStream(scope.TenantID, scope.SessionID, token)
 				}
 				if err := out.Emit(ctx, event); err != nil {
 					return

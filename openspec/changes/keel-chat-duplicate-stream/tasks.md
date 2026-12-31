@@ -83,6 +83,35 @@
 - [x] 5.3 Repoint the `Stats` citation (`turns.go:1124` → `:1158`) and
       `node site/scripts/check-citations.mjs --update` → `CITATIONS OK (1660)`.
 
+## 5b. Review fixes (PR #768 NO-MERGE, head 426ad2937)
+
+- [x] R1 P1-1 `turnStreamPreview`: `extend` only when
+      `partial.startsWith(committed)`; a strict-prefix partial is `duplicate`
+      (committed text renders once, partial hidden). Updated spec scenarios,
+      `per-weight.machine.test.ts`, new `streaming-prefix` harness phase, TUI
+      and web tests; the new TUI/web prefix cases fail on the old
+      classification.
+- [x] R2 P1-2 chat-markdown delta: the existing
+      `Accumulation boundaries clear the displayed partial` requirement is
+      MODIFIED (reconnect / watermark / late-commit scenarios rewritten to the
+      live-draft-only semantics); ADDED requirements state the new contract.
+- [x] R3 P1-3 app-shell delta split: `对话面` trimmed under 500 chars and the
+      copy/fold rules moved to a second ADDED requirement; official
+      `openspec validate keel-chat-duplicate-stream --strict` (2.4.1 / 2.5.0)
+      exits 0.
+- [x] R4 P2-1 `StreamTee` releases its stream token before forwarding the
+      terminal event (`StreamDoneEvent`/`StreamErrorEvent`), deferred release
+      kept for cancel paths; `TestStreamTeeEndsStreamBeforeForwardingTerminalEvent`
+      fails without the pre-Emit release.
+- [x] R5 P2-2 stale contract comments updated (`httpapi/partials.go`,
+      `harnessapi/partials.go`, `harnessext/turns.go`, `agent/runner.go`,
+      `servicehost/host.go`, `httpapi/server.go`,
+      `harnessext/partials_resume_test.go`); `Stats` citation line kept at
+      `turns.go:1158`, `CITATIONS OK (1660)`.
+- [x] R6 P3: dead `UserInputRow.turnId` prop removed; stale TUI test comment
+      fixed; late-commit/new-stream transient and unscoped `hoveredTurn`
+      recorded in the proposal's Known notes.
+
 ## 6. Gates and evidence
 
 - [x] 6.1 `cd web && nsh check`; targeted TUI tests (message-markdown,
@@ -98,8 +127,8 @@
       `git diff --check`.
 - [x] 6.3 Evidence: packaged `nsh package --target web` builds (before =
       `origin/main` `983849172`, after = branch head), `messages.harness.tsx`
-      running `streaming-committed` + settled `completed` at 1280 dark/light
-      and 390 dark/light; `report.json` (codeCommit bound, clean tree),
-      `report.html`, `README.md`.
+      running `streaming-committed` + `streaming-prefix` + settled `completed`
+      at 1280 dark/light and 390 dark/light; `report.json` (codeCommit bound,
+      clean tree), `report.html`, `README.md`. Recaptured after review R1.
 - [ ] 6.4 Independent review and merge are owned by the coordinator (not
       claimed here).

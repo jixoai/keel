@@ -287,6 +287,15 @@ function RunningHarness() {
           userEvent(1, t0),
           assistantEvent(2, t0 + 2_000, { thinking, text: ANSWER_TEXT, inputSeqs: [1] }),
         ];
+      case "streaming-prefix":
+        // Review P1-1: a partial that is only a STRICT PREFIX of the committed
+        // text (a new step's first tokens sharing the old prefix) must not
+        // replace the longer committed paragraph: the committed body renders
+        // and the partial is hidden.
+        return [
+          userEvent(1, t0),
+          assistantEvent(2, t0 + 2_000, { thinking, text: ANSWER_TEXT, inputSeqs: [1] }),
+        ];
       case "tools":
         // Δ=2000ms of thinking/latency, then a 600ms tool execution: the tool
         // result lands at T0+Δ+ε and its measured start is T0+Δ.
@@ -368,7 +377,9 @@ function RunningHarness() {
               ? ANSWER_TEXT
               : phase() === "streaming-extend"
                 ? ANSWER_TEXT + "继续"
-                : undefined
+                : phase() === "streaming-prefix"
+                  ? ANSWER_TEXT.slice(0, 4)
+                  : undefined
         }
         isLastRunning={() =>
           phase() !== "completed" &&

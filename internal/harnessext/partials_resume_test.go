@@ -245,6 +245,86 @@ func TestStreamTeeLeavesSnapshotLifetimeToTheRunner(t *testing.T) {
 	}
 }
 
+// TestStreamTeeEndsStreamBeforeForwardingTerminalEvent pins the happens-before
+// the commit observer depends on (review P2-1): the stream token is released
+// BEFORE the terminal event is forwarded, so a consumer that reacts to
+// StreamDoneEvent/StreamErrorEvent (the loop returns on it and the runner
+// commits the MessageEnd immediately) observes the producer stream already
+// finished. The producer here keeps its upstream open after the terminal event,
+// so the tee goroutine cannot reach its defers while the consumer commits: the
+// draft is dropped only if the tee ended the token before Emit.
+func TestStreamTeeEndsStreamBeforeForwardingTerminalEvent(t *testing.T) {
+	for _, kind := range []string{"done", "error"} {
+		t.Run(kind, func(t *testing.T) {
+			hub := NewPartialHub()
+			tenant, session := uuid.New(), uuid.New()
+			scope := RunScope{TenantID: tenant, SessionID: session, RunID: "run-terminal-" + kind}
+			text := func(value string) agentcore.AssistantMessage {
+				return agentcore.AssistantMessage{RoleField: agentcore.RoleAssistant,
+					Content: agentcore.ContentList{agentcore.NewTextContent(value)}}
+			}
+			release := make(chan struct{})
+			base := func(ctx context.Context, _ string, _ provider.LlmContext, _ provider.StreamConfig) (*provider.AssistantMessageEventStream, error) {
+				stream := provider.NewAssistantMessageEventStream(4)
+				go func() {
+					defer stream.Close()
+					_ = stream.Emit(ctx, provider.StreamTextEvent{Partial: text("DRAFT")})
+					if kind == "done" {
+						_ = stream.Emit(ctx, provider.StreamDoneEvent{Message: text("FINAL BODY")})
+					} else {
+						_ = stream.Emit(ctx, provider.StreamErrorEvent{Message: text("FINAL BODY"), Err: context.Canceled})
+					}
+					// Keep the upstream open: the tee is parked in its receive
+					// loop, so its deferred EndStream has NOT run yet when the
+					// consumer sees the terminal event.
+					select {
+					case <-release:
+					case <-time.After(2 * time.Second):
+					}
+				}()
+				return stream, nil
+			}
+			wrapped := StreamTee(base, hub)
+			ctx := WithRunScope(context.Background(), scope)
+			stream, err := wrapped(ctx, "model", provider.LlmContext{}, provider.StreamConfig{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			terminal := false
+			deadline := time.After(2 * time.Second)
+			for !terminal {
+				select {
+				case event, ok := <-stream.Events():
+					if !ok {
+						t.Fatalf("stream ended before forwarding the terminal event")
+					}
+					switch event.(type) {
+					case provider.StreamDoneEvent, provider.StreamErrorEvent:
+						terminal = true
+					}
+				case <-deadline:
+					t.Fatal("the terminal event was not forwarded")
+				}
+			}
+			// The consumer reacts to the terminal event the way the loop/runner
+			// does: commit a body that DIVERGES from the streamed draft. The
+			// tee must already have ended its stream token, so the commit drops
+			// the draft instead of leaving a stale preview beside the answer.
+			epoch := hub.Epoch(tenant, session)
+			hub.CommitMessage(tenant, session, 7, "FINAL BODY")
+			if text, ok := hub.Snapshot(tenant, session); ok {
+				t.Fatalf("divergent draft %q survived the commit: the tee ended its stream token only after forwarding the terminal event", text)
+			}
+			if hub.Epoch(tenant, session) == epoch {
+				t.Fatalf("epoch did not advance on the commit that dropped the draft")
+			}
+			close(release)
+			for range stream.Events() {
+			}
+		})
+	}
+}
+
 // TestSubscribeResumeIfStaleEpochWithholdsSnapshot pins that the resume
 // snapshot is only served while the hub's epoch is unchanged: a publish
 // between the watermark read and the subscription must not seed the snapshot.
@@ -391,9 +471,8 @@ func TestPartialHubReleaseDropsTheGenerationEntry(t *testing.T) {
 	}
 
 	// A legitimate new stream lifts the tombstone; the new incarnation gets a
-	// fresh value from the process-wide counter, so the stale reader can never
-	// match it. The text is withheld (empty replacement, not a draft for the
-	// stale cursor).
+	// fresh value from the process-wide counter, so the stale reader (which
+	// sampled the released generation) never receives the new live draft.
 	hub.BeginStream(tenant, session)
 	publishDelta(hub, scope, PartialAssistantDelta, map[string]string{}, "fresh")
 	if got := hub.Epoch(tenant, session); got == staleEpoch || got == 0 {

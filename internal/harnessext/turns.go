@@ -706,8 +706,8 @@ type Partial struct {
 // preview resumes instead of silently gluing the next suffix onto a stale
 // prefix. CommitMessage drops the draft when its assistant.message commits —
 // a committed answer is never replayed as a preview — and ClearSnapshot drops
-// it when the run's model stream ends, so a later subscription never sees a
-// finished turn as one.
+// it when the run settles (the runner's StreamSettled hook, after the last
+// possible commit), so a later subscription never sees a finished turn as one.
 //
 // "Active with empty text" and "no active text" are different states: an empty
 // text is what a provider's rewrite-to-nothing publishes, and a reconnect must
@@ -723,11 +723,11 @@ type PartialHub struct {
 	// and never neither). A present entry with "" is an active empty text.
 	latest map[string]snapshot
 	// epoch advances whenever the session's snapshot state changes (an
-	// assistant frame is published, the draft is committed or cleared). A
-	// resuming subscriber passes the epoch it observed before writing its
-	// committed backlog; the snapshot is served only if the epoch is unchanged,
-	// so a step that started (or ended) during the backlog's write is never
-	// seeded from a draft the client has no boundary context for.
+	// assistant frame changes the live draft, a committing message drops the
+	// draft, or the draft is cleared). A resuming subscriber passes the epoch it
+	// observed before writing its committed backlog; the snapshot is served
+	// only if the epoch is unchanged, so a draft change during the backlog's
+	// write is never seeded stale.
 	//
 	// Values come from a process-wide monotonic counter, never from a per-key
 	// increment: this map's entries are deleted with the session's partial
@@ -1050,8 +1050,8 @@ func (h *PartialHub) SubscribeResume(tenantID, sessionID uuid.UUID) (<-chan Part
 
 // SubscribeResumeIf is SubscribeResume gated on the source generation only. It
 // is the epoch-only path for a caller with no committed watermark; the SSE
-// resume uses SubscribeResumeAt, which also binds the text to its committed
-// boundary.
+// resume uses SubscribeResumeAt, which passes the watermark for ordering (it
+// does not select snapshot text: the snapshot is the live uncommitted draft).
 func (h *PartialHub) SubscribeResumeIf(tenantID, sessionID uuid.UUID, epoch uint64) (<-chan Partial, func()) {
 	return h.subscribeEpoch(tenantID, sessionID, epoch)
 }
@@ -1076,9 +1076,9 @@ func (h *PartialHub) SubscribeResumeAt(tenantID, sessionID uuid.UUID, watermark 
 }
 
 // Epoch returns the session's snapshot generation. It advances on every
-// assistant frame that changes the live draft and on every committed message
-// boundary (CommitMessage), so a snapshot sampled with the generation can
-// never be paired with a draft that a later boundary already superseded.
+// assistant frame that changes the live draft and once when CommitMessage
+// drops the committed draft (never when no draft was dropped), so a snapshot
+// sampled with the generation is never paired with a superseded draft.
 func (h *PartialHub) Epoch(tenantID, sessionID uuid.UUID) uint64 {
 	h.mu.Lock()
 	defer h.mu.Unlock()

@@ -944,6 +944,25 @@ test("WEB: 1280 流式态——工具卡 + 已提交正文 + 等于正文的预�
   expect(view.shows("id:actions-user-harness-input")).toBe(true);
 }, 120_000);
 
+test("WEB: 1280 流式预览只是已提交正文的严格前缀——完整已提交正文保留，截断预览不渲染（#759 复核 P1-1）", async () => {
+  const view = await open("./message-markdown.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    width: 1280,
+    height: 900,
+    host: { params: { scenario: "running", phase: "streaming-prefix" } },
+  });
+  if (!(await browserTarget(view))) return;
+  await view.waitFor("text:/Keel/", { timeout: 30_000 });
+  const paragraph = "我来把这条视频交给 video-knowledge-miner，让它按 skill 中的 S1–S7 流程处理。";
+  const screen = view.texts().join("\n");
+  // The full committed paragraph is present exactly once; the truncated
+  // partial prefix does not replace it or paint a second block beside it.
+  expect(screen.split(paragraph).length - 1).toBe(1);
+  expect(screen.split("我来把这条视频交给").length - 1).toBe(1);
+  expect(screen.split("我来把").length - 1).toBe(1);
+}, 120_000);
+
 test("WEB: 1280 落定态——同一段正文只渲染一份，每个消息恰一处复制动作（Owner #759）", async () => {
   const view = await open("./message-markdown.harness.tsx", {
     locale: "zh-CN",

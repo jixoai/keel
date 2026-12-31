@@ -203,7 +203,13 @@ test("turn-row machine: synthetic/waiting/streaming/running/interrupted/failed/c
   expect(turnStreamPreview("答案", "答案")).toBe("duplicate");
   expect(turnStreamPreview(" 答案 ", "答案")).toBe("duplicate");
   expect(turnStreamPreview("答案继续", "答案")).toBe("extend");
-  expect(turnStreamPreview("答案", "答案继续")).toBe("extend");
+  // A partial that is only a STRICT PREFIX of the committed text is not an
+  // extension of it: the committed body is more complete and must stay
+  // visible (Owner #759 review P1-1). It classifies as duplicate (partial
+  // adds nothing), never extend; only `partial.startsWith(committed)` is an
+  // extension.
+  expect(turnStreamPreview("答案", "答案继续")).toBe("duplicate");
+  expect(turnStreamPreview("答", "答案继续")).toBe("duplicate");
   expect(turnStreamPreview("下一步回答", "已完成的第一步")).toBe("preview");
   expect(turnStreamPreview("草稿", undefined)).toBe("preview");
   const mapped = turnFactsOf(

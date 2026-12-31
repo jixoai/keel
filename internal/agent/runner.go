@@ -214,10 +214,10 @@ type Runner struct {
 	Hooks *hooks.Registry
 	// MessageCommitted, when set, observes the seq and answer text of every
 	// assistant.message this runner commits — the boundary of one model answer.
-	// The product layer binds its transient partial preview to it: a snapshot's
-	// text may only be resumed for a client whose committed cursor already covers
-	// that seq, and only the snapshot that still equals the committed body is
-	// bound (a late callback must not label the next draft with this boundary).
+	// The product layer uses it to drop that message's transient partial draft:
+	// the committed body is owned by the event log and never replayed as a
+	// preview, while a newer active stream's draft survives a late callback
+	// untouched (a late callback cannot drop or relabel the next draft).
 	// Nil keeps the runner free of product observation.
 	MessageCommitted func(scope kernel.Scope, seq int64, text string)
 	// StreamSettled, when set, is called once after the run's model stream has
@@ -1645,15 +1645,15 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 			// The committed assistant.message supersedes the attempt's streaming
 			// drafts: clear them now (the committed fact is the only visible truth).
 			drafts.finalizeCommitted(ctx)
-			// The committed boundary is the only cursor a resumed preview may
-			// be paired with: tell the product layer which seq the streamed
-			// text just acquired. The callback is advisory and must never fail
-			// the run.
+			// Tell the product layer which seq the streamed text just acquired:
+			// the committed body is now in the log, so its live partial draft
+			// must be dropped (the committed event stream owns the body). The
+			// callback is advisory and must never fail the run.
 			if r.MessageCommitted != nil {
 				// The committed body travels with the boundary: the product
-				// layer binds only the snapshot that still equals it, so a
-				// callback that arrives after the next draft started cannot
-				// mark that draft as committed.
+				// layer drops only the draft that equals it or came from a
+				// finished provider stream, so a late callback cannot touch a
+				// newer stream's live draft.
 				r.MessageCommitted(lease.Scope, seq, committedText)
 			}
 			if guard != nil {

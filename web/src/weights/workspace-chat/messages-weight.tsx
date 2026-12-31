@@ -192,7 +192,6 @@ const guideVariant = (state: "consumed" | "pending" | "inert"): BadgeVariant =>
   state === "consumed" ? "success" : state === "pending" ? "warning" : "ghost";
 
 function UserInputRow(props: {
-  turnId: string;
   sessionId: string;
   input: InputView;
   attachments?: AttachmentRef[];
@@ -1278,7 +1277,6 @@ export function TurnRow(props: {
         <View style={{ gap: space.sm }}>
           {props.turn().visibleInputs.map((input) => (
             <UserInputRow
-              turnId={props.turn().turnId}
               sessionId={props.sessionId()}
               input={input}
               attachments={props.attachmentsFor(input.requestId)}
@@ -1443,10 +1441,13 @@ export function TurnRow(props: {
                             settled body:
                               duplicate: the partial equals the committed text (a
                                 resumed snapshot / stale frame replaying the
-                                committed body) -> the committed paragraph renders
-                                once, no second copy with a caret (Owner #759);
-                              extend: the partial continues the committed text ->
-                                only the streaming preview renders;
+                                committed body) OR is only a strict prefix of it
+                                (the new step has not caught up with the longer
+                                committed paragraph) -> the committed paragraph
+                                renders once; the partial is hidden (Owner #759;
+                                review P1-1);
+                              extend: the partial strictly continues the committed
+                                text -> only the streaming preview renders;
                               preview: a genuinely new step's text (a multi-step
                                 tool turn) -> the committed steps stay above it. */}
                         <If

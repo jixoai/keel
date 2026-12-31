@@ -212,16 +212,16 @@ type ProductOptions struct {
 	// the product layer's observation point for token-level partials.
 	WrapStream func(base provider.StreamFn) provider.StreamFn
 	// OnMessageCommitted observes the seq and answer text of every committed
-	// assistant.message. The product layer binds its transient partial preview to
-	// it, so a resumed snapshot is never paired with a watermark that predates its
-	// boundary, and a late callback cannot mark the next draft as committed. Nil
-	// leaves the run path unobserved.
+	// assistant.message. The product layer drops that message's transient partial
+	// draft on it (the committed body is never replayed as a preview); a late
+	// callback leaves a newer active stream's draft untouched. Nil leaves the run
+	// path unobserved.
 	OnMessageCommitted func(scope kernel.Scope, seq int64, text string)
 	// OnStreamSettled observes the end of the run's model stream (after every
 	// commit the loop could make). The product layer clears its live partial
 	// preview there, which is why the stream decorator must not clear it: the
-	// decorator's end races the buffered MessageEnd the runner still has to
-	// commit. Nil leaves the run path unobserved.
+	// decorator forwards the provider's end before the loop and runner have
+	// committed the buffered MessageEnd. Nil leaves the run path unobserved.
 	OnStreamSettled func(scope kernel.Scope)
 	// RunControl registers each executing attempt so the durable stop route can
 	// cancel and wait it locally. The worker consults it per claim; nil treats
