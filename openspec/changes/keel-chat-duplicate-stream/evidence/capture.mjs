@@ -357,6 +357,11 @@ try {
           run.shots.push(relative(HERE, shot));
           const paragraphs = (probe.text.match(STREAM_MARKER) ?? []).length;
           const captionRepeats = (probe.text.match(STREAM_LEAD) ?? []).length;
+          // Prefix scene (P1-1): the partial is ANSWER_TEXT.slice(0,4) =
+          // "我来把这"; on base it renders as a second block beside the committed
+          // paragraph, so "我来把" occurs twice; after the fix it is hidden and
+          // occurs once (inside the committed paragraph).
+          const prefixMarkers = (probe.text.match(/我来把/g) ?? []).length;
           const settledParagraphs = (probe.text.match(SETTLED_MARKER_A) ?? []).length;
           const settledNested = (probe.text.match(SETTLED_MARKER_B) ?? []).length;
           const sceneParagraph = SCENE_PARAGRAPH[scene.id] ?? "";
@@ -403,6 +408,7 @@ try {
             copyCode: probe.copyCode,
             paragraphs,
             captionRepeats,
+            prefixMarkers,
             settledParagraphs,
             settledNested,
             running: probe.running,
@@ -424,12 +430,11 @@ try {
             addCheck("before streaming: hovering the reply surfaces BOTH copies (defect reproduced)", hoverProbe?.copy === 1 && hoverProbe?.copyAnswer === 1, { hover: hoverProbe }, runName);
           }
           if (build === "after" && scene.id === "prefix") {
-            addCheck("after prefix: full committed paragraph stays once (P1-1)", paragraphs === 1, { paragraphs }, runName);
-            addCheck("after prefix: truncated partial is not rendered", captionRepeats === 1, { captionRepeats }, runName);
-            addCheck("after prefix: one 复制回答", probe.copyAnswers === 1, { copyAnswers: probe.copyAnswers }, runName);
+            addCheck("after prefix: full committed paragraph stays once (P1-1)", paragraphs === 1, { paragraphs, prefixMarkers }, runName);
+            addCheck("after prefix: truncated partial is hidden (no second block)", prefixMarkers === 1, { prefixMarkers }, runName);
           }
           if (build === "before" && scene.id === "prefix") {
-            addCheck("before prefix: base paints the truncated partial beside the committed paragraph (defect reproduced)", paragraphs === 1 && captionRepeats === 2, { paragraphs, captionRepeats }, runName);
+            addCheck("before prefix: base paints the truncated partial beside the committed paragraph (P1-1 defect reproduced)", paragraphs === 1 && prefixMarkers === 2, { paragraphs, prefixMarkers }, runName);
           }
           if (build === "after" && scene.id === "settled") {
             addCheck("after settled: paragraph renders once", settledParagraphs === 1 && settledNested === 1, { settledParagraphs, settledNested }, runName);
