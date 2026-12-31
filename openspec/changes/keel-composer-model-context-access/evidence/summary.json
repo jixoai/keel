@@ -1,11 +1,27 @@
 {
   "change": "keel-composer-model-context-access",
   "issue": 745,
-  "package": {
-    "path": "/tmp/keel-745-build-app/Keel",
-    "builtAt": "2026-12-31T02:33:03.985Z",
-    "indexSha256": "c49b93f2601e0bfe4f9df4cad708ae65e15cbcd97ef63d6c3bf5060fba6ddb59"
+  "code": {
+    "commit": "42d819deecf0068f77df1c29da2552651d6a9ea0",
+    "dirty": true,
+    "capturedAt": "2026-12-31T06:52:13.710Z"
   },
+  "package": {
+    "path": "/tmp/keel-745-build-app2/Keel",
+    "builtAt": "2026-12-31T06:52:13.710Z",
+    "indexSha256": "666d67e123459c89e4d97a19e11750e10f63cc14b7987ab521c908ac3b44510d",
+    "assets": [
+      {
+        "name": "app.721070791a.js",
+        "sha256": "721070791a549385e04bebc81dbb6ccca7fb614844ce1f59174abaaa4063ad48"
+      },
+      {
+        "name": "index.html",
+        "sha256": "666d67e123459c89e4d97a19e11750e10f63cc14b7987ab521c908ac3b44510d"
+      }
+    ]
+  },
+  "fixtureOnly": true,
   "runs": [
     {
       "name": "1280-dark/settled",
@@ -1465,7 +1481,7 @@
   "console": [],
   "network": [],
   "server": {
-    "pid": 95129,
+    "pid": 11573,
     "port": 13697,
     "stopped": true,
     "portFreeAfter": true,
