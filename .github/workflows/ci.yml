@@ -799,6 +799,22 @@ jobs:
         # first-level nav in the left sidebar, no `native-nav-strip`) is a real
         # CI gate with teeth (it fails on the previous pin sg-v2.12.0).
         run: cd web && nsh test src/screens/windows-nav.tui.test.tsx
+      - name: headless approval card geometry gate (extras)
+        # #760: approval-card-geometry.test.tsx is the pixel/geometry gate for
+        # the ApprovalCard rework (16px sg Card inset, 15px/24 body question,
+        # muted risk/cancelled/timeout copy, one-row pause control, kit Button
+        # options, batch Separator). The TUI shards self-skip its cases, so run
+        # the file headless once so the gate has teeth in CI (it fails on
+        # base 983849172: inset 0, 20px title question, warning risk/cancel).
+        run: cd web && nsh test src/screens/approval-card-geometry.test.tsx
+      - name: headless top header layout gate (extras)
+        # #760: header-layout.test.tsx is the pixel/geometry gate for the top
+        # header rework (single title, no app-chrome-location breadcrumb,
+        # desktop global actions in the sg toolbarActions capsule, long title
+        # readable at 1280/768, phone capsule hidden + More sheet home). The
+        # TUI shards self-skip its cases; run it headless once so the gate has
+        # teeth in CI (it fails on base 983849172).
+        run: cd web && nsh test src/screens/header-layout.test.tsx
 
   kit:
     # Issue #445: `web/tsconfig.json` excludes `kit/**` (it must never pull the

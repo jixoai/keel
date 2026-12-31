@@ -39,9 +39,12 @@ import {
   Badge,
   Button,
   Card,
+  CardContent,
+  CardHeader,
   Collapsible,
   IconButton,
   Input,
+  Separator,
   Spinner,
   alpha,
   color,
@@ -1971,13 +1974,30 @@ export function ApprovalCard(props: {
           : t("approval.title.pending");
   /** Waiting — the card is parked on the human — is the warning family: this
    * theme has no `interaction-confirmation-*` pair (zcode's green waiting
-   * treatment), so the warning tokens carry it. Registered deviation. */
+   * treatment), so the warning tokens carry it. Registered deviation. A
+   * cancelled card is neutral (not waiting, not a warning) and an answered
+   * card carries the success family; warning stays an accent, never body ink. */
   const waiting = () => approvalWaiting(machineState());
-  const icon = (): IconName => (waiting() ? "alert" : answered() ? "check" : "clock");
+  const expiredState = () => expired() || machineState() === "expired";
+  const icon = (): IconName =>
+    cancelled() ? "x" : answered() ? "check" : waiting() && !expiredState() ? "alert" : "clock";
   const ink = () =>
-    waiting() || timedOut() || expired() || cancelled() ? color.warning : color.mutedForeground;
+    answered()
+      ? color.success
+      : cancelled()
+        ? color.mutedForeground
+        : waiting() || timedOut() || expiredState()
+          ? color.warning
+          : color.mutedForeground;
   const fill = () =>
-    waiting() || timedOut() || expired() || cancelled() ? color.warningTint : color.muted;
+    answered()
+      ? color.successTint
+      : cancelled()
+        ? color.muted
+        : waiting() || timedOut() || expiredState()
+          ? color.warningTint
+          : color.muted;
+  const dimmed = () => answered() || cancelled() || timedOut() || expiredState();
 
   return (
     <View
@@ -1987,433 +2007,481 @@ export function ApprovalCard(props: {
       }}
       style={{ flexDirection: "column" }}
     >
-    {/* The row's `px-4`, as the turns have it: the message column carries the
-        column inset/cap but no inner pad, while the composer's dock carries 16
-        (`COMPOSER_DOCK_INSET_PX`), so the card keeps the same left/right edge.
-        The decision board is a bounded panel: one surface, one border, one
-        16px inset — the options inside are its actions, not floating pills. */}
-    <Card
-      testID="approval-card"
-      accessibilityLabel={t("approval.a11y", {
-        question: props.decision().question || t("approval.question.fallback"),
-      })}
-      style={{
-        gap: space.md,
-        marginHorizontal: cardNarrow() ? space.md : space.xl,
-      }}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
-        <View
-          style={{
-            width: box.mark,
-            height: box.mark,
-            borderRadius: radius.md,
-            ...corners(),
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: fill(),
-          }}
-        >
-          <Icon name={icon()} size={iconSize.sm} tint={ink()} />
-        </View>
-        <Text
-          testID="approval-state-title"
-          style={{ fontSize: typeScale.caption, fontWeight: weight.bold, color: color.foreground }}
-        >
-          {title()}
-        </Text>
-        <If when={batch()}>
-          <Badge
-            variant="secondary"
-            label={t("approval.batch", {
-              total: props.decision().questions?.length ?? 0,
-              remaining: batchRemaining(),
-            })}
-          />
-        </If>
-        <View style={{ flex: 1 }} />
-        <If when={(machineState() === "open" || machineState() === "paused" || machineState() === "submitting") && props.timeoutAt() !== undefined}>
-          {/* The deadline is the ledger's own (`store.decisionTimeout`); the
-              waiting time is a token, not a progress bar. While paused the
-              remaining time is frozen at `pausedAt` and the badge says so. */}
-          <Badge
-            testID="approval-deadline"
-            variant="warning"
-            icon={paused() ? "pause" : "clock"}
-            label={
-              expired()
-                ? t("approval.deadline.expired")
-                : paused()
-                  ? t("approval.deadline.paused", { remaining: remaining() })
-                  : t("approval.deadline.remaining", { remaining: remaining() })
-            }
-            accessibilityLabel={
-              expired()
-                ? t("approval.deadline.expiredA11y")
-                : paused()
-                  ? t("approval.deadline.pausedA11y", { remaining: remaining() })
-                  : t("approval.deadline.remainingA11y", { remaining: remaining() })
-            }
-          />
-        </If>
-      </View>
-      <Text
-        testID="approval-question"
-        style={{
-          userSelect: "text",
-          fontSize: typeScale.section,
-          lineHeight: Math.round(typeScale.section * lineHeight.snug),
-          fontWeight: weight.semibold,
-          color: answered() ? color.mutedForeground : color.foreground,
-        }}
+      {/* The row's `px-4`, as the turns have it: the decision row carries no
+          inner pad while the composer dock carries 16 (`COMPOSER_DOCK_INSET_PX`),
+          so the card keeps the same left/right edge. Inside, the sg `CardHeader`
+          and `CardContent` own the card's one 16px inset, one surface and one
+          border — its content never touches the edge, and the options are the
+          card's actions, not floating pills. */}
+      <Card
+        testID="approval-card"
+        accessibilityLabel={t("approval.a11y", {
+          question: props.decision().question || t("approval.question.fallback"),
+        })}
+        style={{ marginHorizontal: cardNarrow() ? space.md : space.xl }}
       >
-        {batch() && !props.decision().question
-          ? t("approval.batchPrompt")
-          : props.decision().question || (batch() ? t("approval.batchPrompt") : t("approval.question.fallback"))}
-      </Text>
-      <If when={open()}>
-        {/* The decision's consequence, next to the question: the filled
-            recommended option is a hierarchy mark, not a promise of safety. */}
-        <Text
-          testID="approval-risk"
-          style={{
-            fontSize: typeScale.xs,
-            lineHeight: Math.round(typeScale.xs * lineHeight.normal),
-            color: color.warning,
-          }}
-        >
-          {t("approval.risk")}
-        </Text>
-      </If>
-      <If when={(machineState() === "open" || machineState() === "paused" || machineState() === "submitting") && props.timeoutAt() !== undefined && props.canAdjust?.() !== false}>
-        {/* Owner request (#299): a stop-countdown control. It maps to the
-            server pause mode, which freezes the durable countdown without
-            cancelling the decision; the label says exactly that. */}
-        {/* Stacked, not a squeezed row: with the status pane open the board can
-            be ~285px wide, and a row turns the hint into a 4–5 line 11px
-            column beside the button. The hint gets the card's full width. */}
-        <View style={{ flexDirection: "column", alignItems: "flex-start", gap: space.xxs }}>
-          <Button
-            testID={paused() ? "approval-deadline-resume" : "approval-deadline-pause"}
-            accessibilityLabel={paused() ? t("approval.resume") : t("approval.pause")}
-            label={paused() ? t("approval.resume") : t("approval.pause")}
-            variant="outline"
-            size="sm"
-            icon={paused() ? "play" : "pause"}
-            disabled={locked() || props.adjusting?.() === true}
-            onPress={toggleCountdown}
-            style={touchTargetStyle(isMobile() || platform.idiom === "phone")}
-          />
-          <Text style={{ fontSize: typeScale.xs, lineHeight: Math.round(typeScale.xs * lineHeight.normal), color: color.mutedForeground }}>
-            {paused() ? t("approval.resumeHint") : t("approval.pauseHint")}
+        <CardHeader
+          leading={
+            <View
+              style={{
+                width: box.mark,
+                height: box.mark,
+                borderRadius: radius.md,
+                ...corners(),
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: fill(),
+              }}
+            >
+              <Icon name={icon()} size={iconSize.sm} tint={ink()} />
+            </View>
+          }
+          title={title()}
+          titleTestID="approval-state-title"
+          action={
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "flex-end",
+                gap: space.xs,
+                flexWrap: "wrap",
+                flexShrink: 1,
+              }}
+            >
+              <If when={batch()}>
+                <Badge
+                  variant="secondary"
+                  label={t("approval.batch", {
+                    total: props.decision().questions?.length ?? 0,
+                    remaining: batchRemaining(),
+                  })}
+                />
+              </If>
+              <If when={(machineState() === "open" || machineState() === "paused" || machineState() === "submitting") && props.timeoutAt() !== undefined}>
+                {/* The deadline is the ledger's own (`store.decisionTimeout`);
+                    the waiting time is a token, not a progress bar. While paused
+                    the remaining time is frozen at `pausedAt` and the badge says so. */}
+                <Badge
+                  testID="approval-deadline"
+                  variant="warning"
+                  icon={paused() ? "pause" : "clock"}
+                  label={
+                    expired()
+                      ? t("approval.deadline.expired")
+                      : paused()
+                        ? t("approval.deadline.paused", { remaining: remaining() })
+                        : t("approval.deadline.remaining", { remaining: remaining() })
+                  }
+                  accessibilityLabel={
+                    expired()
+                      ? t("approval.deadline.expiredA11y")
+                      : paused()
+                        ? t("approval.deadline.pausedA11y", { remaining: remaining() })
+                        : t("approval.deadline.remainingA11y", { remaining: remaining() })
+                  }
+                />
+              </If>
+            </View>
+          }
+        />
+        <CardContent>
+          <Text
+            testID="approval-question"
+            style={{
+              userSelect: "text",
+              fontSize: typeScale.base,
+              lineHeight: Math.round(typeScale.base * lineHeight.normal),
+              fontWeight: weight.medium,
+              color: dimmed() ? color.mutedForeground : color.foreground,
+            }}
+          >
+            {batch() && !props.decision().question
+              ? t("approval.batchPrompt")
+              : props.decision().question || (batch() ? t("approval.batchPrompt") : t("approval.question.fallback"))}
           </Text>
-        </View>
-      </If>
-      <If when={!!props.conflict?.()}>
-        <Text
-          testID="approval-conflict"
-          style={{ fontSize: typeScale.sm, color: color.warning }}
-        >
-          {props.conflict?.() ?? ""}
-        </Text>
-      </If>
-      {/* Permission state: the decision stays visible, but this surface cannot
-          answer it. The reason and the next step are stated instead of leaving
-          a silently disabled option list. */}
-      <If when={machineState() === "readonly"}>
-        <View
-          testID="approval-readonly"
-          style={{
-            flexDirection: "row",
-            alignItems: "flex-start",
-            gap: space.sm,
-            padding: space.md,
-            borderRadius: radius.md,
-            ...corners(),
-            backgroundColor: color.muted,
-          }}
-        >
-          <Icon name="lock" size={iconSize.sm} tint={color.mutedForeground} />
-          <View style={{ flex: 1, gap: space.xxs }}>
-            <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
-              {t("approval.readOnly.title")}
-            </Text>
-            <Text style={{ fontSize: typeScale.xs, lineHeight: Math.round(typeScale.xs * lineHeight.normal), color: color.mutedForeground }}>
-              {t("approval.readOnly.body")}
-            </Text>
-          </View>
-        </View>
-      </If>
-      <If
-        when={answered()}
-        else={
+          <If when={open()}>
+            {/* The decision's consequence, next to the question: the filled
+                recommended option is a hierarchy mark, not a promise of safety.
+                The warning ink stays on the mark; the sentence reads as muted
+                body copy instead of a coloured paragraph. */}
+            <View testID="approval-risk" style={{ flexDirection: "row", alignItems: "flex-start", gap: space.xs }}>
+              <Icon name="alert" size={iconSize.xs} tint={color.warning} />
+              <Text
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  fontSize: typeScale.sm,
+                  lineHeight: Math.round(typeScale.sm * lineHeight.normal),
+                  color: color.mutedForeground,
+                }}
+              >
+                {t("approval.risk")}
+              </Text>
+            </View>
+          </If>
+          <If when={(machineState() === "open" || machineState() === "paused" || machineState() === "submitting") && props.timeoutAt() !== undefined && props.canAdjust?.() !== false}>
+            {/* Owner request (#299): a stop-countdown control. It maps to the
+                server pause mode, which freezes the durable countdown without
+                cancelling the decision; the label says exactly that. One row:
+                the control, then the hint in the remaining width. */}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+              <Button
+                testID={paused() ? "approval-deadline-resume" : "approval-deadline-pause"}
+                accessibilityLabel={paused() ? t("approval.resume") : t("approval.pause")}
+                label={paused() ? t("approval.resume") : t("approval.pause")}
+                variant="outline"
+                size="sm"
+                icon={paused() ? "play" : "pause"}
+                disabled={locked() || props.adjusting?.() === true}
+                onPress={toggleCountdown}
+                style={touchTargetStyle(isMobile() || platform.idiom === "phone")}
+              />
+              <Text
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  fontSize: typeScale.xs,
+                  lineHeight: Math.round(typeScale.xs * lineHeight.normal),
+                  color: color.mutedForeground,
+                }}
+              >
+                {paused() ? t("approval.resumeHint") : t("approval.pauseHint")}
+              </Text>
+            </View>
+          </If>
+          <If when={!!props.conflict?.()}>
+            <View
+              testID="approval-conflict"
+              role="alert"
+              style={{
+                flexDirection: "row",
+                alignItems: "flex-start",
+                gap: space.sm,
+                padding: space.md,
+                borderRadius: radius.md,
+                ...corners(),
+                backgroundColor: color.warningTint,
+              }}
+            >
+              <Icon name="alert" size={iconSize.sm} tint={color.warning} />
+              <Text
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  fontSize: typeScale.sm,
+                  lineHeight: Math.round(typeScale.sm * lineHeight.normal),
+                  color: color.foreground,
+                }}
+              >
+                {props.conflict?.() ?? ""}
+              </Text>
+            </View>
+          </If>
+          {/* Permission state: the decision stays visible, but this surface cannot
+              answer it. The reason and the next step are stated instead of leaving
+              a silently disabled option list. */}
+          <If when={machineState() === "readonly"}>
+            <View
+              testID="approval-readonly"
+              style={{
+                flexDirection: "row",
+                alignItems: "flex-start",
+                gap: space.sm,
+                padding: space.md,
+                borderRadius: radius.md,
+                ...corners(),
+                backgroundColor: color.muted,
+              }}
+            >
+              <Icon name="lock" size={iconSize.sm} tint={color.mutedForeground} />
+              <View style={{ flex: 1, minWidth: 0, gap: space.xxs }}>
+                <Text style={{ fontSize: typeScale.caption, fontWeight: weight.semibold, color: color.foreground }}>
+                  {t("approval.readOnly.title")}
+                </Text>
+                <Text style={{ fontSize: typeScale.sm, lineHeight: Math.round(typeScale.sm * lineHeight.normal), color: color.mutedForeground }}>
+                  {t("approval.readOnly.body")}
+                </Text>
+              </View>
+            </View>
+          </If>
           <If
-            when={timedOut()}
+            when={answered()}
             else={
               <If
-                when={cancelled()}
+                when={timedOut()}
                 else={
-                  <View style={{ gap: space.sm }}>
-                    <If when={batch() && props.canBatch?.() !== false}>
-                      <View testID="approval-batch" style={{ gap: space.sm }}>
-                        {(props.decision().questions ?? []).map((question) => (
-                          <BatchQuestionRow
-                            decision={() => props.decision()}
-                            questionId={question.questionId}
-                            readOnly={props.readOnly}
-                            submitting={() => props.submitting()}
-                            canSkip={props.canSkip}
-                            onAnswer={props.onAnswer}
-                          />
-                        ))}
-                      </View>
-                    </If>
-                    <If when={!batch()}>
-                    <If when={freeText()}>
-                      <View style={{ gap: space.sm }}>
-                        <Input
-                          testID="approval-prompt-input"
-                          accessibilityLabel={sensitive() ? t("approval.sensitiveA11y") : t("approval.freeTextA11y")}
-                          value={promptDraft()}
-                          onChange={changeDraft}
-                          onSubmit={submitPrompt}
-                          onBlur={resumeOnLeave}
-                          placeholder={sensitive() ? t("approval.input.sensitivePlaceholder") : t("approval.input.placeholder")}
-                          masked={sensitive() && !revealed()}
-                          disabled={locked()}
-                          maxLength={2000}
-                        />
-                        <If when={sensitive()}>
-                          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
-                            <Button
-                              testID="approval-sensitive-toggle"
-                              accessibilityLabel={revealed() ? t("approval.sensitive.hide") : t("approval.sensitive.show")}
-                              label={revealed() ? t("approval.sensitive.hide") : t("approval.sensitive.show")}
-                              variant="outline"
-                              size="sm"
-                              icon={revealed() ? "lock" : "key"}
-                              disabled={locked()}
-                              onPress={() => setRevealed(!revealed())}
-                            />
-                            <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.xs, color: color.mutedForeground }}>
-                              {revealed()
-                                ? t("approval.sensitive.revealedHint")
-                                : t("approval.sensitive.maskedHint")}
-                            </Text>
+                  <If
+                    when={cancelled()}
+                    else={
+                      <View style={{ gap: space.md }}>
+                        <If when={batch() && props.canBatch?.() !== false}>
+                          <View testID="approval-batch" style={{ gap: space.sm }}>
+                            {(props.decision().questions ?? []).map((question, index) => (
+                              <>
+                                <If when={index > 0}>
+                                  <View testID={`approval-batch-separator-${index}`}>
+                                    <Separator />
+                                  </View>
+                                </If>
+                                <BatchQuestionRow
+                                  decision={() => props.decision()}
+                                  questionId={question.questionId}
+                                  readOnly={props.readOnly}
+                                  submitting={() => props.submitting()}
+                                  canSkip={props.canSkip}
+                                  onAnswer={props.onAnswer}
+                                />
+                              </>
+                            ))}
                           </View>
                         </If>
-                        <Button
-                          testID="approval-prompt-submit"
-                          accessibilityLabel={t("approval.submitA11y")}
-                          disabled={locked() || promptDraft().trim() === ""}
-                          onPress={() => void submitPrompt()}
-                        >{t("approval.submit")}</Button>
-                      </View>
-                    </If>
-                    <If when={props.decision().options.length > 0}>
-                    {/* Approval choices are actions, not a persistent toggle set. */}
-                    <View
-                      accessibilityLabel={t("approval.optionsA11y", {
-                        question: props.decision().question || t("approval.question.fallback"),
-                      })}
-                      style={{ flexDirection: "column", gap: space.sm }}
-                    >
-                      {props.decision().options.map((option, index) => {
-                        const recommended = () => props.decision().recommendation === option.optionId;
-                        /** The arrow-key cursor remains presentation state; the
-                         * server's decision status stays the only answer truth. */
-                        const onCursor = () => cursor() === index;
-                        return (
-                          <View
-                            testID={`approval-option-${option.optionId}-row`}
-                            style={{
-                              height: rowHeight.decision,
-                              minHeight: rowHeight.decision,
-                              width: "100%",
-                              minWidth: 0,
-                              flexShrink: 0,
-                            }}
-                          >
-                          <Button
-                            variant={recommended() ? "default" : "outline"}
-                            selected={onCursor()}
-                            disabled={locked()}
-                            accessibilityLabel={option.label}
-                            testID={`approval-option-${option.optionId}`}
-                            onPress={() => {
-                              const step = controller.dispatch({
-                                type: "answer",
-                                decisionId: props.decision().decisionId,
-                                optionId: option.optionId,
-                              });
-                              if (step.error) return;
-                              approvalCursor.update((map) => ({
-                                ...map,
-                                [props.decision().decisionId]: index,
-                              }));
-                              props.onAnswer(props.decision().decisionId, option.optionId);
-                            }}
-                            style={{
-                              flex: 1,
-                              alignSelf: "stretch",
-                              flexDirection: "row",
-                              alignItems: "center",
-                              justifyContent: "flex-start",
-                              gap: space.md,
-                              width: "100%",
-                              paddingHorizontal: space.lg,
-                              paddingVertical: space.xs,
-                              borderRadius: radius.md,
-                              ...corners(),
-                              borderWidth: onCursor() ? 2 : 1,
-                              borderColor: recommended()
-                                ? onCursor() ? color.primaryForeground : color.primary
-                                : onCursor() ? color.primary : color.border,
-                              backgroundColor: recommended()
-                                ? color.primary
-                                : onCursor() ? color.selected : "transparent",
-                            }}
-                          >
-                            <If when={platform.idiom === "terminal" && onCursor()}>
-                              <Text
-                                testID={`approval-option-marker-${option.optionId}`}
-                                style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: recommended() ? color.primaryForeground : color.primary }}
-                              >
-                                ›
-                              </Text>
-                            </If>
-                            <View style={{ flex: 1, minWidth: 0, gap: space.xxs, justifyContent: "center" }}>
-                              <Text
-                                style={{
-                                  fontSize: typeScale.base,
-                                  lineHeight: Math.round(typeScale.base * lineHeight.snug),
-                                  fontWeight: weight.semibold,
-                                  color: recommended() ? color.primaryForeground : color.foreground,
-                                }}
-                              >
-                                {option.label}
-                              </Text>
-                              <If when={withSubtitles()}>
-                                <Text
-                                  style={{
-                                    fontSize: typeScale.caption,
-                                    lineHeight: Math.round(typeScale.caption * lineHeight.snug),
-                                    color: recommended() ? color.primaryForeground : color.mutedForeground,
-                                  }}
-                                >
-                                  {option.description ?? ""}
-                                </Text>
+                        <If when={!batch()}>
+                          <If when={freeText()}>
+                            <View style={{ gap: space.sm }}>
+                              <Input
+                                testID="approval-prompt-input"
+                                accessibilityLabel={sensitive() ? t("approval.sensitiveA11y") : t("approval.freeTextA11y")}
+                                value={promptDraft()}
+                                onChange={changeDraft}
+                                onSubmit={submitPrompt}
+                                onBlur={resumeOnLeave}
+                                placeholder={sensitive() ? t("approval.input.sensitivePlaceholder") : t("approval.input.placeholder")}
+                                masked={sensitive() && !revealed()}
+                                disabled={locked()}
+                                maxLength={2000}
+                              />
+                              <If when={sensitive()}>
+                                <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+                                  <Button
+                                    testID="approval-sensitive-toggle"
+                                    accessibilityLabel={revealed() ? t("approval.sensitive.hide") : t("approval.sensitive.show")}
+                                    label={revealed() ? t("approval.sensitive.hide") : t("approval.sensitive.show")}
+                                    variant="outline"
+                                    size="sm"
+                                    icon={revealed() ? "lock" : "key"}
+                                    disabled={locked()}
+                                    onPress={() => setRevealed(!revealed())}
+                                  />
+                                  <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.xs, lineHeight: Math.round(typeScale.xs * lineHeight.normal), color: color.mutedForeground }}>
+                                    {revealed()
+                                      ? t("approval.sensitive.revealedHint")
+                                      : t("approval.sensitive.maskedHint")}
+                                  </Text>
+                                </View>
                               </If>
+                              <Button
+                                testID="approval-prompt-submit"
+                                accessibilityLabel={t("approval.submitA11y")}
+                                disabled={locked() || promptDraft().trim() === ""}
+                                onPress={() => void submitPrompt()}
+                              >{t("approval.submit")}</Button>
                             </View>
-                            <If when={recommended()}>
-                              {/* The recommended row is the primary button surface; the
-                                  badge must take the primary ink (not the secondary tone,
-                                  which is the opposite scheme's ink and collapses to 1:1
-                                  on the dark primary and 1.07:1 on the light one). */}
-                              <Badge variant="default" label={t("approval.recommended")} />
-                            </If>
-                          </Button>
+                          </If>
+                          <If when={props.decision().options.length > 0}>
+                            {/* Approval choices are actions, not a persistent toggle set.
+                                The option rows are the kit's Button as-is: recommended is
+                                the one solid primary surface, the others outline glass. */}
+                            <View
+                              accessibilityLabel={t("approval.optionsA11y", {
+                                question: props.decision().question || t("approval.question.fallback"),
+                              })}
+                              style={{ flexDirection: "column", gap: space.sm }}
+                            >
+                              {props.decision().options.map((option, index) => {
+                                const recommended = () => props.decision().recommendation === option.optionId;
+                                /** The arrow-key cursor remains presentation state; the
+                                 * server's decision status stays the only answer truth. */
+                                const onCursor = () => cursor() === index;
+                                return (
+                                  <View
+                                    testID={`approval-option-${option.optionId}-row`}
+                                    style={{
+                                      height: rowHeight.decision,
+                                      minHeight: rowHeight.decision,
+                                      width: "100%",
+                                      minWidth: 0,
+                                      flexShrink: 0,
+                                    }}
+                                  >
+                                    <Button
+                                      variant={recommended() ? "default" : "outline"}
+                                      selected={onCursor() && !recommended()}
+                                      disabled={locked()}
+                                      accessibilityLabel={option.label}
+                                      testID={`approval-option-${option.optionId}`}
+                                      onPress={() => {
+                                        const step = controller.dispatch({
+                                          type: "answer",
+                                          decisionId: props.decision().decisionId,
+                                          optionId: option.optionId,
+                                        });
+                                        if (step.error) return;
+                                        approvalCursor.update((map) => ({
+                                          ...map,
+                                          [props.decision().decisionId]: index,
+                                        }));
+                                        props.onAnswer(props.decision().decisionId, option.optionId);
+                                      }}
+                                      style={{
+                                        flex: 1,
+                                        alignSelf: "stretch",
+                                        flexDirection: "row",
+                                        alignItems: "center",
+                                        justifyContent: "flex-start",
+                                        gap: space.md,
+                                        width: "100%",
+                                        paddingHorizontal: space.lg,
+                                        paddingVertical: space.xs,
+                                        borderRadius: radius.md,
+                                        ...corners(),
+                                      }}
+                                    >
+                                      <If when={platform.idiom === "terminal" && onCursor()}>
+                                        <Text
+                                          testID={`approval-option-marker-${option.optionId}`}
+                                          style={{ fontSize: typeScale.base, fontWeight: weight.semibold, color: recommended() ? color.primaryForeground : color.primary }}
+                                        >
+                                          ›
+                                        </Text>
+                                      </If>
+                                      <View style={{ flex: 1, minWidth: 0, gap: space.xxs, justifyContent: "center" }}>
+                                        <Text
+                                          style={{
+                                            fontSize: typeScale.base,
+                                            lineHeight: Math.round(typeScale.base * lineHeight.snug),
+                                            fontWeight: weight.semibold,
+                                            color: recommended() ? color.primaryForeground : color.foreground,
+                                          }}
+                                        >
+                                          {option.label}
+                                        </Text>
+                                        <If when={withSubtitles()}>
+                                          <Text
+                                            style={{
+                                              fontSize: typeScale.caption,
+                                              lineHeight: Math.round(typeScale.caption * lineHeight.snug),
+                                              color: recommended() ? color.primaryForeground : color.mutedForeground,
+                                            }}
+                                          >
+                                            {option.description ?? ""}
+                                          </Text>
+                                        </If>
+                                      </View>
+                                      <If when={recommended()}>
+                                        {/* The recommended row is the primary button surface; the
+                                            badge must take the primary ink (not the secondary tone,
+                                            which is the opposite scheme's ink and collapses to 1:1
+                                            on the dark primary and 1.07:1 on the light one). */}
+                                        <Badge variant="default" label={t("approval.recommended")} />
+                                      </If>
+                                    </Button>
+                                  </View>
+                                );
+                              })}
+                            </View>
+                          </If>
+                          <If when={props.decision().skipAllowed === true && props.canSkip?.() !== false}>
+                            <Button
+                              testID="approval-skip"
+                              accessibilityLabel={t("approval.skipA11y")}
+                              label={t("approval.skip")}
+                              variant="outline"
+                              size="sm"
+                              disabled={locked()}
+                              onPress={() => {
+                                const step = controller.dispatch({
+                                  type: "skip",
+                                  decisionId: props.decision().decisionId,
+                                });
+                                if (step.error) return;
+                                props.onAnswer(props.decision().decisionId, "", undefined, { skip: true });
+                              }}
+                            />
+                          </If>
+                          <If when={platform.idiom === "terminal" && props.decision().options.length > 0}>
+                            <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
+                              {t("approval.keyboardHint")}
+                            </Text>
+                          </If>
+                        </If>
+                        <If when={machineState() === "submitting"}>
+                          <View testID="approval-submitting" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                            <Spinner size={iconSize.sm} tint={color.brand} />
+                            <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("approval.submitting")}</Text>
                           </View>
-                        );
-                      })}
-                    </View>
-                    </If>
-                    <If when={props.decision().skipAllowed === true && props.canSkip?.() !== false}>
-                      <Button
-                        testID="approval-skip"
-                        accessibilityLabel={t("approval.skipA11y")}
-                        label={t("approval.skip")}
-                        variant="outline"
-                        size="sm"
-                        disabled={locked()}
-                        onPress={() => {
-                          const step = controller.dispatch({
-                            type: "skip",
-                            decisionId: props.decision().decisionId,
-                          });
-                          if (step.error) return;
-                          props.onAnswer(props.decision().decisionId, "", undefined, { skip: true });
-                        }}
-                      />
-                    </If>
-                    <If when={platform.idiom === "terminal" && props.decision().options.length > 0}>
-                      <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
-                        {t("approval.keyboardHint")}
-                      </Text>
-                    </If>
-                    </If>
-                    <If when={machineState() === "submitting"}>
-                      <View testID="approval-submitting" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-                        <Spinner size={iconSize.sm} tint={color.brand} />
-                        <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("approval.submitting")}</Text>
+                        </If>
                       </View>
-                    </If>
-                  </View>
+                    }
+                  >
+                    <View testID="approval-cancelled" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                      <Icon name="x" size={iconSize.sm} tint={color.mutedForeground} />
+                      <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.caption, lineHeight: Math.round(typeScale.caption * lineHeight.normal), color: color.mutedForeground }}>
+                        {t("approval.cancelledBody")}
+                      </Text>
+                    </View>
+                  </If>
                 }
               >
-                <View testID="approval-cancelled" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-                  <Icon name="x" size={iconSize.sm} tint={color.mutedForeground} />
-                  <Text style={{ fontSize: typeScale.sm, color: color.mutedForeground }}>{t("approval.cancelledBody")}</Text>
+                <View testID="approval-timed-out" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                  <Icon name="clock" size={iconSize.sm} tint={color.warning} />
+                  <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.caption, lineHeight: Math.round(typeScale.caption * lineHeight.normal), color: color.mutedForeground }}>
+                    {t("approval.timedOutBody")}
+                  </Text>
                 </View>
               </If>
             }
           >
-            <View testID="approval-timed-out" style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-              <Icon name="clock" size={iconSize.sm} tint={color.warning} />
-              <Text style={{ fontSize: typeScale.sm, color: color.warning }}>{t("approval.timedOutBody")}</Text>
-            </View>
-          </If>
-        }
-      >
-        {/* The answered chip stays shrink-to-fit on the desktop. On a phone a
-            long answer is wider than the conversation column, so the chip caps
-            at the column (`maxWidth`) and the status text shrinks/wraps inside
-            it (#314): the trailing `· 已记录你的选择` and the right corner stay
-            visible instead of being cut by the viewport. */}
-        <View
-          testID="approval-answered"
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: space.md,
-            paddingHorizontal: space.md,
-            minHeight: space["3xl"],
-            borderRadius: radius.md,
-            ...corners(),
-            backgroundColor: color.successTint,
-            borderWidth: 1,
-            borderColor: alpha(color.success, 0.25),
-            alignSelf: "flex-start",
-            maxWidth: "100%",
-          }}
-        >
-          <Icon name="check" size={iconSize.sm} tint={color.success} />
-          <View style={{ flexShrink: 1, minWidth: 0, gap: space.xxs }}>
-            <Text
-              testID="approval-answered-status"
+            {/* The answered chip stays shrink-to-fit on the desktop. On a phone a
+                long answer is wider than the conversation column, so the chip caps
+                at the column (`maxWidth`) and the status text shrinks/wraps inside
+                it (#314): the trailing `· 已记录你的选择` and the right corner stay
+                visible instead of being cut by the viewport. */}
+            <View
+              testID="approval-answered"
               style={{
-                flexShrink: 1,
-                minWidth: 0,
-                fontSize: typeScale.sm,
-                fontWeight: weight.semibold,
-                color: color.foreground,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: space.md,
+                paddingHorizontal: space.md,
+                minHeight: space["3xl"],
+                borderRadius: radius.md,
+                ...corners(),
+                backgroundColor: color.successTint,
+                borderWidth: 1,
+                borderColor: alpha(color.success, 0.25),
+                alignSelf: "flex-start",
+                maxWidth: "100%",
               }}
             >
-              {t("approval.answer.recorded", { answer: answerSummary() })}
-            </Text>
-            {/* The durable answer's consequence. Who/when come from the
-                server's decision events; until the API carries them this card
-                states the one fact it owns. */}
-            <Text
-              testID="approval-answered-note"
-              style={{ fontSize: typeScale.xs, color: color.mutedForeground }}
-            >
-              {answeredReceipt()}
-            </Text>
-          </View>
-        </View>
-      </If>
-    </Card>
+              <Icon name="check" size={iconSize.sm} tint={color.success} />
+              <View style={{ flexShrink: 1, minWidth: 0, gap: space.xxs }}>
+                <Text
+                  testID="approval-answered-status"
+                  style={{
+                    flexShrink: 1,
+                    minWidth: 0,
+                    fontSize: typeScale.sm,
+                    fontWeight: weight.semibold,
+                    color: color.foreground,
+                  }}
+                >
+                  {t("approval.answer.recorded", { answer: answerSummary() })}
+                </Text>
+                {/* The durable answer's consequence. Who/when come from the
+                    server's decision events; until the API carries them this card
+                    states the one fact it owns. */}
+                <Text
+                  testID="approval-answered-note"
+                  style={{ fontSize: typeScale.xs, color: color.mutedForeground }}
+                >
+                  {answeredReceipt()}
+                </Text>
+              </View>
+            </View>
+          </If>
+        </CardContent>
+      </Card>
     </View>
   );
 }

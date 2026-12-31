@@ -83,13 +83,20 @@ test("TUI: NativeShell 是全局壳，章节只留四个日常项；身份/记�
   expect(wide.shows("id:native-sidebar >> label:员工")).toBe(false);
   expect(wide.shows("id:settings-open-identity")).toBe(false);
   expect(wide.shows("id:settings-open-records")).toBe(false);
-  // The old top-band entries stay gone, and headerMeta carries the plugin
-  // slot even when it is empty.
+  // The old top-band entries stay gone. On a desktop the non-critical global
+  // actions (sound / notifications / command) now ride the sg toolbar action
+  // capsule beside the title (#760); headerMeta keeps only the plugin top-band
+  // and connection notice, so with neither present it draws nothing (no empty
+  // `books-top` box in the toolbar).
   expect(wide.shows("id:books-search")).toBe(false);
   expect(wide.shows("id:books-todo")).toBe(false);
   expect(wide.shows("id:books-account-menu")).toBe(false);
-  expect(wide.shows("id:books-top")).toBe(true);
+  expect(wide.shows("id:books-top")).toBe(false);
   expect(wide.shows("id:plugin-top-panels")).toBe(false);
+  expect(wide.shows("id:native-toolbar >> id:app-chrome-actions")).toBe(true);
+  expect(wide.shows("id:app-chrome-sound")).toBe(true);
+  expect(wide.shows("id:app-chrome-notifications")).toBe(true);
+  expect(wide.shows("id:app-chrome-command")).toBe(true);
 
   const phone = await app(390);
   await phone.waitFor("id:native-mobile-nav");

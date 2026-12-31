@@ -64,7 +64,7 @@ import {
   restorePrimaryNavCollapsed,
 } from "./src/screens/books/nav-state";
 import { mobilePrimaryMax, navigatePrimaryNav, primaryNavItems } from "./src/screens/books/nav-model";
-import { AppHeaderMeta, appRouteTitle, shellLabels } from "./src/screens/app-chrome";
+import { AppGlobalActions, AppHeaderMeta, appRouteTitle, shellLabels } from "./src/screens/app-chrome";
 import { ShareDialog } from "./src/screens/share-dialog";
 import { FreezeDialog } from "./src/screens/session-freeze";
 import { SystemBarOverlays } from "./src/screens/system-bar";
@@ -638,6 +638,12 @@ function ProductShell() {
         title={shellTitle()}
         subtitle={shellSubtitle()}
         headerMeta={<AppHeaderMeta />}
+        // The non-critical global actions (sound / notifications / command)
+        // ride the sg toolbar action capsule on a desktop: one glass pill to
+        // the right of the title, divided from the title and the workspace
+        // controls. On a phone the capsule is not drawn and AppHeaderMeta puts
+        // the same actions in the More sheet.
+        toolbarActions={singleColumn() ? undefined : <AppGlobalActions />}
         headerActions={workspaceHeaderVisible() ? <WorkspaceHeaderActions /> : undefined}
         toolbarLeading={singleColumn() && workspaceHeaderVisible() ? <WorkspaceBackAction /> : undefined}
         labels={shellLabels()}
