@@ -2959,6 +2959,8 @@ export class FixtureClient implements SettingsApi, BoardApi {
       state: "idle",
       current: "demo",
       latest: "",
+      channel: "stable",
+      prerelease: false,
       notes: "",
       assets: [],
       canInstall: false,
