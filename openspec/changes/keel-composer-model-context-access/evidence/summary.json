@@ -3,8 +3,8 @@
   "issue": 745,
   "package": {
     "path": "/tmp/keel-745-build-app/Keel",
-    "builtAt": "2026-12-31T02:08:08.925Z",
-    "indexSha256": "eefe44f3c1e0d41794530edf0fc5156f0188c3074e3a6517179ac7df43e324c5"
+    "builtAt": "2026-12-31T02:33:03.985Z",
+    "indexSha256": "c49b93f2601e0bfe4f9df4cad708ae65e15cbcd97ef63d6c3bf5060fba6ddb59"
   },
   "runs": [
     {
@@ -1465,7 +1465,7 @@
   "console": [],
   "network": [],
   "server": {
-    "pid": 75257,
+    "pid": 95129,
     "port": 13697,
     "stopped": true,
     "portFreeAfter": true,
