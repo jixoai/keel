@@ -264,7 +264,10 @@ test("TUI: active session exposes NativeShell headerActions and the 1280 three-c
   // The private headerActions slot carries the critical controls; the
   // desktop-only location adds context beyond the title.
   expect(app.shows("id:workspace-header-actions")).toBe(true);
-  expect(app.shows("id:session-model-chip")).toBe(true);
+  // The model chip moved into the composer dock (#745): the header carries
+  // share and the side-pane toggle only.
+  expect(app.shows("id:session-model-chip")).toBe(false);
+  expect(app.shows("id:composer-model-chip")).toBe(true);
   expect(app.shows("id:workspace-header-share")).toBe(true);
   expect(app.shows("id:workspace-header-side-pane")).toBe(true);
   expect(app.shows("id:app-chrome-location")).toBe(true);
@@ -282,7 +285,10 @@ test("TUI: active session exposes NativeShell headerActions and the 1280 three-c
   await app.waitFor("id:session-status-pane");
   expect(app.shows("id:workspace-side-pane")).toBe(true);
   expect(app.shows("id:workspace-main")).toBe(true);
+  // The composer dock controls stay in the conversation column with the
+  // status pane open; the header still carries no model chip.
   expect(app.shows("id:session-model-chip")).toBe(false);
+  expect(app.shows("id:composer-model-chip")).toBe(true);
 }, 60_000);
 
 // The old window-width gate (>1024) would show the toggle at 1100/1025;
@@ -325,7 +331,8 @@ test("TUI: 390 active session keeps model/share/back in the shell and no side-pa
   await app.waitFor("id:composer-input");
 
   expect(app.shows("id:workspace-header-actions")).toBe(true);
-  expect(app.shows("id:session-model-chip")).toBe(true);
+  expect(app.shows("id:session-model-chip")).toBe(false);
+  expect(app.shows("id:composer-model-chip")).toBe(true);
   expect(app.shows("id:workspace-header-share")).toBe(true);
   expect(app.shows("id:workspace-header-side-pane")).toBe(false);
   expect(app.shows("id:workspace-header-back")).toBe(true);

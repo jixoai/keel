@@ -129,7 +129,7 @@ test("TUI: 已答回执保留服务端审批人与不可撤销事实，不降级
 test("TUI: 模型选择器保留会话/租户/重置/空态/错误态/切换确认，不替换为 sg ModelSelector", async () => {
   const app = await openApp();
   await openSession(app, "并行工具检查");
-  await app.press("id:session-model-chip");
+  await app.press("id:composer-model-chip");
   await app.waitFor("id:session-model-picker", { timeout: 15_000 });
 
   // Session vs tenant read-only comparison, facts and reset state.
@@ -157,7 +157,7 @@ test("TUI: 模型选择器保留会话/租户/重置/空态/错误态/切换确�
   // Registry unavailable: a truthful note and no fake model list.
   const error = await openApp("zh-CN", { fixtureRegistryUnavailable: true });
   await openSession(error, "并行工具检查");
-  await error.press("id:session-model-chip");
+  await error.press("id:composer-model-chip");
   await error.waitFor("id:model-registry-note", { timeout: 15_000 });
   expect(error.shows("text:真实模型暂不可用")).toBe(true);
   expect(error.shows("label:选择模型 DeepSeek V4.1 Flash")).toBe(false);
@@ -165,7 +165,7 @@ test("TUI: 模型选择器保留会话/租户/重置/空态/错误态/切换确�
   // Empty registry: the empty state and its settings action, no rows.
   const empty = await openApp("zh-CN", { fixtureEmptyProviders: true });
   await openSession(empty, "并行工具检查");
-  await empty.press("id:session-model-chip");
+  await empty.press("id:composer-model-chip");
   await empty.waitFor("id:model-picker-empty", { timeout: 15_000 });
   expect(empty.shows("text:没有可执行的 Provider")).toBe(true);
   expect(empty.shows("id:model-picker-empty-action")).toBe(true);
@@ -175,7 +175,7 @@ test("TUI: 模型选择器保留会话/租户/重置/空态/错误态/切换确�
   // never applies it to the open session.
   const swap = await openApp("zh-CN", { fixtureSurfaceSwitchModel: true });
   await openSession(swap, "并行工具检查");
-  await swap.press("id:session-model-chip");
+  await swap.press("id:composer-model-chip");
   await swap.waitFor("id:session-model-picker", { timeout: 15_000 });
   await swap.press("label:选择模型 Fixture Realtime");
   await swap.waitFor("id:surface-switch-confirm", { timeout: 15_000 });
@@ -183,13 +183,13 @@ test("TUI: 模型选择器保留会话/租户/重置/空态/错误态/切换确�
   expect(swap.shows("label:新建会话并应用")).toBe(true);
 }, 180_000);
 
-test("TUI: 上下文环/上下文用量未挂载（无伪造数据）", async () => {
+test("TUI: 上下文环不在状态栏；上下文容量在对话框内来自真实数据（#745）", async () => {
   const app = await openApp();
   await openSession(app, "并行工具检查");
 
-  // The status pane is the one place a compact context readout could live; at
-  // 1440 it fits and is opened for this audit. It states the summed per-run
-  // usage fact only, never a used/window context ratio.
+  // The status pane keeps its summed per-run usage fact only, never a
+  // used/window context ratio (change keel-ai-elements-adoption); the context
+  // capacity readout lives in the composer dock (#745).
   await app.press("label:展开右侧状态栏");
   await app.waitFor("id:session-status-pane", { timeout: 15_000 });
   const paneText = app.texts("id:session-status-pane").join("\n");
@@ -197,8 +197,12 @@ test("TUI: 上下文环/上下文用量未挂载（无伪造数据）", async ()
   expect(paneText).toContain("输入 2.2k · 输出 268");
   expect(paneText).not.toMatch(/上下文|Context window|Context usage/);
 
-  // No ContextRing/Context control is mounted anywhere in the app shell: their
-  // triggers carry an accessible name with the percentage/usage wording.
+  // The composer dock readout joins the run's context.tokens with the model's
+  // contextWindow: honest numbers, not a fabricated ring.
+  await app.waitFor("id:composer-context-value", { timeout: 15_000 });
+  expect(app.texts().join("\n")).toContain("2.5k / 128k");
+  expect(app.shows("id:composer-context-meter")).toBe(true);
+  // No sg ContextRing popover trigger is mounted anywhere in the app shell.
   const shell = walkAccessibility(app.accessibility());
   const contextEntries = shell.filter((entry) => /^(Context window|Context usage)\b|Context window \\d+%/.test(entry.label ?? ""));
   expect(contextEntries).toEqual([]);

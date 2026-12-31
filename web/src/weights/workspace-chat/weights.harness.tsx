@@ -12,7 +12,9 @@ import { color, space } from "../../ui/kit";
 import { createChatViewRuntime, setChatViewRuntime } from "../../embed/runtime";
 import type { CommandCatalogView, ConversationView, DecisionView, ModelView, TurnView } from "../../data/contract";
 import { store } from "../../data/store";
+import { setEffectivePermissions } from "../../data/permissions";
 import {
+  composerAccessModeError,
   composerDraft,
   composerMode,
   composerSending,
@@ -34,6 +36,7 @@ import {
   TurnRow,
 } from "./messages-weight";
 import { Composer, QueueCard } from "./composer-weight";
+import { ComposerAccessModeControl, ComposerContextReadout } from "./composer-dock-controls-weight";
 import { CommandForm, CommandMenu } from "./composer-commands-weight";
 import { CompletionMenu } from "./composer-completion-weight";
 import { SessionModelPicker } from "./model-picker-weight";
@@ -230,6 +233,53 @@ function Body(props: { weight: string; state: string }) {
       stopping: state() === "stopping",
     });
     return <Composer view={state() === "disabled" || state() === "idle-empty" || state() === "idle-ready" ? null : view} />;
+  }
+  if (weight() === "composer-context") {
+    store.registryLoaded.set(state() !== "loading");
+    store.models.set(
+      state() === "known"
+        ? [
+            {
+              providerId: "s2api",
+              modelId: "deepseek-v4.1-flash",
+              properties: { contextWindow: 128000 },
+              options: {},
+            },
+          ]
+        : [],
+    );
+    store.sessionSelection.set({ providerId: "s2api", modelId: "deepseek-v4.1-flash" });
+    store.connection.set({ status: state() === "loading" ? "connecting" : "open", lastSeq: 1 });
+    store.conversation.set(
+      state() === "loading"
+        ? null
+        : conversation({
+            turns: [
+              turnView("completed", {
+                runSummary: {
+                  turns: 1,
+                  tokensIn: 1640,
+                  tokensOut: 220,
+                  stopReason: "done",
+                  durationMs: 3800,
+                  ...(state() === "known" ? { contextTokens: 1640 } : {}),
+                },
+              }),
+            ],
+          }),
+    );
+    return <ComposerContextReadout />;
+  }
+  if (weight() === "composer-access-mode") {
+    const loadError = state() === "error" && host.params.loadError === "1";
+    store.sessionAccessMode.set(state() === "editable" || (state() === "error" && !loadError) || state() === "saving" ? "ask" : null);
+    store.sessionAccessModeLoaded.set(state() !== "loading");
+    store.sessionAccessModeLoadError.set(loadError ? "会话读取失败（测试夹具）" : null);
+    store.sessionAccessModeSaving.set(state() === "saving");
+    composerAccessModeError.set(state() === "error" && !loadError ? "权限不足：需要 session.write" : undefined);
+    if (state() === "readonly") setEffectivePermissions({ "session.read": "team" }, false);
+    else if (state() === "editable" || state() === "error" || state() === "saving") setEffectivePermissions({ "session.read": "team", "session.write": "team" }, false);
+    return <ComposerAccessModeControl />;
   }
   if (weight() === "queue-preview") {
     const queue = state() === "hidden" ? [] : [{ requestId: "q1", text: "稍后发送这条", delivery: "queue" as const, frozen: state() === "frozen" }];

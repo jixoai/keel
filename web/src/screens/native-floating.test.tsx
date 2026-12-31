@@ -247,7 +247,7 @@ nativeSuite("native-only（--target macos）：floating canvas 原生检查 (#60
     await app.waitFor("id:composer-input", { timeout: 8_000 });
     await app.waitFor("id:workspace-header-actions", { timeout: 8_000 });
 
-    await app.press("id:session-model-chip");
+    await app.press("id:composer-model-chip");
     await app.waitFor("id:session-model-picker", { timeout: 8_000 });
     await app.keyboard.press("escape");
     await app.waitFor("id:session-model-picker", { state: "gone", timeout: 8_000 });

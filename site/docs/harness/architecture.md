@@ -57,11 +57,11 @@ order, and the order *is* the safety contract (`cmd/keel/serve.go:83`):
 3. build the default tenant document from flags/environment
    (`cmd/keel/serve.go:1166`), including the stored model-settings override;
 4. `servicehost.Boot` → `loadout.FromTenantConfig` → `Engine.Apply` → assert
-   every runtime-path service is `ACTIVE` (`cmd/keel/serve.go:1442`);
+   every runtime-path service is `ACTIVE` (`cmd/keel/serve.go:1445`);
 5. start the SSE hub only after the runtime is up, so a boot failure cannot
    park a pool connection (`cmd/keel/serve.go:1020`);
 6. build the product layer (decisions, triggers, sub-agents, plugins) and mount
-   the Harness API next to the HTTP edge (`cmd/keel/serve.go:1846`, `:1968`).
+   the Harness API next to the HTTP edge (`cmd/keel/serve.go:1849`, `:1968`).
 
 The default loadout is the assembly of record
 (`internal/loadout/loadout.go:63`; documented in `docs/LOADOUT.md` §2):
@@ -131,7 +131,7 @@ harnessext.Runtime (assembly: what is loaded right now)
 │    ├─ requires not satisfied → PENDING with "waiting for: …"
 │    └─ Start(ctx, env) → hooks Subscribe → triggers Register → tool adaptation
 ├─ publishTools(): every active plugin's tools go to the host registry via ToolSink
-│    └─ in keel serve: sink = rt.RefreshProductTools     cmd/keel/serve.go:4080
+│    └─ in keel serve: sink = rt.RefreshProductTools     cmd/keel/serve.go:4083
 ├─ Snapshot(): generation, plugin states, hooks stats, tool names   plugin.go:670
 └─ Close(): unload everything in reverse order, then publish an empty tool set
 ```
@@ -140,14 +140,14 @@ Citations: plugin contract `internal/harnessext/plugin.go:129`; assembly
 `internal/harnessext/plugin.go:316`; activation `:434`; reverse cleanup `:518`;
 unload `:586`; snapshot `:703`. The manager's loaders map is what decides which
 kinds can actually be materialized: `keel serve` registers the sidecar loader
-only (`cmd/keel/serve.go:3889`), and a UI-only `webview` package is enabled
+only (`cmd/keel/serve.go:3892`), and a UI-only `webview` package is enabled
 without an assembly entry (`internal/harnessext/plugin_manager_ops.go:447`).
 
 The built-in manifests under `internal/pluginpkg/builtin/` are all twelve:
 `keel.file`, `keel.model`, `keel.bot`, `keel.team-bot`, `keel.spill`,
 `keel.tasks`, `keel.shell`, `keel.approval`, `keel.notify`, `keel.creation`,
 `keel.example` and `keel.testkit` (all default-enabled except `keel.testkit`,
-`cmd/keel/serve.go:3857`). Official installable packages under `plugins/` add
+`cmd/keel/serve.go:3860`). Official installable packages under `plugins/` add
 `keel.plugin-market`, `keel.web-search` and `keel.context-memory`. The sub-agent
 primitive is the harness-owned `agent` tool, not a plugin tool.
 
@@ -189,7 +189,7 @@ tool.result commit      kernel pairs it with the call; duplicates deduped by too
   `tools` service is a view of it, not a copy (`docs/LOADOUT.md` §2).
 - Execution is **at-least-once** across crashes: a call committed without its
   result is re-executed by the next attempt, and the kernel keeps exactly one
-  result per `toolCallId` (`internal/agent/runner.go:961`, `:960`). Tools that
+  result per `toolCallId` (`internal/agent/runner.go:974`, `:960`). Tools that
   have side effects are expected to carry their own idempotency keys
   (`docs/ARCHITECTURE.md` §3).
 - Tool results can be large; the executor trims them and the transcript stays

@@ -52,6 +52,7 @@ func (s *Server) registerPendingInputRoutes() {
 	s.mux.HandleFunc("GET /v1/sessions/{id}", s.sessionView)
 	s.mux.HandleFunc("PATCH /v1/sessions/{id}/inputs/{requestId}", s.editPendingInput)
 	s.mux.HandleFunc("DELETE /v1/sessions/{id}/inputs/{requestId}", s.withdrawPendingInput)
+	s.registerAccessModeRoutes()
 }
 
 // pendingInputJSON is one card on the wire. Field names follow the chat
@@ -143,6 +144,12 @@ func (s *Server) sessionView(w http.ResponseWriter, r *http.Request) {
 		"sessionId":        sessionID.String(),
 		"pendingInputs":    cards,
 		"frozenRequestIds": frozen,
+	}
+	// The session's access mode rides the same open-session read (change
+	// keel-composer-model-context-access, #745): the composer dock's control
+	// shows the server's stored value, never an invented default.
+	if mode, ok := s.sessionAccessModeOf(r, tenantID, sessionID); ok {
+		body["accessMode"] = mode
 	}
 	// The run status is a read of the same session row: a client needs it to
 	// tell "queueing" from "running" without a second request.

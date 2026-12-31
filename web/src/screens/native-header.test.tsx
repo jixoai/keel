@@ -71,7 +71,7 @@ nativeSuite("native-only（--target macos）：NativeShell 顶部按钮可用", 
     await app.waitFor("id:composer-input", { timeout: 8_000 });
     await app.waitFor("id:workspace-header-actions", { timeout: 8_000 });
 
-    await app.press("id:session-model-chip");
+    await app.press("id:composer-model-chip");
     await app.waitFor("id:session-model-picker", { timeout: 8_000 });
     await writeNativeEvidence(app, `${EVIDENCE}/native-header-model-picker.png`, target);
     await app.keyboard.press("escape");

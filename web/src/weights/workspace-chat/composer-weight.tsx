@@ -106,6 +106,7 @@ import {
   parseLearnCommand,
 } from "./composer-completion-weight";
 import { CommandForm, CommandMenu, commandLaunch } from "./composer-commands-weight";
+import { ComposerDockControls } from "./composer-dock-controls-weight";
 
 // The composer's view values live in the domain runtime seam (`runtime.ts`),
 // shared with the draft page and the empty-state suggestion prefill; this
@@ -948,6 +949,13 @@ export function Composer(props: {
         />
       </If>
       <ComposerSurface testID="composer-surface">
+        {/* The dialog's own controls (change keel-composer-model-context-access,
+            #745): model entry, context capacity and access mode sit inside the
+            writing surface, not the top header. The draft page's composer has
+            no session yet, so it renders none. */}
+        <If when={!props.onSubmit}>
+          <ComposerDockControls />
+        </If>
         <If
           when={!!rich}
           else={

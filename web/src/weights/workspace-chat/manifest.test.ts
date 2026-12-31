@@ -22,6 +22,8 @@ import { machine as m_command_form } from "./command-form.machine";
 import { machine as m_composer_completion } from "./composer-completion.machine";
 import { machine as m_model_picker } from "./model-picker.machine";
 import { machine as m_model_chip } from "./model-chip.machine";
+import { machine as m_composer_context } from "./composer-context.machine";
+import { machine as m_composer_access_mode } from "./composer-access-mode.machine";
 import { machine as m_attachment_row } from "./attachment-row.machine";
 import { machine as m_message_markdown } from "./message-markdown.machine";
 import { machine as m_turn_error_banner } from "./turn-error-banner.machine";
@@ -48,6 +50,8 @@ const MACHINES: Array<{ meta: string; machine: { id: string; initial: string; st
   { meta: "./composer-completion.machine", machine: m_composer_completion },
   { meta: "./model-picker.machine", machine: m_model_picker },
   { meta: "./model-chip.machine", machine: m_model_chip },
+  { meta: "./composer-context.machine", machine: m_composer_context },
+  { meta: "./composer-access-mode.machine", machine: m_composer_access_mode },
   { meta: "./attachment-row.machine", machine: m_attachment_row },
   { meta: "./message-markdown.machine", machine: m_message_markdown },
   { meta: "./turn-error-banner.machine", machine: m_turn_error_banner },

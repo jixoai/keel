@@ -289,3 +289,84 @@ func TestBackfillIsHonestAboutMissingContext(t *testing.T) {
 		t.Fatalf("backfill validation = validated=%v escape=%v", record.Validated, record.Escape)
 	}
 }
+
+func TestRecordAutoAllowIsACompletedOutcome(t *testing.T) {
+	service, clock := testService(t)
+	ctx := context.Background()
+	row := testRecord()
+	row.Kind = KindGuardian
+	row.Mode = ModeConfirm
+	row.OptionID = "allow"
+	row.Actor = "access_mode"
+	row.Channel = ChannelMode
+	stored, duplicate, err := service.RecordAutoAllow(ctx, row)
+	if err != nil || duplicate {
+		t.Fatalf("RecordAutoAllow = duplicate %v err %v", duplicate, err)
+	}
+	if stored.Status != StatusAnswered || stored.OptionID != "allow" || !stored.Validated ||
+		stored.Escape || stored.AnsweredAt == nil {
+		t.Fatalf("auto-allow record = %+v, want completed validated allow", stored)
+	}
+	// A second call is idempotent on the decision id.
+	again, duplicateAgain, err := service.RecordAutoAllow(ctx, row)
+	if err != nil || !duplicateAgain || again.Status != StatusAnswered {
+		t.Fatalf("repeat RecordAutoAllow = duplicate %v err %v record %+v", duplicateAgain, err, again)
+	}
+	// The completed row is visible through List (no open question left behind).
+	rows, err := service.List(ctx, testTenant, testSession)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("list = %d/%v, want 1", len(rows), err)
+	}
+	// Without the allow option id the call is refused (fail closed).
+	missing := testRecord()
+	if _, _, err := service.RecordAutoAllow(ctx, missing); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("RecordAutoAllow without option = %v, want ErrInvalid", err)
+	}
+	_ = clock
+}
+
+// TestRecordAutoAllowRefusesOpenHumanQuestion pins the #745 review P3 contract:
+// an open human question row (actor not access_mode) is never converted into an
+// auto-answer by RecordAutoAllow; the call fails with ErrHumanQuestionOpen and
+// the row stays open. A second auto-allow (same actor) is still idempotent.
+func TestRecordAutoAllowRefusesOpenHumanQuestion(t *testing.T) {
+	service, _ := testService(t)
+	ctx := context.Background()
+	human := testRecord()
+	human.Kind = KindGuardian
+	human.Mode = ModeConfirm
+	human.Actor = "https://owner.example"
+	human.Channel = ChannelTool
+	if _, _, err := service.Open(ctx, human); err != nil {
+		t.Fatalf("open human question: %v", err)
+	}
+	auto := testRecord()
+	auto.Kind = KindGuardian
+	auto.Mode = ModeConfirm
+	auto.OptionID = "allow"
+	auto.Actor = "access_mode"
+	auto.Channel = ChannelMode
+	stored, duplicate, err := service.RecordAutoAllow(ctx, auto)
+	if !errors.Is(err, ErrHumanQuestionOpen) || duplicate {
+		t.Fatalf("RecordAutoAllow on open human question = %+v dup=%v err=%v, want ErrHumanQuestionOpen", stored, duplicate, err)
+	}
+	got, ok, err := service.Get(ctx, testTenant, testSession, testDecision)
+	if err != nil || !ok || got.Status != StatusOpen || got.Actor != "https://owner.example" {
+		t.Fatalf("human question after refused auto-allow = %+v ok=%v err=%v, want still open", got, ok, err)
+	}
+	// Auto-allow on a decision id it opened itself (actor access_mode) stays
+	// idempotent.
+	own := testRecord()
+	own.DecisionID = uuid.NewString()
+	own.Kind = KindGuardian
+	own.Mode = ModeConfirm
+	own.OptionID = "allow"
+	own.Actor = "access_mode"
+	own.Channel = ChannelMode
+	if _, dup, err := service.RecordAutoAllow(ctx, own); err != nil || dup {
+		t.Fatalf("first self auto-allow = dup %v err %v", dup, err)
+	}
+	if _, dup, err := service.RecordAutoAllow(ctx, own); err != nil || !dup {
+		t.Fatalf("repeat self auto-allow = dup %v err %v, want duplicate", dup, err)
+	}
+}

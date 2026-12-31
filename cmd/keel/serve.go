@@ -1310,6 +1310,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// product layer installs the decision broker and approval provenance after
 	// Boot, so a run that starts during assembly can never execute one silently.
 	mcpApproval := &mcpApprovalGate{}
+	mcpApproval.bindAccessModes(st)
 
 	// MRTR / legacy server-request executor (P5). It is constructed before the
 	// MCP connections so initialize declares exactly what this host can answer:
@@ -1380,8 +1381,9 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// and session ownership, so the decision lands on the owning parent Bot's
 	// session, not on the child that is blocked inside the run.
 	sandboxGuardian := sandboxguardian.New(sandboxguardian.Options{
-		Sessions: sandboxguardian.StoreSessions{Store: st},
-		Logger:   log,
+		Sessions:    sandboxguardian.StoreSessions{Store: st},
+		AccessModes: st,
+		Logger:      log,
 	})
 	sandboxService, err := sandbox.NewService(sandbox.ServiceOptions{
 		Catalog:  sandboxCatalog,
@@ -1398,8 +1400,9 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// executable roots and forbidden roots (one deployment allowlist) and no new
 	// env var is introduced.
 	hostExecGuardian := hostexecguardian.New(hostexecguardian.Options{
-		Sessions: hostexecguardian.StoreSessions{Store: st},
-		Logger:   log,
+		Sessions:    hostexecguardian.StoreSessions{Store: st},
+		AccessModes: st,
+		Logger:      log,
 	})
 	opts.hostExecGuardian = hostExecGuardian
 	hostExecBuilder, err := newHostExecStack(st, sandboxService, hostExecGuardian, log)

@@ -192,6 +192,11 @@ export interface ParsedAssistantMessage {
   timestamp?: number;
   tokensIn?: number;
   tokensOut?: number;
+  /** The answer's own context size: input + output + cache read + cache write.
+   * Absent for an error/aborted answer or when the provider reported no usage
+   * (mirrors internal/compaction/tokens.go calculateContextTokens / usageApplies).
+   * Never defaulted to zero. */
+  contextTokens?: number;
 }
 
 function toolCallFromBlock(rec: Record<string, unknown>): ParsedToolCall | undefined {
@@ -249,6 +254,15 @@ export function parseAssistantMessage(payload: unknown): ParsedAssistantMessage 
   const usage = asRecord(p.usage);
   const tokensIn = num(usage.inputTokens) ?? num(usage.input) ?? num(p.tokensIn);
   const tokensOut = num(usage.outputTokens) ?? num(usage.output) ?? num(p.tokensOut);
+  const stopReason = str(p.stopReason) ?? str(p.stop_reason);
+  // The answer's own context size follows the backend's calculateContextTokens:
+  // input + output + cache read + cache write, only for a completed answer
+  // (an error/aborted answer and a zero-token block are not usable usage).
+  const cacheRead = num(usage.cacheReadTokens) ?? num(usage.cacheRead) ?? num(p.cacheReadTokens);
+  const cacheWrite = num(usage.cacheWriteTokens) ?? num(usage.cacheWrite) ?? num(p.cacheWriteTokens);
+  const contextSum = (tokensIn ?? 0) + (tokensOut ?? 0) + (cacheRead ?? 0) + (cacheWrite ?? 0);
+  const usableAnswer = stopReason !== "error" && stopReason !== "aborted";
+  const contextTokens = usableAnswer && contextSum > 0 ? contextSum : undefined;
 
   return {
     text: textBlocks.join("\n\n"),
@@ -259,11 +273,12 @@ export function parseAssistantMessage(payload: unknown): ParsedAssistantMessage 
     inputSeqs,
     turnId: str(p.turnId),
     origin: parseOrigin(p.origin),
-    stopReason: str(p.stopReason) ?? str(p.stop_reason),
+    stopReason,
     errorMessage: str(p.errorMessage) ?? str(p.error),
     timestamp: plausibleTimestamp(p.timestamp),
     tokensIn,
     tokensOut,
+    ...(contextTokens !== undefined ? { contextTokens } : {}),
   };
 }
 
@@ -342,6 +357,9 @@ export interface ParsedRunFinished {
   turns?: number;
   tokensIn: number;
   tokensOut: number;
+  /** The latest provider-reported context size (the `run.finished` payload's
+   * `context.tokens`, else `tokens.context`); undefined when absent. */
+  contextTokens?: number;
   durationMs: number;
   errorMessage?: string;
   /** The execution identity the attempt resolved to (kernel-checked shape). */
@@ -372,6 +390,7 @@ export function parseRunFinished(payload: unknown): ParsedRunFinished {
     turns: num(p.turns),
     tokensIn: num(p.tokensIn) ?? num(tokens.input) ?? num(tokens.in) ?? num(usage.inputTokens) ?? 0,
     tokensOut: num(p.tokensOut) ?? num(tokens.output) ?? num(tokens.out) ?? num(usage.outputTokens) ?? 0,
+    contextTokens: num(asRecord(p.context).tokens) ?? num(tokens.context),
     durationMs: num(p.durationMs) ?? num(p.duration) ?? 0,
     errorMessage: str(p.errorMessage) ?? str(p.error),
     provider: str(p.provider),

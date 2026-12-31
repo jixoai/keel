@@ -61,15 +61,110 @@ func TestRunAttemptSummary(t *testing.T) {
 		t.Fatalf("tokens = %+v, want 11/4/15", res.Summary.Tokens)
 	}
 	// The loop declares the tool loadout as a system message before the prompt,
-	// so the final context is at least the user message plus the answer.
-	if res.Summary.Context.Messages < 2 || res.Summary.Context.Tokens != 11 {
-		t.Fatalf("context = %+v, want >=2 messages / 11 tokens", res.Summary.Context)
+	// so the final context is at least the user message plus the answer. The
+	// context size is the full request context (input 11 + output 4; no cache).
+	if res.Summary.Context.Messages < 2 || res.Summary.Context.Tokens != 15 {
+		t.Fatalf("context = %+v, want >=2 messages / 15 tokens", res.Summary.Context)
 	}
 	if res.Summary.StopReason != agentcore.StopReasonEndTurn {
 		t.Fatalf("stopReason = %q, want end_turn", res.Summary.StopReason)
 	}
 	if res.Summary.DurationMs < 0 {
 		t.Fatalf("durationMs = %d", res.Summary.DurationMs)
+	}
+}
+
+// cachedUsageStream answers with a prompt-cached usage block (the Anthropic /
+// OpenAI cache shape): the decoders normalize InputTokens to the uncached
+// remainder, so the true context is input + output + cache read + cache write.
+func cachedUsageStream() provider.StreamFn {
+	return func(ctx context.Context, model string, llm provider.LlmContext, cfg provider.StreamConfig) (*provider.AssistantMessageEventStream, error) {
+		msg := agentcore.AssistantMessage{
+			RoleField:  agentcore.RoleAssistant,
+			Content:    agentcore.ContentList{agentcore.NewTextContent("ok")},
+			StopReason: agentcore.StopReasonEndTurn,
+			Usage: &agentcore.Usage{
+				InputTokens: 11, OutputTokens: 4, CacheReadTokens: 900, CacheWriteTokens: 80,
+			},
+		}
+		s := provider.NewAssistantMessageEventStream(4)
+		go func() {
+			defer s.Close()
+			_ = s.Emit(ctx, provider.StreamStartEvent{Partial: msg})
+			_ = s.Emit(ctx, provider.StreamDoneEvent{Message: msg})
+		}()
+		return s, nil
+	}
+}
+
+// TestRunAttemptSummaryContextIncludesCache pins the P1-1 fix: the run summary's
+// context.tokens is the full context (input + output + cache read + cache
+// write), not the uncached InputTokens alone; a cached conversation no longer
+// reports a tiny fraction of the real context.
+func TestRunAttemptSummaryContextIncludesCache(t *testing.T) {
+	st := testStore(t)
+	ctx := context.Background()
+	tenant, session := newSession(t, st)
+	k := testKernel(t, st)
+	scope := kernel.Scope{TenantID: tenant, SessionID: session}
+
+	commitInput(t, k, scope, "r1", "hello", "", nil)
+	lease := claimScope(t, k, tenant, session)
+	runner := NewRunner(k, k, cachedUsageStream(), "fake", "fake", "", discardLog())
+	res, err := runner.RunAttempt(ctx, lease)
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if want := 11 + 4 + 900 + 80; res.Summary.Context.Tokens != want {
+		t.Fatalf("context.tokens = %d, want %d (input+output+cache read+cache write)", res.Summary.Context.Tokens, want)
+	}
+	// The attempt's summed tokens stay the uncached input/output counts.
+	if res.Summary.Tokens.Input != 11 || res.Summary.Tokens.Output != 4 {
+		t.Fatalf("tokens = %+v, want 11/4", res.Summary.Tokens)
+	}
+}
+
+// errorUsageStream answers with a terminal error message that still carries
+// usage (the failed-turn shape): the context size is not advanced by it.
+func errorUsageStream() provider.StreamFn {
+	return func(ctx context.Context, model string, llm provider.LlmContext, cfg provider.StreamConfig) (*provider.AssistantMessageEventStream, error) {
+		msg := agentcore.AssistantMessage{
+			RoleField:    agentcore.RoleAssistant,
+			Content:      agentcore.ContentList{agentcore.NewTextContent("failed")},
+			StopReason:   agentcore.StopReasonError,
+			ErrorMessage: "provider 401",
+			Usage:        &agentcore.Usage{InputTokens: 500, OutputTokens: 3},
+		}
+		s := provider.NewAssistantMessageEventStream(4)
+		go func() {
+			defer s.Close()
+			_ = s.Emit(ctx, provider.StreamStartEvent{Partial: msg})
+			_ = s.Emit(ctx, provider.StreamDoneEvent{Message: msg})
+		}()
+		return s, nil
+	}
+}
+
+// TestRunAttemptSummaryContextIgnoresFailedAnswer pins the secondary P1-1:
+// an error/aborted answer's usage is not a usable context measurement, so the
+// summary's context.tokens stays zero instead of reporting the failed turn's
+// input tokens (mirroring the client fallback which excludes those answers).
+func TestRunAttemptSummaryContextIgnoresFailedAnswer(t *testing.T) {
+	st := testStore(t)
+	ctx := context.Background()
+	tenant, session := newSession(t, st)
+	k := testKernel(t, st)
+	scope := kernel.Scope{TenantID: tenant, SessionID: session}
+
+	commitInput(t, k, scope, "r1", "hello", "", nil)
+	lease := claimScope(t, k, tenant, session)
+	runner := NewRunner(k, k, errorUsageStream(), "fake", "fake", "", discardLog())
+	res, err := runner.RunAttempt(ctx, lease)
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if res.Summary.Context.Tokens != 0 {
+		t.Fatalf("context.tokens after failed answer = %d, want 0", res.Summary.Context.Tokens)
 	}
 }
 

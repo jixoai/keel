@@ -88,7 +88,7 @@ handoff drain 期间 edge 输入照常落账（这就是「换进程时用户还
 - `compaction`、`run.started`、`run.failed` 不声明键，**必须不带**；传了就是错误，而不是被静默忽略。
 
 唯一性作用域是 `(tenant_id, session_id, dedupe_key)`——一个部分唯一索引
-（`internal/store/sqliteadapter/schema.go:518`）。推论：
+（`internal/store/sqliteadapter/schema.go:520`）。推论：
 
 - **重试同一输入是安全的**。带同一 `requestId` 重投 `POST /v1/sessions/{id}/input` 返回同一
   submission（实测响应：`{"created":true,"requestId":"…","seq":1,…}`）；作用域是会话，因此两个会话里

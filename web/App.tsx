@@ -49,7 +49,7 @@ import { DeleteDialog } from "./src/screens/delete-dialog";
 import { KeelHarnessChatView } from "./src/embed/chat-view";
 import type { ChatViewNavigationIntent } from "./src/embed/contract";
 import { AuthGate } from "./src/screens/auth-gate";
-import { SessionModelChip, SessionModelPicker } from "./src/screens/model-picker";
+import { SessionModelPicker } from "./src/screens/model-picker";
 import { PluginsScreen } from "./src/screens/plugins";
 import { WorkNavigation } from "./src/screens/work-navigation";
 import { WorkDraftPanel } from "./src/screens/work-draft-panel";
@@ -352,24 +352,21 @@ function WorkspaceBackAction() {
 }
 
 /** The minimal critical workspace actions, moved to NativeShell's
- * `headerActions` slot (S2-A): the session model chip, owner-only sharing and
- * the right-pane toggle only when the card's measured content page fits
- * (sidePaneFits: resolved list column + 480 px conversation floor + 240 px
- * pane floor + 2 separators; 1018 px at the 296 px default list, #602 slice
- * 3). NativeShell's built-in 31pt appearance circle counts against the 390
- * budget; no global actions live here (they are in headerMeta so the phone
- * More sheet keeps them). */
+ * `headerActions` slot (S2-A): owner-only sharing and the right-pane toggle
+ * only when the card's measured content page fits (sidePaneFits: resolved
+ * list column + 480 px conversation floor + 240 px pane floor + 2 separators;
+ * 1018 px at the 296 px default list, #602 slice 3). The session model chip
+ * moved from this header into the composer dock (change
+ * keel-composer-model-context-access, #745): the dialog's own controls carry
+ * the model, context capacity and access mode. NativeShell's built-in 31pt
+ * appearance circle counts against the 390 budget; no global actions live
+ * here (they are in headerMeta so the phone More sheet keeps them). */
 function WorkspaceHeaderActions() {
   return (
     <View
       testID="workspace-header-actions"
       style={{ flexShrink: 0, flexDirection: "row", alignItems: "center", gap: space.xs }}
     >
-      <If when={!!store.activeId() && !paneOpen()}>
-        <If when={singleColumn() && platform.idiom !== "terminal"} else={<SessionModelChip />}>
-          <SessionModelChip iconOnly />
-        </If>
-      </If>
       <If when={!!store.activeId() && canShareResource("session", activeRow()?.ownerAccountId)}>
         <HeaderAction
           testID="workspace-header-share"

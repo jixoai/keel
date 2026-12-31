@@ -994,6 +994,7 @@ export class ConversationProjection {
         : parsed.thinking;
     }
     this.touchSegment(segment, parsed.timestamp);
+    if (parsed.contextTokens !== undefined) segment.contextTokens = parsed.contextTokens;
     if (parsed.errorMessage !== undefined) turn.error = parsed.errorMessage;
     turn.assistantOutput = recomputeAssistantOutput(turn);
 
@@ -1216,6 +1217,7 @@ export class ConversationProjection {
         tokensOut: parsed.tokensOut,
         stopReason: parsed.stopReason,
         durationMs: parsed.durationMs,
+        ...(parsed.contextTokens !== undefined ? { contextTokens: parsed.contextTokens } : {}),
         ...(parsed.provider ? { provider: parsed.provider } : {}),
         ...(parsed.model ? { model: parsed.model } : {}),
       };

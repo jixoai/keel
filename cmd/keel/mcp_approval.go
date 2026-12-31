@@ -29,6 +29,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/jixoai/keel/internal/accessmode"
 	"github.com/jixoai/keel/internal/agentcore"
 	"github.com/jixoai/keel/internal/approval"
 	"github.com/jixoai/keel/internal/harnessext"
@@ -50,17 +51,19 @@ var errMCPApprovalUnavailable = errors.New("mcp: human approval is not wired")
 // mcpApprovalDeps are the product services the gate needs. They are installed
 // after Boot, so the gate is safe to use before they exist (it refuses).
 type mcpApprovalDeps struct {
-	decisions  *harnessext.DecisionBroker
-	provenance *approval.Service
-	log        *slog.Logger
+	decisions   *harnessext.DecisionBroker
+	provenance  *approval.Service
+	accessModes accessmode.Reader
+	log         *slog.Logger
 }
 
 // mcpApprovalGate is the toolsurface approval seam. A mutex rather than a bare
 // pointer keeps the post-Boot bind race-free against a run that is already
 // executing.
 type mcpApprovalGate struct {
-	mu   sync.Mutex
-	deps *mcpApprovalDeps
+	mu          sync.Mutex
+	deps        *mcpApprovalDeps
+	accessModes accessmode.Reader
 }
 
 // bind installs the product services. It is idempotent; a later call replaces
@@ -74,7 +77,22 @@ func (g *mcpApprovalGate) bind(decisions *harnessext.DecisionBroker, provenance 
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.deps = &mcpApprovalDeps{decisions: decisions, provenance: provenance, log: log}
+	g.deps = &mcpApprovalDeps{decisions: decisions, provenance: provenance, accessModes: g.accessModes, log: log}
+}
+
+// bindAccessModes installs the durable session access-mode reader (change
+// keel-composer-model-context-access, #745). It must be called before a run
+// executes; a nil reader keeps `ask` (every destructive call asks a human).
+func (g *mcpApprovalGate) bindAccessModes(reader accessmode.Reader) {
+	if g == nil {
+		return
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.accessModes = reader
+	if g.deps != nil {
+		g.deps.accessModes = reader
+	}
 }
 
 func (g *mcpApprovalGate) snapshot() *mcpApprovalDeps {
@@ -105,6 +123,48 @@ func (g *mcpApprovalGate) Approve(ctx context.Context, request toolsurface.MCPAp
 	sessionID, err := uuid.Parse(scope.SessionID)
 	if err != nil {
 		return fmt.Errorf("mcp: invalid run session: %w", err)
+	}
+	// Session access mode (change keel-composer-model-context-access, #745):
+	// full auto-allows the destructive call without a human question; the
+	// mcp.use authorization gate still runs before the tool call. ask and auto
+	// keep the human decision (the tool is destructive by definition).
+	if mode := accessmode.ModeOf(ctx, deps.accessModes, tenantID, sessionID); mode == accessmode.Full {
+		// Fail closed: a full-mode allow must leave its durable completed
+		// provenance row; without the provenance seam or on a write error the
+		// destructive call is refused instead of allowed unaudited (change
+		// keel-composer-model-context-access, #745 P1-2).
+		if deps.provenance == nil {
+			return fmt.Errorf("%w: the approval provenance service is not wired", errMCPApprovalUnavailable)
+		}
+		requestID, argumentsDigest, argumentsSummary, redacted := mcpApprovalIdentity(ctx, scope, request)
+		decisionID := harnessext.DecisionIDFor(tenantID, sessionID, requestID)
+		if _, _, err := deps.provenance.RecordAutoAllow(ctx, approval.Record{
+			TenantID:   tenantID.String(),
+			SessionID:  sessionID.String(),
+			DecisionID: decisionID.String(),
+			RunID:      scope.RunID,
+			AttemptID:  scope.AttemptID,
+			Kind:       approval.KindPrefix + approval.ModeConfirm,
+			Mode:       approval.ModeConfirm,
+			OptionID:   mcpApprovalAllowOption,
+			Actor:      "access_mode",
+			Channel:    approval.ChannelMode,
+			Context: map[string]string{
+				"server":            request.Server,
+				"tool":              request.Tool,
+				"arguments":         argumentsSummary,
+				"argumentsDigest":   argumentsDigest,
+				"argumentsRedacted": fmt.Sprintf("%t", redacted),
+				"attemptId":         scope.AttemptID,
+				"toolCallId":        agentcore.ToolCallIDFromContext(ctx),
+				"accessMode":        mode,
+				"decision":          "allow",
+				"decidedBy":         "session:access_mode:full",
+			},
+		}); err != nil {
+			return fmt.Errorf("mcp: access-mode allow provenance: %w", err)
+		}
+		return nil
 	}
 	// Every approval question is bound to this exact call: scope, attempt,
 	// provider toolCallId, and a digest of the arguments. A decision answered in

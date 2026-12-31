@@ -50,6 +50,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/jixoai/keel/internal/accessmode"
 	"github.com/jixoai/keel/internal/approval"
 	"github.com/jixoai/keel/internal/harnessext"
 	"github.com/jixoai/keel/internal/sandbox"
@@ -102,7 +103,11 @@ type Options struct {
 	// Sessions resolves the owning parent session of a request. Nil denies
 	// every request with sandbox.ErrGuardianUnavailable.
 	Sessions SessionResolver
-	Logger   *slog.Logger
+	// AccessModes reads the owning session's per-session access mode (change
+	// keel-composer-model-context-access, #745). Nil keeps `ask`: every guardian
+	// request opens a human decision, exactly as before the change.
+	AccessModes accessmode.Reader
+	Logger      *slog.Logger
 	// Now overrides the clock (tests). It is used only for pending-entry
 	// bookkeeping; decision deadlines are the broker's.
 	Now func() time.Time
@@ -112,9 +117,10 @@ type Options struct {
 // It is safe for concurrent use. Bind installs the product-layer services after
 // boot; before Bind (or with a nil broker) it refuses every request.
 type Transport struct {
-	sessions SessionResolver
-	logger   *slog.Logger
-	now      func() time.Time
+	sessions    SessionResolver
+	accessModes accessmode.Reader
+	logger      *slog.Logger
+	now         func() time.Time
 
 	mu        sync.Mutex
 	decisions *harnessext.DecisionBroker
@@ -159,10 +165,11 @@ func New(opts Options) *Transport {
 		opts.Now = func() time.Time { return time.Now().UTC() }
 	}
 	return &Transport{
-		sessions: opts.Sessions,
-		logger:   opts.Logger,
-		now:      opts.Now,
-		pending:  make(map[string]*pendingRequest),
+		sessions:    opts.Sessions,
+		accessModes: opts.AccessModes,
+		logger:      opts.Logger,
+		now:         opts.Now,
+		pending:     make(map[string]*pendingRequest),
 	}
 }
 
@@ -210,6 +217,27 @@ func (t *Transport) Decide(ctx context.Context, request sandbox.GuardianRequest)
 	if err != nil {
 		return sandbox.GuardianDecision{}, fmt.Errorf("%w: resolve the owning parent session: %v",
 			sandbox.ErrGuardianUnavailable, err)
+	}
+	// Session access mode (change keel-composer-model-context-access, #745):
+	// full auto-allows every guardian request; auto auto-allows only a
+	// non-destructive file action (read/stat/lstat/readlink/readdir). Both still
+	// run after the sandbox rule evaluation, so a deny rule is already refused.
+	if mode := accessmode.ModeOf(ctx, t.accessModes, request.TenantID, sessionID); mode != accessmode.Ask {
+		if mode == accessmode.Full || autoAllowableFileAction(request) {
+			outcome := sandbox.GuardianDecision{
+				Allowed:   true,
+				DecidedBy: accessModeDecidedBy(mode),
+				Reason:    "session access mode is " + mode,
+			}
+			// Fail closed: an auto-allow without its durable completed provenance
+			// row is refused rather than allowed silently (change
+			// keel-composer-model-context-access, #745 P1-2).
+			if err := t.recordAccessModeAllow(request, sessionID, mode, outcome); err != nil {
+				t.settle(request.ID, sandbox.GuardianDecision{Reason: "access-mode allow provenance failed"}, err)
+				return sandbox.GuardianDecision{}, fmt.Errorf("%w: access-mode allow provenance: %v", sandbox.ErrGuardianUnavailable, err)
+			}
+			return outcome, nil
+		}
 	}
 	// Register the pending request BEFORE the durable decision is opened. The
 	// decision id is deterministic (DecisionIDFor), so the entry can be recorded
@@ -603,6 +631,69 @@ func (t *Transport) pruneLocked() {
 			delete(t.pending, id)
 		}
 	}
+}
+
+// accessModeDecidedBy names the auto-allow authority in the decision outcome
+// and the audit row: the mode that allowed the request, never a human.
+func accessModeDecidedBy(mode string) string { return "session:access_mode:" + mode }
+
+// autoAllowableFileAction reports whether a request is a non-destructive file
+// action (an `auto` mode auto-allows these; commands and writes still ask).
+func autoAllowableFileAction(request sandbox.GuardianRequest) bool {
+	if request.Kind != "file" {
+		return false
+	}
+	switch request.Action {
+	case "read", "stat", "lstat", "readlink", "readdir":
+		return true
+	}
+	return false
+}
+
+// recordAccessModeAllow audits an access-mode auto-allow. No decision row is
+// opened; the approval provenance row records the auto-allow with
+// Actor=access_mode and the mode in its context so "who let this through"
+// stays answerable. The derived decision id makes a repeat one fact.
+func (t *Transport) recordAccessModeAllow(request sandbox.GuardianRequest, sessionID uuid.UUID, mode string, outcome sandbox.GuardianDecision) error {
+	approvals := t.approvalService()
+	if approvals == nil {
+		return errors.New("the approval provenance service is not wired")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), guardianProvenanceTimeout)
+	defer cancel()
+	requestID := request.ID
+	if requestID == "" {
+		requestID = uuid.NewString()
+	}
+	decisionID := harnessext.DecisionIDFor(request.TenantID, sessionID, requestID)
+	_, _, err := approvals.RecordAutoAllow(ctx, approval.Record{
+		TenantID:   request.TenantID.String(),
+		SessionID:  sessionID.String(),
+		DecisionID: decisionID.String(),
+		Kind:       GuardianKind,
+		Mode:       approval.Mode(GuardianKind),
+		OptionID:   AllowOption,
+		Actor:      "access_mode",
+		Channel:    approval.ChannelMode,
+		Context: map[string]string{
+			"kind":          request.Kind,
+			"subject":       request.Subject,
+			"resolved":      request.Resolved,
+			"rule":          request.Rule,
+			"action":        request.Action,
+			"sandbox":       request.SandboxName,
+			"callerSession": request.CallerSessionID.String(),
+			"parentSession": sessionID.String(),
+			"requestId":     request.ID,
+			"accessMode":    mode,
+			"decision":      "allow",
+			"decidedBy":     outcome.DecidedBy,
+		},
+	})
+	if err != nil {
+		return err
+	}
+	return nil
 }
 
 func (t *Transport) recordOpen(request sandbox.GuardianRequest, decision harnessext.Decision, sessionID uuid.UUID) {

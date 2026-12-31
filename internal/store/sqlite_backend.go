@@ -152,8 +152,17 @@ type sqliteBackend struct {
 	// this window to prove the deferred cleanup still drops the triggers with
 	// currentDB nil (review P1). Production leaves it nil.
 	beforeCDCRecoveryRetry func()
-	closeOnce              sync.Once
-	closeErr               error
+	// beforeBaseline is the test/evidence seam for the probe's startup window:
+	// it runs after the probe connection is open and before the baseline
+	// PRAGMA, so a test can commit a write the probe cannot observe. Production
+	// leaves it nil.
+	beforeBaseline func()
+	// accessModeAuditFail is the access-mode transition audit seam: when set
+	// and it returns an error, the audit insert inside the tenant transaction
+	// fails and the whole mode change rolls back. Production leaves it nil.
+	accessModeAuditFail func() error
+	closeOnce           sync.Once
+	closeErr            error
 }
 
 var _ sqliteSubset = (*sqliteBackend)(nil)

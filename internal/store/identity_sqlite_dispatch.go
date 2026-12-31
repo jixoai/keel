@@ -153,7 +153,7 @@ type sqliteIdentityStore interface {
 
 	// Session ownership writes and the owner-relation read (session_ownership.go).
 	createOwnedSession(context.Context, SessionOwnership) error
-	createAccountOwnedSession(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error
+	createAccountOwnedSession(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string) error
 	sessionOwnerAccount(context.Context, uuid.UUID, uuid.UUID) (uuid.UUID, bool, error)
 
 	// Quota rows live in the control database (byte_usage.go).

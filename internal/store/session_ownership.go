@@ -42,6 +42,11 @@ type SessionOwnership struct {
 	CreatedByAccountID uuid.UUID
 	// TeamBotID is the optional mission snapshot (a TeamBot start).
 	TeamBotID string
+	// AccessMode is the child's inherited session access mode (change
+	// keel-composer-model-context-access, #745). Empty means the default `ask`.
+	// It is written in the same INSERT as the session row, so a spawned/forked
+	// child is born with its parent's mode and is never visible at the default.
+	AccessMode string
 }
 
 // CreateOwnedSession creates a session with its ownership and owner relation.
@@ -52,29 +57,10 @@ type SessionOwnership struct {
 // account other than the one named by its Profile. Repeating the same ownership
 // is idempotent; changing it for a live session is ErrConflict.
 func (s *Store) CreateOwnedSession(ctx context.Context, ownership SessionOwnership) error {
-
+	if !ValidAccessMode(NormalizeAccessMode(ownership.AccessMode)) {
+		return invalidIdentity("create owned session", "unknown access mode %q", ownership.AccessMode)
+	}
 	return s.sqlite.createOwnedSession(ctx, ownership)
-
-	// Idempotent repeat of the same ownership and the same creator. A
-	// different created-by is a conflict: repeating someone else's
-	// ownership must never mint an editor relation for the caller.
-
-	// The session was created unowned by the pre-A4 path (POST
-	// /v1/sessions without a bot, or a UI shell that creates first). A
-	// legacy account-owned session has only an owner relation. Claim it
-	// atomically; an existing owner relation may only belong to the
-	// claiming creator, and a concurrent claim loses the WHERE bot_id IS
-	// NULL race.
-
-	// Default private: the owner relation grants the Bot's account. A non-owner
-	// creator (the human that started the conversation on the Bot) also gets an
-	// editor relation so they can read and continue the session they started
-	// (issue #715). The owner relation stays with the Bot's Account (L10), and
-	// the creator tuple's created_by names the creator itself, which marks it as
-	// an ownership-derived self-grant: the "shared" predicates exclude that
-	// (relation=editor AND subject_id=created_by) shape, so only real shares to
-	// another account count as shared.
-
 }
 
 // verifyClaimableSessionOwner guards the claim branch of CreateOwnedSession. A
@@ -145,9 +131,20 @@ func verifyClaimableSessionOwner(ctx context.Context, tx storage.Tx, ownership S
 // Bot); an existing unowned session is claimed; repeating the same claim is
 // idempotent. A different account can never take over an existing owner.
 func (s *Store) CreateAccountOwnedSession(ctx context.Context, tenantID, sessionID, accountID uuid.UUID) error {
+	return s.CreateAccountOwnedSessionWithAccessMode(ctx, tenantID, sessionID, accountID, AccessModeAsk)
+}
 
-	return s.sqlite.createAccountOwnedSession(ctx, tenantID, sessionID, accountID)
-
+// CreateAccountOwnedSessionWithAccessMode is CreateAccountOwnedSession with the
+// inherited session access mode written in the same INSERT (change
+// keel-composer-model-context-access, #745). SQLite is the only engine (#749);
+// the mode is validated here and the row is written by the SQLite identity
+// store in one transaction with the owner relation.
+func (s *Store) CreateAccountOwnedSessionWithAccessMode(ctx context.Context, tenantID, sessionID, accountID uuid.UUID, accessMode string) error {
+	accessMode = NormalizeAccessMode(accessMode)
+	if !ValidAccessMode(accessMode) {
+		return invalidIdentity("create account session", "unknown access mode %q", accessMode)
+	}
+	return s.sqlite.createAccountOwnedSession(ctx, tenantID, sessionID, accountID, accessMode)
 }
 
 // CreateSessionLikeParent creates a child session (sub-agent spawn/fork) with
@@ -172,6 +169,10 @@ func (s *Store) CreateSessionLikeParent(ctx context.Context, tenantID, parentSes
 		if inherited.CreatedByAccountID == uuid.Nil {
 			inherited.CreatedByAccountID = parent.AccountID
 		}
+		// The access mode rides the same INSERT as the session row, so the
+		// child is born with the parent's mode (change
+		// keel-composer-model-context-access, #745).
+		inherited.AccessMode = s.inheritedAccessMode(ctx, tenantID, parentSessionID)
 		return s.CreateOwnedSession(ctx, inherited)
 	}
 	owner, found, err := s.SessionOwnerAccount(ctx, tenantID, parentSessionID)
@@ -182,7 +183,8 @@ func (s *Store) CreateSessionLikeParent(ctx context.Context, tenantID, parentSes
 		return conflictIdentity("inherit session owner",
 			"parent session %s has no owner relation to inherit", parentSessionID)
 	}
-	return s.CreateAccountOwnedSession(ctx, tenantID, childSessionID, owner)
+	return s.CreateAccountOwnedSessionWithAccessMode(ctx, tenantID, childSessionID, owner,
+		s.inheritedAccessMode(ctx, tenantID, parentSessionID))
 }
 
 // CreateSpawnedSession creates the child session of a delegation. When botID
@@ -221,6 +223,7 @@ func (s *Store) CreateSpawnedSession(ctx context.Context, tenantID, parentSessio
 		TenantID: tenantID, SessionID: childSessionID,
 		BotID: botID, AccountID: profile.AccountID,
 		CreatedByAccountID: createdBy, TeamBotID: parent.TeamBotID,
+		AccessMode: s.inheritedAccessMode(ctx, tenantID, parentSessionID),
 	}); err != nil {
 		return err
 	}

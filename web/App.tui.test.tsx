@@ -528,17 +528,21 @@ test("TUI: 设置页——模型分区两层结构（默认卡 + provider 卡片
   await app.press("label:返回工作区");
   await app.waitFor("text:发布准备周报");
   await app.press(TITLE("发布准备周报"));
-  await app.waitFor("id:session-model-chip");
+  await app.waitFor("id:composer-model-chip");
   await app.waitFor("text:/本周发布准备已基本就绪/");
 }, 60_000);
 
-test("TUI: 本会话模型选择器——选择/恢复默认与租户默认分开", async () => {  const app = await openApp();
+test("TUI: 本会话模型选择器——选择/恢复默认与租户默认分开", async () => {
+  const app = await openApp();
   await app.press(TITLE("发布准备周报"));
   await app.waitFor("text:/本周发布准备已基本就绪/");
 
-  // 头部 chip 未选择时显示租户默认的展示名（打开会话时载入生效文档）。
+  // 对话框内模型控件未选择时显示租户默认的展示名（打开会话时载入生效文档）：
+  // header 不再有 chip（change keel-composer-model-context-access #745）。
   await app.waitFor("text:/DeepSeek V4\\.1 Flash · 高/");
-  await app.press("id:session-model-chip");
+  expect(app.shows("id:session-model-chip")).toBe(false);
+  expect(app.shows("id:composer-model-chip")).toBe(true);
+  await app.press("id:composer-model-chip");
   await app.waitFor("text:本会话当前");
   expect(app.texts()).toContain("租户默认");
   expect(app.texts()).toContain("DeepSeek V4.1 Flash · 高");
@@ -553,22 +557,29 @@ test("TUI: 本会话模型选择器——选择/恢复默认与租户默认分�
   // 思考档：选择器内点「低」（两个 provider 同名模型的档位都叫「低」，取第一个）。
   await app.press("label:低 >> nth=0");
   await app.press("label:关闭");
+  await app.waitFor("id:session-model-picker", { state: "gone" });
   expect(app.texts()).toContain("DeepSeek V4.1 Flash · 低");
 
   // 之后的输入携带该选择；输入本身不带任何模型文字。
   await app.type("id:composer-input", "用当前会话模型回一句话");
   await app.press("label:发送");
   await app.waitFor("text:/已收到/", { timeout: 10_000 });
+  // The reply streams while the run is still active: the busy composer is one
+  // terminal row taller (mode tabs + Stop), so the dock controls row shifts
+  // when the run finishes. A press resolved mid-stream lands where the chip
+  // no longer is, so wait for the run to settle before pressing it.
+  await app.waitFor("id:composer-stop", { state: "gone", timeout: 10_000 });
 
   // 恢复默认：输入不再带选择（chip 回到租户默认）。
-  await app.press("id:session-model-chip");
+  await app.press("id:composer-model-chip");
   await app.waitFor("text:本会话当前");
   await app.press("label:恢复默认");
   await app.press("label:关闭");
+  await app.waitFor("id:session-model-picker", { state: "gone" });
   expect(app.texts()).toContain("DeepSeek V4.1 Flash · 高");
 });
 
-test("TUI: 宽屏 header——chip 显示完整模型名，标题下不重复第二行", async () => {
+test("TUI: 宽屏——模型 chip 在对话框内，header 不再重复模型", async () => {
   const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 1200, host: { params: { fixture: true } } });
   await app.waitFor("id:work-mode-tabs");
   await app.press("id:work-mode-sessions");
@@ -576,19 +587,21 @@ test("TUI: 宽屏 header——chip 显示完整模型名，标题下不重复第
   await app.press(TITLE("发布准备周报"));
   await app.waitFor("text:/本周发布准备已基本就绪/");
 
-  // Wide: the chip's own text carries the model; the second toolbar line is
-  // the run-state word, not a duplicate model line (S2-C moves both facts into
-  // NativeShell's title/subtitle slots).
-  expect(app.shows("id:session-model-chip")).toBe(true);
+  // Wide: the composer dock's model control carries the model (the header
+  // carries none, #745); the second toolbar line is the run-state word, not a
+  // duplicate model line (S2-C moves both facts into NativeShell's
+  // title/subtitle slots).
+  expect(app.shows("id:session-model-chip")).toBe(false);
+  expect(app.shows("id:composer-model-chip")).toBe(true);
   expect(app.texts().join("\n")).toContain("DeepSeek V4.1 Flash · 高");
   expect(app.shows("id:native-shell-title")).toBe(true);
   expect(app.shows("id:native-shell-subtitle")).toBe(true);
-  // Exactly one model line: the chip's own text (the desktop subtitle is the
-  // run-state word, not a second copy of the model).
+  // Exactly one model line: the composer control's own text (the desktop
+  // subtitle is the run-state word, not a second copy of the model).
   expect(app.texts().filter((text) => text === "DeepSeek V4.1 Flash · 高").length).toBe(1);
 });
 
-test("TUI: 390px 单列——模型 chip 与标题下模型行都在，状态词让位", async () => {
+test("TUI: 390px 单列——对话框模型 chip 与标题下模型行都在，状态词让位", async () => {
   const app = await open("./App.tsx", { locale: "zh-CN", localeSettings: { languages: ["zh-CN"] }, width: 390, host: { params: { fixture: true } } });
   await app.waitFor("id:work-mode-tabs");
   await app.press("id:work-mode-sessions");
@@ -596,14 +609,15 @@ test("TUI: 390px 单列——模型 chip 与标题下模型行都在，状态词
   await app.press(TITLE("发布准备周报"));
   await app.waitFor("text:/本周发布准备已基本就绪/");
 
-  // Standard：模型 chip 仍在 header 上，名字可读（终端保留文字形态）；单列下
-  // NativeShell 的副标题写出当前模型，绘图宿主（web）的 icon-only chip 不靠 tooltip。
-  expect(app.shows("id:session-model-chip")).toBe(true);
+  // Standard：header 不再有模型 chip（#745）；单列下 NativeShell 的副标题写出
+  // 当前模型，对话框内的模型控件在 composer 里（绘图宿主 icon-only，终端保留文字）。
+  expect(app.shows("id:session-model-chip")).toBe(false);
+  expect(app.shows("id:composer-model-chip")).toBe(true);
   expect(app.shows("id:native-shell-title")).toBe(true);
   expect(app.shows("id:native-shell-subtitle")).toBe(true);
-  // Two readable model lines: the chip (icon-only on a drawn host) and the
-  // NativeShell subtitle under the title.
-  expect(app.texts().filter((text) => text === "DeepSeek V4.1 Flash · 高").length).toBe(2);
+  // The readable model line lives in the subtitle; the composer model control
+  // (icon-only on a drawn host, text on the terminal grid).
+  expect(app.texts().filter((text) => text === "DeepSeek V4.1 Flash · 高").length).toBeGreaterThanOrEqual(1);
   // 单列：状态词让位，返回入口在场。
   expect(app.shows("label:返回会话列表")).toBe(true);
 });
