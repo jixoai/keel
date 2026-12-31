@@ -661,15 +661,16 @@ the fix and fail the script (exit 1) when any measure regresses.
   hidden (no \`books-top\`), phone capsule hidden and the same actions in the
   More sheet (44px).
 - **header long-title probes @1024/768/767/760/700**: title width stays
-  readable (base: \`…\` at 0px at 768/1024). At 700–767 Keel's singleColumn()/
-  isMobile() (<=767) pass forceMobile=true so sg runs its phone mode: mobile
-  nav bottom bar + More sheet carry the global actions and the toolbar capsule
-  is not drawn; 768–759 is not a gap because 768 is a drawer at width >= 760
-  (sg compactToolbar is <760) and the capsule is drawn there.
+  readable (base: \`…\` at 0px at 768/1024). 700–767 is the phone band: Keel's
+  singleColumn()/isMobile() (<=767) pass forceMobile=true, so sg runs its
+  mobile mode — mobile nav bottom bar + More sheet carry the global actions and
+  the toolbar capsule is not drawn. At 768+ (drawer at <760 only; 768 is the
+  desktop toolbar) the capsule is drawn. No 759–767 gap: that range is phone.
 
 ## Measured summary (this run)
 
-- captures ${captures.length} · checks ${checks.length} (${checks.filter((c) => c.ok).length} pass, ${failed.length} fail; after-only ${afterChecks.length}) · sourceDirty ${sourceDirty.length} · consoleErrors before/after ${consoleErrors.before.length}/${consoleErrors.after.length}.
+- captures ${captures.length} · checks ${checks.length} (${checks.filter((c) => c.ok).length} pass, ${failed.length} fail; after-only ${afterChecks.length}) · skips ${skips.length} · sourceDirty ${sourceDirty.length} · consoleErrors before/after ${consoleErrors.before.length}/${consoleErrors.after.length}.
+- skips: ${skips.map((x) => `${x.phase}/${x.kind}/${x.state}`).join(", ") || "none"} — the BEFORE harness has no expired branch; expired before/after is covered by the weights harness.
 - before/after screenshots share the same names; pairs where the face changed are listed in the report checks (each after check names the measured detail, each before check records the defect).
 - No upstream sg change: \`toolbarActions\`, \`CardHeader\`/\`CardContent\`/\`Separator\` are existing \`sg-v2.13.1\` APIs; \`sg-no-style-override\` stays clean.
 - \`nsh 0.11.1\` rewrote \`web/nsh.lock\` during builds; restored before committing (\`git checkout -- web/nsh.lock\`).

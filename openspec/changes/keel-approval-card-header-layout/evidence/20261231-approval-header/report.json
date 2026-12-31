@@ -2,10 +2,10 @@
   "change": "keel-approval-card-header-layout",
   "issue": "jixoai/keel#760",
   "provenance": {
-    "codeCommit": "74a25f932c65b469654fb44000dac8e1baa20f03",
+    "codeCommit": "4140a3185621c226d97e83d9854e34d352c3eb02",
     "baseCommit": "a7db4bac4fdae48882e8ce74111c6c9d55262fe7",
     "branch": "task/owner-760-approval-header",
-    "generatedAt": "2026-12-31T16:39:59.634Z"
+    "generatedAt": "2026-12-31T18:16:23.121Z"
   },
   "sourceDirty": [],
   "matrix": {
@@ -29,8 +29,8 @@
       "label": "approval open (before) 1280-dark",
       "name": "before-approval-open-1280-dark",
       "file": "shots/before-approval-open-1280-dark.png",
-      "sha256": "6bab16b423871890",
-      "bytes": 159506,
+      "sha256": "4f013365133b579b",
+      "bytes": 158766,
       "width": 1280,
       "phase": "before",
       "kind": "approval",
@@ -42,8 +42,8 @@
       "label": "approval answered (before) 1280-dark",
       "name": "before-approval-answered-1280-dark",
       "file": "shots/before-approval-answered-1280-dark.png",
-      "sha256": "275729eb1df3c0ff",
-      "bytes": 185842,
+      "sha256": "b157a6a89cd5dde1",
+      "bytes": 171686,
       "width": 1280,
       "phase": "before",
       "kind": "approval",
@@ -68,8 +68,8 @@
       "label": "approval answered (before) 1280-light",
       "name": "before-approval-answered-1280-light",
       "file": "shots/before-approval-answered-1280-light.png",
-      "sha256": "4f0fc5d40d4e8d2c",
-      "bytes": 445450,
+      "sha256": "281160b70f7f75c6",
+      "bytes": 459701,
       "width": 1280,
       "phase": "before",
       "kind": "approval",
@@ -169,24 +169,11 @@
       "theme": "dark"
     },
     {
-      "label": "approval expired (before) 1280-dark-expired",
-      "name": "before-approval-expired-1280-dark-expired",
-      "file": "shots/before-approval-expired-1280-dark-expired.png",
-      "sha256": "4cbe503c3d242768",
-      "bytes": 46347,
-      "width": 1280,
-      "phase": "before",
-      "kind": "approval",
-      "state": "expired",
-      "viewport": 1280,
-      "theme": "dark"
-    },
-    {
       "label": "approval submitting (before) 1280-dark-submitting",
       "name": "before-approval-submitting-1280-dark-submitting",
       "file": "shots/before-approval-submitting-1280-dark-submitting.png",
-      "sha256": "51bb1c9c51c1a6d5",
-      "bytes": 47231,
+      "sha256": "504f9a23a596cf24",
+      "bytes": 47271,
       "width": 1280,
       "phase": "before",
       "kind": "approval",
@@ -256,19 +243,6 @@
       "phase": "before",
       "kind": "approval",
       "state": "timeout",
-      "viewport": 1280,
-      "theme": "light"
-    },
-    {
-      "label": "approval expired (before) 1280-light-expired",
-      "name": "before-approval-expired-1280-light-expired",
-      "file": "shots/before-approval-expired-1280-light-expired.png",
-      "sha256": "37aa9fc6cc1cd23a",
-      "bytes": 53392,
-      "width": 1280,
-      "phase": "before",
-      "kind": "approval",
-      "state": "expired",
       "viewport": 1280,
       "theme": "light"
     },
@@ -351,19 +325,6 @@
       "theme": "dark"
     },
     {
-      "label": "approval expired (before) 390-dark-expired",
-      "name": "before-approval-expired-390-dark-expired",
-      "file": "shots/before-approval-expired-390-dark-expired.png",
-      "sha256": "0e5458bfa8b36aac",
-      "bytes": 37867,
-      "width": 390,
-      "phase": "before",
-      "kind": "approval",
-      "state": "expired",
-      "viewport": 390,
-      "theme": "dark"
-    },
-    {
       "label": "approval open (before) 390-light-open",
       "name": "before-approval-open-390-light-open",
       "file": "shots/before-approval-open-390-light-open.png",
@@ -399,19 +360,6 @@
       "phase": "before",
       "kind": "approval",
       "state": "timeout",
-      "viewport": 390,
-      "theme": "light"
-    },
-    {
-      "label": "approval expired (before) 390-light-expired",
-      "name": "before-approval-expired-390-light-expired",
-      "file": "shots/before-approval-expired-390-light-expired.png",
-      "sha256": "698afc575919249c",
-      "bytes": 45481,
-      "width": 390,
-      "phase": "before",
-      "kind": "approval",
-      "state": "expired",
       "viewport": 390,
       "theme": "light"
     },
@@ -588,8 +536,8 @@
       "label": "approval answered (after) 1280-dark",
       "name": "after-approval-answered-1280-dark",
       "file": "shots/after-approval-answered-1280-dark.png",
-      "sha256": "34c04ee9781f7a73",
-      "bytes": 170550,
+      "sha256": "f138f7f68d9486b6",
+      "bytes": 170181,
       "width": 1280,
       "phase": "after",
       "kind": "approval",
@@ -614,8 +562,8 @@
       "label": "approval answered (after) 1280-light",
       "name": "after-approval-answered-1280-light",
       "file": "shots/after-approval-answered-1280-light.png",
-      "sha256": "6766b9785ce1b70a",
-      "bytes": 455169,
+      "sha256": "2a2028f07aa72885",
+      "bytes": 457805,
       "width": 1280,
       "phase": "after",
       "kind": "approval",
@@ -731,8 +679,8 @@
       "label": "approval submitting (after) 1280-dark-submitting",
       "name": "after-approval-submitting-1280-dark-submitting",
       "file": "shots/after-approval-submitting-1280-dark-submitting.png",
-      "sha256": "8ae6b7149ea1312b",
-      "bytes": 45966,
+      "sha256": "105509e69aece373",
+      "bytes": 45888,
       "width": 1280,
       "phase": "after",
       "kind": "approval",
@@ -822,8 +770,8 @@
       "label": "approval submitting (after) 1280-light-submitting",
       "name": "after-approval-submitting-1280-light-submitting",
       "file": "shots/after-approval-submitting-1280-light-submitting.png",
-      "sha256": "bfd2e21bd4ab8627",
-      "bytes": 54203,
+      "sha256": "17a2c1044b7296a8",
+      "bytes": 54144,
       "width": 1280,
       "phase": "after",
       "kind": "approval",
@@ -913,8 +861,8 @@
       "label": "approval open (after) 390-light-open",
       "name": "after-approval-open-390-light-open",
       "file": "shots/after-approval-open-390-light-open.png",
-      "sha256": "f3cf46bff9a474d3",
-      "bytes": 45071,
+      "sha256": "84a15449f4d23d35",
+      "bytes": 45059,
       "width": 390,
       "phase": "after",
       "kind": "approval",
@@ -1134,8 +1082,8 @@
       "label": "header long (before) 1280-dark",
       "name": "before-header-long-1280-dark",
       "file": "shots/before-header-long-1280-dark.png",
-      "sha256": "be0f89cef4b56966",
-      "bytes": 143025,
+      "sha256": "6afc6057f5e29e80",
+      "bytes": 143012,
       "width": 1280,
       "phase": "before",
       "kind": "header",
@@ -1147,8 +1095,8 @@
       "label": "header teams (before) 1280-dark",
       "name": "before-header-teams-1280-dark",
       "file": "shots/before-header-teams-1280-dark.png",
-      "sha256": "7ff9b39709a52224",
-      "bytes": 110973,
+      "sha256": "0d9666188983c2e2",
+      "bytes": 80572,
       "width": 1280,
       "phase": "before",
       "kind": "header",
@@ -1160,8 +1108,8 @@
       "label": "header settings (before) 1280-dark",
       "name": "before-header-settings-1280-dark",
       "file": "shots/before-header-settings-1280-dark.png",
-      "sha256": "7ff9b39709a52224",
-      "bytes": 110973,
+      "sha256": "776c727d8bcee626",
+      "bytes": 90085,
       "width": 1280,
       "phase": "before",
       "kind": "header",
@@ -1186,8 +1134,8 @@
       "label": "header long (before) 1280-light",
       "name": "before-header-long-1280-light",
       "file": "shots/before-header-long-1280-light.png",
-      "sha256": "2054206c510b3017",
-      "bytes": 462155,
+      "sha256": "102dbedc7b749f9a",
+      "bytes": 462153,
       "width": 1280,
       "phase": "before",
       "kind": "header",
@@ -1199,8 +1147,8 @@
       "label": "header teams (before) 1280-light",
       "name": "before-header-teams-1280-light",
       "file": "shots/before-header-teams-1280-light.png",
-      "sha256": "e5eed4c1e7db4114",
-      "bytes": 398217,
+      "sha256": "e5d21a0f5e47bb86",
+      "bytes": 385313,
       "width": 1280,
       "phase": "before",
       "kind": "header",
@@ -1212,8 +1160,8 @@
       "label": "header settings (before) 1280-light",
       "name": "before-header-settings-1280-light",
       "file": "shots/before-header-settings-1280-light.png",
-      "sha256": "e5eed4c1e7db4114",
-      "bytes": 398217,
+      "sha256": "2ae7f2b941a96c4e",
+      "bytes": 426180,
       "width": 1280,
       "phase": "before",
       "kind": "header",
@@ -1238,8 +1186,8 @@
       "label": "header long (before) 390-dark",
       "name": "before-header-long-390-dark",
       "file": "shots/before-header-long-390-dark.png",
-      "sha256": "dd496e61be3a7eac",
-      "bytes": 48646,
+      "sha256": "1adf403bc8f1d164",
+      "bytes": 48642,
       "width": 390,
       "phase": "before",
       "kind": "header",
@@ -1251,8 +1199,8 @@
       "label": "header teams More sheet (before) 390-dark",
       "name": "before-header-teams-more-390-dark",
       "file": "shots/before-header-teams-more-390-dark.png",
-      "sha256": "1fdd3893a62f3287",
-      "bytes": 23021,
+      "sha256": "3874e8a40da97cb9",
+      "bytes": 28604,
       "width": 390,
       "phase": "before",
       "kind": "header",
@@ -1264,8 +1212,8 @@
       "label": "header settings More sheet (before) 390-dark",
       "name": "before-header-settings-more-390-dark",
       "file": "shots/before-header-settings-more-390-dark.png",
-      "sha256": "1fdd3893a62f3287",
-      "bytes": 23021,
+      "sha256": "5edc169642582b21",
+      "bytes": 19905,
       "width": 390,
       "phase": "before",
       "kind": "header",
@@ -1290,8 +1238,8 @@
       "label": "header long (before) 390-light",
       "name": "before-header-long-390-light",
       "file": "shots/before-header-long-390-light.png",
-      "sha256": "16435e2953e559da",
-      "bytes": 186137,
+      "sha256": "22669720c6f28938",
+      "bytes": 186076,
       "width": 390,
       "phase": "before",
       "kind": "header",
@@ -1303,8 +1251,8 @@
       "label": "header teams More sheet (before) 390-light",
       "name": "before-header-teams-more-390-light",
       "file": "shots/before-header-teams-more-390-light.png",
-      "sha256": "b3d54b42f7da4c76",
-      "bytes": 47039,
+      "sha256": "2fd7bc4b7486f771",
+      "bytes": 55241,
       "width": 390,
       "phase": "before",
       "kind": "header",
@@ -1316,8 +1264,8 @@
       "label": "header settings More sheet (before) 390-light",
       "name": "before-header-settings-more-390-light",
       "file": "shots/before-header-settings-more-390-light.png",
-      "sha256": "b3d54b42f7da4c76",
-      "bytes": 47039,
+      "sha256": "62ae934108c96562",
+      "bytes": 41465,
       "width": 390,
       "phase": "before",
       "kind": "header",
@@ -1329,8 +1277,8 @@
       "label": "header long-title 1024 (before)",
       "name": "before-header-long-1024-dark",
       "file": "shots/before-header-long-1024-dark.png",
-      "sha256": "ac95b4a6ca6c73e9",
-      "bytes": 137381,
+      "sha256": "49c296509c2b71fb",
+      "bytes": 137405,
       "width": 1024,
       "phase": "before",
       "kind": "header",
@@ -1342,8 +1290,8 @@
       "label": "header long-title 768 (before)",
       "name": "before-header-long-768-dark",
       "file": "shots/before-header-long-768-dark.png",
-      "sha256": "7b10aea6acafb069",
-      "bytes": 112477,
+      "sha256": "5d9c7f91633a790e",
+      "bytes": 112488,
       "width": 768,
       "phase": "before",
       "kind": "header",
@@ -1352,11 +1300,37 @@
       "theme": "dark"
     },
     {
+      "label": "header long-title 767 (before)",
+      "name": "before-header-long-767-dark",
+      "file": "shots/before-header-long-767-dark.png",
+      "sha256": "c4f80d8d787a9fa7",
+      "bytes": 59768,
+      "width": 767,
+      "phase": "before",
+      "kind": "header",
+      "state": "long",
+      "viewport": 767,
+      "theme": "dark"
+    },
+    {
+      "label": "header long-title 760 (before)",
+      "name": "before-header-long-760-dark",
+      "file": "shots/before-header-long-760-dark.png",
+      "sha256": "3df34baa28a0d7a1",
+      "bytes": 59972,
+      "width": 760,
+      "phase": "before",
+      "kind": "header",
+      "state": "long",
+      "viewport": 760,
+      "theme": "dark"
+    },
+    {
       "label": "header long-title 700 (before)",
       "name": "before-header-long-700-dark",
       "file": "shots/before-header-long-700-dark.png",
-      "sha256": "bedf3c879cc470c8",
-      "bytes": 59010,
+      "sha256": "aee472115e9e8120",
+      "bytes": 59016,
       "width": 700,
       "phase": "before",
       "kind": "header",
@@ -1368,8 +1342,8 @@
       "label": "header session (after) 1280-dark",
       "name": "after-header-session-1280-dark",
       "file": "shots/after-header-session-1280-dark.png",
-      "sha256": "3e8ca6c42b3ebc2c",
-      "bytes": 159774,
+      "sha256": "770f5cc9369ec060",
+      "bytes": 158568,
       "width": 1280,
       "phase": "after",
       "kind": "header",
@@ -1381,8 +1355,8 @@
       "label": "header long (after) 1280-dark",
       "name": "after-header-long-1280-dark",
       "file": "shots/after-header-long-1280-dark.png",
-      "sha256": "52cd48e62cbdde28",
-      "bytes": 141458,
+      "sha256": "c14ceb4cb2dfebd4",
+      "bytes": 141446,
       "width": 1280,
       "phase": "after",
       "kind": "header",
@@ -1394,8 +1368,8 @@
       "label": "header teams (after) 1280-dark",
       "name": "after-header-teams-1280-dark",
       "file": "shots/after-header-teams-1280-dark.png",
-      "sha256": "77585bc16a836829",
-      "bytes": 111880,
+      "sha256": "2465d955ecd86735",
+      "bytes": 81535,
       "width": 1280,
       "phase": "after",
       "kind": "header",
@@ -1407,8 +1381,8 @@
       "label": "header settings (after) 1280-dark",
       "name": "after-header-settings-1280-dark",
       "file": "shots/after-header-settings-1280-dark.png",
-      "sha256": "77585bc16a836829",
-      "bytes": 111880,
+      "sha256": "46134821da04dc65",
+      "bytes": 90999,
       "width": 1280,
       "phase": "after",
       "kind": "header",
@@ -1433,8 +1407,8 @@
       "label": "header long (after) 1280-light",
       "name": "after-header-long-1280-light",
       "file": "shots/after-header-long-1280-light.png",
-      "sha256": "daf1834f90c2039a",
-      "bytes": 459537,
+      "sha256": "0e77896482a7bfbb",
+      "bytes": 459391,
       "width": 1280,
       "phase": "after",
       "kind": "header",
@@ -1446,8 +1420,8 @@
       "label": "header teams (after) 1280-light",
       "name": "after-header-teams-1280-light",
       "file": "shots/after-header-teams-1280-light.png",
-      "sha256": "de542307fa8d8b7d",
-      "bytes": 399250,
+      "sha256": "fe7217da8f199d55",
+      "bytes": 386345,
       "width": 1280,
       "phase": "after",
       "kind": "header",
@@ -1459,8 +1433,8 @@
       "label": "header settings (after) 1280-light",
       "name": "after-header-settings-1280-light",
       "file": "shots/after-header-settings-1280-light.png",
-      "sha256": "de542307fa8d8b7d",
-      "bytes": 399250,
+      "sha256": "47385c618e9b8861",
+      "bytes": 427219,
       "width": 1280,
       "phase": "after",
       "kind": "header",
@@ -1472,8 +1446,8 @@
       "label": "header session (after) 390-dark",
       "name": "after-header-session-390-dark",
       "file": "shots/after-header-session-390-dark.png",
-      "sha256": "7c38ba3c5bf6d899",
-      "bytes": 66298,
+      "sha256": "8c026490453b7d8f",
+      "bytes": 66246,
       "width": 390,
       "phase": "after",
       "kind": "header",
@@ -1485,8 +1459,8 @@
       "label": "header long (after) 390-dark",
       "name": "after-header-long-390-dark",
       "file": "shots/after-header-long-390-dark.png",
-      "sha256": "b33119f3e55ab5ce",
-      "bytes": 48644,
+      "sha256": "9267eeb40970d387",
+      "bytes": 48641,
       "width": 390,
       "phase": "after",
       "kind": "header",
@@ -1498,8 +1472,8 @@
       "label": "header teams More sheet (after) 390-dark",
       "name": "after-header-teams-more-390-dark",
       "file": "shots/after-header-teams-more-390-dark.png",
-      "sha256": "1fdd3893a62f3287",
-      "bytes": 23021,
+      "sha256": "3874e8a40da97cb9",
+      "bytes": 28604,
       "width": 390,
       "phase": "after",
       "kind": "header",
@@ -1511,8 +1485,8 @@
       "label": "header settings More sheet (after) 390-dark",
       "name": "after-header-settings-more-390-dark",
       "file": "shots/after-header-settings-more-390-dark.png",
-      "sha256": "1fdd3893a62f3287",
-      "bytes": 23021,
+      "sha256": "5edc169642582b21",
+      "bytes": 19905,
       "width": 390,
       "phase": "after",
       "kind": "header",
@@ -1537,7 +1511,7 @@
       "label": "header long (after) 390-light",
       "name": "after-header-long-390-light",
       "file": "shots/after-header-long-390-light.png",
-      "sha256": "e0e51ce4d6d36309",
+      "sha256": "9a1f467fe62e88eb",
       "bytes": 186143,
       "width": 390,
       "phase": "after",
@@ -1550,8 +1524,8 @@
       "label": "header teams More sheet (after) 390-light",
       "name": "after-header-teams-more-390-light",
       "file": "shots/after-header-teams-more-390-light.png",
-      "sha256": "b3d54b42f7da4c76",
-      "bytes": 47039,
+      "sha256": "2fd7bc4b7486f771",
+      "bytes": 55241,
       "width": 390,
       "phase": "after",
       "kind": "header",
@@ -1563,8 +1537,8 @@
       "label": "header settings More sheet (after) 390-light",
       "name": "after-header-settings-more-390-light",
       "file": "shots/after-header-settings-more-390-light.png",
-      "sha256": "b3d54b42f7da4c76",
-      "bytes": 47039,
+      "sha256": "62ae934108c96562",
+      "bytes": 41465,
       "width": 390,
       "phase": "after",
       "kind": "header",
@@ -1576,8 +1550,8 @@
       "label": "header long-title 1024 (after)",
       "name": "after-header-long-1024-dark",
       "file": "shots/after-header-long-1024-dark.png",
-      "sha256": "8365a9c77abfbde3",
-      "bytes": 138514,
+      "sha256": "67e0009c92b03980",
+      "bytes": 138511,
       "width": 1024,
       "phase": "after",
       "kind": "header",
@@ -1589,8 +1563,8 @@
       "label": "header long-title 768 (after)",
       "name": "after-header-long-768-dark",
       "file": "shots/after-header-long-768-dark.png",
-      "sha256": "cd8e02b992414573",
-      "bytes": 114711,
+      "sha256": "360afb6213d618d6",
+      "bytes": 114696,
       "width": 768,
       "phase": "after",
       "kind": "header",
@@ -1599,11 +1573,37 @@
       "theme": "dark"
     },
     {
+      "label": "header long-title 767 (after)",
+      "name": "after-header-long-767-dark",
+      "file": "shots/after-header-long-767-dark.png",
+      "sha256": "21133c18ba113c47",
+      "bytes": 59733,
+      "width": 767,
+      "phase": "after",
+      "kind": "header",
+      "state": "long",
+      "viewport": 767,
+      "theme": "dark"
+    },
+    {
+      "label": "header long-title 760 (after)",
+      "name": "after-header-long-760-dark",
+      "file": "shots/after-header-long-760-dark.png",
+      "sha256": "57ef57b0dcbbc065",
+      "bytes": 59966,
+      "width": 760,
+      "phase": "after",
+      "kind": "header",
+      "state": "long",
+      "viewport": 760,
+      "theme": "dark"
+    },
+    {
       "label": "header long-title 700 (after)",
       "name": "after-header-long-700-dark",
       "file": "shots/after-header-long-700-dark.png",
-      "sha256": "a6b771731fda0111",
-      "bytes": 59015,
+      "sha256": "3717c752682ec3f7",
+      "bytes": 58963,
       "width": 700,
       "phase": "after",
       "kind": "header",
@@ -1966,15 +1966,6 @@
       }
     },
     {
-      "name": "before expired 1280-dark-expired: 20px question at card edge + warning risk text (defect)",
-      "ok": true,
-      "detail": {
-        "inset": 0,
-        "questionFs": 20,
-        "risk": "rgb(247, 156, 64)"
-      }
-    },
-    {
       "name": "before answered 1280-dark-answered: 20px question at edge (defect)",
       "ok": true,
       "detail": {
@@ -2028,15 +2019,6 @@
           "text": "已超时，选项不再可用。"
         },
         "inset": 0
-      }
-    },
-    {
-      "name": "before expired 1280-light-expired: 20px question at card edge + warning risk text (defect)",
-      "ok": true,
-      "detail": {
-        "inset": 0,
-        "questionFs": 20,
-        "risk": "rgb(216, 116, 0)"
       }
     },
     {
@@ -2096,15 +2078,6 @@
       }
     },
     {
-      "name": "before expired 390-dark-expired: 20px question at card edge + warning risk text (defect)",
-      "ok": true,
-      "detail": {
-        "inset": 0,
-        "questionFs": 20,
-        "risk": "rgb(247, 156, 64)"
-      }
-    },
-    {
       "name": "before open 390-light-open: stacked pause + 20px question at edge (defect)",
       "ok": true,
       "detail": {
@@ -2150,15 +2123,6 @@
           "text": "已超时，选项不再可用。"
         },
         "inset": 0
-      }
-    },
-    {
-      "name": "before expired 390-light-expired: 20px question at card edge + warning risk text (defect)",
-      "ok": true,
-      "detail": {
-        "inset": 0,
-        "questionFs": 20,
-        "risk": "rgb(216, 116, 0)"
       }
     },
     {
@@ -3860,6 +3824,14 @@
       }
     },
     {
+      "name": "before header teams 1280-dark: captured the teams route (title=团队)",
+      "ok": true,
+      "detail": {
+        "titleText": "团队",
+        "body": "团队\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n03 / 团队 ·"
+      }
+    },
+    {
       "name": "before header teams 1280-dark: global actions loose in headerMeta/books-top (defect)",
       "ok": true,
       "detail": {
@@ -3879,6 +3851,14 @@
             "h": 32
           }
         }
+      }
+    },
+    {
+      "name": "before header settings 1280-dark: captured the settings route (title=设置)",
+      "ok": true,
+      "detail": {
+        "titleText": "设置",
+        "body": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n账号与安全\n模型与"
       }
     },
     {
@@ -3996,6 +3976,14 @@
       }
     },
     {
+      "name": "before header teams 1280-light: captured the teams route (title=团队)",
+      "ok": true,
+      "detail": {
+        "titleText": "团队",
+        "body": "团队\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n03 / 团队 ·"
+      }
+    },
+    {
       "name": "before header teams 1280-light: global actions loose in headerMeta/books-top (defect)",
       "ok": true,
       "detail": {
@@ -4015,6 +4003,14 @@
             "h": 32
           }
         }
+      }
+    },
+    {
+      "name": "before header settings 1280-light: captured the settings route (title=设置)",
+      "ok": true,
+      "detail": {
+        "titleText": "设置",
+        "body": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n账号与安全\n模型与"
       }
     },
     {
@@ -4306,7 +4302,39 @@
       }
     },
     {
-      "name": "before header long 700: drawer-mode toolbar has no headerMeta (baseline preserved)",
+      "name": "before header long 767: phone band uses mobile nav + More, no headerMeta capsule (baseline preserved)",
+      "ok": true,
+      "detail": {
+        "titleSpan": {
+          "x": 102,
+          "y": 7,
+          "w": 538.1,
+          "h": 17
+        },
+        "location": null,
+        "actions": null,
+        "mobileNav": true,
+        "scrollW": 767
+      }
+    },
+    {
+      "name": "before header long 760: phone band uses mobile nav + More, no headerMeta capsule (baseline preserved)",
+      "ok": true,
+      "detail": {
+        "titleSpan": {
+          "x": 102,
+          "y": 7,
+          "w": 538.1,
+          "h": 17
+        },
+        "location": null,
+        "actions": null,
+        "mobileNav": true,
+        "scrollW": 760
+      }
+    },
+    {
+      "name": "before header long 700: phone band uses mobile nav + More, no headerMeta capsule (baseline preserved)",
       "ok": true,
       "detail": {
         "titleSpan": {
@@ -4317,6 +4345,7 @@
         },
         "location": null,
         "actions": null,
+        "mobileNav": true,
         "scrollW": 700
       }
     },
@@ -4418,6 +4447,14 @@
       }
     },
     {
+      "name": "after header teams 1280-dark: captured the teams route (title=团队)",
+      "ok": true,
+      "detail": {
+        "titleText": "团队",
+        "body": "团队\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n03 / 团队 ·"
+      }
+    },
+    {
       "name": "after header teams 1280-dark: global actions in the sg toolbar capsule + empty headerMeta hidden",
       "ok": true,
       "detail": {
@@ -4441,6 +4478,14 @@
         },
         "headerActions": null,
         "scrollW": 1280
+      }
+    },
+    {
+      "name": "after header settings 1280-dark: captured the settings route (title=设置)",
+      "ok": true,
+      "detail": {
+        "titleText": "设置",
+        "body": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n账号与安全\n模型与"
       }
     },
     {
@@ -4567,6 +4612,14 @@
       }
     },
     {
+      "name": "after header teams 1280-light: captured the teams route (title=团队)",
+      "ok": true,
+      "detail": {
+        "titleText": "团队",
+        "body": "团队\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n03 / 团队 ·"
+      }
+    },
+    {
       "name": "after header teams 1280-light: global actions in the sg toolbar capsule + empty headerMeta hidden",
       "ok": true,
       "detail": {
@@ -4590,6 +4643,14 @@
         },
         "headerActions": null,
         "scrollW": 1280
+      }
+    },
+    {
+      "name": "after header settings 1280-light: captured the settings route (title=设置)",
+      "ok": true,
+      "detail": {
+        "titleText": "设置",
+        "body": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n账号与安全\n模型与"
       }
     },
     {
@@ -4897,7 +4958,7 @@
       }
     },
     {
-      "name": "after header long 1024: readable title (not \"…\"), no breadcrumb, no overflow",
+      "name": "after header long 1024: readable title (not \"…\"), capsule, no breadcrumb, no overflow",
       "ok": true,
       "detail": {
         "titleSpan": {
@@ -4908,11 +4969,12 @@
         },
         "titleText": "协作实验·第 1 环（开发）。【任务】写一个函数 colla",
         "location": null,
+        "actionsInToolbar": true,
         "scrollW": 1024
       }
     },
     {
-      "name": "after header long 768: readable title (not \"…\"), no breadcrumb, no overflow",
+      "name": "after header long 768: readable title (not \"…\"), capsule, no breadcrumb, no overflow",
       "ok": true,
       "detail": {
         "titleSpan": {
@@ -4923,34 +4985,85 @@
         },
         "titleText": "协作实验·第 1 环（开发）。【任务】写一个函数 colla",
         "location": null,
+        "actionsInToolbar": true,
         "scrollW": 768
       }
     },
     {
-      "name": "after header long 700: readable title (not \"…\"), no breadcrumb, no overflow",
+      "name": "after header long 767: phone band — mobile nav + More, no capsule, readable title, no overflow",
       "ok": true,
       "detail": {
+        "mobileNav": true,
+        "moreLabel": true,
+        "actions": null,
+        "titleSpan": {
+          "x": 102,
+          "y": 7,
+          "w": 538.1,
+          "h": 17
+        },
+        "location": null,
+        "scrollW": 767
+      }
+    },
+    {
+      "name": "after header long 760: phone band — mobile nav + More, no capsule, readable title, no overflow",
+      "ok": true,
+      "detail": {
+        "mobileNav": true,
+        "moreLabel": true,
+        "actions": null,
+        "titleSpan": {
+          "x": 102,
+          "y": 7,
+          "w": 538.1,
+          "h": 17
+        },
+        "location": null,
+        "scrollW": 760
+      }
+    },
+    {
+      "name": "after header long 700: phone band — mobile nav + More, no capsule, readable title, no overflow",
+      "ok": true,
+      "detail": {
+        "mobileNav": true,
+        "moreLabel": true,
+        "actions": null,
         "titleSpan": {
           "x": 102,
           "y": 7,
           "w": 478.6,
           "h": 17
         },
-        "titleText": "协作实验·第 1 环（开发）。【任务】写一个函数 colla",
         "location": null,
         "scrollW": 700
       }
+    }
+  ],
+  "skips": [
+    {
+      "phase": "before",
+      "kind": "approval-harness",
+      "state": "expired",
+      "reason": "base a7db4bac4 approval-conversation.harness has no expired branch (falls back to an open decision); expired before/after is covered by the weights harness, and after-only by the branch harness"
     }
   ],
   "consoleErrors": {
     "before": [],
     "after": []
   },
+  "notes": [
+    "BEFORE build is origin/main a7db4bac4 (the rebased base; earlier in the branch history the base was 983849172, before #765/#766).",
+    "Harness `expired` (approval-conversation.harness) is AFTER-ONLY: the base a7db4bac4 harness has no expired branch and falls back to an open decision; expired before/after is covered by the weights harness (weights-expired-* shots and before/after weights expired checks).",
+    "The 760-767px band: Keel singleColumn()/isMobile() are <=767 and pass forceMobile=true, so sg mode() is mobile (not compact drawer): mobile nav + More sheet carry the global actions and the toolbar capsule is not drawn; at >=768 sg compactToolbar (<760) does not apply either. No gap: verified by the long-title 768/767/760/700 probes."
+  ],
   "summary": {
     "captures": 122,
-    "checks": 174,
-    "afterChecks": 97,
+    "checks": 182,
+    "afterChecks": 103,
     "failed": 0,
-    "afterFailed": 0
+    "afterFailed": 0,
+    "skips": 1
   }
 }

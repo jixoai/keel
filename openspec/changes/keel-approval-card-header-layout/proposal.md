@@ -60,8 +60,8 @@ Owner 2026-12-31 在桌面客户端（dark，1280 宽级）截图点名两处：
   - 问题正文 `typeScale.base`(15) / 24 行高 / `weight.medium`，已结束态降为
     muted；风险说明改为 `alert` warning 图标 + muted 正文行；暂停控件与说明同一行；
     已取消/超时改为 muted 中性行（图标 + `caption` 正文）；批问行间 `Separator`。
-  - 选项消费 kit `Button` variant（推荐 `default`、其余 `outline`），只保留布局样式
-    （行高 56、拉伸、内边距/圆角令牌），移除手写 `border*/backgroundColor` 覆盖；
+  - 选项消费 kit `Button` variant（推荐 `default`、其余 `outline`），只保留布局/间距/
+    圆角样式（行高 56、拉伸、内边距/圆角令牌），移除手写 `border*/backgroundColor` 覆盖；
     推荐项 `selected` 仅在非 primary 选项上体现（避免 primary + selected 表面反转）。
   - 保留全部 `approval-*` testID、`approval-card` 无障碍名、终端 ↑↓/Enter 与暂停/继续
     契约（`overFocused: "pointer"` 不变）。

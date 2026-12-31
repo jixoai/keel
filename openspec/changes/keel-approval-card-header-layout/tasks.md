@@ -8,7 +8,7 @@
 - [x] 1.3 ApprovalCard 重做（`messages-weight.tsx`）：sg `Card`+`CardHeader`+
       `CardContent` 构框；状态标记/标题/徽标；15px body 问题；风险行 muted+warning 图标；
       暂停控件与说明单行；中性 cancelled/timedOut；批问 `Separator`；kit `Button` 选项
-      （推荐 default，其余 outline，仅布局 style）；保留 `approval-*` testID 与
+      （推荐 default，其余 outline；只传布局/间距/圆角 style，不覆盖 surface/border）；保留 `approval-*` testID 与
       Enter/箭头/暂停契约。
 - [x] 1.4 Header 布局：删除 `DesktopLocation`/`app-chrome-location`；桌面全局动作经
       `NativeShell` 官方 `toolbarActions` 胶囊；手机保留「更多」内 `headerMeta`；
@@ -31,6 +31,7 @@
       expired/timeout/batch/narrow + header session/long/teams/settings）；
       before = 基线 `a7db4bac4` 打包（原 983849172 基线随 rebase 前移），after = 本分支最终代码提交；重新绑定
       code commit 后提交证据。
-      （运行 20261231-approval-header：before = a7db4bac4，after = 代码提交；最终数字见
-      evidence/20261231-approval-header/README.md 与 report.json。）
+      （运行 20261231-approval-header：before = a7db4bac4，after = 代码提交 4140a3185；
+      122 captures / 182 checks 全过（103 after-only），1 skip（BEFORE harness 无
+      expired 分支，expired 由 weights harness 覆盖）；sourceDirty []，consoleErrors 0/0。）
 - [x] 1.9 收尾：cleanup lockfiles/servers/browsers；commit(s)、push、PR（`Refs #760`）。
