@@ -175,7 +175,6 @@ var requiredColumns = []struct{ table, column string }{
 	{"sessions", "external_recovery"},
 	{"sessions", "external_updated_at"},
 	{"sessions", "metering"},
-	{"sessions", "access_mode"},
 	{"runs", "run_id"},
 	{"runs", "task_id"},
 	{"runs", "kind"},
