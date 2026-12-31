@@ -1,21 +1,25 @@
 # Storage and runtime
 
 Storage is where Keel's memory budget is won or lost, and where "the ledger is the only truth"
-becomes concrete SQL. This page covers the engine → mount → binding model (SQLite by default,
-external PostgreSQL mounts optional), the blob layer (chunked in-database plus content-addressed
+becomes concrete SQL. This page covers the engine → mount → binding model (liustack/sqlite is the only engine,
+issue #749 removed PostgreSQL), the blob layer (chunked in-database plus content-addressed
 overflow), admission pooling, the resource budget, and the measured numbers that back them.
 
 ## 1. Storage: engine → mount → binding
 
 A deployment declares `[[storage.mounts]]` and points `storage.core_mount` at one of them. The
-core mount MUST be a `sqlite` mount; a `postgres` mount is an external provider for non-core
-namespaces only and is rejected as core. v1 has two engines:
+core mount MUST be a `sqlite` mount. v1 has one engine:
 
-- **`sqlite` (default, embedded; the only core/kernel backend).** One control DB plus one file per tenant/cell, with `board` and
-  `superagent` namespace files. Only the control DB opens at boot; tenant files open lazily behind
-  a reference-counted LRU (default 16) with 1–2 connections each. A single process owns the files.
-- **`postgres` (external; board/superagent/plugins namespaces only).** A normal PostgreSQL 18 database reached through `dsn_env`; Keel never
-  embeds, downloads or starts it.
+- **`sqlite` (embedded; the only engine).** `github.com/liustack/sqlite`, Keel's private SQLite
+  data engine (cdc/queue change capture, authorizer, limits, defensive mode). One control DB plus
+  one file per tenant/cell, with `board` and `superagent` namespace files. Only the control DB
+  opens at boot; tenant files open lazily behind a reference-counted LRU (default 16) with 1–2
+  connections each. A single process owns the files.
+
+`engine = "postgres"` is rejected at config load with typed `storageengine.ErrUnknownEngine`
+naming `sqlite`; the removed PG mount keys (`dsn_env`/`schema`/`profile`/`max_conns`/
+`disable_rls`) are refused by name; `store.Open` refuses any `postgres://` DSN with
+`store.ErrBackendUnsupported`. There is no pgx dependency in go.mod.
 
 `board` and `superagent` are namespaces that default to the core mount and may be bound to another
 declared mount (`keel storage bind board <mount>`; the binding lives in the core store's
@@ -25,83 +29,67 @@ and no tenant sharding across mounts. The full layout, identity anchor and migra
 `docs/STORAGE-MOUNTS.md`; SQLite's multi-file semantics and capability matrix are in
 `docs/SQLITE.md`.
 
-### PostgreSQL isolation
+### Tenant isolation on the one engine
 
-The core schema is SQLite-only; a PostgreSQL mount is an external provider for non-core namespaces
-(board, superagent, plugins). Those namespaces carry `tenant_id` on every row and composite keys;
-the board adapter and the plugin-namespace store apply their own `tenant_isolation` policies
-(`internal/pluginstorage/postgres.go:343`). The legacy PostgreSQL core catalog (`internal/store`)
-is test-only now and keeps the same policy model — `tenant_id` on every row, row-level security
-on by default: `ENABLE` + `FORCE ROW LEVEL SECURITY` with a `tenant_isolation` policy that
-compares `tenant_id` with `current_setting('app.tenant_id', true)` and a dedicated non-owner
-role (`internal/store/rls.go:327`, `internal/store/rls.go:66`); operator paths opt out with
-`app.bypass_rls = 'on'` (`internal/store/rls.go:360`).
+SQLite has no RLS; the tenant file is the boundary, every statement still carries `tenant_id`,
+and database-enforced guard triggers refuse a row tagged with another tenant. The per-file LRU
+and 1–2 connection cap bound page-cache memory (see `docs/SQLITE.md`). The old PostgreSQL
+namespaces (board/superagent/plugins with `tenant_isolation` policies and the `rls.go` apply list)
+were deleted with issue #749; the board and plugin namespace stores are SQLite files now.
 
-`disable_rls = true` on a PostgreSQL mount (in the project/global deployment config) is the explicit
-escape hatch for a managed cluster that forbids `CREATE ROLE`; it is never auto-disabled. The
-isolation and quota layers around this schema are on [Tenancy](/core/tenancy).
-
-On SQLite there is no RLS; the tenant file is the boundary, every statement still carries
-`tenant_id`, and database-enforced guard triggers refuse a row tagged with another tenant. The
-per-file LRU and 1–2 connection cap bound page-cache memory (see `docs/SQLITE.md`).
-
-The schema lives in two places for PostgreSQL:
-
-- `internal/store/schema.sql` — the base tables;
-- `internal/kernel/schema/0001…0005*.sql` — kernel migrations: fencing, tool-call index,
-  external/handoff, pending input, loadout revision. Migrations run at startup, inside a
-  transaction with `SET LOCAL statement_timeout=0`; lock waits are bounded by `lock_timeout=30s`
-  with automatic retry on `55P03` (`docs/RUNBOOK.md`).
-
-SQLite carries the same logical tables in `internal/store/sqliteadapter` / `internal/kernel/sqlite.go`
-migrations with its own ledger; a foreign or newer ledger fails closed. The tenant schema is at
-version 35 (`internal/store/sqliteadapter/schema.go:94`): v33 added `assistant_drafts` and four
-partial event indexes (`internal/store/sqliteadapter/schema_v33.go:17`), v34 added `usage_ledger`
-(`internal/store/sqliteadapter/schema_v34.go:13`), v35 added `sessions.access_mode`
-(`internal/store/sqliteadapter/schema_v35.go:8`); the control schema is at v5, adding `mcp_app_audit` (nullable tenant/session, monotonic `audit_id`).
+The schema lives in `internal/store/sqliteadapter` / `internal/kernel/sqlite.go` migrations with
+its own ledger; a foreign or newer ledger fails closed. The tenant schema is at version 34
+(`internal/store/sqliteadapter/schema.go:94`): v33 added `assistant_drafts` and four partial
+event indexes (`internal/store/sqliteadapter/schema_v33.go:17`), v34 added `usage_ledger`
+(`internal/store/sqliteadapter/schema_v34.go:13`); the control schema is at v5, adding
+`mcp_app_audit` (nullable tenant/session, monotonic `audit_id`).
 
 | Table | Purpose | Notable detail |
 |---|---|---|
-| `tenants` | tenant row + `config jsonb` + `config_revision` | the revision is the change identity; no ETag/mtime semantics on top |
-| `sessions` | one row per session; `next_seq` allocates the event sequence | also carries the external marks: `state_owner`, `external_backend`, `external_ref`, `external_status`, `metering` |
-| `events` | **the ledger**: `(tenant_id, session_id, seq)` primary key, `kind`, `payload jsonb`, `dedupe_key` | partial unique index `events_dedupe` on `(tenant_id, session_id, dedupe_key)` where not null; partial indexes on `events` for `user.message`/`compaction`/`config.rotated`/`skill.loaded` keep bounded fact queries indexed (`internal/store/sqliteadapter/schema_v33.go:31`) |
+| `tenants` | tenant row + `config` + `config_revision` | the revision is the change identity; no ETag/mtime semantics on top (`internal/store/sqliteadapter/schema.go:320`, `internal/store/sqliteadapter/schema.go:425`) |
+| `sessions` | one row per session; `next_seq` allocates the event sequence | also carries the external marks: `state_owner`, `external_backend`, `external_ref`, `external_status`, `metering` (`internal/store/sqliteadapter/schema.go:488`, `internal/store/sqliteadapter/schema.go:642`) |
+| `events` | **the ledger**: `(tenant_id, session_id, seq)` primary key, `kind`, `payload`, `dedupe_key` | partial unique index `events_dedupe` on `(tenant_id, session_id, dedupe_key)` where not null (`internal/store/sqliteadapter/schema.go:520`); partial indexes on `events` for `user.message`/`compaction`/`config.rotated`/`skill.loaded` keep bounded fact queries indexed (`internal/store/sqliteadapter/schema_v33.go:31`) |
 | `assistant_drafts` | bounded streaming output chunks (text/thinking/tool), keyed by `(tenant_id, session_id, attempt_id, seq)` | ≤64KiB per chunk, 4MiB per session; recovery evidence only — never read into model context, transcript, checkpoint or SSE replay (`internal/kernel/drafts.go:54`) |
 | `checkpoints` | compaction summaries up to `upto_seq` | a projection, never a source of truth |
 | `submissions` | request idempotency `(tenant_id, session_id, request_id)` | one submission per retried request |
-| `tasks` | durable task rows (submissions/generation/nested tools, structured output) | the durable project state; both engines implement the same state machine |
-| `runs` | one run row per session: `status`, `lease_until`, `attempts`, `cursor_seq`, `last_error`, `pending_input`, `read_watermark`, `loadout_*` | PostgreSQL claims with `FOR UPDATE SKIP LOCKED`; SQLite uses one `BEGIN IMMEDIATE` transaction per file |
-| `blobs` / `blob_chunks` / `blob_refs` | blob metadata + 64KiB chunk rows + refcount keyed by the owning event | `UNIQUE (tenant_id, sha256)` dedupes uploads; PostgreSQL keeps compressed bytes out of TOAST, SQLite uses ordinary blob columns |
+| `tasks` | durable task rows (submissions/generation/nested tools, structured output) | the durable project state (`internal/store/sqliteadapter/schema.go:788`) |
+| `runs` | one run row per session: `status`, `attempts`, `cursor_seq`, `last_error`, `pending_input`, `read_watermark`, `loadout_*` | SQLite claims inside one `BEGIN IMMEDIATE` transaction per file (no `FOR UPDATE SKIP LOCKED`); the attempt lease lives in `run_attempts` (`internal/store/sqliteadapter/schema_v31.go:53`) |
+| `blobs` / `blob_chunks` / `blob_refs` | blob metadata + 64KiB chunk rows + refcount keyed by the owning event | `UNIQUE (tenant_id, sha256)` dedupes uploads; chunk rows are ordinary SQLite BLOB columns |
 | `resource_blobs` | identity-document blob refs (`bots.avatar`, `projects.logo`) | one row per `(tenant_id, resource_type, resource_id)`; the sweeper excludes a named blob even when its `expires_at` is past |
-| `usage_ledger` | one row per provider request, keyed by the runner-generated `request_id` | **no price columns** by design; `unaccounted` rows are upgraded in place when usage is recovered |
-| `mcp_oauth_pending` / `mcp_oauth_credentials` | MCP OAuth state machine and encrypted credentials | AES-256-GCM with AAD = tenant+server |
+| `usage_ledger` | one row per provider request, keyed by the runner-generated `request_id` | **no price columns** by design; `unaccounted` rows are upgraded in place when usage is recovered (`internal/store/sqliteadapter/schema_v34.go:13`) |
+| `mcp_oauth_pending` / `mcp_oauth_credentials` | MCP OAuth state machine and encrypted credentials | AES-256-GCM with AAD = tenant+server (`internal/store/sqliteadapter/schema.go:1599`) |
 | `model_settings` / `model_settings_history` / `tenant_secrets` | tenant model document + secret storage | secrets are encrypted; only references appear in configuration |
-| `groups` / `session_placement` | placement containers and each session's lease (`epoch` + `lease_until`) | run slots are counted from `runs` per group and the tenant quota across groups, so two workers cannot oversell a group (`internal/store/schema.sql:1499`, `internal/store/schema.sql:1540`) |
-| `file_manifest` / `session_snapshot` | the file plugin's path → hash projection and the tree hash recorded per event seq | both are projections: `fs.write` commits before the manifest changes, and a fork/snapshot materializes the prefix from the tree (`internal/store/schema.sql:1460`, `internal/store/schema.sql:1476`) |
-| `task_cards` / `task_events` | the task panel's card rows and their event stream | a card is UI memory; a durable `tasks` row is scheduling bookkeeping (`internal/store/schema.sql:1284`, `internal/store/schema.sql:1321`) |
-| `plugins` / `plugin_audit` | installed plugin inventory and its append-only audit | process-level on purpose: plugin enablement is not a tenant fact, so the tenant role gets no grant (`internal/store/schema.sql:1001`, `internal/store/schema.sql:1026`) |
-| `notifications` | per-tenant notification rows | `push_attempted_at` is the compare-and-set that makes "push once" survive restarts (`internal/store/schema.sql:1384`) |
+| `groups` / `session_placement` | placement containers and each session's lease (`epoch` + `lease_until`) | run slots are counted from `runs` per group and the tenant quota across groups, so two workers cannot oversell a group (`internal/store/sqliteadapter/schema.go:1132`, `internal/store/sqliteadapter/schema.go:1153`) |
+| `file_manifest` / `session_snapshot` | the file plugin's path → hash projection and the tree hash recorded per event seq | both are projections: `fs.write` commits before the manifest changes, and a fork/snapshot materializes the prefix from the tree (`internal/store/sqliteadapter/schema.go:897`, `internal/store/sqliteadapter/schema.go:913`) |
+| `task_cards` / `task_events` | the task panel's card rows and their event stream | a card is UI memory; a durable `tasks` row is scheduling bookkeeping (`internal/store/sqliteadapter/schema.go:583`, `internal/store/sqliteadapter/schema.go:815`) |
+| `plugins` / `plugin_audit` | installed plugin inventory and its append-only audit | process-level on purpose: plugin enablement is not a tenant fact; the tables live in the control file, every row still carries `tenant_id` (`internal/store/sqliteadapter/schema.go:436`, `internal/store/sqliteadapter/schema.go:455`) |
+| `notifications` | per-tenant notification rows | `push_attempted_at` is the compare-and-set that makes "push once" survive restarts (`internal/store/sqliteadapter/schema.go:974`) |
 
 Two store behaviours matter for the runtime:
 
-- **Wake on append.** On the SQLite core, each append to a tenant file's `events` table fires the
-  liustack cdc trigger in the same transaction; the store's per-tenant watcher follows the queue
-  (`cdc.Watch("events")` + `queue.Follow`, `internal/store/cdc_watch.go:446`), and routes each
+- **Wake on append.** Each append to a tenant file's `events` table fires the liustack cdc
+  trigger in the same transaction; the store's per-tenant watcher follows the queue
+  (`cdc.Watch("events")` + `queue.Follow`, `internal/store/cdc_watch.go:509`), and routes each
   change by `(tenant_id, session_id, seq)` into a capacity-1 coalescing wake per session.
-  `cdc.ErrChangesLost` / `queue.ErrGap` wake the whole tenant coarsely; subscribers re-read the
-  log after their cursor (`internal/store/cdc_watch.go:25`, `internal/store/cdc_watch.go:26`). The fallback scan is 30s on SQLite
+  `cdc.ErrChangesLost` and `queue.ErrGap` wake the whole tenant coarsely; subscribers re-read the
+  log after their cursor (`internal/store/cdc_watch.go:25`, `internal/store/cdc_watch.go:26`). The fallback scan is 30s
   (`internal/httpapi/server.go:1301`) and the heartbeat 15s (`internal/httpapi/server.go:1292`).
   A crashed process's orphaned watches are cleaned at `Store.Open` under the
   `<tenant-file>.cdc.lock` sidecar flock (`internal/store/cdc_orphan.go:33`,
-  `internal/store/sqlite_open.go:75`). Identity SSE uses a per-tenant `PRAGMA data_version`
-  probe (`internal/store/tenant_watch.go:7`) instead. A PostgreSQL `AFTER INSERT` trigger
-  (`pg_notify`, `internal/store/schema.sql:503`) and the hub LISTEN path exist for a PostgreSQL
-  store; production serving binds only SQLite and the hub refuses the LISTEN listener there
-  (`internal/httpapi/hub.go:216`).
+  `internal/store/sqlite_open.go:75`). **Identity SSE uses the same cdc/queue mechanism**: its own
+  reference-counted watcher follows the 24 identity tables (`internal/store/tenant_watch.go:12`,
+  `internal/store/tenant_watch.go:311`) and emits the coarse `all` invalidation fact, so a commit
+  from any process wakes the page. The table set is limited to the projections the client re-reads
+  on `all` (accounts, permissions, bots, teams, sessions, projects/pins/sandboxes); tables such as
+  devices, model_settings, notification_devices, plugin_state/config and auth_events are not
+  watched across processes (design.md §3.1). The old `PRAGMA data_version` probe is gone (issue #749). The
+  hub's historical PostgreSQL LISTEN loop (`internal/httpapi/hub.go:186`) is a documented no-op:
+  wakeups come only from the cdc/queue watcher.
 - **Readiness is schema-deep and split from liveness.** `GET /v1/ready` pings the core mount
   (the SQLite control file) *and* checks the running schema (kernel
   migrations 0001/0003/0004/0005 columns, external session marks, handoff tables); the ping and
   one merged catalog query run concurrently, so the cost is the slowest probe rather than their
-  sum (`internal/store/ready.go:303`). An old database missing any of them answers 503 instead of
+  sum (`internal/store/ready.go:290`). An old database missing any of them answers 503 instead of
   pretending to be ready (`docs/RUNBOOK.md`). `GET /v1/live` is the liveness probe: it answers
   200 without touching the store, so a slow or unavailable database cannot make a container
   restart. A successful readiness result is reused for 1.5s and a failure for at most 0.2s,
@@ -141,14 +129,16 @@ the log.
 
 ## 2. Blobs: 64KiB chunks in the database, overflow in a CAS
 
-The storage decision was measured on PostgreSQL 18, not assumed (`docs/ARCHITECTURE.md`):
+The chunked-blob decision was measured before the SQLite cutover (the original benchmark ran on
+PostgreSQL 18; `docs/ARCHITECTURE.md`). SQLite now implements the same `blobs`/`blob_chunks`
+chunk semantics:
 
 | Option | Result | Verdict |
 |---|---|---|
-| single-row whole-image `bytea` | 98.6 TPS (c16), whole image materialised | rejected — memory and throughput both fail at 1000 streams |
-| **64KiB chunked `bytea`** (PK `(tenant_id, image_id, seq)`) | **1603 TPS (c16) / 1122 TPS (c32)** | adopted |
+| single-row whole-image object | 98.6 TPS (c16), whole image materialised | rejected — memory and throughput both fail at 1000 streams |
+| **64KiB chunk rows** (PK `(tenant_id, image_id, seq)`) | **1603 TPS (c16) / 1122 TPS (c32)** | adopted |
 | Large Objects (`lo_*`) | one connection + transaction per stream | rejected — 1000 concurrent connections is not viable |
-| local NVMe files | 3–10× faster than large PG blobs | adopted for large originals/overflow |
+| local NVMe files | 3–10× faster than large blobs | adopted for large originals/overflow |
 
 The rule in the uploader (`internal/blob/upload.go:40`, `:58`):
 
@@ -156,7 +146,7 @@ The rule in the uploader (`internal/blob/upload.go:40`, `:58`):
   written as 64KiB chunk rows into the SQLite core mount.
 - **>1MiB** — moved into the local **content-addressed store** (`CASPath`, two-level `sha256`
   directories, `internal/blob/upload.go:25`); the database keeps only the metadata
-  (`storage_kind` = `pg_chunked` | `local_cas`).
+  (`storage_kind` = `1` (`chunked`, the historical `pg_chunked` enum value) | `2` (`local_cas`)).
 - Uploads are deduplicated per tenant by `sha256`; `ref_count` is maintained through `blob_refs`,
   which is keyed by the owning event so a double-increment is impossible; unreferenced blobs get a
   TTL via `expires_at`.
@@ -179,8 +169,8 @@ Reclamation is a database-first pipeline (`docs/BLOB-LIFECYCLE.md:99`):
 
 - **Candidates** are rows with `ref_count = 0`, `complete = true`, an `expires_at` in the past,
   no parent blob naming them as `thumb_blob_id`, and no `resource_blobs` identity reference
-  (Bot avatar / Project logo); the select uses `FOR UPDATE SKIP LOCKED`, so several workers can
-  sweep at once (`docs/BLOB-LIFECYCLE.md:115`).
+  (Bot avatar / Project logo); the select runs in one `BEGIN IMMEDIATE` transaction per tenant
+  file (`docs/BLOB-LIFECYCLE.md:115`).
 - **Delete order is strict**: `blob_refs` → `blobs` → `blob_chunks` in one transaction, commit,
   then unlink the CAS file outside it after a cross-tenant `CASBlobExists` recheck — the same
   sha256 may be shared by another tenant (`docs/BLOB-LIFECYCLE.md:123`). Repeating a sweep is
@@ -239,7 +229,6 @@ Per-stream memory, with 1000 streams (`docs/BACKPRESSURE.md:108`):
 | Item | Bytes |
 |---|---|
 | read batch (batch=2×64KiB) | 131,072 |
-| pgx row decode (transient) | 65,536 |
 | base64 output block | 87,384 |
 | net/http bufw | 2,048 |
 | goroutine stack | 8,192 |
@@ -263,19 +252,17 @@ GOMEMLIMIT=1610612736 ./keel-runtime \
 - `-bandwidth` — global outbound bytes/s (0 = unlimited; production sets it to 85–90% of the link).
 - `-runs` — concurrent agent runs; `-no-worker` serves the API only.
 
-**PostgreSQL tuning for the 2GB profile** (measured stable; applies to an external `postgres`
-mount, not the default SQLite deployment): `shared_buffers=384MB`,
-`max_connections=60`, `work_mem=4MB`, `maintenance_work_mem=64MB`, `wal_buffers=16MB`,
-`max_wal_size=1GB`, and `pgxpool` with 24–32 connections (`docs/ARCHITECTURE.md`). The pool
-settings are part of the design: `MaxConns=24` (the naive default `max(4,GOMAXPROCS)` is too small,
-while c32 measured 30% *worse*), `MinConns=8`, `MaxConnLifetime=30m`, `MaxConnIdleTime=5m`,
-`HealthCheckPeriod=30s`, plus `statement_timeout=5s` and `idle_in_transaction_session_timeout=3s`
-on connect (`docs/BACKPRESSURE.md:154`). Acquiring a connection has a 300ms context timeout →
-`503 + Retry-After`, so network backpressure never leaks into a slow-query cascade.
+**SQLite tuning for the 2GB profile**: `synchronous=NORMAL` (process-restart safe; `FULL` for
+power-loss durability), `wal_limit=64MiB` (a size-triggered RESTART checkpoint after the write
+slot releases), `busy_timeout=5s`, one process per file with a FIFO write coordinator +
+`BEGIN IMMEDIATE`, and 1–2 connections per tenant file behind a reference-counted LRU of 16
+(`docs/SQLITE.md`, `docs/ARCHITECTURE.md`). There is no external database tuning: PostgreSQL was
+removed (issue #749). Acquiring a write slot has a 300ms context timeout → `503 + Retry-After`,
+so local contention never leaks into a slow-query cascade.
 
 ## 5. Measured results
 
-The 2GB / 1000-session baseline, as reported in `README.md:167` and `docs/RUNBOOK.md:911`
+The 2GB / 1000-session baseline, as reported in `README.md:167` and `docs/RUNBOOK.md:883`
 (2026-11-06 and the 2026-11-08 final round; different load mixes, so both are listed):
 
 | Metric | 2026-11-06 baseline | 2026-11-08 final round |
@@ -307,10 +294,10 @@ call, `SIGKILL` during tool execution, and 100 concurrent sessions × 2000 event
 | graceful stop | SIGTERM: stop claiming, 503 new API requests, flush SSE, send `event: drain`, close at a bounded rate; SIGINT cancels immediately |
 
 Metric families are fixed-cardinality on purpose — **never** label by tenant/session/run
-(`docs/RUNBOOK.md:1097`): `keel_runs_started_total`, `keel_runs_finished_total{status}`,
+(`docs/RUNBOOK.md:1067`): `keel_runs_started_total`, `keel_runs_finished_total{status}`,
 `keel_run_attempts_total{outcome}`, `keel_run_attempt_duration_seconds`,
 `keel_runs_pending`, `keel_streams_active`, `keel_draining`, `keel_leases_expired_total`,
-`keel_compactions_total`, plus Go runtime and `pgxpool` gauges. A zombie attempt (lease taken over
+`keel_compactions_total`, plus Go runtime and the `sqlite_*` engine gauges. A zombie attempt (lease taken over
 or terminal state already committed) is refused by the `status='running'` + `attempts` guard on
 finish (`ErrStaleRun`), counted as `abandoned`, and does **not** write a terminal state.
 

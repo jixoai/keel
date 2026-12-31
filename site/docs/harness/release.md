@@ -43,11 +43,11 @@ and the reported version aborts the run with "bump the version constant before t
 A tag publishes one `keel` archive per platform, one web-client zip and one
 checksum file:
 
-| Asset | Build | Contents | PostgreSQL |
+| Asset | Build | Contents |
 |---|---|---|---|
-| `keel-<ver>-<os>-<arch>` (`.tar.gz`; `.zip` on Windows) | `go build ./cmd/keel` (tag-free) | `keel` + `README.md`; web client, native client where supported, SQLite and board SQLite embedded | none: external mount only |
-| `keel-web-<ver>.zip` | — | the packaged web client (optional, for `serve --web-dir`) | — |
-| `SHA256SUMS.txt` | — | sorted, one line per artifact | — |
+| `keel-<ver>-<os>-<arch>` (`.tar.gz`; `.zip` on Windows) | `go build ./cmd/keel` (tag-free) | `keel` + `README.md`; web client, native client where supported, liustack/SQLite and board SQLite embedded |
+| `keel-web-<ver>.zip` | — | the packaged web client (optional, for `serve --web-dir`) |
+| `SHA256SUMS.txt` | — | sorted, one line per artifact |
 
 There are no storage build tags: SQLite and the board SQLite adapter are
 compiled into every build unconditionally, so the release build is a plain
@@ -90,7 +90,7 @@ but keel's release pipeline does not ship a TUI artifact yet.
    (raw + `.gz` + `.br`) and repacked raw-only as one `web.tar.gz` for embedding.
 3. **Release binaries** — for each `GOOS/GOARCH`, build the single tag-free `keel` binary
    and publish one archive per platform. There is no
-   PostgreSQL runtime job and no variant matrix. All builds use `CGO_ENABLED=0`, `-trimpath`,
+   database-runtime job and no variant matrix. All builds use `CGO_ENABLED=0`, `-trimpath`,
    `-buildvcs=false`, `-s -w`; each archive contains only `keel` and `README.md`.
 4. **Size guardrails** — print every artifact size and fail over the per-class limits listed in
    §3 (`.github/workflows/release.yml`).
@@ -247,12 +247,12 @@ updates follow `keel-<ver>-<os>-<arch>` and stay on the one binary.
 
 For a `cmd/runtime` deployment, the upgrade primitive is a **shift change**, not a
 hot swap: two `cmd/runtime` processes share one **SQLite** control database
-(`cmd/runtime/main.go:232` builds the handoff registry from `st.ControlDB()`), and
-the coordinator is wired as the HTTP control surface (`cmd/runtime/main.go:691`).
+(`cmd/runtime/main.go:231` builds the handoff registry from `st.ControlDB()`), and
+the coordinator is wired as the HTTP control surface (`cmd/runtime/main.go:690`).
 Drain the old process, then start the new one. New and old writers must never
 coexist, because the old write path does not pass through the fencing check
 (`docs/HANDOFF.md:30`). `keel serve` never sets `httpapi.Config.Control`
-(`cmd/keel/serve.go:1997`), so `/v1/runtime/drain` and `/v1/runtime/status` answer
+(`cmd/keel/serve.go:1969`), so `/v1/runtime/drain` and `/v1/runtime/status` answer
 503 there: with `keel serve` or the desktop product, stop the old process, replace
 the binary and start it again. Never point two writers at the same SQLite files.
 
@@ -313,7 +313,7 @@ shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 tar -xzf "keel-$VER-linux-amd64.tar.gz" && ./keel version
 ```
 
-There is only the `keel` asset to verify; no separate PostgreSQL runtime archive
+There is only the `keel` asset to verify; no separate database runtime archive
 is downloaded. The archive carries one binary, which must print the version the
 tag names — that is the version gate's invariant, checked again on the user's
 machine.

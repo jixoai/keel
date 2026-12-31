@@ -103,7 +103,7 @@ A commit carries exactly one idempotency key, and the kind decides which space i
   is an error, not a silent ignore
 
 The uniqueness scope is `(tenant_id, session_id, dedupe_key)` — a partial unique index
-(`internal/store/sqliteadapter/schema.go:518`). Consequences:
+(`internal/store/sqliteadapter/schema.go:520`). Consequences:
 
 - **Retrying the same input is safe.** `POST /v1/sessions/{id}/input` with the same `requestId`
   returns the same submission (verified response: `{"created":true,"requestId":"…","seq":1,…}`);
