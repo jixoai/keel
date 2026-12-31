@@ -177,6 +177,10 @@ export const attachmentThumbExhausted = signal<Record<string, boolean>>({});
 
 export const modelPickerOpen = signal(false);
 export const modelPickerErrorDetailOpen = signal(false);
+/** The composer access-mode control's last refused write message (change
+ * keel-composer-model-context-access, #745); cleared on the next accepted
+ * write or session open. A value, not a machine state. */
+export const composerAccessModeError = signal<string | undefined>(undefined);
 export const modelPickerPendingSwitch = signal<{
   modelId: string;
   providerId: string;

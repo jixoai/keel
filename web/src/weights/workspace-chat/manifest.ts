@@ -123,9 +123,23 @@ export const domainWeights: WeightMeta[] = [
   {
     id: "workspace-chat.model-chip",
     domain: "workspace-chat",
-    title: "SessionModelChip",
+    title: "ComposerModelControl",
     states: { "tenant-default": "default", "session-selection": "hover" },
     machine: "./model-chip.machine",
+  },
+  {
+    id: "workspace-chat.composer-context",
+    domain: "workspace-chat",
+    title: "ComposerContextReadout",
+    states: { "loading": "loading", "known": "default", "unknown": "empty" },
+    machine: "./composer-context.machine",
+  },
+  {
+    id: "workspace-chat.composer-access-mode",
+    domain: "workspace-chat",
+    title: "ComposerAccessModeControl",
+    states: { "loading": "loading", "editable": "default", "saving": "loading", "error": "error", "unsupported": "disabled", "readonly": "disabled" },
+    machine: "./composer-access-mode.machine",
   },
   {
     id: "workspace-chat.attachment-row",

@@ -39,7 +39,7 @@ section for those.
 └───────────────────────────────┬──────────────────────────────────────────────┘
                                 │
                        SQLite core mount (events, run rows, tasks, blobs) + local CAS
-                       (liustack/SQLite is the only engine; PostgreSQL was removed)
+                       (PostgreSQL is an external mount for board/superagent/plugins only)
 ```
 
 The order matters: each layer may use only the ones below it. The kernel-facing
@@ -55,13 +55,13 @@ order, and the order *is* the safety contract (`cmd/keel/serve.go:83`):
 2. build the seam set (`Committer`/`Reader`/`Leases`/`External`, read-only run
    mirror, tenant quota, audit sink);
 3. build the default tenant document from flags/environment
-   (`cmd/keel/serve.go:1166`), including the stored model-settings override;
+   (`cmd/keel/serve.go:1177`), including the stored model-settings override;
 4. `servicehost.Boot` → `loadout.FromTenantConfig` → `Engine.Apply` → assert
-   every runtime-path service is `ACTIVE` (`cmd/keel/serve.go:1442`);
+   every runtime-path service is `ACTIVE` (`cmd/keel/serve.go:1456`);
 5. start the SSE hub only after the runtime is up, so a boot failure cannot
-   park a pool connection (`cmd/keel/serve.go:1020`);
+   park a pool connection (`cmd/keel/serve.go:1031`);
 6. build the product layer (decisions, triggers, sub-agents, plugins) and mount
-   the Harness API next to the HTTP edge (`cmd/keel/serve.go:1846`, `:1968`).
+   the Harness API next to the HTTP edge (`cmd/keel/serve.go:1877`, `:1968`).
 
 The default loadout is the assembly of record
 (`internal/loadout/loadout.go:63`; documented in `docs/LOADOUT.md` §2):
@@ -131,7 +131,7 @@ harnessext.Runtime (assembly: what is loaded right now)
 │    ├─ requires not satisfied → PENDING with "waiting for: …"
 │    └─ Start(ctx, env) → hooks Subscribe → triggers Register → tool adaptation
 ├─ publishTools(): every active plugin's tools go to the host registry via ToolSink
-│    └─ in keel serve: sink = rt.RefreshProductTools     cmd/keel/serve.go:4080
+│    └─ in keel serve: sink = rt.RefreshProductTools     cmd/keel/serve.go:4112
 ├─ Snapshot(): generation, plugin states, hooks stats, tool names   plugin.go:670
 └─ Close(): unload everything in reverse order, then publish an empty tool set
 ```
@@ -140,14 +140,14 @@ Citations: plugin contract `internal/harnessext/plugin.go:129`; assembly
 `internal/harnessext/plugin.go:316`; activation `:434`; reverse cleanup `:518`;
 unload `:586`; snapshot `:703`. The manager's loaders map is what decides which
 kinds can actually be materialized: `keel serve` registers the sidecar loader
-only (`cmd/keel/serve.go:3889`), and a UI-only `webview` package is enabled
+only (`cmd/keel/serve.go:3921`), and a UI-only `webview` package is enabled
 without an assembly entry (`internal/harnessext/plugin_manager_ops.go:447`).
 
 The built-in manifests under `internal/pluginpkg/builtin/` are all twelve:
 `keel.file`, `keel.model`, `keel.bot`, `keel.team-bot`, `keel.spill`,
 `keel.tasks`, `keel.shell`, `keel.approval`, `keel.notify`, `keel.creation`,
 `keel.example` and `keel.testkit` (all default-enabled except `keel.testkit`,
-`cmd/keel/serve.go:3857`). Official installable packages under `plugins/` add
+`cmd/keel/serve.go:3889`). Official installable packages under `plugins/` add
 `keel.plugin-market`, `keel.web-search` and `keel.context-memory`. The sub-agent
 primitive is the harness-owned `agent` tool, not a plugin tool.
 

@@ -40,6 +40,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/jixoai/keel/internal/access"
+	"github.com/jixoai/keel/internal/accessmode"
 	"github.com/jixoai/keel/internal/approval"
 	"github.com/jixoai/keel/internal/execpolicy"
 	"github.com/jixoai/keel/internal/harnessext"
@@ -211,7 +212,11 @@ type Options struct {
 	// Sessions resolves the authority parent session of a request. Nil denies
 	// every request with guardian_unavailable.
 	Sessions SessionResolver
-	Logger   *slog.Logger
+	// AccessModes reads the authority session's per-session access mode
+	// (change keel-composer-model-context-access, #745). Nil keeps `ask`: every
+	// guardian request opens a human decision, exactly as before the change.
+	AccessModes accessmode.Reader
+	Logger      *slog.Logger
 	// Now overrides the clock (tests).
 	Now func() time.Time
 }
@@ -220,9 +225,10 @@ type Options struct {
 // It is safe for concurrent use. Bind installs the product-layer services after
 // boot; before Bind (or with a nil broker) it refuses every request.
 type Transport struct {
-	sessions SessionResolver
-	logger   *slog.Logger
-	now      func() time.Time
+	sessions    SessionResolver
+	accessModes accessmode.Reader
+	logger      *slog.Logger
+	now         func() time.Time
 
 	mu        sync.Mutex
 	decisions *harnessext.DecisionBroker
@@ -260,10 +266,11 @@ func New(opts Options) *Transport {
 		opts.Now = func() time.Time { return time.Now().UTC() }
 	}
 	return &Transport{
-		sessions: opts.Sessions,
-		logger:   opts.Logger,
-		now:      opts.Now,
-		pending:  make(map[string]*pendingRequest),
+		sessions:    opts.Sessions,
+		accessModes: opts.AccessModes,
+		logger:      opts.Logger,
+		now:         opts.Now,
+		pending:     make(map[string]*pendingRequest),
 	}
 }
 
@@ -306,6 +313,18 @@ func (t *Transport) Decide(ctx context.Context, request hostexec.GuardianRequest
 	sessionID, authority, err := sessions.ResolveGuardianAuthority(ctx, request.TenantID, request.CallerSessionID, request.Scope)
 	if err != nil {
 		return hostexec.GuardianDecision{}, fmt.Errorf("%w: resolve the authority parent session: %v", hostexec.ErrGuardianUnavailable, err)
+	}
+	// Session access mode (change keel-composer-model-context-access, #745):
+	// full auto-allows a guardian command without a human question. Deny rules
+	// were evaluated before this transport was consulted, so a deny still wins.
+	if mode := accessmode.ModeOf(ctx, t.accessModes, request.TenantID, sessionID); mode == accessmode.Full {
+		outcome := hostexec.GuardianDecision{
+			Allowed:   true,
+			DecidedBy: accessModeDecidedBy,
+			Reason:    "session access mode is full",
+		}
+		t.recordAccessModeAllow(request, sessionID, outcome)
+		return outcome, nil
 	}
 	// Register the pending request BEFORE the durable decision is opened. The
 	// decision id is deterministic (DecisionIDFor), so the entry can be recorded
@@ -654,6 +673,54 @@ func (t *Transport) settle(requestID string, outcome hostexec.GuardianDecision, 
 	entry.outcome = outcome
 	entry.err = err
 	entry.settledAt = t.now()
+}
+
+// accessModeDecidedBy names the auto-allow authority in the decision outcome
+// and the audit row (the mode read at decision time, never a human principal).
+const accessModeDecidedBy = "session:access_mode:full"
+
+// recordAccessModeAllow audits a full-mode auto-allow. The decision row is not
+// opened; the approval provenance row records the auto-allow with
+// Actor=access_mode so "who let this through" stays answerable, keyed by a
+// derived decision id (tenant, session, request) so a repeat is one fact.
+func (t *Transport) recordAccessModeAllow(request hostexec.GuardianRequest, sessionID uuid.UUID, outcome hostexec.GuardianDecision) {
+	approvals := t.approvalService()
+	if approvals == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), guardianProvenanceTimeout)
+	defer cancel()
+	requestID := request.ID
+	if requestID == "" {
+		requestID = uuid.NewString()
+	}
+	decisionID := harnessext.DecisionIDFor(request.TenantID, sessionID, requestID)
+	_, _, err := approvals.Open(ctx, approval.Record{
+		TenantID:   request.TenantID.String(),
+		SessionID:  sessionID.String(),
+		DecisionID: decisionID.String(),
+		Kind:       hostexec.GuardianKind,
+		Mode:       approval.Mode(hostexec.GuardianKind),
+		Actor:      "access_mode",
+		Channel:    approval.ChannelMode,
+		Context: map[string]string{
+			"kind":          "host_exec",
+			"command":       request.Command,
+			"resolved":      request.Resolved,
+			"rule":          request.Rule,
+			"scopeKind":     request.Scope.Kind,
+			"scopeId":       request.Scope.ID,
+			"callerSession": request.CallerSessionID.String(),
+			"parentSession": sessionID.String(),
+			"requestId":     request.ID,
+			"accessMode":    accessmode.Full,
+			"decision":      "allow",
+			"decidedBy":     outcome.DecidedBy,
+		},
+	})
+	if err != nil {
+		t.logger.Warn("host-exec access-mode allow provenance failed", "request_id", request.ID, "err", err)
+	}
 }
 
 func (t *Transport) recordOpen(request hostexec.GuardianRequest, decision harnessext.Decision, sessionID uuid.UUID) {

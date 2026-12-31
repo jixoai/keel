@@ -62,6 +62,9 @@ import type {
   SessionSearchView,
   SessionSummary,
   SessionTasksView,
+  SessionAccessMode,
+  SessionAccessModeResult,
+  PendingInputsResponse,
   SettingsApi,
   FilePreviewView,
   TaskPanelView,
@@ -876,6 +879,9 @@ export interface FixtureOptions {
 export class FixtureClient implements SettingsApi, BoardApi {
   private sessions = new Map<string, Peer>();
   private sequence = 0;
+  /** Per-session access mode (change keel-composer-model-context-access, #745;
+   * demo mirror of the server's sessions.access_mode; default ask). */
+  private accessModes = new Map<string, SessionAccessMode>();
   /** The tenant's effective models document (demo: the deployment default
    * until a save, a saved override after one). */
   private settingsState: {
@@ -1145,6 +1151,102 @@ export class FixtureClient implements SettingsApi, BoardApi {
     const peer = this.sessions.get(sessionId);
     if (peer) this.clearTimers(peer);
     this.sessions.delete(sessionId);
+  }
+
+  /** `GET /v1/sessions/{id}` fixture mirror: the pending card stack from the
+   * peer queue, the freeze projection and the session's access mode. */
+  async pendingInputs(sessionId: string): Promise<PendingInputsResponse> {
+    const peer = this.need(sessionId);
+    // The server's PendingInputs projection is a ledger fold
+    // (internal/pendinginputs): every pending card, queue and guide alike,
+    // unconsumed and not withdrawn; an `input.edit` marks a card editing and
+    // freezes it and every later one. Mirror the same fold over the fixture's
+    // own event log so the composer's queue stack and the guide waiting row
+    // stay the server's facts, not a separate optimistic list.
+    type Card = {
+      seq: number;
+      requestId: string;
+      text: string;
+      delivery: Delivery;
+      editing: boolean;
+      withdrawn: boolean;
+      consumed: boolean;
+      createdAt?: number;
+    };
+    const cards = new Map<string, Card>();
+    for (const event of peer.events) {
+      const payload = asRecord(event.payload);
+      if (event.kind === "user.message") {
+        const requestId = typeof payload.requestId === "string" ? payload.requestId : "";
+        if (!requestId) continue;
+        const delivery: Delivery = payload.delivery === "guide" ? "guide" : "queue";
+        const text = typeof payload.text === "string" ? payload.text : "";
+        cards.set(requestId, {
+          seq: event.seq,
+          requestId,
+          text,
+          delivery,
+          editing: false,
+          withdrawn: false,
+          consumed: false,
+          ...(typeof payload.timestamp === "number" ? { createdAt: payload.timestamp } : {}),
+        });
+      } else if (event.kind === "assistant.message") {
+        const inputSeqs = Array.isArray(payload.inputSeqs) ? payload.inputSeqs : [];
+        for (const card of cards.values()) {
+          if (inputSeqs.includes(card.seq)) card.consumed = true;
+        }
+      } else if (event.kind === "input.withdraw") {
+        const requestId = typeof payload.requestId === "string" ? payload.requestId : "";
+        const card = cards.get(requestId);
+        if (card) card.withdrawn = true;
+      } else if (event.kind === "input.edit") {
+        const requestId = typeof payload.requestId === "string" ? payload.requestId : "";
+        const card = cards.get(requestId);
+        if (!card) continue;
+        card.editing = payload.editing === true;
+        if (typeof payload.text === "string") card.text = payload.text;
+        if (payload.delivery === "guide" || payload.delivery === "queue") card.delivery = payload.delivery;
+      }
+    }
+    const pending = [...cards.values()]
+      .filter((card) => !card.consumed && !card.withdrawn)
+      .sort((a, b) => a.seq - b.seq);
+    // frozen: the first editing card freezes itself and every later pending one.
+    const frozen: string[] = [];
+    let locked = false;
+    for (const card of pending) {
+      if (card.editing) locked = true;
+      if (locked) frozen.push(card.requestId);
+    }
+    return {
+      sessionId,
+      runStatus: peer.meta.runStatus,
+      pendingInputs: pending.map((card) => ({
+        requestId: card.requestId,
+        seq: card.seq,
+        text: card.text,
+        delivery: card.delivery,
+        editing: card.editing,
+        frozen: frozen.includes(card.requestId),
+        ...(card.createdAt !== undefined ? { createdAt: card.createdAt } : {}),
+      })),
+      frozenRequestIds: frozen,
+      ...(peer.meta.frozen === true ? { frozen: true } : {}),
+      accessMode: this.accessModes.get(sessionId) ?? "ask",
+    };
+  }
+
+  /** `PATCH /v1/sessions/{id}/access-mode` fixture mirror: same closed
+   * vocabulary and changed flag as the server. */
+  async setSessionAccessMode(sessionId: string, accessMode: SessionAccessMode): Promise<SessionAccessModeResult> {
+    this.need(sessionId);
+    if (accessMode !== "ask" && accessMode !== "auto" && accessMode !== "full") {
+      throw new KeelApiError(400, `accessMode must be ask, auto or full, got "${String(accessMode)}"`);
+    }
+    const current = this.accessModes.get(sessionId) ?? "ask";
+    if (current !== accessMode) this.accessModes.set(sessionId, accessMode);
+    return { sessionId, accessMode, changed: current !== accessMode };
   }
 
   source(sessionId: string): PagedEventSource {
@@ -3711,7 +3813,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
       },
       {
         kind: "run.finished",
-        payload: { turns: 1, tokensIn: 1820, tokensOut: 364, stopReason: "done", durationMs: 6400, provider: "s2api", model: "deepseek-v4.1-flash", timestamp: base - 531_000 },
+        payload: { turns: 1, tokensIn: 1820, tokensOut: 364, stopReason: "done", durationMs: 6400, provider: "s2api", model: "deepseek-v4.1-flash", context: { tokens: 2184, messages: 4 }, timestamp: base - 531_000 },
       },
     ]);
 
@@ -3747,7 +3849,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
       },
       {
         kind: "run.finished",
-        payload: { turns: 1, tokensIn: 2210, tokensOut: 268, stopReason: "done", durationMs: 5100, provider: "s2api", model: "deepseek-v4.1-flash", timestamp: base - 1_488_000 },
+        payload: { turns: 1, tokensIn: 2210, tokensOut: 268, stopReason: "done", durationMs: 5100, provider: "s2api", model: "deepseek-v4.1-flash", context: { tokens: 2478, messages: 8 }, timestamp: base - 1_488_000 },
       },
     ]);
 
@@ -3800,7 +3902,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
       },
       {
         kind: "run.finished",
-        payload: { turns: 1, tokensIn: 1640, tokensOut: 220, stopReason: "done", durationMs: 3800, provider: "s2api", model: "deepseek-v4.1-flash", timestamp: base - 690_000 },
+        payload: { turns: 1, tokensIn: 1640, tokensOut: 220, stopReason: "done", durationMs: 3800, provider: "s2api", model: "deepseek-v4.1-flash", context: { tokens: 1860, messages: 4 }, timestamp: base - 690_000 },
       },
     ]);
 
@@ -3938,7 +4040,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
       },
       {
         kind: "run.finished",
-        payload: { turns: 1, tokensIn: 980, tokensOut: 210, stopReason: "done", durationMs: 3200, provider: "s2api", model: "deepseek-v4.1-flash", timestamp: base - 1_983_000 },
+        payload: { turns: 1, tokensIn: 980, tokensOut: 210, stopReason: "done", durationMs: 3200, provider: "s2api", model: "deepseek-v4.1-flash", context: { tokens: 1190, messages: 3 }, timestamp: base - 1_983_000 },
       },
     ]);
 
@@ -4070,7 +4172,7 @@ export class FixtureClient implements SettingsApi, BoardApi {
         },
         {
           kind: "run.finished",
-          payload: { turns: 1, tokensIn: 980, tokensOut: 96, stopReason: "done", durationMs: 2200, provider: "s2api", model: "deepseek-v4.1-flash", timestamp: base - 251_000 },
+          payload: { turns: 1, tokensIn: 980, tokensOut: 96, stopReason: "done", durationMs: 2200, provider: "s2api", model: "deepseek-v4.1-flash", context: { tokens: 1076, messages: 4 }, timestamp: base - 251_000 },
         },
       ]);
     }

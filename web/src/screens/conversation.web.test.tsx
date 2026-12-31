@@ -585,11 +585,19 @@ test("WEB: 768 忙碌输入区单行工具栏——模式标签不换行，壳�
     expect(box.y).toBeGreaterThanOrEqual(footer!.y - 1);
     expect(bottom(box)).toBeLessThanOrEqual(bottom(footer!) + 1);
   }
-  // The narrow single-row contract keeps Stop and Send on that one row inside
-  // the writing surface, and the shell does not grow a third line (108 px:
-  // 12+12 padding, 26 placeholder, 10 gap, 36 footer + gaps; the old Keel
-  // toolbar was 104 px, a wrapped two-row footer was 144 px).
-  expect(composer!.height).toBeLessThanOrEqual(112);
+  // The narrow single-row contract keeps Stop and Send on that one footer row
+  // inside the writing surface (footer <= 40 above). The composer dock's own
+  // controls row (change keel-composer-model-context-access, #745: model,
+  // context capacity, access mode) adds exactly one 44 px band above the
+  // input: 12+12 padding + 44 controls + 10 gap + 30 input + 10 gap + 36
+  // footer + 10 gap = 164 px, not a wrapped footer (144 px before the dock
+  // controls). No second footer row and no extra wrap.
+  expect(composer!.height).toBeLessThanOrEqual(164);
+  const controls = view.layout("id:composer-dock-controls");
+  expect(controls).toBeDefined();
+  expect(controls!.height).toBeLessThanOrEqual(44);
+  expect(controls!.y).toBeGreaterThanOrEqual(composer!.y);
+  expect(bottom(controls!)).toBeLessThanOrEqual(view.layout("id:composer-input")!.y + 1);
   expect(send!.clipped).toBe(false);
   expect(right(send!)).toBeLessThanOrEqual(right(composer!) + 1);
   expect(bottom(send!)).toBeLessThanOrEqual(bottom(composer!) + 1);
@@ -775,4 +783,102 @@ test("WEB: 390 欢迎/输入区共用 20px gutter，项目 chip 满足 44px 触�
   expect(composer!.x + composer!.width).toBeLessThanOrEqual(cardRight - 19);
   expect(suggestion!.x).toBeGreaterThanOrEqual(cardLeft + 20);
   expect(suggestion!.x + suggestion!.width).toBeLessThanOrEqual(cardRight - 19);
+}, 120_000);
+
+test("WEB: 对话框控件（#745）——header 无模型 chip，模型/上下文容量/访问模式都在 composer 内", async () => {
+  const view = await open("../../App.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    width: 1280,
+    height: 900,
+    host: { params: { fixture: true } },
+  });
+  if (!(await browserTarget(view))) return;
+  await openSession(view, "发布准备周报");
+  await view.waitFor("id:composer-dock-controls", { timeout: 30_000 });
+
+  // The header no longer carries the model chip; the composer dock does.
+  expect(view.shows("id:workspace-header-actions")).toBe(true);
+  expect(view.shows("id:session-model-chip")).toBe(false);
+  expect(view.shows("id:composer-model-chip")).toBe(true);
+
+  // All three controls sit inside the composer shell at 1280 with no clipping.
+  const composer = view.layout("id:composer-surface")!;
+  for (const id of ["composer-model-chip", "composer-context", "composer-access-mode"]) {
+    const box = view.layout(`id:${id}`);
+    expect(box).toBeDefined();
+    expect(box!.hidden).toBe(false);
+    expect(box!.clipped).toBe(false);
+    expect(box!.x).toBeGreaterThanOrEqual(composer.x - 1);
+    expect(right(box!)).toBeLessThanOrEqual(right(composer) + 1);
+    expect(box!.y).toBeGreaterThanOrEqual(composer.y - 1);
+    expect(bottom(box!)).toBeLessThanOrEqual(bottom(composer) + 1);
+  }
+
+  // Context capacity comes from real data: the demo run's context.tokens
+  // (2,184) over the effective model's 128k window, with a meter and remaining.
+  expect(view.texts("id:composer-context-value").join(" ")).toContain("2.2k / 128k");
+  expect(view.texts("id:composer-context-percent").join(" ")).toContain("2%");
+  expect(view.shows("id:composer-context-meter")).toBe(true);
+  expect(view.texts("id:composer-context-remaining").join(" ")).toContain("剩余 126k");
+
+  // The model control opens the existing picker dialog.
+  await view.press("id:composer-model-chip");
+  await view.waitFor("id:session-model-picker", { timeout: 15_000 });
+  expect(view.shows("text:本会话当前")).toBe(true);
+  expect(view.shows("text:租户默认")).toBe(true);
+  await view.keyboard.press("escape");
+  await view.waitFor("id:session-model-picker", { state: "gone", timeout: 10_000 });
+
+  // Access mode: the menu lists all three choices with Owner's words; choosing
+  // 完全访问 sends the write and shows the server's answer.
+  expect(view.accessibility("id:composer-access-mode")?.label).toContain("询问");
+  await view.press("id:composer-access-mode");
+  await view.waitFor("id:composer-access-mode-full", { timeout: 10_000 });
+  for (const [option, label] of [
+    ["full", "完全访问"],
+    ["auto", "自动"],
+    ["ask", "询问"],
+  ] as const) {
+    expect(view.shows(`id:composer-access-mode-${option}`)).toBe(true);
+    expect(view.accessibility(`id:composer-access-mode-${option}`)?.label ?? "").toContain(label);
+  }
+  await view.press("id:composer-access-mode-full");
+  await view.waitFor("text:完全访问", { timeout: 10_000 });
+  expect(view.accessibility("id:composer-access-mode")?.label).toContain("完全访问");
+}, 120_000);
+
+test("WEB: 390 对话框控件在 composer 内不溢出，访问模式/上下文可读（#745）", async () => {
+  const view = await open("../../App.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    width: 390,
+    height: 844,
+    host: { params: { fixture: true } },
+  });
+  if (!(await browserTarget(view))) return;
+  await openSession(view, "发布准备周报");
+  await view.waitFor("id:composer-dock-controls", { timeout: 30_000 });
+  expect(view.shows("id:session-model-chip")).toBe(false);
+  const composer = view.layout("id:composer-surface")!;
+  const controls = view.layout("id:composer-dock-controls")!;
+  expect(controls.height).toBeLessThanOrEqual(44);
+  for (const id of ["composer-model-chip", "composer-context", "composer-access-mode"]) {
+    const box = view.layout(`id:${id}`);
+    expect(box).toBeDefined();
+    expect(box!.clipped).toBe(false);
+    expect(box!.x).toBeGreaterThanOrEqual(composer.x - 1);
+    expect(right(box!)).toBeLessThanOrEqual(right(composer) + 1);
+    expect(bottom(box!)).toBeLessThanOrEqual(bottom(composer) + 1);
+  }
+  // Touch floor: the model and access controls clear 44 px on the phone.
+  expect(view.layout("id:composer-model-chip")!.height).toBeGreaterThanOrEqual(44);
+  expect(view.layout("id:composer-access-mode")!.height).toBeGreaterThanOrEqual(44);
+  expect(view.texts("id:composer-context-value").join(" ")).toContain("2.2k / 128k");
+  expect(view.accessibility("id:composer-access-mode")?.label).toContain("询问");
+  // The model picker opens from the 390 composer too.
+  await view.press("id:composer-model-chip");
+  await view.waitFor("id:session-model-picker", { timeout: 15_000 });
+  await view.keyboard.press("escape");
+  await view.waitFor("id:session-model-picker", { state: "gone", timeout: 10_000 });
 }, 120_000);

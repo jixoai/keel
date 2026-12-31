@@ -239,6 +239,60 @@ test("TUI: Composer — disabled / idle-empty / idle-ready / busy-queue / busy-g
   expect(busyGuide.accessibility("id:composer-mode-guide")?.selected).toBe(true);
 }, 120_000);
 
+test("TUI: ComposerContextReadout — loading / known / unknown", async () => {
+  const loading = await openWeight("composer-context", "loading");
+  await loading.waitFor("id:composer-context");
+  expect(screenOf(loading)).toContain("读取中");
+
+  const known = await openWeight("composer-context", "known");
+  await known.waitFor("id:composer-context-value");
+  expect(screenOf(known)).toContain("1.6k / 128k");
+  expect(screenOf(known)).toContain("1%");
+  expect(known.shows("id:composer-context-meter")).toBe(true);
+  expect(known.shows("id:composer-context-remaining")).toBe(true);
+  expect(known.accessibility("id:composer-context")?.label ?? "").toContain("已用");
+  expect(known.accessibility("id:composer-context")?.label ?? "").toContain("剩余");
+
+  const unknown = await openWeight("composer-context", "unknown");
+  await unknown.waitFor("id:composer-context-value");
+  expect(unknown.texts("id:composer-context-value").join(" ")).toBe("—");
+  expect(unknown.shows("id:composer-context-meter")).toBe(false);
+  expect(screenOf(unknown)).toContain("上下文容量未知");
+}, 120_000);
+
+test("TUI: ComposerAccessModeControl — loading / editable / saving / error / unsupported / readonly", async () => {
+  const loading = await openWeight("composer-access-mode", "loading");
+  await loading.waitFor("id:composer-access-mode");
+  expect(loading.enabled("id:composer-access-mode")).toBe(false);
+
+  const editable = await openWeight("composer-access-mode", "editable");
+  await editable.waitFor("id:composer-access-mode");
+  expect(editable.enabled("id:composer-access-mode")).toBe(true);
+  expect(screenOf(editable)).toContain("询问");
+  await editable.press("id:composer-access-mode");
+  await editable.waitFor("id:composer-access-mode-full");
+  expect(screenOf(editable)).toContain("完全访问");
+  expect(editable.shows("id:composer-access-mode-auto")).toBe(true);
+  expect(editable.shows("id:composer-access-mode-ask")).toBe(true);
+
+  const saving = await openWeight("composer-access-mode", "saving");
+  await saving.waitFor("id:composer-access-mode");
+  expect(saving.enabled("id:composer-access-mode")).toBe(false);
+
+  const error = await openWeight("composer-access-mode", "error");
+  await error.waitFor("id:composer-access-mode-error");
+  expect(screenOf(error)).toContain("权限不足");
+
+  const unsupported = await openWeight("composer-access-mode", "unsupported");
+  await unsupported.waitFor("id:composer-access-mode");
+  expect(unsupported.enabled("id:composer-access-mode")).toBe(false);
+  expect(screenOf(unsupported)).toContain("不支持");
+
+  const readonly = await openWeight("composer-access-mode", "readonly");
+  await readonly.waitFor("id:composer-access-mode");
+  expect(readonly.enabled("id:composer-access-mode")).toBe(false);
+}, 120_000);
+
 test("TUI: QueueCard — queued vs frozen vs hidden", async () => {
   const queued = await openWeight("queue-preview", "queued");
   await queued.waitFor("id:composer-queue");

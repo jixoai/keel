@@ -1,0 +1,1475 @@
+{
+  "change": "keel-composer-model-context-access",
+  "issue": 745,
+  "package": {
+    "path": "/tmp/keel-745-build-app/Keel",
+    "builtAt": "2026-12-31T02:08:08.925Z",
+    "indexSha256": "eefe44f3c1e0d41794530edf0fc5156f0188c3074e3a6517179ac7df43e324c5"
+  },
+  "runs": [
+    {
+      "name": "1280-dark/settled",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "shots": [
+        "shots/composer-dock-1280-dark.png",
+        "shots/composer-dock-1280-dark-closeup.png"
+      ],
+      "geometry": {
+        "composer": {
+          "x": 517,
+          "y": 724,
+          "width": 735,
+          "height": 148,
+          "right": 1252,
+          "bottom": 872,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高2.2k / 128k2%剩余 126k询问​说说你想完成什么…",
+          "label": ""
+        },
+        "model": {
+          "x": 530,
+          "y": 739,
+          "width": 206,
+          "height": 28,
+          "right": 736,
+          "bottom": 767,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高",
+          "label": "本会话模型：DeepSeek V4.1 Flash · 高"
+        },
+        "context": {
+          "x": 1017,
+          "y": 737,
+          "width": 150,
+          "height": 32,
+          "right": 1167,
+          "bottom": 769,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k",
+          "label": "上下文：已用 2.2k，上限 128k，剩余 126k，占 2%"
+        },
+        "value": {
+          "x": 1017,
+          "y": 737,
+          "width": 65,
+          "height": 15,
+          "right": 1082,
+          "bottom": 752,
+          "hidden": false,
+          "text": "2.2k / 128k",
+          "label": "2.2k / 128k"
+        },
+        "percent": {
+          "x": 1149,
+          "y": 738,
+          "width": 18,
+          "height": 13,
+          "right": 1167,
+          "bottom": 751,
+          "hidden": false,
+          "text": "2%",
+          "label": "2%"
+        },
+        "meter": {
+          "x": 1017,
+          "y": 759,
+          "width": 93,
+          "height": 8,
+          "right": 1110,
+          "bottom": 767,
+          "hidden": false,
+          "text": "",
+          "label": "上下文：已用 2.2k，上限 128k，剩余 126k，占 2%"
+        },
+        "remaining": {
+          "x": 1114,
+          "y": 756,
+          "width": 53,
+          "height": 13,
+          "right": 1167,
+          "bottom": 769,
+          "hidden": false,
+          "text": "剩余 126k",
+          "label": "剩余 126k"
+        },
+        "access": {
+          "x": 1175,
+          "y": 739,
+          "width": 64,
+          "height": 28,
+          "right": 1239,
+          "bottom": 767,
+          "hidden": false,
+          "text": "询问",
+          "label": "访问模式：询问"
+        }
+      }
+    },
+    {
+      "name": "1280-light/settled",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "light",
+      "shots": [
+        "shots/composer-dock-1280-light.png",
+        "shots/composer-dock-1280-light-closeup.png"
+      ],
+      "geometry": {
+        "composer": {
+          "x": 517,
+          "y": 724,
+          "width": 735,
+          "height": 148,
+          "right": 1252,
+          "bottom": 872,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高2.2k / 128k2%剩余 126k询问​说说你想完成什么…",
+          "label": ""
+        },
+        "model": {
+          "x": 530,
+          "y": 739,
+          "width": 206,
+          "height": 28,
+          "right": 736,
+          "bottom": 767,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高",
+          "label": "本会话模型：DeepSeek V4.1 Flash · 高"
+        },
+        "context": {
+          "x": 1017,
+          "y": 737,
+          "width": 150,
+          "height": 32,
+          "right": 1167,
+          "bottom": 769,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k",
+          "label": "上下文：已用 2.2k，上限 128k，剩余 126k，占 2%"
+        },
+        "value": {
+          "x": 1017,
+          "y": 737,
+          "width": 65,
+          "height": 15,
+          "right": 1082,
+          "bottom": 752,
+          "hidden": false,
+          "text": "2.2k / 128k",
+          "label": "2.2k / 128k"
+        },
+        "percent": {
+          "x": 1149,
+          "y": 738,
+          "width": 18,
+          "height": 13,
+          "right": 1167,
+          "bottom": 751,
+          "hidden": false,
+          "text": "2%",
+          "label": "2%"
+        },
+        "meter": {
+          "x": 1017,
+          "y": 759,
+          "width": 93,
+          "height": 8,
+          "right": 1110,
+          "bottom": 767,
+          "hidden": false,
+          "text": "",
+          "label": "上下文：已用 2.2k，上限 128k，剩余 126k，占 2%"
+        },
+        "remaining": {
+          "x": 1114,
+          "y": 756,
+          "width": 53,
+          "height": 13,
+          "right": 1167,
+          "bottom": 769,
+          "hidden": false,
+          "text": "剩余 126k",
+          "label": "剩余 126k"
+        },
+        "access": {
+          "x": 1175,
+          "y": 739,
+          "width": 64,
+          "height": 28,
+          "right": 1239,
+          "bottom": 767,
+          "hidden": false,
+          "text": "询问",
+          "label": "访问模式：询问"
+        }
+      }
+    },
+    {
+      "name": "390-dark/settled",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "shots": [
+        "shots/composer-dock-390-dark.png",
+        "shots/composer-dock-390-dark-closeup.png"
+      ],
+      "geometry": {
+        "composer": {
+          "x": 28,
+          "y": 594,
+          "width": 334,
+          "height": 172,
+          "right": 362,
+          "bottom": 766,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k询问​说说你想完成什么…",
+          "label": ""
+        },
+        "model": {
+          "x": 41,
+          "y": 607,
+          "width": 44,
+          "height": 44,
+          "right": 85,
+          "bottom": 651,
+          "hidden": false,
+          "text": "",
+          "label": "本会话模型：DeepSeek V4.1 Flash · 高"
+        },
+        "context": {
+          "x": 127,
+          "y": 613,
+          "width": 150,
+          "height": 32,
+          "right": 277,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k",
+          "label": "上下文：已用 2.2k，上限 128k，剩余 126k，占 2%"
+        },
+        "value": {
+          "x": 127,
+          "y": 613,
+          "width": 65,
+          "height": 15,
+          "right": 192,
+          "bottom": 628,
+          "hidden": false,
+          "text": "2.2k / 128k",
+          "label": "2.2k / 128k"
+        },
+        "percent": {
+          "x": 259,
+          "y": 614,
+          "width": 18,
+          "height": 13,
+          "right": 277,
+          "bottom": 627,
+          "hidden": false,
+          "text": "2%",
+          "label": "2%"
+        },
+        "meter": {
+          "x": 127,
+          "y": 635,
+          "width": 93,
+          "height": 8,
+          "right": 220,
+          "bottom": 643,
+          "hidden": false,
+          "text": "",
+          "label": "上下文：已用 2.2k，上限 128k，剩余 126k，占 2%"
+        },
+        "remaining": {
+          "x": 224,
+          "y": 632,
+          "width": 53,
+          "height": 13,
+          "right": 277,
+          "bottom": 645,
+          "hidden": false,
+          "text": "剩余 126k",
+          "label": "剩余 126k"
+        },
+        "access": {
+          "x": 285,
+          "y": 607,
+          "width": 64,
+          "height": 44,
+          "right": 349,
+          "bottom": 651,
+          "hidden": false,
+          "text": "询问",
+          "label": "访问模式：询问"
+        }
+      }
+    },
+    {
+      "name": "1280-dark/picker",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "shots": [
+        "shots/composer-model-picker-1280-dark.png"
+      ]
+    },
+    {
+      "name": "1280-dark/access-mode",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "shots": [
+        "shots/composer-access-menu-1280-dark.png",
+        "shots/composer-access-full-1280-dark.png"
+      ],
+      "options": {
+        "full": {
+          "x": 899,
+          "y": 611,
+          "width": 335,
+          "height": 41,
+          "right": 1234,
+          "bottom": 652,
+          "hidden": false,
+          "text": "完全访问工具确认与破坏性操作都自动放行，硬性拒绝规则仍然生效。",
+          "label": "完全访问"
+        },
+        "auto": {
+          "x": 899,
+          "y": 652,
+          "width": 335,
+          "height": 41,
+          "right": 1234,
+          "bottom": 693,
+          "hidden": false,
+          "text": "自动非破坏性的文件读取自动放行；宿主命令与破坏性操作仍需确认。",
+          "label": "自动"
+        },
+        "ask": {
+          "x": 899,
+          "y": 693,
+          "width": 335,
+          "height": 41,
+          "right": 1234,
+          "bottom": 734,
+          "hidden": false,
+          "text": "询问每次工具确认都询问你（默认）。",
+          "label": "询问"
+        }
+      }
+    },
+    {
+      "name": "768-dark/busy",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "theme": "dark",
+      "shots": [
+        "shots/composer-dock-768-busy-dark.png"
+      ],
+      "geometry": {
+        "composer": {
+          "x": 455,
+          "y": 712,
+          "width": 289,
+          "height": 164,
+          "right": 744,
+          "bottom": 876,
+          "hidden": false,
+          "text": "—还没有用量记录询问​消息将在当前任务后发送…队列引导",
+          "label": ""
+        },
+        "model": {
+          "x": 468,
+          "y": 725,
+          "width": 44,
+          "height": 44,
+          "right": 512,
+          "bottom": 769,
+          "hidden": false,
+          "text": "",
+          "label": "本会话模型：DeepSeek V4.1 Flash · 高"
+        },
+        "context": {
+          "x": 528,
+          "y": 731,
+          "width": 132,
+          "height": 32,
+          "right": 660,
+          "bottom": 763,
+          "hidden": false,
+          "text": "—还没有用量记录",
+          "label": "上下文：还没有用量记录"
+        },
+        "value": {
+          "x": 528,
+          "y": 731,
+          "width": 132,
+          "height": 15,
+          "right": 660,
+          "bottom": 746,
+          "hidden": false,
+          "text": "—",
+          "label": "—"
+        },
+        "percent": null,
+        "meter": null,
+        "remaining": null,
+        "access": {
+          "x": 668,
+          "y": 733,
+          "width": 64,
+          "height": 28,
+          "right": 732,
+          "bottom": 761,
+          "hidden": false,
+          "text": "询问",
+          "label": "访问模式：询问"
+        }
+      }
+    }
+  ],
+  "checks": [
+    {
+      "name": "composer-surface present",
+      "ok": true,
+      "detail": {
+        "x": 517,
+        "y": 724,
+        "width": 735,
+        "height": 148,
+        "right": 1252,
+        "bottom": 872,
+        "hidden": false,
+        "text": "DeepSeek V4.1 Flash · 高2.2k / 128k2%剩余 126k询问​说说你想完成什么…",
+        "label": ""
+      },
+      "run": "1280-dark/settled"
+    },
+    {
+      "name": "header carries no model chip",
+      "ok": true,
+      "detail": null,
+      "run": "1280-dark/settled"
+    },
+    {
+      "name": "composer-model-chip present and unclipped",
+      "ok": true,
+      "detail": {
+        "x": 530,
+        "y": 739,
+        "width": 206,
+        "height": 28,
+        "right": 736,
+        "bottom": 767,
+        "hidden": false,
+        "text": "DeepSeek V4.1 Flash · 高",
+        "label": "本会话模型：DeepSeek V4.1 Flash · 高"
+      },
+      "run": "1280-dark/settled"
+    },
+    {
+      "name": "composer-model-chip sits inside composer-surface",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 530,
+          "y": 739,
+          "width": 206,
+          "height": 28,
+          "right": 736,
+          "bottom": 767,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高",
+          "label": "本会话模型：DeepSeek V4.1 Flash · 高"
+        },
+        "composer": {
+          "x": 517,
+          "y": 724,
+          "width": 735,
+          "height": 148,
+          "right": 1252,
+          "bottom": 872,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高2.2k / 128k2%剩余 126k询问​说说你想完成什么…",
+          "label": ""
+        }
+      },
+      "run": "1280-dark/settled"
+    },
+    {
+      "name": "composer-context present and unclipped",
+      "ok": true,
+      "detail": {
+        "x": 1017,
+        "y": 737,
+        "width": 150,
+        "height": 32,
+        "right": 1167,
+        "bottom": 769,
+        "hidden": false,
+        "text": "2.2k / 128k2%剩余 126k",
+        "label": "上下文：已用 2.2k，上限 128k，剩余 126k，占 2%"
+      },
+      "run": "1280-dark/settled"
+    },
+    {
+      "name": "composer-context sits inside composer-surface",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 1017,
+          "y": 737,
+          "width": 150,
+          "height": 32,
+          "right": 1167,
+          "bottom": 769,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k",
+          "label": "上下文：已用 2.2k，上限 128k，剩余 126k，占 2%"
+        },
+        "composer": {
+          "x": 517,
+          "y": 724,
+          "width": 735,
+          "height": 148,
+          "right": 1252,
+          "bottom": 872,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高2.2k / 128k2%剩余 126k询问​说说你想完成什么…",
+          "label": ""
+        }
+      },
+      "run": "1280-dark/settled"
+    },
+    {
+      "name": "composer-access-mode present and unclipped",
+      "ok": true,
+      "detail": {
+        "x": 1175,
+        "y": 739,
+        "width": 64,
+        "height": 28,
+        "right": 1239,
+        "bottom": 767,
+        "hidden": false,
+        "text": "询问",
+        "label": "访问模式：询问"
+      },
+      "run": "1280-dark/settled"
+    },
+    {
+      "name": "composer-access-mode sits inside composer-surface",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 1175,
+          "y": 739,
+          "width": 64,
+          "height": 28,
+          "right": 1239,
+          "bottom": 767,
+          "hidden": false,
+          "text": "询问",
+          "label": "访问模式：询问"
+        },
+        "composer": {
+          "x": 517,
+          "y": 724,
+          "width": 735,
+          "height": 148,
+          "right": 1252,
+          "bottom": 872,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高2.2k / 128k2%剩余 126k询问​说说你想完成什么…",
+          "label": ""
+        }
+      },
+      "run": "1280-dark/settled"
+    },
+    {
+      "name": "context value shows used / window",
+      "ok": true,
+      "detail": {
+        "valueText": "2.2k / 128k"
+      },
+      "run": "1280-dark/settled"
+    },
+    {
+      "name": "context percent shown",
+      "ok": true,
+      "detail": {
+        "x": 1149,
+        "y": 738,
+        "width": 18,
+        "height": 13,
+        "right": 1167,
+        "bottom": 751,
+        "hidden": false,
+        "text": "2%",
+        "label": "2%"
+      },
+      "run": "1280-dark/settled"
+    },
+    {
+      "name": "context meter present",
+      "ok": true,
+      "detail": {
+        "x": 1017,
+        "y": 759,
+        "width": 93,
+        "height": 8,
+        "right": 1110,
+        "bottom": 767,
+        "hidden": false,
+        "text": "",
+        "label": "上下文：已用 2.2k，上限 128k，剩余 126k，占 2%"
+      },
+      "run": "1280-dark/settled"
+    },
+    {
+      "name": "context remaining shown",
+      "ok": true,
+      "detail": {
+        "x": 1114,
+        "y": 756,
+        "width": 53,
+        "height": 13,
+        "right": 1167,
+        "bottom": 769,
+        "hidden": false,
+        "text": "剩余 126k",
+        "label": "剩余 126k"
+      },
+      "run": "1280-dark/settled"
+    },
+    {
+      "name": "access mode shows 询问",
+      "ok": true,
+      "detail": {
+        "x": 1175,
+        "y": 739,
+        "width": 64,
+        "height": 28,
+        "right": 1239,
+        "bottom": 767,
+        "hidden": false,
+        "text": "询问",
+        "label": "访问模式：询问"
+      },
+      "run": "1280-dark/settled"
+    },
+    {
+      "name": "no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "pageWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "toast": true
+      },
+      "run": "1280-dark/settled"
+    },
+    {
+      "name": "theme dark stored",
+      "ok": true,
+      "detail": {
+        "themeStored": "dark"
+      },
+      "run": "1280-dark/settled"
+    },
+    {
+      "name": "composer-surface present",
+      "ok": true,
+      "detail": {
+        "x": 517,
+        "y": 724,
+        "width": 735,
+        "height": 148,
+        "right": 1252,
+        "bottom": 872,
+        "hidden": false,
+        "text": "DeepSeek V4.1 Flash · 高2.2k / 128k2%剩余 126k询问​说说你想完成什么…",
+        "label": ""
+      },
+      "run": "1280-light/settled"
+    },
+    {
+      "name": "header carries no model chip",
+      "ok": true,
+      "detail": null,
+      "run": "1280-light/settled"
+    },
+    {
+      "name": "composer-model-chip present and unclipped",
+      "ok": true,
+      "detail": {
+        "x": 530,
+        "y": 739,
+        "width": 206,
+        "height": 28,
+        "right": 736,
+        "bottom": 767,
+        "hidden": false,
+        "text": "DeepSeek V4.1 Flash · 高",
+        "label": "本会话模型：DeepSeek V4.1 Flash · 高"
+      },
+      "run": "1280-light/settled"
+    },
+    {
+      "name": "composer-model-chip sits inside composer-surface",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 530,
+          "y": 739,
+          "width": 206,
+          "height": 28,
+          "right": 736,
+          "bottom": 767,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高",
+          "label": "本会话模型：DeepSeek V4.1 Flash · 高"
+        },
+        "composer": {
+          "x": 517,
+          "y": 724,
+          "width": 735,
+          "height": 148,
+          "right": 1252,
+          "bottom": 872,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高2.2k / 128k2%剩余 126k询问​说说你想完成什么…",
+          "label": ""
+        }
+      },
+      "run": "1280-light/settled"
+    },
+    {
+      "name": "composer-context present and unclipped",
+      "ok": true,
+      "detail": {
+        "x": 1017,
+        "y": 737,
+        "width": 150,
+        "height": 32,
+        "right": 1167,
+        "bottom": 769,
+        "hidden": false,
+        "text": "2.2k / 128k2%剩余 126k",
+        "label": "上下文：已用 2.2k，上限 128k，剩余 126k，占 2%"
+      },
+      "run": "1280-light/settled"
+    },
+    {
+      "name": "composer-context sits inside composer-surface",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 1017,
+          "y": 737,
+          "width": 150,
+          "height": 32,
+          "right": 1167,
+          "bottom": 769,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k",
+          "label": "上下文：已用 2.2k，上限 128k，剩余 126k，占 2%"
+        },
+        "composer": {
+          "x": 517,
+          "y": 724,
+          "width": 735,
+          "height": 148,
+          "right": 1252,
+          "bottom": 872,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高2.2k / 128k2%剩余 126k询问​说说你想完成什么…",
+          "label": ""
+        }
+      },
+      "run": "1280-light/settled"
+    },
+    {
+      "name": "composer-access-mode present and unclipped",
+      "ok": true,
+      "detail": {
+        "x": 1175,
+        "y": 739,
+        "width": 64,
+        "height": 28,
+        "right": 1239,
+        "bottom": 767,
+        "hidden": false,
+        "text": "询问",
+        "label": "访问模式：询问"
+      },
+      "run": "1280-light/settled"
+    },
+    {
+      "name": "composer-access-mode sits inside composer-surface",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 1175,
+          "y": 739,
+          "width": 64,
+          "height": 28,
+          "right": 1239,
+          "bottom": 767,
+          "hidden": false,
+          "text": "询问",
+          "label": "访问模式：询问"
+        },
+        "composer": {
+          "x": 517,
+          "y": 724,
+          "width": 735,
+          "height": 148,
+          "right": 1252,
+          "bottom": 872,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高2.2k / 128k2%剩余 126k询问​说说你想完成什么…",
+          "label": ""
+        }
+      },
+      "run": "1280-light/settled"
+    },
+    {
+      "name": "context value shows used / window",
+      "ok": true,
+      "detail": {
+        "valueText": "2.2k / 128k"
+      },
+      "run": "1280-light/settled"
+    },
+    {
+      "name": "context percent shown",
+      "ok": true,
+      "detail": {
+        "x": 1149,
+        "y": 738,
+        "width": 18,
+        "height": 13,
+        "right": 1167,
+        "bottom": 751,
+        "hidden": false,
+        "text": "2%",
+        "label": "2%"
+      },
+      "run": "1280-light/settled"
+    },
+    {
+      "name": "context meter present",
+      "ok": true,
+      "detail": {
+        "x": 1017,
+        "y": 759,
+        "width": 93,
+        "height": 8,
+        "right": 1110,
+        "bottom": 767,
+        "hidden": false,
+        "text": "",
+        "label": "上下文：已用 2.2k，上限 128k，剩余 126k，占 2%"
+      },
+      "run": "1280-light/settled"
+    },
+    {
+      "name": "context remaining shown",
+      "ok": true,
+      "detail": {
+        "x": 1114,
+        "y": 756,
+        "width": 53,
+        "height": 13,
+        "right": 1167,
+        "bottom": 769,
+        "hidden": false,
+        "text": "剩余 126k",
+        "label": "剩余 126k"
+      },
+      "run": "1280-light/settled"
+    },
+    {
+      "name": "access mode shows 询问",
+      "ok": true,
+      "detail": {
+        "x": 1175,
+        "y": 739,
+        "width": 64,
+        "height": 28,
+        "right": 1239,
+        "bottom": 767,
+        "hidden": false,
+        "text": "询问",
+        "label": "访问模式：询问"
+      },
+      "run": "1280-light/settled"
+    },
+    {
+      "name": "no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "pageWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "toast": true
+      },
+      "run": "1280-light/settled"
+    },
+    {
+      "name": "theme light stored",
+      "ok": true,
+      "detail": {
+        "themeStored": "light"
+      },
+      "run": "1280-light/settled"
+    },
+    {
+      "name": "composer-surface present",
+      "ok": true,
+      "detail": {
+        "x": 28,
+        "y": 594,
+        "width": 334,
+        "height": 172,
+        "right": 362,
+        "bottom": 766,
+        "hidden": false,
+        "text": "2.2k / 128k2%剩余 126k询问​说说你想完成什么…",
+        "label": ""
+      },
+      "run": "390-dark/settled"
+    },
+    {
+      "name": "header carries no model chip",
+      "ok": true,
+      "detail": null,
+      "run": "390-dark/settled"
+    },
+    {
+      "name": "composer-model-chip present and unclipped",
+      "ok": true,
+      "detail": {
+        "x": 41,
+        "y": 607,
+        "width": 44,
+        "height": 44,
+        "right": 85,
+        "bottom": 651,
+        "hidden": false,
+        "text": "",
+        "label": "本会话模型：DeepSeek V4.1 Flash · 高"
+      },
+      "run": "390-dark/settled"
+    },
+    {
+      "name": "composer-model-chip sits inside composer-surface",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 41,
+          "y": 607,
+          "width": 44,
+          "height": 44,
+          "right": 85,
+          "bottom": 651,
+          "hidden": false,
+          "text": "",
+          "label": "本会话模型：DeepSeek V4.1 Flash · 高"
+        },
+        "composer": {
+          "x": 28,
+          "y": 594,
+          "width": 334,
+          "height": 172,
+          "right": 362,
+          "bottom": 766,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k询问​说说你想完成什么…",
+          "label": ""
+        }
+      },
+      "run": "390-dark/settled"
+    },
+    {
+      "name": "composer-context present and unclipped",
+      "ok": true,
+      "detail": {
+        "x": 127,
+        "y": 613,
+        "width": 150,
+        "height": 32,
+        "right": 277,
+        "bottom": 645,
+        "hidden": false,
+        "text": "2.2k / 128k2%剩余 126k",
+        "label": "上下文：已用 2.2k，上限 128k，剩余 126k，占 2%"
+      },
+      "run": "390-dark/settled"
+    },
+    {
+      "name": "composer-context sits inside composer-surface",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 127,
+          "y": 613,
+          "width": 150,
+          "height": 32,
+          "right": 277,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k",
+          "label": "上下文：已用 2.2k，上限 128k，剩余 126k，占 2%"
+        },
+        "composer": {
+          "x": 28,
+          "y": 594,
+          "width": 334,
+          "height": 172,
+          "right": 362,
+          "bottom": 766,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k询问​说说你想完成什么…",
+          "label": ""
+        }
+      },
+      "run": "390-dark/settled"
+    },
+    {
+      "name": "composer-access-mode present and unclipped",
+      "ok": true,
+      "detail": {
+        "x": 285,
+        "y": 607,
+        "width": 64,
+        "height": 44,
+        "right": 349,
+        "bottom": 651,
+        "hidden": false,
+        "text": "询问",
+        "label": "访问模式：询问"
+      },
+      "run": "390-dark/settled"
+    },
+    {
+      "name": "composer-access-mode sits inside composer-surface",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 285,
+          "y": 607,
+          "width": 64,
+          "height": 44,
+          "right": 349,
+          "bottom": 651,
+          "hidden": false,
+          "text": "询问",
+          "label": "访问模式：询问"
+        },
+        "composer": {
+          "x": 28,
+          "y": 594,
+          "width": 334,
+          "height": 172,
+          "right": 362,
+          "bottom": 766,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k询问​说说你想完成什么…",
+          "label": ""
+        }
+      },
+      "run": "390-dark/settled"
+    },
+    {
+      "name": "context value shows used / window",
+      "ok": true,
+      "detail": {
+        "valueText": "2.2k / 128k"
+      },
+      "run": "390-dark/settled"
+    },
+    {
+      "name": "context percent shown",
+      "ok": true,
+      "detail": {
+        "x": 259,
+        "y": 614,
+        "width": 18,
+        "height": 13,
+        "right": 277,
+        "bottom": 627,
+        "hidden": false,
+        "text": "2%",
+        "label": "2%"
+      },
+      "run": "390-dark/settled"
+    },
+    {
+      "name": "context meter present",
+      "ok": true,
+      "detail": {
+        "x": 127,
+        "y": 635,
+        "width": 93,
+        "height": 8,
+        "right": 220,
+        "bottom": 643,
+        "hidden": false,
+        "text": "",
+        "label": "上下文：已用 2.2k，上限 128k，剩余 126k，占 2%"
+      },
+      "run": "390-dark/settled"
+    },
+    {
+      "name": "context remaining shown",
+      "ok": true,
+      "detail": {
+        "x": 224,
+        "y": 632,
+        "width": 53,
+        "height": 13,
+        "right": 277,
+        "bottom": 645,
+        "hidden": false,
+        "text": "剩余 126k",
+        "label": "剩余 126k"
+      },
+      "run": "390-dark/settled"
+    },
+    {
+      "name": "access mode shows 询问",
+      "ok": true,
+      "detail": {
+        "x": 285,
+        "y": 607,
+        "width": 64,
+        "height": 44,
+        "right": 349,
+        "bottom": 651,
+        "hidden": false,
+        "text": "询问",
+        "label": "访问模式：询问"
+      },
+      "run": "390-dark/settled"
+    },
+    {
+      "name": "no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "pageWidth": 390,
+        "bodyScrollWidth": 390,
+        "toast": true
+      },
+      "run": "390-dark/settled"
+    },
+    {
+      "name": "theme dark stored",
+      "ok": true,
+      "detail": {
+        "themeStored": "dark"
+      },
+      "run": "390-dark/settled"
+    },
+    {
+      "name": "picker opened from composer",
+      "ok": true,
+      "detail": {
+        "pickerText": "本会话模型会话选择会随之后每条输入发送，不修改租户配置；恢复默认后输入不再携带会话选择。本会话当前未选择 · 使用租户默认租户默认DeepSeek V4.1 Flash · 高只读租户默认在设置页的「模型」分区修改；此处只读显示，不会改动配置。s2api/deepseek-v4.1-flash · 高S2APIDeep"
+      },
+      "run": "1280-dark/picker"
+    },
+    {
+      "name": "picker shows session comparison",
+      "ok": true,
+      "detail": "本会话模型会话选择会随之后每条输入发送，不修改租户配置；恢复默认后输入不再携带会话选择。本会话当前未选择 · 使用租户默认租户默认DeepSeek V4.1 Flash · 高只读租户默认在设置页的「模型」分区修改；此处只读显示，不会改动配置。s2api/deepseek-v4.1-flash · 高S2APIDeepSeek V4.1 Flash租户默认128K 上下文 · 仅文本输入 · 工具",
+      "run": "1280-dark/picker"
+    },
+    {
+      "name": "picker closes on Escape",
+      "ok": true,
+      "detail": null,
+      "run": "1280-dark/picker"
+    },
+    {
+      "name": "access option full visible",
+      "ok": true,
+      "detail": {
+        "x": 899,
+        "y": 611,
+        "width": 335,
+        "height": 41,
+        "right": 1234,
+        "bottom": 652,
+        "hidden": false,
+        "text": "完全访问工具确认与破坏性操作都自动放行，硬性拒绝规则仍然生效。",
+        "label": "完全访问"
+      },
+      "run": "1280-dark/access-mode"
+    },
+    {
+      "name": "access option auto visible",
+      "ok": true,
+      "detail": {
+        "x": 899,
+        "y": 652,
+        "width": 335,
+        "height": 41,
+        "right": 1234,
+        "bottom": 693,
+        "hidden": false,
+        "text": "自动非破坏性的文件读取自动放行；宿主命令与破坏性操作仍需确认。",
+        "label": "自动"
+      },
+      "run": "1280-dark/access-mode"
+    },
+    {
+      "name": "access option ask visible",
+      "ok": true,
+      "detail": {
+        "x": 899,
+        "y": 693,
+        "width": 335,
+        "height": 41,
+        "right": 1234,
+        "bottom": 734,
+        "hidden": false,
+        "text": "询问每次工具确认都询问你（默认）。",
+        "label": "询问"
+      },
+      "run": "1280-dark/access-mode"
+    },
+    {
+      "name": "choosing 完全访问 updates the control",
+      "ok": true,
+      "detail": {
+        "x": 1150,
+        "y": 739,
+        "width": 89,
+        "height": 28,
+        "right": 1239,
+        "bottom": 767,
+        "hidden": false,
+        "text": "完全访问",
+        "label": "访问模式：完全访问"
+      },
+      "run": "1280-dark/access-mode"
+    },
+    {
+      "name": "no error line after the accepted write",
+      "ok": true,
+      "detail": null,
+      "run": "1280-dark/access-mode"
+    },
+    {
+      "name": "busy footer stays one row",
+      "ok": true,
+      "detail": {
+        "x": 468,
+        "y": 827,
+        "width": 263,
+        "height": 36,
+        "right": 731,
+        "bottom": 863,
+        "hidden": false,
+        "text": "队列引导",
+        "label": ""
+      },
+      "run": "768-dark/busy"
+    },
+    {
+      "name": "composer-surface present",
+      "ok": true,
+      "detail": {
+        "x": 455,
+        "y": 712,
+        "width": 289,
+        "height": 164,
+        "right": 744,
+        "bottom": 876,
+        "hidden": false,
+        "text": "—还没有用量记录询问​消息将在当前任务后发送…队列引导",
+        "label": ""
+      },
+      "run": "768-dark/busy"
+    },
+    {
+      "name": "header carries no model chip",
+      "ok": true,
+      "detail": null,
+      "run": "768-dark/busy"
+    },
+    {
+      "name": "composer-model-chip present and unclipped",
+      "ok": true,
+      "detail": {
+        "x": 468,
+        "y": 725,
+        "width": 44,
+        "height": 44,
+        "right": 512,
+        "bottom": 769,
+        "hidden": false,
+        "text": "",
+        "label": "本会话模型：DeepSeek V4.1 Flash · 高"
+      },
+      "run": "768-dark/busy"
+    },
+    {
+      "name": "composer-model-chip sits inside composer-surface",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 468,
+          "y": 725,
+          "width": 44,
+          "height": 44,
+          "right": 512,
+          "bottom": 769,
+          "hidden": false,
+          "text": "",
+          "label": "本会话模型：DeepSeek V4.1 Flash · 高"
+        },
+        "composer": {
+          "x": 455,
+          "y": 712,
+          "width": 289,
+          "height": 164,
+          "right": 744,
+          "bottom": 876,
+          "hidden": false,
+          "text": "—还没有用量记录询问​消息将在当前任务后发送…队列引导",
+          "label": ""
+        }
+      },
+      "run": "768-dark/busy"
+    },
+    {
+      "name": "composer-context present and unclipped",
+      "ok": true,
+      "detail": {
+        "x": 528,
+        "y": 731,
+        "width": 132,
+        "height": 32,
+        "right": 660,
+        "bottom": 763,
+        "hidden": false,
+        "text": "—还没有用量记录",
+        "label": "上下文：还没有用量记录"
+      },
+      "run": "768-dark/busy"
+    },
+    {
+      "name": "composer-context sits inside composer-surface",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 528,
+          "y": 731,
+          "width": 132,
+          "height": 32,
+          "right": 660,
+          "bottom": 763,
+          "hidden": false,
+          "text": "—还没有用量记录",
+          "label": "上下文：还没有用量记录"
+        },
+        "composer": {
+          "x": 455,
+          "y": 712,
+          "width": 289,
+          "height": 164,
+          "right": 744,
+          "bottom": 876,
+          "hidden": false,
+          "text": "—还没有用量记录询问​消息将在当前任务后发送…队列引导",
+          "label": ""
+        }
+      },
+      "run": "768-dark/busy"
+    },
+    {
+      "name": "composer-access-mode present and unclipped",
+      "ok": true,
+      "detail": {
+        "x": 668,
+        "y": 733,
+        "width": 64,
+        "height": 28,
+        "right": 732,
+        "bottom": 761,
+        "hidden": false,
+        "text": "询问",
+        "label": "访问模式：询问"
+      },
+      "run": "768-dark/busy"
+    },
+    {
+      "name": "composer-access-mode sits inside composer-surface",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 668,
+          "y": 733,
+          "width": 64,
+          "height": 28,
+          "right": 732,
+          "bottom": 761,
+          "hidden": false,
+          "text": "询问",
+          "label": "访问模式：询问"
+        },
+        "composer": {
+          "x": 455,
+          "y": 712,
+          "width": 289,
+          "height": 164,
+          "right": 744,
+          "bottom": 876,
+          "hidden": false,
+          "text": "—还没有用量记录询问​消息将在当前任务后发送…队列引导",
+          "label": ""
+        }
+      },
+      "run": "768-dark/busy"
+    },
+    {
+      "name": "no console errors",
+      "ok": true,
+      "detail": [],
+      "run": ""
+    },
+    {
+      "name": "no failed requests",
+      "ok": true,
+      "detail": [],
+      "run": ""
+    }
+  ],
+  "failures": [],
+  "console": [],
+  "network": [],
+  "server": {
+    "pid": 75257,
+    "port": 13697,
+    "stopped": true,
+    "portFreeAfter": true,
+    "log": []
+  },
+  "ok": true
+}

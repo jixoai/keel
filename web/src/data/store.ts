@@ -77,6 +77,8 @@ import type {
   ScrollState,
   SendOptions,
   SessionSummary,
+  SessionAccessMode,
+  SessionAccessModeResult,
   SessionFreezeResult,
   SessionFreezeState,
   SessionFilesQuery,
@@ -738,6 +740,16 @@ class KeelStore {
    * Kept separate from the per-card `frozenInputs`: this is the session-level
    * freeze that removes the composer and every write affordance. */
   readonly sessionFreeze = signal<SessionFreezeState>({ frozen: false });
+  /** The open session's access mode (change keel-composer-model-context-access,
+   * #745): the server's persisted `ask` | `auto` | `full`; `null` until the
+   * open-session read lands (or when the deployment does not provide it). */
+  readonly sessionAccessMode = signal<SessionAccessMode | null>(null);
+  /** True while an access-mode write is in flight (the control disables while
+   * it holds). */
+  readonly sessionAccessModeSaving = signal(false);
+  /** Whether the open-session read answered (with or without an `accessMode`
+   * field): distinguishes still-loading from a deployment that has no route. */
+  readonly sessionAccessModeLoaded = signal(false);
   readonly partial = signal<string | undefined>(undefined);
   readonly notice = signal<Notice | null>(null);
   readonly showPartials = signal(true);
@@ -4564,6 +4576,33 @@ class KeelStore {
     return result;
   }
 
+  /** The open session's access mode write (change
+   * keel-composer-model-context-access, #745). The server is authoritative:
+   * the signal only carries the persisted value the server echoed; a refusal
+   * or failure rejects and leaves the previous value in place. */
+  async setSessionAccessMode(accessMode: SessionAccessMode): Promise<SessionAccessMode> {
+    const sessionId = this.activeId();
+    if (!sessionId) throw new Error(t("composer.accessMode.error.noSession"));
+    const write = this.client.setSessionAccessMode;
+    if (!write) throw new Error(t("composer.accessMode.error.unsupported"));
+    this.sessionAccessModeSaving.set(true);
+    try {
+      const result = await write.call(this.client, sessionId, accessMode);
+      if (this.activeId() === sessionId) this.sessionAccessMode.set(result.accessMode);
+      return result.accessMode;
+    } finally {
+      this.sessionAccessModeSaving.set(false);
+    }
+  }
+
+  /** Test/host seam: install the access mode for a fixture transport (the
+   * fixture has no HTTP route; the TUI/evidence transport calls this). */
+  applySessionAccessModeForTest(sessionId: string, mode: SessionAccessMode | null): void {
+    if (this.activeId() !== sessionId) return;
+    this.sessionAccessMode.set(mode);
+    this.sessionAccessModeLoaded.set(true);
+  }
+
   async openSession(sessionId: string) {
     // Any entry that opens a session leaves the draft/detail faces first —
     // including an already-active session (they were covering it).
@@ -4576,6 +4615,9 @@ class KeelStore {
     this.resetCommands();
     this.activeId.set(sessionId);
     this.sessionFreeze.set(freezeOfSummary(this.sessions().find((row) => row.sessionId === sessionId)));
+    this.sessionAccessMode.set(null);
+    this.sessionAccessModeSaving.set(false);
+    this.sessionAccessModeLoaded.set(false);
     // A reload / a switch back to this session restores the destructive
     // commands this tab still owes an answer to (their args never reach the
     // server's audit row, so this copy is the only one able to replay).
@@ -5052,6 +5094,9 @@ class KeelStore {
     this.conversation.set(null);
     this.windowState.set(null);
     this.sessionFreeze.set({ frozen: false });
+    this.sessionAccessMode.set(null);
+    this.sessionAccessModeSaving.set(false);
+    this.sessionAccessModeLoaded.set(false);
     this.partial.set(undefined);
     this.busy.set(false);
     this.stopping.set(false);
@@ -5339,7 +5384,10 @@ class KeelStore {
   private async loadPendingInputs(sessionId: string, token = this.openToken): Promise<void> {
     const client = this.client;
     const engine = this.engine;
-    if (!sessionId || !client.pendingInputs) return;
+    if (!sessionId || !client.pendingInputs) {
+      if (sessionId && this.activeId() === sessionId) this.sessionAccessModeLoaded.set(true);
+      return;
+    }
     if (token !== this.openToken || this.activeId() !== sessionId) return;
     let response: PendingInputsResponse | null;
     try {
@@ -5347,7 +5395,9 @@ class KeelStore {
     } catch {
       // The read is an enrichment of a working chat, not a gate: a failed
       // read leaves the optimistic stack in place and the live events keep
-      // converging it.
+      // converging it. A deployment that refuses the read has no access-mode
+      // field either: the control reports the honest unsupported face.
+      if (token === this.openToken && this.activeId() === sessionId) this.sessionAccessModeLoaded.set(true);
       return;
     }
     if (token !== this.openToken || this.activeId() !== sessionId || !response) return;
@@ -5358,6 +5408,10 @@ class KeelStore {
       ...(response.frozenByDisplayName !== undefined ? { frozenByDisplayName: response.frozenByDisplayName } : {}),
       ...(response.freezeReason !== undefined ? { freezeReason: response.freezeReason } : {}),
     });
+    // The session's persisted access mode rides the same read: a server without
+    // the field leaves the control in its honest unsupported state (`null`).
+    this.sessionAccessMode.set(response.accessMode ?? null);
+    this.sessionAccessModeLoaded.set(true);
     this.pendingInputCards.set(response.pendingInputs);
     this.frozenInputs.set(response.frozenRequestIds ?? []);
     engine?.hydratePending(response.pendingInputs, response.frozenRequestIds ?? []);

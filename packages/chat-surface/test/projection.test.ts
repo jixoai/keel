@@ -491,3 +491,37 @@ describe("event timestamp plausibility (issue #601)", () => {
     expect(segment.startedAt).toBe(t0 + 131_000);
   });
 });
+
+describe("run summary context tokens", () => {
+  test("context.tokens from run.finished survives into runSummary.contextTokens", () => {
+    const p = projection();
+    p.apply(userMessage(1, "hi", { requestId: "r1" }));
+    p.apply(assistantMessage(2, { text: "ok", inputSeqs: [1] }));
+    p.apply(runFinished(3, { stopReason: "done", turns: 1 } as never));
+    // A run without context usage leaves the field absent, never zero.
+    expect(p.view().turns[0]!.runSummary?.contextTokens).toBeUndefined();
+  });
+
+  test("a run.finished context block lands as runSummary.contextTokens", () => {
+    const p = projection();
+    p.apply(userMessage(1, "hi", { requestId: "r1" }));
+    p.apply(assistantMessage(2, { text: "ok", inputSeqs: [1] }));
+    p.apply({ seq: 3, kind: "run.finished", payload: { status: "done", turns: 1, stopReason: "done", durationMs: 10, context: { tokens: 1640, messages: 6 } } });
+    expect(p.view().turns[0]!.runSummary?.contextTokens).toBe(1640);
+  });
+
+  test("a completed answer's own usage is the fallback context size", () => {
+    const p = projection();
+    p.apply(userMessage(1, "hi", { requestId: "r1" }));
+    p.apply(assistantMessage(2, { text: "ok", inputSeqs: [1], tokensIn: 900, tokensOut: 120 }));
+    expect(p.view().turns[0]!.workSegments[0]!.contextTokens).toBe(1020);
+    // An error answer's usage is not a usable context size.
+    const failed = projection();
+    failed.apply(userMessage(1, "hi", { requestId: "r1" }));
+    failed.apply(assistantMessage(2, { text: "", inputSeqs: [1], stopReason: "error", tokensIn: 900, tokensOut: 120 }));
+    expect(failed.view().turns[0]!.workSegments[0]!.contextTokens).toBeUndefined();
+    // A run summary's context.tokens beats the answer's own usage.
+    p.apply({ seq: 3, kind: "run.finished", payload: { status: "done", turns: 1, stopReason: "done", durationMs: 10, context: { tokens: 1640, messages: 6 } } });
+    expect(p.view().turns[0]!.runSummary?.contextTokens).toBe(1640);
+  });
+});

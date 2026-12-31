@@ -64,6 +64,8 @@ import type {
   SessionExportView,
   SessionFilesQuery,
   SessionFilesView,
+  SessionAccessMode,
+  SessionAccessModeResult,
   SessionFreezeResult,
   SessionFreezeState,
   SessionSearchOptions,
@@ -1215,6 +1217,11 @@ function parseSchedule(value: unknown): BoardScheduleView {
 
 /** Parse the session-level freeze projection shared by the list, the open read
  * and the freeze actions. Absent fields stay absent; `frozen` is a boolean. */
+/** Narrow a wire value to the closed access-mode vocabulary. */
+function isSessionAccessMode(value: unknown): value is SessionAccessMode {
+  return value === "ask" || value === "auto" || value === "full";
+}
+
 function freezeFieldsOf(row: Record<string, unknown>): SessionFreezeState {
   const state: SessionFreezeState = { frozen: row.frozen === true };
   if (typeof row.frozenAt === "string") state.frozenAt = row.frozenAt;
@@ -1830,7 +1837,25 @@ export class KeelHttp implements SettingsApi, BoardApi {
         : [],
       ...(typeof body.sessionId === "string" ? { sessionId: body.sessionId } : {}),
       ...(typeof body.runStatus === "string" ? { runStatus: body.runStatus } : {}),
+      ...(isSessionAccessMode(body.accessMode) ? { accessMode: body.accessMode } : {}),
       ...freezeFieldsOf(body),
+    };
+  }
+
+  /** `PATCH /v1/sessions/{id}/access-mode` (change
+   * keel-composer-model-context-access, #745): the session's access mode is a
+   * server fact; the answer echoes the persisted value and whether it changed. */
+  async setSessionAccessMode(sessionId: string, accessMode: SessionAccessMode): Promise<SessionAccessModeResult> {
+    const response = await this.request(`/v1/sessions/${encodeURIComponent(sessionId)}/access-mode`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accessMode }),
+    });
+    const body = asRecord(await response.json());
+    return {
+      ...(typeof body.sessionId === "string" ? { sessionId: body.sessionId } : {}),
+      accessMode: isSessionAccessMode(body.accessMode) ? body.accessMode : accessMode,
+      changed: body.changed === true,
     };
   }
 

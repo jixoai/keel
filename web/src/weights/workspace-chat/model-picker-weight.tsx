@@ -152,20 +152,21 @@ const confirmSurfaceSwitch = async () => {
 /** One model's declared levels as radio options (低 / 高 …). */
 const levelOptions = (levels: string[]) => levels.map((level) => ({ value: level, label: reasoningLabel(level) }));
 
-/** The header chip: the model this session's next input runs on — the
- * session's own choice, else the tenant default. The visible label is the
- * model's readable name (`selectionDisplay`); the wire identity
- * (`selectionLabel`) lives in the tooltip. A kit Button — one press opens the
- * picker Dialog directly; `iconOnly` is the narrow column's form (the header
- * pays title room with it, and the accessibility label carries the name). */
-export function SessionModelChip(props: { iconOnly?: boolean } = {}) {
+/** The composer dock's model control (change
+ * keel-composer-model-context-access, #745): the model this session's next
+ * input runs on — the session's own choice, else the tenant default. The
+ * visible label is the model's readable name (`selectionDisplay`); the wire
+ * identity (`selectionLabel`) lives in the tooltip. A kit Button — one press
+ * opens the picker Dialog directly; `iconOnly` is the narrow column's form
+ * (the composer toolbar pays room with it, and the accessibility label carries
+ * the name). The header no longer carries this chip (#745). */
+export function ComposerModelControl(props: { iconOnly?: boolean } = {}) {
   const session = () => store.sessionSelection();
   const chipController = createDerivedController<ModelChipState, Parameters<typeof modelChipMachine.transition>[1]>(
     modelChipMachine,
     () => modelChipStateOf({ hasSessionSelection: !!session() }),
     { "open-picker": () => openModelPicker() },
   );
-  const chipState = (): ModelChipState => chipController.state();
   const tenant = () => store.tenantSelection();
   const effective = () => session() ?? tenant();
   const label = () => selectionDisplay(effective()) || t("modelPicker.chip.empty");
@@ -175,19 +176,20 @@ export function SessionModelChip(props: { iconOnly?: boolean } = {}) {
       when={!props.iconOnly}
       else={
         <IconButton
-          testID="session-model-chip"
-          variant="outline"
+          testID="composer-model-chip"
+          variant="ghost"
           icon="brain"
           selected={!!session()}
           label={t("modelPicker.chip.a11y", { name: label() })}
+          tooltip={detail() || undefined}
           style={touchTargetStyle(true)}
           onPress={() => chipController.dispatch({ type: "press" })}
         />
       }
     >
       <Button
-        testID="session-model-chip"
-        variant="outline"
+        testID="composer-model-chip"
+        variant="ghost"
         size="sm"
         icon="brain"
         iconTrailing="chevron-down"

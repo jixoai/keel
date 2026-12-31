@@ -186,6 +186,22 @@ export interface SessionSummary {
   freezeReason?: string;
 }
 
+/** The per-session access mode (change keel-composer-model-context-access,
+ * #745): who answers tool confirmations for this session.
+ *   ask  — every confirmation goes to a human (default);
+ *   auto — non-destructive confirmations are auto-allowed;
+ *   full — guardian/destructive confirmations are auto-allowed under hard
+ *          policy denies. */
+export type SessionAccessMode = "ask" | "auto" | "full";
+
+/** `PATCH /v1/sessions/{id}/access-mode` answer. Repeating the stored mode
+ * answers `changed: false` and writes no audit row. */
+export interface SessionAccessModeResult {
+  sessionId?: string;
+  accessMode: SessionAccessMode;
+  changed?: boolean;
+}
+
 /** The freeze projection shared by the session list, the open-session read and
  * the freeze/unfreeze actions. A frozen session is read-only, never hidden. */
 export interface SessionFreezeState {
@@ -335,6 +351,10 @@ export interface PendingInputCard extends PendingInputView {
 export interface PendingInputsResponse extends PendingInputsView {
   sessionId?: string;
   runStatus?: string;
+  /** The session's persisted access mode (change
+   * keel-composer-model-context-access, #745); absent when the deployment does
+   * not provide it. */
+  accessMode?: SessionAccessMode;
   /** The session-level freeze projection (distinct from the per-card `frozen`
    * markers, which are the queue's edit ordering). */
   frozen?: boolean;
@@ -1554,6 +1574,10 @@ export interface SettingsApi {
    * actions and stay reachable while the session is frozen. */
   freezeSession?(sessionId: string, reason: string): Promise<SessionFreezeResult>;
   unfreezeSession?(sessionId: string, reason: string): Promise<SessionFreezeResult>;
+  /** `PATCH /v1/sessions/{id}/access-mode` (change
+   * keel-composer-model-context-access, #745). Optional: a transport that
+   * predates the route leaves the control in its honest unsupported state. */
+  setSessionAccessMode?(sessionId: string, accessMode: SessionAccessMode): Promise<SessionAccessModeResult>;
 }
 
 /** One member task card (`GET /v1/sessions/{id}/team-tasks`). The card is the

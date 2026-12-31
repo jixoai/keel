@@ -65,6 +65,9 @@ export interface WorkSegment {
   /** 该段的 assistant 文本（可能为空：纯工具段）。 */
   assistantText?: string;
   assistantThinking?: string;
+  /** 该段最后一条已完成 assistant 回答自带的上下文大小（usage：输入+输出+
+  * cache 读+写），作为 runSummary.contextTokens 缺失时的诚实回退；未知时省略。 */
+  contextTokens?: number;
 }
 
 export interface ToolCallView {
@@ -96,6 +99,10 @@ export interface RunSummary {
    * the run committed one. */
   provider?: string;
   model?: string;
+  /** The latest provider-reported context size of this run (the
+   * `run.finished` payload's `context.tokens`, the last request's input size).
+   * Absent when the run reported no usage: never defaulted to zero. */
+  contextTokens?: number;
 }
 
 export interface TurnView {

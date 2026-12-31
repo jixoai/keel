@@ -99,6 +99,10 @@ const (
 	ChannelTimeout = "timeout"
 	ChannelCancel  = "cancel"
 	ChannelUnknown = "unknown"
+	// ChannelMode records an auto-allow decided by the session's access mode
+	// (change keel-composer-model-context-access, #745): no human answered, and
+	// the channel says so instead of fabricating a human actor.
+	ChannelMode = "mode"
 )
 
 // Errors of the provenance store. The HTTP layer maps them onto 404/409/400.

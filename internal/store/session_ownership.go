@@ -172,7 +172,10 @@ func (s *Store) CreateSessionLikeParent(ctx context.Context, tenantID, parentSes
 		if inherited.CreatedByAccountID == uuid.Nil {
 			inherited.CreatedByAccountID = parent.AccountID
 		}
-		return s.CreateOwnedSession(ctx, inherited)
+		if err := s.CreateOwnedSession(ctx, inherited); err != nil {
+			return err
+		}
+		return s.inheritAccessMode(ctx, tenantID, parentSessionID, childSessionID)
 	}
 	owner, found, err := s.SessionOwnerAccount(ctx, tenantID, parentSessionID)
 	if err != nil {
@@ -182,7 +185,25 @@ func (s *Store) CreateSessionLikeParent(ctx context.Context, tenantID, parentSes
 		return conflictIdentity("inherit session owner",
 			"parent session %s has no owner relation to inherit", parentSessionID)
 	}
-	return s.CreateAccountOwnedSession(ctx, tenantID, childSessionID, owner)
+	if err := s.CreateAccountOwnedSession(ctx, tenantID, childSessionID, owner); err != nil {
+		return err
+	}
+	return s.inheritAccessMode(ctx, tenantID, parentSessionID, childSessionID)
+}
+
+// inheritAccessMode copies the parent session's access mode onto a freshly
+// created child (change keel-composer-model-context-access, #745). A missing
+// parent row (an unusable parent already refused above) or the default mode is
+// a no-op: the child already starts at `ask`.
+func (s *Store) inheritAccessMode(ctx context.Context, tenantID, parentSessionID, childSessionID uuid.UUID) error {
+	mode, err := s.GetSessionAccessMode(ctx, tenantID, parentSessionID)
+	if err != nil {
+		if errors.Is(err, ErrNoSession) {
+			return nil
+		}
+		return err
+	}
+	return s.SetChildAccessMode(ctx, tenantID, childSessionID, mode)
 }
 
 // CreateSpawnedSession creates the child session of a delegation. When botID
@@ -222,6 +243,9 @@ func (s *Store) CreateSpawnedSession(ctx context.Context, tenantID, parentSessio
 		BotID: botID, AccountID: profile.AccountID,
 		CreatedByAccountID: createdBy, TeamBotID: parent.TeamBotID,
 	}); err != nil {
+		return err
+	}
+	if err := s.inheritAccessMode(ctx, tenantID, parentSessionID, childSessionID); err != nil {
 		return err
 	}
 	// The delegating account observes the child it spawned (the run page's

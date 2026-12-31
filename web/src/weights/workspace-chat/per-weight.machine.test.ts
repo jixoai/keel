@@ -1,4 +1,4 @@
-// Table-driven tests for ALL 24 workspace-chat Weight machines (issue #717,
+// Table-driven tests for ALL 26 workspace-chat Weight machines (issue #717,
 // doctrine contract from PR #720). Each test imports the SAME `*.machine` module
 // the components and manifest use; every event is driven through
 // `machine.transition` (or `stepWeight`/`foldWeight` from the doctrine runtime)
@@ -38,6 +38,8 @@ import { machine as offlineBanner, offlineBannerStateOf } from "./offline-banner
 import { machine as connectionBanner, connectionBannerStateOf } from "./connection-banner.machine";
 import { machine as readonlyBanner, readonlyBannerStateOf } from "./readonly-banner.machine";
 import { machine as fold, foldStateOf, foldOpen, foldToggle, foldSet } from "./fold.machine";
+import { machine as composerContext, composerContextStateOf, composerContextMeter, composerContextUsedTokens } from "./composer-context.machine";
+import { machine as composerAccessMode, composerAccessModeStateOf, ACCESS_MODE_OPTIONS } from "./composer-access-mode.machine";
 
 interface AnyMachine {
   readonly id: string;
@@ -70,6 +72,8 @@ const ALL_MACHINES: AnyMachine[] = ([
   connectionBanner,
   readonlyBanner,
   fold,
+  composerContext,
+  composerAccessMode,
 ] as unknown) as AnyMachine[];
 
 test("negative control: a flipped transition expectation is rejected", () => {
@@ -85,10 +89,10 @@ test("negative control: a flipped transition expectation is rejected", () => {
 });
 
 test("coverage: every manifest machine is exercised and every manifest entry has a machine", () => {
-  expect(ALL_MACHINES.length).toBe(24);
+  expect(ALL_MACHINES.length).toBe(26);
   expect(ALL_MACHINES.length).toBe(domainWeights.length);
   const machineIds = new Set(ALL_MACHINES.map((m) => m.id));
-  expect(machineIds.size).toBe(24);
+  expect(machineIds.size).toBe(26);
   for (const meta of domainWeights) {
     expect(machineIds.has(meta.id)).toBe(true);
   }
@@ -558,4 +562,76 @@ test("fold machine: toggle/set transitions + keyed map helpers + open mapping", 
   expect(foldToggle({ a: false }, "a")).toEqual({ a: true });
   expect(foldToggle({}, "a", true)).toEqual({ a: false });
   expect(foldSet({ a: false }, "a", true)).toEqual({ a: true });
+});
+
+
+test("composer-context machine: known/unknown/loading + meter clamping + latest usage derivation", () => {
+  const base = { usedTokens: 1640 as number | undefined, contextWindow: 128000 as number | undefined, loading: false };
+  const f = (over: Partial<typeof base>) => ({ ...base, ...over });
+  for (const [over, expected] of [
+    [{ loading: true }, "loading"],
+    [{}, "known"],
+    [{ usedTokens: undefined }, "unknown"],
+    [{ usedTokens: 0 }, "unknown"],
+    [{ contextWindow: undefined }, "unknown"],
+    [{ contextWindow: 0 }, "unknown"],
+  ] as const) {
+    expect(composerContextStateOf(f(over))).toBe(expected);
+    expect(composerContext.transition("loading", { type: "facts", facts: f(over) }).state).toBe(expected);
+  }
+  const meter = composerContextMeter(f({ usedTokens: 1640, contextWindow: 128000 }))!;
+  expect(meter.used).toBe(1640);
+  expect(meter.window).toBe(128000);
+  expect(meter.remaining).toBe(126360);
+  expect(meter.percent).toBe(1);
+  // Over-window usage clamps the meter: never paints past 100% or negative remaining.
+  const full = composerContextMeter(f({ usedTokens: 200000, contextWindow: 128000 }))!;
+  expect(full.ratio).toBe(1);
+  expect(full.percent).toBe(100);
+  expect(full.remaining).toBe(0);
+  expect(composerContextMeter(f({ usedTokens: undefined }))).toBeUndefined();
+  // Latest turn with usage wins; a turn's run summary beats its segments; a
+  // turn without usage falls back to its latest completed answer's usage.
+  expect(composerContextUsedTokens({ turns: [{ runSummary: { contextTokens: 100 } }, { runSummary: { contextTokens: 250 } }] })).toBe(250);
+  expect(composerContextUsedTokens({ turns: [{ runSummary: { contextTokens: 100 }, workSegments: [{ contextTokens: 900 }] }] })).toBe(100);
+  expect(composerContextUsedTokens({ turns: [{ workSegments: [{ contextTokens: 90 }, { contextTokens: 120 }] }] })).toBe(120);
+  expect(composerContextUsedTokens({ turns: [{ runSummary: {} }, { runSummary: { contextTokens: 100 } }] })).toBe(100);
+  expect(composerContextUsedTokens({ turns: [{ runSummary: {} }] })).toBeUndefined();
+  expect(composerContextUsedTokens(null)).toBeUndefined();
+});
+
+test("composer-access-mode machine: honest faces + select effect + refusal", () => {
+  const base = {
+    mode: "ask" as "ask" | "auto" | "full",
+    loading: false,
+    unsupported: false,
+    readOnly: false,
+    saving: false,
+    error: "",
+  };
+  const f = (over: Partial<typeof base>) => ({ ...base, ...over });
+  for (const [over, expected] of [
+    [{ unsupported: true }, "unsupported"],
+    [{ readOnly: true }, "readonly"],
+    [{ saving: true }, "saving"],
+    [{ error: "denied" }, "error"],
+    [{ loading: true }, "loading"],
+    [{ mode: undefined }, "unsupported"],
+    [{}, "editable"],
+  ] as const) {
+    expect(composerAccessModeStateOf(f(over) as never)).toBe(expected);
+    expect(composerAccessMode.transition("loading", { type: "facts", facts: f(over) as never }).state).toBe(expected);
+  }
+  expect(ACCESS_MODE_OPTIONS).toEqual(["full", "auto", "ask"]);
+  expect(composerAccessMode.transition("editable", { type: "select", mode: "full" })).toEqual({
+    state: "editable",
+    effects: [{ type: "save-access-mode", detail: "full" }],
+  });
+  // A refusal error state still accepts a retry selection.
+  expect(composerAccessMode.transition("error", { type: "select", mode: "auto" }).effects).toEqual([
+    { type: "save-access-mode", detail: "auto" },
+  ]);
+  for (const denied of ["loading", "saving", "unsupported", "readonly"] as const) {
+    expect(composerAccessMode.transition(denied, { type: "select", mode: "full" }).error).toBe("not-editable");
+  }
 });

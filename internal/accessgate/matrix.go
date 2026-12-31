@@ -284,6 +284,10 @@ var rules = []Rule{
 	// session.freeze key and are deliberately NOT refused by the frozen state.
 	resource(http.MethodPost, "/v1/sessions/{id}/freeze", access.KeySessionFreeze, "session", "path:id"),
 	resource(http.MethodPost, "/v1/sessions/{id}/unfreeze", access.KeySessionFreeze, "session", "path:id"),
+	// Session access mode (change keel-composer-model-context-access, #745): a
+	// session metadata action (like freeze/unfreeze) that is not refused by
+	// freeze, so it is declared in sessionMetadataRoutes as well.
+	resource(http.MethodPatch, "/v1/sessions/{id}/access-mode", access.KeySessionWrite, "session", "path:id"),
 	// Pending-input cards (change keel-message-cards). The session read is the
 	// only way a client learns the card stack; editing/withdrawing one card is a
 	// session write (it mutates the session's queued input), not a new resource.
@@ -744,6 +748,7 @@ var sessionMetadataRoutes = map[string]bool{
 	"DELETE /v1/sessions/{id}":                       true,
 	"POST /v1/sessions/{id}/freeze":                  true,
 	"POST /v1/sessions/{id}/unfreeze":                true,
+	"PATCH /v1/sessions/{id}/access-mode":            true,
 	"POST /v1/sessions/{id}/shares":                  true,
 	"POST /v1/sessions/{id}/shares/revoke":           true,
 	"POST /v1/sessions/{id}/projects":                true,

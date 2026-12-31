@@ -136,7 +136,7 @@ func newGuardianFixture(t *testing.T, st *store.Store, timeoutMS int64) *guardia
 	if timeoutMS <= 0 {
 		timeoutMS = 5000
 	}
-	transport := New(Options{Sessions: StoreSessions{Store: st}, Logger: logger})
+	transport := New(Options{Sessions: StoreSessions{Store: st}, AccessModes: st, Logger: logger})
 	broker := harnessext.NewDecisionBroker(harnessext.DecisionBrokerOptions{
 		Store:  harnessext.NewTasksDecisionStore(st),
 		Logger: testLogger(),
@@ -1272,5 +1272,103 @@ func TestGuardianOpenFailureDropsPreregisteredPending(t *testing.T) {
 	if _, err := transport.Answer(ctx, sandbox.Caller{TenantID: tenant, AccountID: owner, SessionID: session},
 		request.ID, DenyOption, ""); !errors.Is(err, ErrRequestNotFound) {
 		t.Fatalf("answer after failed open = %v, want ErrRequestNotFound", err)
+	}
+}
+
+// TestGuardianAccessModeAutoAllowsNonDestructiveFileRead pins the session
+// access mode contract (change keel-composer-model-context-access, #745): an
+// `auto` parent session auto-allows a sandbox guardian file read without a
+// human decision, and writes the auto-allow to the approval provenance.
+func TestGuardianAccessModeAutoAllowsNonDestructiveFileRead(t *testing.T) {
+	f := newGuardianFixture(t, openSQLiteStore(t), 5000)
+	ctx := context.Background()
+	if _, _, err := f.store.SetSessionAccessMode(ctx, f.tenant, f.parent, store.AccessModeAuto); err != nil {
+		t.Fatalf("set parent auto: %v", err)
+	}
+	outcome, err := f.transport.Decide(ctx, sandbox.GuardianRequest{
+		ID: "auto-read-1", TenantID: f.tenant, SandboxID: uuid.New(), SandboxName: "guarded",
+		Owner: sandbox.Owner{TenantID: f.tenant, AccountID: f.account},
+		Kind:  "file", Subject: "/host/x.txt", Resolved: "/host/x.txt", Rule: "/host/x.txt", Action: "read",
+		CallerSessionID: f.child, Deadline: time.Now().Add(5 * time.Second),
+	})
+	if err != nil || !outcome.Allowed {
+		t.Fatalf("auto-mode file read = %+v err=%v, want allow", outcome, err)
+	}
+	if outcome.DecidedBy != "session:access_mode:auto" {
+		t.Fatalf("decidedBy = %q, want session:access_mode:auto", outcome.DecidedBy)
+	}
+	decisions, err := f.broker.List(ctx, f.tenant, f.parent)
+	if err != nil {
+		t.Fatalf("list decisions: %v", err)
+	}
+	if len(decisions) != 0 {
+		t.Fatalf("auto-mode file read opened %d decision row(s), want 0", len(decisions))
+	}
+	records, err := f.approvals.List(ctx, f.tenant, f.parent)
+	if err != nil {
+		t.Fatalf("list provenance: %v", err)
+	}
+	found := false
+	for _, record := range records {
+		if record.Actor == "access_mode" && record.Channel == approval.ChannelMode && record.Context["accessMode"] == store.AccessModeAuto {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("access-mode auto-allow provenance missing: %+v", records)
+	}
+}
+
+// TestGuardianAccessModeAutoStillAsksForWrite pins that `auto` does not
+// auto-allow a destructive file write/remove/rename: a human decision opens.
+func TestGuardianAccessModeAutoStillAsksForWrite(t *testing.T) {
+	f := newGuardianFixture(t, openSQLiteStore(t), 5000)
+	ctx := context.Background()
+	if _, _, err := f.store.SetSessionAccessMode(ctx, f.tenant, f.parent, store.AccessModeAuto); err != nil {
+		t.Fatalf("set parent auto: %v", err)
+	}
+	request := sandbox.GuardianRequest{
+		ID: "auto-write-1", TenantID: f.tenant, SandboxID: uuid.New(), SandboxName: "guarded",
+		Owner: sandbox.Owner{TenantID: f.tenant, AccountID: f.account},
+		Kind:  "file", Subject: "/host/x.txt", Resolved: "/host/x.txt", Rule: "/host/x.txt", Action: "write",
+		CallerSessionID: f.child, Deadline: time.Now().Add(5 * time.Second),
+	}
+	done := make(chan sandbox.GuardianDecision, 1)
+	go func() {
+		outcome, _ := f.transport.Decide(ctx, request)
+		done <- outcome
+	}()
+	decision := f.waitOpenDecision(t, ctx)
+	if decision.Kind != GuardianKind {
+		t.Fatalf("decision kind = %q, want %q", decision.Kind, GuardianKind)
+	}
+	if _, err := f.transport.Answer(ctx, f.parentUser, decision.RequestID, DenyOption, "no"); err != nil {
+		t.Fatalf("deny answer: %v", err)
+	}
+	if outcome := <-done; outcome.Allowed {
+		t.Fatal("auto-mode write was allowed without a human decision")
+	}
+}
+
+// TestGuardianAccessModeFullAllowsCommand pins that a `full` parent session
+// auto-allows a guardian command without opening a decision row.
+func TestGuardianAccessModeFullAllowsCommand(t *testing.T) {
+	f := newGuardianFixture(t, openSQLiteStore(t), 5000)
+	ctx := context.Background()
+	if _, _, err := f.store.SetSessionAccessMode(ctx, f.tenant, f.parent, store.AccessModeFull); err != nil {
+		t.Fatalf("set parent full: %v", err)
+	}
+	outcome, err := f.transport.Decide(ctx, sandbox.GuardianRequest{
+		ID: "full-cmd-1", TenantID: f.tenant, SandboxID: uuid.New(), SandboxName: "guarded",
+		Owner: sandbox.Owner{TenantID: f.tenant, AccountID: f.account},
+		Kind:  "command", Subject: "cat", Resolved: "cat", Rule: "cat",
+		CallerSessionID: f.child, Deadline: time.Now().Add(5 * time.Second),
+	})
+	if err != nil || !outcome.Allowed || outcome.DecidedBy != "session:access_mode:full" {
+		t.Fatalf("full-mode command = %+v err=%v, want allow by access mode", outcome, err)
+	}
+	decisions, err := f.broker.List(ctx, f.tenant, f.parent)
+	if err != nil || len(decisions) != 0 {
+		t.Fatalf("full-mode command decisions = %d/%v, want 0", len(decisions), err)
 	}
 }
