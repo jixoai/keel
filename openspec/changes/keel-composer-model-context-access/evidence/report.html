@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>#745 composer dock controls evidence</title>
 <style>body{font:14px/1.5 -apple-system,sans-serif;margin:24px;max-width:1200px}h1{font-size:20px}table{border-collapse:collapse;width:100%;margin:16px 0}td,th{border:1px solid #ddd;padding:4px 8px;text-align:left;vertical-align:top}tr.bad{background:#fee}tr.ok td:first-child{color:#087a0b}figure{margin:16px 0}img{max-width:100%;border:1px solid #ccc;border-radius:8px}code{font-size:11px;word-break:break-all}</style></head><body>
 <h1>#745 · 对话框控件（模型 / 上下文容量 / 访问模式）证据</h1>
-<p>打包产物：<code>/tmp/keel-745-build-app2/Keel</code> · index sha256 <code>666d67e123459c89e4d97a19e11750e10f63cc14b7987ab521c908ac3b44510d</code> · 代码提交 <code>42d819deecf0068f77df1c29da2552651d6a9ea0</code>（工作区有未提交改动） · 断言 64 条，失败 0 条。</p>
+<p>打包产物：<code>/tmp/keel-745-build-app3/Keel</code> · index sha256 <code>b454679d6bb4ed11bef172cc749204a42bf367ed2067f0c57e87feec8e90d7f5</code> · 代码提交 <code>0f76d3e41fd715a9a2a8c070d96332adafb885f5</code> · 断言 64 条，失败 0 条。</p>
 <p>说明：本证据在 fixture 传输下采集（无 HTTP 服务）；访问模式写入经 fixture 的内存回读，服务端契约由 Go 测试覆盖。</p>
 <table><thead><tr><th>结果</th><th>断言</th><th>场景</th><th>实测</th></tr></thead><tbody><tr class="ok"><td>PASS</td><td>composer-surface present</td><td>1280-dark/settled</td><td><code>{&quot;x&quot;:517,&quot;y&quot;:724,&quot;width&quot;:735,&quot;height&quot;:148,&quot;right&quot;:1252,&quot;bottom&quot;:872,&quot;hidden&quot;:false,&quot;text&quot;:&quot;DeepSeek V4.1 Flash · 高2.2k / 128k2%剩余 126k询问​说说你想完成什么…&quot;,&quot;label&quot;:&quot;&quot;}</code></td></tr>
 <tr class="ok"><td>PASS</td><td>header carries no model chip</td><td>1280-dark/settled</td><td><code>null</code></td></tr>
