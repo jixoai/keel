@@ -142,8 +142,8 @@ func TestSQLiteTenantWatchLifecycle(t *testing.T) {
 	backend := sqliteBackendOf(t, stA)
 	pool := backend.tenants
 
-	if got := backend.activeWatches(); got != 0 {
-		t.Fatalf("probes before any subscription = %d, want 0", got)
+	if got := backend.identityCDCActiveWatches(); got != 0 {
+		t.Fatalf("identity watchers before any subscription = %d, want 0", got)
 	}
 
 	_, cancel1 := stA.SubscribeSessionEvents(tenant, session)
@@ -164,7 +164,7 @@ func TestSQLiteTenantWatchLifecycle(t *testing.T) {
 		t.Fatalf("tenant cdc watchers after the last cancel = %d, want 0", got)
 	}
 	if refs := tenantHandleRefs(pool, tenant); refs != 0 {
-		t.Fatalf("tenant handle refs after the probe stopped = %d, want 0", refs)
+		t.Fatalf("tenant handle refs after the watcher stopped = %d, want 0", refs)
 	}
 
 	// A new subscription starts a fresh probe: a failed/stopped generation is
@@ -174,11 +174,11 @@ func TestSQLiteTenantWatchLifecycle(t *testing.T) {
 	waitForWatch(t, "restarted cdc watcher", func() bool { return backend.cdcActiveWatches() == 1 })
 }
 
-// TestSQLiteTenantWatchStopsOnClose proves Store.Close stops both watch kinds
-// before closing the pools: the identity data_version probe and the session
-// cdc/queue Follow watcher. Each owns a separate handle and tenant-handle
-// reference, so a skipped stop would leak both (and leave cdc triggers behind
-// writing queued changes).
+// TestSQLiteTenantWatchStopsOnClose proves Store.Close stops both cdc/queue
+// watchers before closing the pools: the identity watcher and the session
+// watcher. Each owns a separate handle and tenant-handle reference, so a
+// skipped stop would leak both (and leave cdc triggers behind writing queued
+// changes).
 func TestSQLiteTenantWatchStopsOnClose(t *testing.T) {
 	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "close.db"))
 	tenant, session := mustCreateSQLiteScope(t, st)
@@ -188,16 +188,16 @@ func TestSQLiteTenantWatchStopsOnClose(t *testing.T) {
 	defer cancelIdentity()
 	_, cancelSession := st.SubscribeSessionEvents(tenant, session)
 	defer cancelSession()
-	waitForWatch(t, "identity data_version probe", func() bool { return backend.activeWatches() == 1 })
+	waitForWatch(t, "identity cdc watcher", func() bool { return backend.identityCDCActiveWatches() == 1 })
 	waitForWatch(t, "session cdc watcher", func() bool { return backend.cdcActiveWatches() == 1 })
 
 	st.Close()
-	waitForWatch(t, "identity probe stop on close", func() bool { return backend.activeWatches() == 0 })
+	waitForWatch(t, "identity watcher stop on close", func() bool { return backend.identityCDCActiveWatches() == 0 })
 	waitForWatch(t, "session cdc watcher stop on close", func() bool { return backend.cdcActiveWatches() == 0 })
 }
 
 // TestSQLiteTenantWatchColdOpenDoesNotBlockOtherTenants pins the lock boundary:
-// starting a tenant's probe can cold-open its file (migration, bounded busy
+// starting a tenant's watcher can cold-open its file (migration, bounded busy
 // retries), and that must not hold watchMu. A second tenant's subscribe,
 // cancel and the lock-only helpers must stay responsive while tenant A's open
 // is blocked; after the open completes, A's subscription must work.
@@ -294,7 +294,7 @@ func TestSQLiteTenantWatchColdOpenDoesNotBlockOtherTenants(t *testing.T) {
 	waitForWatch(t, "tenant A's cdc watcher", func() bool { return backend.cdcActiveWatches() >= 1 })
 
 	// The cold-open tenant's subscription works: create its session, then let a
-	// second Store commit events; the wake must arrive through the probe.
+	// second Store commit events; the wake must arrive through the cdc watcher.
 	if err := st.CreateSession(ctx, tenantA, sessionA); err != nil {
 		t.Fatalf("create tenant A session after cold open: %v", err)
 	}
@@ -366,8 +366,8 @@ func TestSQLiteCrossProcessAppendHelper(t *testing.T) {
 }
 
 // TestSQLiteCrossProcessSessionEventWakeup proves the wakeup across a real OS
-// process boundary: the child process commits the event, the parent's probe
-// sees the file change, and the parent's subscriber wakes. The two in-process
+// process boundary: the child process commits the event, the parent's cdc
+// watcher sees the change, and the parent's subscriber wakes. The two in-process
 // Stores above prove the same connection semantics without process setup; this
 // test is the issue's two-process reproduction.
 func TestSQLiteCrossProcessSessionEventWakeup(t *testing.T) {
@@ -435,8 +435,8 @@ func TestSQLiteCrossProcessSessionEventWakeup(t *testing.T) {
 	if _, err := io.WriteString(stdin, "append\n"); err != nil {
 		t.Fatalf("signal helper: %v", err)
 	}
-	// The child exits immediately after its commit; the probe signal can take
-	// one poll interval longer, so a fast clean exit is not a failure. Only an
+	// The child exits immediately after its commit; the cdc signal can take
+	// one watchdog interval longer, so a fast clean exit is not a failure. Only an
 	// append error or the 5s budget is (the 30s fallback is still far away).
 	var (
 		exitErr error
@@ -471,7 +471,7 @@ func TestSQLiteCrossProcessSessionEventWakeup(t *testing.T) {
 }
 
 // tenantHandleRefs reports the open handle's reference count (0 when the file
-// is open but idle). The probe must release its own reference on stop.
+// is open but idle). A watcher must release its own reference on stop.
 func tenantHandleRefs(pool *tenantDBPool, tenantID uuid.UUID) int {
 	pool.mu.Lock()
 	defer pool.mu.Unlock()

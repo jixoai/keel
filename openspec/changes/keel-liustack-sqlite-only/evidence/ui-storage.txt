@@ -1,0 +1,164 @@
+# ui-storage evidence (issue #749)
+date: 2026-12-31T03:26:56Z
+head: 7aa7b0515aa364689f58b233e844dda90b542979 (pre-final-amend snapshot; code tree identical to the PR head)
+
+## 1. `keel storage engines --json` (compiled-in engine registry; only sqlite)
+{
+  "engines": [
+    {
+      "kind": "sqlite",
+      "displayName": "liustack/SQLite (embedded)",
+      "builtIn": true,
+      "capabilities": {
+        "durable": true,
+        "migrations": true,
+        "rowLevelSecurity": false,
+        "crossProcessLeases": false,
+        "listenNotify": false,
+        "embedded": true,
+        "multiProcess": false,
+        "requiresDSN": false
+      },
+      "settings": [
+        {
+          "key": "path",
+          "label": "Control database path",
+          "kind": "path",
+          "required": true,
+          "secret": false
+        },
+        {
+          "key": "tenants",
+          "label": "Tenant directory",
+          "kind": "path",
+          "required": false,
+          "secret": false
+        },
+        {
+          "key": "busy_timeout",
+          "label": "Writer busy timeout",
+          "kind": "duration",
+          "required": false,
+          "secret": false,
+          "default": "5s"
+        },
+        {
+          "key": "wal_limit",
+          "label": "WAL size limit (bytes)",
+          "kind": "int64",
+          "required": false,
+          "secret": false
+        },
+        {
+          "key": "synchronous",
+          "label": "Synchronous policy",
+          "kind": "enum",
+          "required": false,
+          "secret": false,
+          "enum": [
+            "NORMAL",
+            "FULL",
+            "EXTRA"
+          ],
+          "default": "NORMAL"
+        },
+        {
+          "key": "fail_closed_on_sync_error",
+          "label": "Fail closed on sync error",
+          "kind": "bool",
+          "required": false,
+          "secret": false,
+          "default": true
+        }
+      ]
+    }
+  ]
+}
+
+## 2. `keel storage engines` (text)
+KIND    DISPLAY NAME                BUILT-IN  CAPABILITIES
+sqlite  liustack/SQLite (embedded)  yes       embedded
+
+## 3. TUI assertions on the Settings > Storage page (real StorageSection against the API shape)
+### command: cd web && nsh test --target tui src/screens/settings-storage.test.tsx src/screens/settings-storage-live.test.tsx src/data/storage-admin.test.ts src/data/storage-events.test.ts
+✓ Built the Rust crate nsh-extra (651ms)
+✓ Built the development host for the terminal (786ms)
+✓ Src/data/storage-admin.test.ts › parseStorageEngines: 能力位来自描述符，未知字段被丢弃 (0ms)
+✓ Src/data/storage-admin.test.ts › engineCapabilityBadges/enginePlacement: 徽标与归位句都由描述符推导 (0ms)
+✓ Src/data/storage-admin.test.ts › parseStorageMounts: 脱敏位置、core 标记与绑定版本；没有名字的行被丢弃 (0ms)
+✓ Src/data/storage-admin.test.ts › parseStorageMounts: 空列表是空态，不是错误；健康词为空即未检查 (0ms)
+✓ Src/data/storage-admin.test.ts › mountsNeedingProbe/boundMountsBroken: 未检查的 mount 需要探测；未绑定的坏 mount 不算阻塞 (0ms)
+✓ Src/data/storage-admin.test.ts › bindingDraftOf/bindingMountOptions: 首启跟随 core；选项按名字排序 (0ms)
+✓ Src/data/storage-admin.test.ts › bindingWriteOf: 只写变化的 scope，并带上读者看到的 revision (0ms)
+✓ Src/data/storage-admin.test.ts › rebindWarning: 改绑不搬数据，旧命名空间留在原 mount；core 没有这条提示 (0ms)
+✓ Src/data/storage-admin.test.ts › mountTomlSnippet: 只给可追加的 [[storage.mounts]]，不含 core_mount (0ms)
+✓ Src/data/storage-admin.test.ts › storageFailureOf: 403/409/400/503 各自的设计面，网络错误单独一类 (0ms)
+✓ Src/data/storage-admin.test.ts › storageFailureTitle: 每个面对读者说人话（读/写/探测各有措辞） (0ms)
+✓ Src/data/storage-admin.test.ts › storageAccess: 403 与能力位都只读，只有 read-write 才写 (0ms)
+✓ Src/data/storage-admin.test.ts › storage stream badge: only a known-off capability earns the unsupported verdict (0ms)
+✓ Src/data/storage-admin.test.ts › parseStorageBindingsWrite/probe/mount: 写答案总说 restartRequired；探测失败的 mount 仍可读 (0ms)
+✓ Src/data/storage-events.test.ts › storage event frames: snapshot applies the projections; a fact is a hint, not a row (0ms)
+✓ Src/data/storage-events.test.ts › storage stream: named frames only; heartbeats are skipped and a truncated body dropped (113ms)
+✓ Src/data/storage-events.test.ts › storage stream: the bearer rides the injected transport (not an EventSource) (0ms)
+✓ Src/data/storage-events.test.ts › storage stream: a normal close reconnects from a fresh snapshot, with a bounded ladder (1.0s)
+✓ Src/data/storage-events.test.ts › storage stream: a 200 that never sends a frame climbs the ladder instead of looping (15.0s)
+✓ Src/data/storage-events.test.ts › storage stream: 403 and an unwired deployment stop at once; transient failures retry then give up (15.0s)
+✓ Src/data/storage-events.test.ts › storage retry ladder: bounded, monotonic, and never a busy loop (0ms)
+✓ Src/data/storage-events.test.ts › scheduler: the rule needs the page visible, the bit on, and no earlier give-up (0ms)
+✓ Src/data/storage-events.test.ts › scheduler: a transient give-up is retried on re-entry; a deployment verdict is not (0ms)
+✓ Src/screens/settings-storage-live.test.tsx › TUI: 存储实时——stream 打开后徽标显示「实时」，快照直接填充页面 (772ms)
+✓ Src/screens/settings-storage-live.test.tsx › TUI: 存储实时——stream 不可用时页面标注不支持实时 (557ms)
+✓ Src/screens/settings-storage-live.test.tsx › TUI: 存储实时——403 同样使用兜底读取，不伪装成实时 (511ms)
+✓ Src/screens/settings-storage.test.tsx › TUI: 存储——核心挂载卡显示名称/引擎/位置/版本，引擎能力位来自 API (556ms)
+✓ Src/screens/settings-storage.test.tsx › TUI: 存储——1440 与 900 宽度下核心/引擎/挂载卡标题栏保持设计宽度，不逐字换行也不压住内容 (2.1s)
+✓ Src/screens/settings-storage.test.tsx › TUI: 存储——mount 行给出脱敏位置、使用方与健康；未检查的 mount 自动测试一次 (648ms)
+✓ Src/screens/settings-storage.test.tsx › TUI: 存储——每个 mount 的「测试连接」失败只落在该行，页面其余部分照常 (578ms)
+✓ Src/screens/settings-storage.test.tsx › TUI: 存储——绑定矩阵 core 锁定，board/superagent 可选择并保存（confirm → restart 横幅） (2.9s)
+✓ Src/screens/settings-storage.test.tsx › TUI: 存储——409 说明被其他客户端更新，并重新加载赢家矩阵 (2.8s)
+✓ Src/screens/settings-storage.test.tsx › TUI: 存储——400（未知 mount）保留服务端的拒绝原句 (2.7s)
+✓ Src/screens/settings-storage.test.tsx › TUI: 存储——403 是设计好的只读态，写入控件禁用并说明原因 (485ms)
+✓ Src/screens/settings-storage.test.tsx › TUI: 存储——权限与可写判定：写控件只在 read-write 出现（403 与关闭的能力位都只读） (0ms)
+✓ Src/screens/settings-storage.test.tsx › TUI: 存储——新增 mount 只给 TOML 片段与复制按钮，不写配置文件 (2.0s)
+✓ Src/screens/settings-storage.test.tsx › TUI: 存储——390 窄屏徽标换行且无横向溢出 (651ms)
+✓ Src/screens/settings-storage.test.tsx › TUI: 存储——storage.events 不支持时标注不支持实时与兜底读取 (513ms)
+✓ Src/screens/settings-storage.test.tsx › TUI: 存储——storage.events 两半都为真时 stream 显示实时（no-events 的正向对照） (492ms)
+✓ Src/screens/settings-storage.test.tsx › TUI: 存储——空态「重新读取」真的重读并渲染服务端返回的 mount (1.4s)
+✓ Src/screens/settings-storage.test.tsx › TUI: 存储——空态、加载态与失败态都有人话与重试 (1.4s)
+✓ 41 tests: 41 passed, 0 failed (53.4s)
+
+### assertion excerpts (settings-storage.test.tsx)
+65:  expect(text).toContain("liustack/SQLite (embedded)");
+66-  expect(text).not.toContain("PostgreSQL");
+67-  expect(app.shows("id:settings-storage-engine-sqlite")).toBe(true);
+68-  expect(app.shows("id:settings-storage-engine-postgres")).toBe(false);
+69-  // The capability facts are the descriptor's (embedded, single-process, no
+--
+235:  expect(joined(app)).toContain("liustack/SQLite (embedded)");
+236-  expect(joined(app)).toContain('engine = "sqlite"');
+237-  expect(joined(app)).not.toContain("postgres");
+238-});
+239-
+
+### assertion excerpts (storage-admin.test.ts / storage-events.test.ts) — removed postgres never reported
+106-  expect(sqlite.capabilities.requiresDSN).toBe(false);
+107-  expect(sqlite.builtIn).toBe(true);
+108:  // The removed postgres engine is never reported by the descriptor.
+109:  expect(engineNamed(view.engines, "postgres")).toBeUndefined();
+110-});
+111-
+112-test("engineCapabilityBadges/enginePlacement: 徽标与归位句都由描述符推导", () => {
+--
+131-  // secret or a DSN.
+132-  expect(team.location).toContain("/var/lib/keel/team-sqlite.db");
+133:  expect(team.location).not.toContain("postgres://");
+134-  expect(team.location).not.toContain("dsn_env");
+135-  expect(team.boundScopes).toEqual(["board", "superagent"]);
+136-  // The core flag survives even when the API omits it but the name matches.
+--
+219-  expect(sqlite).not.toContain("core_mount");
+220-  expect(sqlite).not.toContain("[storage]\n");
+221:  // The removed postgres engine never appears in the sample.
+222:  expect(sqlite).not.toContain("postgres");
+223-  expect(sqlite).not.toContain("dsn_env");
+224-  // An empty name falls back to the sample's own name, not an invalid entry.
+225-  expect(mountTomlSnippet("  ", "sqlite")).toContain('name = "team-sqlite"');

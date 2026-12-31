@@ -33,40 +33,16 @@ func (s *Store) beginLifecycleTx(ctx context.Context, tenantID uuid.UUID) (lcTx,
 	if s == nil {
 		return nil, false, nil, fmt.Errorf("%w: nil store", ErrUnsupported)
 	}
-	if s.sqlite != nil {
-		tx, err := s.sqlite.beginTenantTransaction(ctx, tenantID)
-		if err != nil {
-			return nil, true, nil, err
-		}
-		return tx, true, func() { _ = tx.Close() }, nil
-	}
-	if s.backend == BackendSQLite {
-		return nil, true, nil, fmt.Errorf("%w: SQLite backend selected but store was not opened", ErrUnsupported)
-	}
-	db := s.tenantPool
-	if db == nil {
-		db = s.pool
-	}
-	if db == nil {
-		return nil, false, nil, fmt.Errorf("%w: no PostgreSQL handle", ErrUnsupported)
-	}
-	tx, err := db.Begin(ctx)
+
+	tx, err := s.sqlite.beginTenantTransaction(ctx, tenantID)
 	if err != nil {
-		return nil, false, nil, err
+		return nil, true, nil, err
 	}
+	return tx, true, func() { _ = tx.Close() }, nil
+
 	// Explicit READ COMMITTED: a stop waiting on the epoch lock must see Runs
 	// committed while it waited (a repeatable-read snapshot would miss them).
-	if _, err := tx.Exec(ctx, "SET TRANSACTION ISOLATION LEVEL READ COMMITTED"); err != nil {
-		_ = tx.Rollback(ctx)
-		return nil, false, nil, fmt.Errorf("store: set lifecycle isolation: %w", err)
-	}
-	if s.tenantPool != nil {
-		if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenantID.String()); err != nil {
-			_ = tx.Rollback(ctx)
-			return nil, false, nil, fmt.Errorf("store: set lifecycle tenant scope: %w", err)
-		}
-	}
-	return tx, false, nil, nil
+
 }
 
 // runLifecycleTx runs fn in one lifecycle transaction, replaying the whole

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -12,25 +11,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// pendingInputsTestStore opens the backend under test: the PostgreSQL DSN when
-// KEEL_TEST_DSN is set (the same gate the other store tests use), otherwise a
-// fresh SQLite tenant file. Both backends run the same assertions, which is
-// what proves the projection is backend-independent.
+// pendingInputsTestStore opens a fresh SQLite control database per test
+// (issue #749: SQLite is the only backend).
 func pendingInputsTestStore(t *testing.T) (context.Context, *Store, uuid.UUID, uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
-	cfg := Config{}
-	if dsn := os.Getenv("KEEL_TEST_DSN"); dsn != "" {
-		cfg.DSN = dsn
-	} else {
-		cfg.Backend = BackendSQLite
-		cfg.DSN = "sqlite:" + filepath.Join(t.TempDir(), "control.db")
-	}
-	st, err := Open(ctx, cfg)
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	t.Cleanup(st.Close)
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "control.db"))
 	tenant, session := uuid.New(), uuid.New()
 	if err := st.CreateTenant(ctx, tenant, "pending-inputs"); err != nil {
 		t.Fatal(err)

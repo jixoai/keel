@@ -166,185 +166,32 @@ SELECT e.tenant_id, e.event_id, e.account_id, e.actor_account_id,
 // auth_events_by_created_event backs it. The cursor is exclusive: the next
 // page contains rows strictly older than the last row of this page.
 func (s *Store) QueryAuditEvents(ctx context.Context, tenantID uuid.UUID, filter AuditReadFilter) (AuditEventPage, error) {
-	if s.identity != nil {
-		return s.identity.queryAuditEvents(ctx, tenantID, filter)
-	}
-	if tenantID == uuid.Nil {
-		return AuditEventPage{}, invalidIdentity("query audit events", "tenant id is required")
-	}
-	limit := filter.Limit
-	switch {
-	case limit <= 0:
-		limit = defaultAuditReadLimit
-	case limit > maxAuditReadLimit:
-		limit = maxAuditReadLimit
-	}
-	afterTime, afterID, err := decodeAuditCursor(filter.After)
-	if err != nil {
-		return AuditEventPage{}, err
-	}
 
-	args := []any{tenantID}
-	where := []string{"e.tenant_id = $1"}
-	addArg := func(value any) int {
-		args = append(args, value)
-		return len(args)
-	}
-	if !filter.From.IsZero() {
-		where = append(where, fmt.Sprintf("e.created_at >= $%d", addArg(filter.From.UTC())))
-	}
-	if !filter.To.IsZero() {
-		where = append(where, fmt.Sprintf("e.created_at < $%d", addArg(filter.To.UTC())))
-	}
-	if len(filter.Kinds) > 0 {
-		where = append(where, fmt.Sprintf("e.kind = ANY($%d::text[])", addArg(filter.Kinds)))
-	}
-	if len(filter.Results) > 0 {
-		where = append(where, fmt.Sprintf("(%s) = ANY($%d::text[])",
-			auditEffectiveResultSQL, addArg(filter.Results)))
-	}
-	if filter.AccountID != uuid.Nil {
-		placeholder := addArg(filter.AccountID)
-		where = append(where, fmt.Sprintf(
-			"(e.account_id = $%d OR e.actor_account_id = $%d)", placeholder, placeholder))
-	}
-	if q := strings.TrimSpace(filter.Query); q != "" {
-		placeholder := addArg(strings.ToLower(q))
-		// Search the identifiers and display names the projection exposes. The
-		// detail JSON is not scanned whole: a search oracle over a password
-		// mistakenly stored under an unexpected key would confirm a secret even
-		// though the API redacts it on the way out.
-		where = append(where, fmt.Sprintf(`(
-		    strpos(lower(e.kind), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(e.detail->>'username', '')), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(e.detail->>'key', '')), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(e.detail->>'required_key', '')), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(e.detail->>'bot_id', '')), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(e.detail->>'team_bot_id', '')), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(e.detail->>'group_id', '')), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(e.detail->>'group', '')), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(e.detail->>'resource_type', '')), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(e.detail->>'resource_id', '')), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(e.detail->>'action', '')), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(e.detail->>'session_id', '')), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(e.detail->>'request_id', '')), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(e.detail->>'reason', '')), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(actor.username, '')), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(actor.display_name, '')), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(subject.username, '')), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(subject.display_name, '')), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(bot.name, '')), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(tb.name, '')), $%[1]d) > 0
-		 OR strpos(lower(COALESCE(pg.name, '')), $%[1]d) > 0
-		)`, placeholder))
-	}
-	if !afterTime.IsZero() {
-		timePlaceholder := addArg(afterTime.UTC())
-		idPlaceholder := addArg(afterID)
-		where = append(where, fmt.Sprintf(
-			"(e.created_at, e.event_id) < ($%d, $%d)", timePlaceholder, idPlaceholder))
-	}
-	limitPlaceholder := addArg(limit + 1)
+	return s.sqlite.queryAuditEvents(ctx, tenantID, filter)
 
-	query := auditReadSelect +
-		"\n WHERE " + strings.Join(where, "\n   AND ") +
-		"\n ORDER BY e.created_at DESC, e.event_id DESC" +
-		"\n LIMIT $" + strconv.Itoa(limitPlaceholder)
+	// Search the identifiers and display names the projection exposes. The
+	// detail JSON is not scanned whole: a search oracle over a password
+	// mistakenly stored under an unexpected key would confirm a secret even
+	// though the API redacts it on the way out.
 
-	rows, err := s.pool.Query(ctx, query, args...)
-	if err != nil {
-		return AuditEventPage{}, identityWriteError("query audit events", err)
-	}
-	defer rows.Close()
-
-	records := make([]AuditEventRecord, 0, limit+1)
-	for rows.Next() {
-		record, err := scanAuditEventRecord(rows)
-		if err != nil {
-			return AuditEventPage{}, identityWriteError("scan audit event", err)
-		}
-		records = append(records, record)
-	}
-	if err := rows.Err(); err != nil {
-		return AuditEventPage{}, identityWriteError("query audit events", err)
-	}
-
-	page := AuditEventPage{HasMore: len(records) > limit}
-	if page.HasMore {
-		records = records[:limit]
-	}
-	page.Events = records
-	if page.HasMore && len(records) > 0 {
-		last := records[len(records)-1]
-		page.NextCursor = encodeAuditCursor(last.CreatedAt, last.EventID)
-	}
-	return page, nil
 }
 
 // GetAuditEventByID returns one tenant-scoped row. A row of another tenant (or
 // a missing id) answers ErrNotFound: the read never distinguishes existence
 // across a tenant boundary.
 func (s *Store) GetAuditEventByID(ctx context.Context, tenantID uuid.UUID, eventID int64) (AuditEventRecord, error) {
-	if s.identity != nil {
-		return s.identity.getAuditEventByID(ctx, tenantID, eventID)
-	}
-	if tenantID == uuid.Nil || eventID <= 0 {
-		return AuditEventRecord{}, invalidIdentity("get audit event", "tenant id and event id are required")
-	}
-	row := s.pool.QueryRow(ctx, auditReadSelect+
-		"\n WHERE e.tenant_id = $1 AND e.event_id = $2", tenantID, eventID)
-	record, err := scanAuditEventRecord(row)
-	if err != nil {
-		return AuditEventRecord{}, identityWriteError("get audit event", err)
-	}
-	return record, nil
+
+	return s.sqlite.getAuditEventByID(ctx, tenantID, eventID)
+
 }
 
 // AuditGrantableGroups returns, for each permission key, the permission groups
 // that carry it. It answers the 记录 detail's 「可授予组/人」 hint without an
 // N+1 query: one bounded read for the page's distinct missing keys.
 func (s *Store) AuditGrantableGroups(ctx context.Context, tenantID uuid.UUID, keys []string) (map[string][]string, error) {
-	if s.identity != nil {
-		return s.identity.auditGrantableGroups(ctx, tenantID, keys)
-	}
-	if tenantID == uuid.Nil {
-		return nil, invalidIdentity("audit grantable groups", "tenant id is required")
-	}
-	keys = uniqueTrimmed(keys)
-	if len(keys) == 0 {
-		return map[string][]string{}, nil
-	}
-	rows, err := s.pool.Query(ctx,
-		`SELECT g.permission_key, pg.name
-		   FROM permission_group_grants g
-		   JOIN permission_groups pg
-		     ON pg.tenant_id = g.tenant_id AND pg.group_id = g.group_id
-		  WHERE g.tenant_id = $1 AND g.permission_key = ANY($2::text[])
-		  ORDER BY g.permission_key, pg.name`, tenantID, keys)
-	if err != nil {
-		return nil, identityWriteError("audit grantable groups", err)
-	}
-	defer rows.Close()
-	out := make(map[string][]string, len(keys))
-	seen := make(map[string]map[string]bool, len(keys))
-	for rows.Next() {
-		var key, name string
-		if err := rows.Scan(&key, &name); err != nil {
-			return nil, identityWriteError("scan audit grantable groups", err)
-		}
-		if seen[key] == nil {
-			seen[key] = map[string]bool{}
-		}
-		if seen[key][name] {
-			continue
-		}
-		seen[key][name] = true
-		out[key] = append(out[key], name)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, identityWriteError("audit grantable groups", err)
-	}
-	return out, nil
+
+	return s.sqlite.auditGrantableGroups(ctx, tenantID, keys)
+
 }
 
 func scanAuditEventRecord(row rowScanner) (AuditEventRecord, error) {

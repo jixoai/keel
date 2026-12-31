@@ -1,9 +1,10 @@
 package main
 
 // Production manual-compaction adapter tests (change keel-checkpoint). They use
-// the real PG store/kernel and a real agent.Runner behind a static binding, so
-// claim, lease renewal/settle, event+checkpoint persistence and requestId
-// idempotency are exercised end to end. Skipped without KEEL_TEST_DSN.
+// the real SQLite store/kernel and a real agent.Runner behind a static binding,
+// so claim, lease renewal/settle, event+checkpoint persistence and requestId
+// idempotency are exercised end to end. Each test opens its own temporary
+// SQLite file; there is no KEEL_TEST_DSN gate (issue #749 removed PostgreSQL).
 
 import (
 	"context"
@@ -11,7 +12,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -91,26 +92,22 @@ func runManualExchange(t *testing.T, kern *kernel.Kernel, runner *agent.Runner, 
 }
 
 func TestManualCompactionAdapter(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "manual-compact.db"),
+	})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(st.Close)
-	if err := st.Migrate(ctx); err != nil {
-		t.Fatalf("migrate store: %v", err)
-	}
-	pg, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
-		t.Fatalf("open kernel pg: %v", err)
+		t.Fatalf("open kernel sqlite: %v", err)
 	}
-	kern := kernel.New(pg, kernel.Options{})
+	kern := kernel.New(klog, kernel.Options{})
 	tenant, session := uuid.New(), uuid.New()
-	if err := st.CreateTenant(ctx, tenant, "manual-compact-"+tenant.String()[:8]); err != nil {
+	if _, err := st.CreateTenantReport(ctx, tenant, "manual-compact-"+tenant.String()[:8]); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.CreateSession(ctx, tenant, session); err != nil {
@@ -217,24 +214,20 @@ func TestMapManualCompactErrorRetryIsTransient(t *testing.T) {
 }
 
 func TestManualCompactionAdapterMissingSession(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "manual-missing.db"),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(st.Close)
-	if err := st.Migrate(ctx); err != nil {
-		t.Fatalf("migrate store: %v", err)
-	}
-	pg, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatal(err)
 	}
-	kern := kernel.New(pg, kernel.Options{})
+	kern := kernel.New(klog, kernel.Options{})
 	runner := agent.NewRunner(kern, kern, shortSummaryStream(), "fake", "fake", "", discardLogger())
 	seam := newManualCompactor(staticBinding{runner: runner}, st, kern, discardLogger())
 	if _, err := seam(ctx, uuid.New(), uuid.New(), "manual-missing"); !errors.Is(err, harnessapi.ErrSessionNotFound) {
@@ -267,26 +260,22 @@ func (testAccess) Denied(context.Context, access.Principal, access.Decision, acc
 // TestManualCompactionAdapter and returns the live seams.
 func seedHTTPManualSession(t *testing.T) (*store.Store, *kernel.Kernel, uuid.UUID, uuid.UUID, harnessapi.CompactSessionFunc) {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "manual-http.db"),
+	})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(st.Close)
-	if err := st.Migrate(ctx); err != nil {
-		t.Fatalf("migrate store: %v", err)
-	}
-	pg, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
-		t.Fatalf("open kernel pg: %v", err)
+		t.Fatalf("open kernel sqlite: %v", err)
 	}
-	kern := kernel.New(pg, kernel.Options{})
+	kern := kernel.New(klog, kernel.Options{})
 	tenant, session := uuid.New(), uuid.New()
-	if err := st.CreateTenant(ctx, tenant, "manual-http-"+tenant.String()[:8]); err != nil {
+	if _, err := st.CreateTenantReport(ctx, tenant, "manual-http-"+tenant.String()[:8]); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.CreateSession(ctx, tenant, session); err != nil {

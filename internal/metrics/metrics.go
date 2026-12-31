@@ -281,7 +281,7 @@ type GaugeFunc struct {
 }
 
 // CounterFunc is a counter evaluated at scrape time. It is used for cumulative
-// values owned by another subsystem (for example pgxpool statistics) so the
+// values owned by another subsystem so the
 // exposition type stays "counter" without keeping a shadow counter.
 type CounterFunc struct {
 	name string

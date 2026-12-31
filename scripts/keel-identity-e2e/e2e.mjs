@@ -1420,9 +1420,10 @@ async function step8(step, ctx) {
 
   // Legacy schema: an independent database with a populated agents table must
   // refuse startup and keep the data (no silent migration). The legacy
-  // `agents` refusal is a PostgreSQL schema-migration fixture (schema.sql); the
-  // SQLite core has no legacy agents table and this lane runs on SQLite, so
-  // without E2E_LEGACY_DSN_FILE the case is recorded as skipped, not failed.
+  // `agents` refusal was a PostgreSQL schema-migration fixture (schema.sql,
+  // removed with PostgreSQL in issue #749); the SQLite core has no legacy
+  // agents table and this lane runs on SQLite, so without E2E_LEGACY_DSN_FILE
+  // the case is recorded as skipped, not failed.
   if (LEGACY_DSN_FILE && fs.existsSync(LEGACY_DSN_FILE)) {
     const legacyDsn = readDsn(LEGACY_DSN_FILE);
     // Layered config: the refusal case still starts a real serve, but its
@@ -1451,7 +1452,7 @@ async function step8(step, ctx) {
     );
     log(step, `legacy serve exit=${res.code}`);
   } else {
-    log(step, 'legacy agents-row refusal skipped: PostgreSQL-only schema fixture (SQLite core has no legacy agents table)');
+    log(step, 'legacy agents-row refusal skipped: PostgreSQL-only schema fixture, removed with PostgreSQL (#749); SQLite core has no legacy agents table');
   }
 
   // A random/retired password login stays a same-shaped 401.

@@ -9,13 +9,13 @@ package store
 // process's hub, so GET /v1/identity/events stays silent until the page is
 // reloaded.
 //
-// The identity stream therefore also subscribes to the tenant file's
-// PRAGMA data_version probe (tenant_watch.go), reference-counted per tenant and
-// decoupled from session SSE (which uses the liustack cdc/queue watcher): the
-// first identity subscriber starts it, the last cancel stops it, and one file
-// never has more than one probe. The signal names no row, so the stream emits
-// the coarse `all` fact and the client re-reads the projections it already
-// loaded.
+// The identity stream therefore also follows the tenant file's liustack cdc
+// queue for the identity tables (tenant_watch.go), reference-counted per tenant
+// and decoupled from session SSE (which watches `events`): the first identity
+// subscriber starts the watcher, the last cancel stops it (unwatching the
+// triggers and draining the queue rows). A cdc message on any identity table
+// names the wakeup only coarsely, so the stream emits the `all` fact and the
+// client re-reads the projections it already loaded.
 
 import (
 	"sync"
@@ -32,8 +32,8 @@ type identityEventBus struct {
 }
 
 // SubscribeIdentityEvents returns a coalescing wakeup channel for one tenant's
-// identity projections. The first subscriber starts the tenant file's
-// data_version probe; the last cancel stops it. A nil Store or tenant id
+// identity projections. The first subscriber starts the tenant file's identity
+// cdc watcher; the last cancel stops it. A nil Store or tenant id
 // returns an inert subscription so callers need no branch.
 func (s *Store) SubscribeIdentityEvents(tenantID uuid.UUID) (<-chan struct{}, func()) {
 	sub := &sessionEventSub{ch: make(chan struct{}, 1)}
@@ -47,7 +47,7 @@ func (s *Store) SubscribeIdentityEvents(tenantID uuid.UUID) (<-chan struct{}, fu
 	}
 	bus.subs[tenantID][sub] = struct{}{}
 	bus.mu.Unlock()
-	// The subscription is registered before the probe starts: a probe that
+	// The subscription is registered before the watcher starts: a watcher that
 	// fires immediately can publish without racing an unregistered subscriber.
 	s.retainTenantWatch(tenantID)
 	var once sync.Once
@@ -66,8 +66,9 @@ func (s *Store) SubscribeIdentityEvents(tenantID uuid.UUID) (<-chan struct{}, fu
 }
 
 // PublishTenantIdentityEvent wakes every identity subscriber under one tenant.
-// It is the fanout for a commit this process did not make; PRAGMA data_version
-// only says "this file changed", so each stream re-reads its own projections.
+// It is the fanout for a commit this process did not make (including the cdc
+// watcher's own wake); the wake names no row, so each stream re-reads its own
+// projections.
 func (s *Store) PublishTenantIdentityEvent(tenantID uuid.UUID) {
 	if s == nil || tenantID == uuid.Nil {
 		return

@@ -21,7 +21,7 @@ hero:
 
 features:
   - title: The ledger is the only truth
-    details: Every state change is one append-only event row in the core store — SQLite only for the core/kernel; PostgreSQL is an external mount for non-core namespaces such as board and superagent. Checkpoints and transcripts are projections; a run is a lease over a session, not an object in memory.
+    details: Every state change is one append-only event row in the core store — SQLite (github.com/liustack/sqlite) is the only engine; PostgreSQL was removed in issue #749. Checkpoints and transcripts are projections; a run is a lease over a session, not an object in memory.
     link: /core/architecture
   - title: Stateless execution
     details: Kill -9 the process at any await point. A new owner takes the lease with a higher fencing epoch, rebuilds from the log and continues — no lost events, no duplicated final reply.
@@ -54,8 +54,8 @@ The repository ships both main lines:
 
 Keel is a Go re-implementation of [PI](https://github.com/earendil-works/pi): interfaces, event
 semantics and ecosystem artifacts (`SKILL.md`, MCP, compaction, telemetry) follow PI as the single
-reference; only the runtime is replaced (SQLite default plus optional external PostgreSQL mounts,
-SSE, multi-tenancy, a 2GB budget). The runtime
+reference; only the runtime is replaced (one embedded SQLite engine, SSE, multi-tenancy, a 2GB
+budget). The runtime
 loop itself is assembled from the minimal necessary code moved from
 [pigo](https://github.com/smallnest/pigo) (MIT), with the original copyright headers kept.
 
@@ -82,27 +82,26 @@ chmod +x keel
 ```
 
 The single `keel` archive embeds the web client, the platform native client where
-supported, and the SQLite engine. There is no PostgreSQL runtime to download and
+supported, and the SQLite engine. There is no external database runtime to download and
 no `keel-full`/`keel-lite` variant. There is no Docker requirement, no
 `KEEL_DSN`, no `createdb`, no setup token: `keel start` initializes the local
 SQLite mount under `$KEEL_HOME/data/keel.db`, serves the Harness with
 `auth=local-only`, and opens `http://127.0.0.1:13750` (the packaged macOS client
 opens a native window against that origin). `keel uninstall` removes the app but
-keeps data (`--purge` deletes it). A deployment that needs PostgreSQL declares an
-external `[[storage.mounts]] engine = "postgres"` entry; see
+keeps data (`--purge` deletes it). A deployment with several mounts declares
+`[[storage.mounts]] engine = "sqlite"` entries; see
 [Storage mounts](https://github.com/jixoai/keel/blob/main/docs/STORAGE-MOUNTS.md).
 
 See [Download](/downloads) for the single archive, mirrors and the update settings.
 
 Source builds (`git clone`, `go build`) still work and use the same `keel start`;
 see the repository README. A Docker compose variant runs a self-contained
-SQLite runtime on a `/data` volume (no PostgreSQL service); the binary never
-embeds PostgreSQL.
+SQLite runtime on a `/data` volume (no external database service).
 
 Open `http://127.0.0.1:13750`, enter the setup token plus the username and password for the first
 super admin: that password is the final credential, so the browser enters the app directly. Only a
 temporary password minted by a CLI/admin reset forces a change at first login
-(`cmd/keel/auth.go:675`; the flag is set only by a password reset — `internal/store/auth_events.go:212`). There is no passphrase and no
+(`cmd/keel/auth.go:675`; the flag is set only by a password reset — `internal/store/auth_events.go:142`). There is no passphrase and no
 first-visitor-becomes-admin path. Machines use a Bot-bound key (`keel_bot_...`), never a browser
 login. The exact login/CSRF requests and every endpoint shape are in the
 [AgentAPI reference](/core/agentapi).

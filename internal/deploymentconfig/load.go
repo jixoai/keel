@@ -290,24 +290,28 @@ type storageLayer struct {
 	DisableRLS                  *bool   `toml:"disable_rls"`
 }
 
-// mountLayer is one [[storage.mounts]] entry. Every engine setting lives here
-// as a pointer so an explicitly empty value is distinguishable from "not
-// declared"; the engine validator then decides which keys a mount may carry.
+// mountLayer is one [[storage.mounts]] entry. Every setting lives here as a
+// pointer so an explicitly empty value is distinguishable from "not declared".
+// The removed postgres keys (dsn_env, schema, profile, max_conns, disable_rls)
+// are decoded only so the loader can name them in a typed removal error
+// instead of a generic unknown-field decode error; they are never translated.
 type mountLayer struct {
 	Name                  *string            `toml:"name"`
 	Engine                *string            `toml:"engine"`
 	Path                  *string            `toml:"path"`
 	Tenants               *string            `toml:"tenants"`
-	DSNEnv                *string            `toml:"dsn_env"`
-	Schema                *string            `toml:"schema"`
-	Profile               *string            `toml:"profile"`
 	BusyTimeout           *string            `toml:"busy_timeout"`
 	WALLimit              *string            `toml:"wal_limit"`
 	Synchronous           *string            `toml:"synchronous"`
 	FailClosedOnSyncError *bool              `toml:"fail_closed_on_sync_error"`
-	MaxConns              *int               `toml:"max_conns"`
-	DisableRLS            *bool              `toml:"disable_rls"`
 	Namespaces            *map[string]string `toml:"namespaces"`
+
+	// Removed postgres engine keys. Refused by name; see postgresMountKeys.
+	DSNEnv     *string `toml:"dsn_env"`
+	Schema     *string `toml:"schema"`
+	Profile    *string `toml:"profile"`
+	MaxConns   *int    `toml:"max_conns"`
+	DisableRLS *bool   `toml:"disable_rls"`
 }
 
 // mountSettings returns the raw mount documents of a layer. A nil pointer means
@@ -702,7 +706,10 @@ func validateMountLayer(fail func(string, string, ...any) error, key string, mou
 	}
 	if mount.Engine == nil || strings.TrimSpace(*mount.Engine) == "" {
 		return fail(key+".engine", "a mount entry must name an engine (%s); the engine is never inferred from a path or DSN",
-			quotedSet(storageengine.KindSQLite, storageengine.KindPostgres))
+			quotedSet(storageengine.KindSQLite))
+	}
+	if removed, ok := removedPostgresMountKey(mount); ok {
+		return fail(key+"."+removed.key, "%s was removed with the postgres engine; %s is the only engine (github.com/liustack/sqlite)", removed.key, storageengine.KindSQLite)
 	}
 	if err := validateDurationString(fail, key+".busy_timeout", mount.BusyTimeout); err != nil {
 		return err
@@ -710,10 +717,32 @@ func validateMountLayer(fail func(string, string, ...any) error, key string, mou
 	if err := validateByteSizeString(fail, key+".wal_limit", mount.WALLimit); err != nil {
 		return err
 	}
-	if mount.MaxConns != nil && *mount.MaxConns < 0 {
-		return fail(key+".max_conns", "max_conns must not be negative")
-	}
 	return nil
+}
+
+// removedPostgresMountKey names the first removed postgres-only key a
+// [[storage.mounts]] entry declares. The loader refuses it by exact key so an
+// operator removes the line instead of seeing it silently ignored.
+type removedPostgresKey struct {
+	key string
+}
+
+func removedPostgresMountKey(mount mountLayer) (removedPostgresKey, bool) {
+	for _, entry := range []struct {
+		set bool
+		key string
+	}{
+		{mount.DSNEnv != nil, "dsn_env"},
+		{mount.Schema != nil, "schema"},
+		{mount.Profile != nil, "profile"},
+		{mount.MaxConns != nil, "max_conns"},
+		{mount.DisableRLS != nil, "disable_rls"},
+	} {
+		if entry.set {
+			return removedPostgresKey{key: entry.key}, true
+		}
+	}
+	return removedPostgresKey{}, false
 }
 
 func validateDurationString(fail func(string, string, ...any) error, key string, raw *string) error {
@@ -1895,38 +1924,7 @@ func validateSuperagentConfig(board BoardModuleConfig, agent SuperagentModuleCon
 // envNamePattern is the strict grammar for secret environment references.
 var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
-// schemaIdentifierPattern is the strict grammar for a PostgreSQL schema the
-// project names. The board namespace interpolates it into DDL; a quote or a
-// dot would escape the identifier and reach another schema.
-var schemaIdentifierPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-
-// reservedSchemaNames are PostgreSQL's built-in schemas a module namespace must
-// not claim: keel's rows there would share a catalog namespace with another
-// project. public is intentionally excluded — it is the documented default
-// PostgreSQL core schema, and an explicit board/superagent override to public
-// is refused by the in-mount collision check instead.
 var productPathPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,127}$`)
-
-var reservedSchemaNames = map[string]struct{}{
-	"pg_catalog": {}, "information_schema": {}, "pg_toast": {},
-}
-
-// ValidateSchemaName applies the identifier grammar, PostgreSQL's 63-byte
-// identifier bound and the reserved-schema refusal. It is shared by the board
-// and superagent module keys.
-func ValidateSchemaName(name string) error {
-	trimmed := strings.TrimSpace(name)
-	if !schemaIdentifierPattern.MatchString(trimmed) {
-		return fmt.Errorf("schema %q is not a safe SQL identifier ([A-Za-z_][A-Za-z0-9_]*)", name)
-	}
-	if len(trimmed) > 63 {
-		return fmt.Errorf("schema %q is longer than PostgreSQL's 63-byte identifier limit", name)
-	}
-	if _, reserved := reservedSchemaNames[strings.ToLower(trimmed)]; reserved {
-		return fmt.Errorf("schema %q is a reserved PostgreSQL schema", name)
-	}
-	return nil
-}
 
 func resolveSecrets(config Config, evidence Evidence, lookup func(string) (string, bool)) (Secrets, error) {
 	if lookup == nil {
@@ -1938,9 +1936,6 @@ func resolveSecrets(config Config, evidence Evidence, lookup func(string) (strin
 		value *string
 	}
 	secrets := Secrets{}
-	if err := resolveMountSecrets(config, evidence, lookup, &secrets); err != nil {
-		return Secrets{}, err
-	}
 	var references []secretRef
 	if strings.TrimSpace(config.Project.DataBackend) == DataBackendRemote {
 		references = append(references, secretRef{

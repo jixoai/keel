@@ -38,27 +38,9 @@ jobs:
           go-version: "1.27.3"
           cache: true
       # The acceptance wrapper drives the fault loop and its strict ledger
-      # audit; it expects a dedicated container named keel-pg (KEEL_PG_CTR).
-      - name: start dedicated postgres
-        run: |
-          # Issue #444: same public.ecr.aws mirror as ci.yml; Docker Hub
-          # anonymous pull auth failed intermittently on hosted runners.
-          docker run -d --name keel-pg \
-            -e POSTGRES_PASSWORD=runtime -e POSTGRES_USER=postgres -e POSTGRES_DB=runtime \
-            -p 5432:5432 public.ecr.aws/docker/library/postgres:18
-          for i in $(seq 1 60); do
-            if docker exec keel-pg pg_isready -U postgres -d runtime >/dev/null 2>&1; then
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "postgres did not become ready" >&2
-          docker logs keel-pg >&2 || true
-          exit 1
+      # audit. SQLite is the only engine (issue #749 removed PostgreSQL): the
+      # soak runs on SQLite files, with no database container or DSN.
       - name: nightly chaos (600s, SIGKILL every 30s)
-        env:
-          KEEL_TEST_DSN: postgres://postgres:runtime@127.0.0.1:5432/runtime?sslmode=disable
-          KEEL_PG_CTR: keel-pg
         run: scripts/acceptance-g5-chaos.sh evidence/chaos
       - name: upload evidence
         if: always()

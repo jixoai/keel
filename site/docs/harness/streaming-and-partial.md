@@ -30,13 +30,13 @@ cursor never sees a partial twice
    answered the same way (`internal/httpapi/server.go:1177`, `:1185`).
 3. **headers** — `text/event-stream`, `no-store`, `X-Accel-Buffering: no`, then
    an immediate flush so the client sees the stream is live.
-4. **wakeups** — the handler subscribes to the hub (`internal/httpapi/hub.go:157`); on the
+4. **wakeups** — the handler subscribes to the hub (`internal/httpapi/hub.go:153`); on the
    SQLite core the wake-up is the store's per-tenant liustack `cdc.Watch("events")` +
    `queue.Follow` watcher, publishing a coalescing per-session signal for both same-process
-   and cross-process commits (`internal/store/cdc_watch.go:446`). `cdc.ErrChangesLost` /
+   and cross-process commits (`internal/store/cdc_watch.go:503`). `cdc.ErrChangesLost` /
    `queue.ErrGap` produces a coarse tenant-wide wake; the handler always re-reads the ledger
    after its cursor. The hub's LISTEN connection is refused on SQLite
-   (`internal/httpapi/hub.go:216`); the fallback scan is 30s on SQLite
+   (`internal/httpapi/hub.go:186`); the fallback scan is 30s on SQLite
    (`internal/httpapi/server.go:1301`) and the 15-second heartbeat keeps intermediaries from
    reaping an idle stream (`internal/httpapi/server.go:1292`).
 5. **frames** — committed events are written as

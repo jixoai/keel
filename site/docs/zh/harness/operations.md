@@ -36,9 +36,9 @@ keel serve --project .
 flag 和环境变量（`--dsn`、`--tenant`、`--auth`、`--addr`、`KEEL_DSN`、`KEEL_SERVE_TENANT`、
 `KEEL_CONFIG_FILE`、`KEEL_BOARD_*` 等）。
 
-需要外部 PostgreSQL 时声明第二个 mount 并把非 core 命名空间（如 `board`）绑过去
-（`dsn_env` 只写环境变量名，DSN 不写进文档）；`core_mount` 必须保持 SQLite，PostgreSQL core
-会在配置加载阶段被拒绝。见
+PostgreSQL 已删除（issue #749）：`engine = "postgres"` 与 `dsn_env`/`schema`/`profile` 在配置
+加载阶段被拒绝。第二个 `engine = "sqlite"` mount 可以承载非 core 命名空间，用
+`keel storage bind board <mount>` 改绑。见
 [存储 mount](https://github.com/jixoai/keel/blob/main/docs/STORAGE-MOUNTS.md)。
 
 | 变量 / flag | 含义 | 默认 |
@@ -50,7 +50,7 @@ flag 和环境变量（`--dsn`、`--tenant`、`--auth`、`--addr`、`KEEL_DSN`�
 | `[server].tenant` | 本进程代表的单一租户（开启认证时必需） | — |
 | `[server].insecure` | `auth = "off"` 的显式确认 | `false` |
 | `[storage].core_mount` | 承载 core 的 `[[storage.mounts]]` 名 | — |
-| `[[storage.mounts]]` | `name`、`engine = "sqlite" \| "postgres"`、`path` 或 `dsn_env`/`schema`/`profile` | — |
+| `[[storage.mounts]]` | `name`、`engine = "sqlite"`、`path`、`tenants`、`busy_timeout`、`wal_limit`、`synchronous`、`fail_closed_on_sync_error` | — |
 | `[assembly].file` | 租户 assembly `config.toml`（原 `--config-file` 角色） | — |
 | `KEEL_SECRET_KEY` | 32 字节 base64/hex，签 cookie + CSRF；同时启用 AES-256-GCM 租户密钥存储 | `auth=required` 时必需 |
 | `KEEL_BOOTSTRAP_TOKEN` | 容器式首次启动的一次性 setup token | — |
@@ -82,7 +82,7 @@ flag 和环境变量（`--dsn`、`--tenant`、`--auth`、`--addr`、`KEEL_DSN`�
   （`cmd/keel/auth.go`）。
 - `keel serve` 是**单租户**（项目配置的 `[server].tenant`）；多租户复用需要多租户前置层
   （那是产品决策，不是 flag）。
-- 进程无状态：一切事实在 core mount（SQLite 文件，唯一内核后端；PostgreSQL 只能做非 core 外部 mount；大 blob 另加 CAS），因此 `kill -9` 是被支持的失败模式，而不是事故（`docs/ARCHITECTURE.md` §3）。
+- 进程无状态：一切事实在 core mount（SQLite 文件，唯一存储引擎；PostgreSQL 已删除；大 blob 另加 CAS），因此 `kill -9` 是被支持的失败模式，而不是事故（`docs/ARCHITECTURE.md` §3）。
   SQLite 部署是单进程：新二进制启动前先停掉旧进程。
 - 仓库约定：开发端口位于 **13610–13799**；`keel serve` 默认 13750，TUI 默认连同一 origin
   （`cmd/keel/serve.go:71`）。
@@ -121,8 +121,8 @@ TUI 是同一个客户端（同一份 TSX、同一个 Harness API）在终端宿
 | 插件从哪来 | 二进制内嵌的内置清单（`internal/pluginpkg/builtin/`，共十二个）**加上**启动时在插件根下发现的包 |
 | 安装 / 升级 | `POST /v1/plugins/install` `{path}`；`POST /v1/plugins/{id}/update` `{path?}`——两阶段：`202` 打开 durable 审批（由 `POST /v1/plugin-approvals/{decisionId}` 作答），带 `decisionId` 重试回答 `201`；拒绝为 `409` |
 | 启用 / 停用 / 卸载 | `POST /v1/plugins/{id}/enable`（同理 `disable`、`uninstall`）；卸载要求先 `disabled` 且无启用依赖方；内置插件只能停用，不能卸载 |
-| 状态 | 持久化在 `plugins` 表（`internal/store/schema.sql:1001`）：`installed`/`enabled`/`disabled`/`failed`/`invalid`；包消失时行保留状态，让原因可见 |
-| 审计 | `GET /v1/plugins/audit`（`internal/store/schema.sql:1026`）：每次生命周期动作、每次被拒审批或权限拒绝，按 `after` 做 keyset 分页 |
+| 状态 | 持久化在 `plugins` 表（`internal/store/sqliteadapter/schema.go:434`）：`installed`/`enabled`/`disabled`/`failed`/`invalid`；包消失时行保留状态，让原因可见 |
+| 审计 | `GET /v1/plugins/audit`（`internal/store/sqliteadapter/schema.go:453`）：每次生命周期动作、每次被拒审批或权限拒绝，按 `after` 做 keyset 分页 |
 | 在哪可见 | `GET /v1/plugins`（`internal/harnessapi/plugins.go:56`）+ web 插件页；已启用插件的 UI 在 `/plugins/<id>/` |
 | 持久化规则 | 持久化的停用状态跨重启保留；只有首次启动才应用内置插件的默认启用值 |
 
@@ -153,10 +153,10 @@ TUI 是同一个客户端（同一份 TSX、同一个 Harness API）在终端宿
 ## 5. 升级与回滚
 
 **handoff** 换班是 `cmd/runtime` 的能力：两个 `cmd/runtime` 进程共享同一个 **SQLite** 控制库
-（`internal/handoff/runtime_process_test.go:1`；`cmd/runtime/main.go:232` 从 `st.ControlDB()` 构建 handoff 注册表），协调器作为 HTTP `Control`
-面接线（`cmd/runtime/main.go:691`；完整协议见 `docs/HANDOFF.md` 与
+（`internal/handoff/runtime_process_test.go:1`；`cmd/runtime/main.go:231` 从 `st.ControlDB()` 构建 handoff 注册表），协调器作为 HTTP `Control`
+面接线（`cmd/runtime/main.go:690`；完整协议见 `docs/HANDOFF.md` 与
 [恢复与压缩](/zh/harness/recovery-and-compaction) §3）。`keel serve` 从不设置
-`httpapi.Config.Control`（`cmd/keel/serve.go:1994`），因此那里 `POST /v1/runtime/drain` 与
+`httpapi.Config.Control`（`cmd/keel/serve.go:1966`），因此那里 `POST /v1/runtime/drain` 与
 `GET /v1/runtime/status` 答 503（`internal/httpapi/runtime.go:211`、`:225`）。
 
 ```bash

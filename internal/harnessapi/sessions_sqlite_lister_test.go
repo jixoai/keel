@@ -74,7 +74,7 @@ func TestSQLiteSessionListJoinAndPagination(t *testing.T) {
 		t.Fatalf("viewer relation: %v", err)
 	}
 
-	lister := NewPGSessionLister(st)
+	lister := NewSessionLister(st)
 	page, err := lister.ListSessionSummaries(ctx, tenant, 10, "")
 	if err != nil {
 		t.Fatalf("list: %v", err)

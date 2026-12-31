@@ -63,7 +63,7 @@ func TestCollabAssignmentBySessionAcrossWorkItems(t *testing.T) {
 	}
 }
 
-// TestCollabLinkNaturalDedupe pins the PG half of AddLink: the deterministic
+// TestCollabLinkNaturalDedupe pins the durable half of AddLink: the deterministic
 // relation is stored once, readable from either WorkItem endpoint, and an
 // explicit id naming a different relation is refused.
 func TestCollabLinkNaturalDedupe(t *testing.T) {

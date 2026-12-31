@@ -206,7 +206,7 @@ entries/inbox/live/nested documents 仍由内存 harness 承担（见 §4）。
 
 ## 2.9 汇总（2026-11-08）
 
-**终轮实测（复核修复后重跑，证据 `conformance.json`）：674 PASS / 0 FAIL / 1 SKIP**（13 个包；`scripts/conformance.sh` + `KEEL_TEST_DSN` 口径）。修复前的终轮（`6875d89`）为 673/0/1（`conformance-current-dsn-673/`）——差的 1 项＝复核修复新增的 `TestExternalControlBodyIsValidated`（cancel/close 请求体校验）。
+**终轮实测（复核修复后重跑，证据 `conformance.json`）：674 PASS / 0 FAIL / 1 SKIP**（13 个包；`scripts/conformance.sh` + 当时的 PostgreSQL `KEEL_TEST_DSN` 口径；PostgreSQL 已随 issue #749 删除，当前套件全部跑在每测试临时 SQLite 文件上）。修复前的终轮（`6875d89`）为 673/0/1（`conformance-current-dsn-673/`）——差的 1 项＝复核修复新增的 `TestExternalControlBodyIsValidated`（cancel/close 请求体校验）。
 
 同一套包在**无 DSN**（PG 集成用例按设计 skip）口径下的对照值：
 
@@ -239,10 +239,10 @@ entries/inbox/live/nested documents 仍由内存 harness 承担（见 §4）。
 
 ```bash
 cd keel
-# 带 DSN（与终轮 674 同口径）
-KEEL_TEST_DSN='postgres://…' scripts/conformance.sh /tmp/keel-conformance.json
+# SQLite is the only engine (issue #749 removed PostgreSQL and KEEL_TEST_DSN):
+# every test opens its own temporary store, so one command is the full suite.
+scripts/conformance.sh /tmp/keel-conformance.json
 
-# 无 DSN 对照（PG 集成用例 skip；481/584 口径）
 GOPROXY=https://goproxy.cn,direct GOTOOLCHAIN=go1.27.3 go test -json -count=1 \
   ./internal/loop ./internal/compaction ./internal/mcp ./internal/skills \
   ./internal/telemetry ./internal/hooks ./internal/host ./internal/durable \

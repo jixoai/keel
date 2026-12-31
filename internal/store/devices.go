@@ -242,8 +242,7 @@ func (s *Store) SetDeviceProbe(ctx context.Context, tenantID uuid.UUID, deviceID
 // deviceNow is the per-dialect "now" expression for an UPDATE. PostgreSQL keeps
 // the column's timestamptz type and SQLite keeps its integer microseconds.
 func (s *Store) deviceNow() string {
-	if s.sqlite != nil {
-		return `CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)`
-	}
-	return "now()"
+
+	return `CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)`
+
 }

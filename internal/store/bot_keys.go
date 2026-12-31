@@ -12,8 +12,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
-	"strings"
+
 	"time"
 
 	"github.com/google/uuid"
@@ -47,46 +46,9 @@ func BotAPIKeyHash(plaintext string) []byte {
 // caller generated and returned the plaintext; this method never sees it.
 func (s *Store) CreateBotAPIKey(ctx context.Context, tenantID, keyID uuid.UUID, hash []byte,
 	prefix string, accountID uuid.UUID, botID, label string) (BotAPIKey, error) {
-	if s.identity != nil {
-		return s.identity.createBotAPIKey(ctx, tenantID, keyID, hash, prefix, accountID, botID, label)
-	}
-	prefix = strings.TrimSpace(prefix)
-	botID = strings.TrimSpace(botID)
-	label = strings.TrimSpace(label)
-	switch {
-	case tenantID == uuid.Nil || keyID == uuid.Nil:
-		return BotAPIKey{}, invalidIdentity("create bot api key", "tenant and key ids are required")
-	case len(hash) != sha256.Size:
-		return BotAPIKey{}, invalidIdentity("create bot api key", "key hash must be %d bytes", sha256.Size)
-	case prefix == "":
-		return BotAPIKey{}, invalidIdentity("create bot api key", "key prefix is required")
-	case accountID == uuid.Nil:
-		return BotAPIKey{}, invalidIdentity("create bot api key", "account id is required")
-	case botID == "":
-		return BotAPIKey{}, invalidIdentity("create bot api key", "bot id is required (a key always binds to a bot)")
-	}
-	created, err := scanBotAPIKeyRow(s.pool.QueryRow(ctx,
-		`INSERT INTO bot_api_keys
-		    (tenant_id, key_id, key_hash, key_prefix, account_id, bot_id, label)
-		 SELECT $1, $2, $3, $4, $5, $6, $7
-		  WHERE EXISTS (
-		      SELECT 1
-		        FROM bots b
-		        JOIN profiles p
-		          ON p.tenant_id = b.tenant_id AND p.profile_id = b.profile_id
-		       WHERE b.tenant_id = $1 AND b.bot_id = $6 AND p.account_id = $5
-		  )
-		 RETURNING tenant_id, key_id, key_prefix, account_id, bot_id, label,
-		           created_at, updated_at, revoked_at, last_used_at`,
-		tenantID, keyID, hash, prefix, accountID, botID, label))
-	if errors.Is(err, ErrNotFound) {
-		return BotAPIKey{}, invalidIdentity("create bot api key",
-			"account %s does not own bot %s", accountID, botID)
-	}
-	if err != nil {
-		return BotAPIKey{}, identityWriteError("create bot api key", err)
-	}
-	return created, nil
+
+	return s.sqlite.createBotAPIKey(ctx, tenantID, keyID, hash, prefix, accountID, botID, label)
+
 }
 
 // LookupBotAPIKey resolves a key hash to its live credential. A revoked key is
@@ -94,45 +56,17 @@ func (s *Store) CreateBotAPIKey(ctx context.Context, tenantID, keyID uuid.UUID, 
 // and must not leak which happened. A2 adds the account-disabled and
 // bot-archived checks; the store only answers "is this a live credential row?".
 func (s *Store) LookupBotAPIKey(ctx context.Context, hash []byte) (BotAPIKey, error) {
-	if s.identity != nil {
-		return s.identity.lookupBotAPIKey(ctx, hash)
-	}
-	if len(hash) != sha256.Size {
-		return BotAPIKey{}, invalidIdentity("lookup bot api key", "key hash must be %d bytes", sha256.Size)
-	}
-	record, err := scanBotAPIKeyRow(s.pool.QueryRow(ctx,
-		`SELECT tenant_id, key_id, key_prefix, account_id, bot_id, label,
-		        created_at, updated_at, revoked_at, last_used_at
-		   FROM bot_api_keys
-		  WHERE key_hash = $1 AND revoked_at IS NULL`, hash))
-	if err != nil {
-		return BotAPIKey{}, identityWriteError("lookup bot api key", err)
-	}
-	return record, nil
+
+	return s.sqlite.lookupBotAPIKey(ctx, hash)
+
 }
 
 // RevokeBotAPIKey marks a key revoked. It is idempotent: an already-revoked key
 // keeps its first revocation time and reports success.
 func (s *Store) RevokeBotAPIKey(ctx context.Context, tenantID, keyID uuid.UUID) error {
-	if s.identity != nil {
-		return s.identity.revokeBotAPIKey(ctx, tenantID, keyID)
-	}
-	if tenantID == uuid.Nil || keyID == uuid.Nil {
-		return invalidIdentity("revoke bot api key", "tenant and key ids are required")
-	}
-	tag, err := s.pool.Exec(ctx,
-		`UPDATE bot_api_keys SET revoked_at = COALESCE(revoked_at, now()), updated_at = now()
-		  WHERE tenant_id = $1 AND key_id = $2`, tenantID, keyID)
-	if err != nil {
-		return identityWriteError("revoke bot api key", err)
-	}
-	if tag.RowsAffected() > 0 {
-		return nil
-	}
-	if _, err := s.GetBotAPIKey(ctx, tenantID, keyID); err != nil {
-		return err
-	}
-	return nil
+
+	return s.sqlite.revokeBotAPIKey(ctx, tenantID, keyID)
+
 }
 
 // RevokeBotAPIKeyAudited revokes a key and records `bot_key.revoked` in one
@@ -143,43 +77,9 @@ func (s *Store) RevokeBotAPIKey(ctx context.Context, tenantID, keyID uuid.UUID) 
 // row unrevoked and the event unwritten: a retried DELETE redoes both, instead
 // of short-circuiting on a state whose audit row is missing.
 func (s *Store) RevokeBotAPIKeyAudited(ctx context.Context, tenantID, keyID, actor uuid.UUID) (BotAPIKey, error) {
-	if s.identity != nil {
-		return s.identity.revokeBotAPIKeyAudited(ctx, tenantID, keyID, actor)
-	}
-	if tenantID == uuid.Nil || keyID == uuid.Nil {
-		return BotAPIKey{}, invalidIdentity("revoke bot api key", "tenant and key ids are required")
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return BotAPIKey{}, identityWriteError("revoke bot api key", err)
-	}
-	defer tx.Rollback(ctx)
-	key, err := scanBotAPIKeyRow(tx.QueryRow(ctx,
-		`SELECT tenant_id, key_id, key_prefix, account_id, bot_id, label,
-		        created_at, updated_at, revoked_at, last_used_at
-		   FROM bot_api_keys WHERE tenant_id = $1 AND key_id = $2
-		   FOR UPDATE`, tenantID, keyID))
-	if err != nil {
-		return BotAPIKey{}, identityWriteError("revoke bot api key", err)
-	}
-	if key.RevokedAt == nil {
-		key, err = scanBotAPIKeyRow(tx.QueryRow(ctx,
-			`UPDATE bot_api_keys SET revoked_at = now(), updated_at = now()
-			  WHERE tenant_id = $1 AND key_id = $2
-			  RETURNING tenant_id, key_id, key_prefix, account_id, bot_id, label,
-			            created_at, updated_at, revoked_at, last_used_at`,
-			tenantID, keyID))
-		if err != nil {
-			return BotAPIKey{}, identityWriteError("revoke bot api key", err)
-		}
-		if err := insertBotKeyEvent(ctx, tx, key, actor, "revoke"); err != nil {
-			return BotAPIKey{}, err
-		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return BotAPIKey{}, identityWriteError("revoke bot api key commit", err)
-	}
-	return key, nil
+
+	return s.sqlite.revokeBotAPIKeyAudited(ctx, tenantID, keyID, actor)
+
 }
 
 // insertBotKeyEvent writes one bot_key.issued / bot_key.revoked audit row. It
@@ -210,76 +110,26 @@ func insertBotKeyEvent(ctx context.Context, tx storage.Executor, key BotAPIKey, 
 // GetBotAPIKey reads one key's metadata without resolving the credential (the
 // management/list path).
 func (s *Store) GetBotAPIKey(ctx context.Context, tenantID, keyID uuid.UUID) (BotAPIKey, error) {
-	if s.identity != nil {
-		return s.identity.getBotAPIKey(ctx, tenantID, keyID)
-	}
-	if tenantID == uuid.Nil || keyID == uuid.Nil {
-		return BotAPIKey{}, invalidIdentity("get bot api key", "tenant and key ids are required")
-	}
-	record, err := scanBotAPIKeyRow(s.pool.QueryRow(ctx,
-		`SELECT tenant_id, key_id, key_prefix, account_id, bot_id, label,
-		        created_at, updated_at, revoked_at, last_used_at
-		   FROM bot_api_keys WHERE tenant_id = $1 AND key_id = $2`, tenantID, keyID))
-	if err != nil {
-		return BotAPIKey{}, identityWriteError("get bot api key", err)
-	}
-	return record, nil
+
+	return s.sqlite.getBotAPIKey(ctx, tenantID, keyID)
+
 }
 
 // TouchBotAPIKey records the last successful use. The write never moves the
 // timestamp backwards: a delayed call with an older timestamp is ignored.
 func (s *Store) TouchBotAPIKey(ctx context.Context, tenantID, keyID uuid.UUID, at time.Time) error {
-	if s.identity != nil {
-		return s.identity.touchBotAPIKey(ctx, tenantID, keyID, at)
-	}
-	if tenantID == uuid.Nil || keyID == uuid.Nil || at.IsZero() {
-		return invalidIdentity("touch bot api key", "tenant, key id and timestamp are required")
-	}
-	tag, err := s.pool.Exec(ctx,
-		`UPDATE bot_api_keys
-		    SET last_used_at = GREATEST(COALESCE(last_used_at, $3), $3),
-		        updated_at = now()
-		  WHERE tenant_id = $1 AND key_id = $2`, tenantID, keyID, at)
-	if err != nil {
-		return identityWriteError("touch bot api key", err)
-	}
-	return identityRowsResult("touch bot api key", tag.RowsAffected())
+
+	return s.sqlite.touchBotAPIKey(ctx, tenantID, keyID, at)
+
 }
 
 // ListBotAPIKeys returns up to limit key metadata rows. An empty botID means
 // every bot of the tenant; revoked keys are included so management can see
 // them.
 func (s *Store) ListBotAPIKeys(ctx context.Context, tenantID uuid.UUID, botID string, limit int) ([]BotAPIKey, error) {
-	if s.identity != nil {
-		return s.identity.listBotAPIKeys(ctx, tenantID, botID, limit)
-	}
-	if tenantID == uuid.Nil {
-		return nil, invalidIdentity("list bot api keys", "tenant id is required")
-	}
-	botID = strings.TrimSpace(botID)
-	rows, err := s.pool.Query(ctx,
-		`SELECT tenant_id, key_id, key_prefix, account_id, bot_id, label,
-		        created_at, updated_at, revoked_at, last_used_at
-		   FROM bot_api_keys
-		  WHERE tenant_id = $1 AND ($2 = '' OR bot_id = $2)
-		  ORDER BY created_at DESC, key_id
-		  LIMIT $3`, tenantID, botID, identityListLimit(limit))
-	if err != nil {
-		return nil, identityWriteError("list bot api keys", err)
-	}
-	defer rows.Close()
-	out := make([]BotAPIKey, 0, 8)
-	for rows.Next() {
-		record, err := scanBotAPIKeyRow(rows)
-		if err != nil {
-			return nil, identityWriteError("scan bot api key", err)
-		}
-		out = append(out, record)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, identityWriteError("list bot api keys", err)
-	}
-	return out, nil
+
+	return s.sqlite.listBotAPIKeys(ctx, tenantID, botID, limit)
+
 }
 
 func scanBotAPIKeyRow(row rowScanner) (BotAPIKey, error) {

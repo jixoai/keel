@@ -8,7 +8,7 @@
 // not a second fake client. The scenario comes from the launch parameter
 // `host.params.scenario`:
 //
-//   list        the happy topology: core + team-pg + an unbound archive mount
+//   list        the happy topology: core + team-sqlite + an unbound archive mount
 //   empty       the API answers no mounts (the empty face)
 //   loading     the reads never settle (the loading skeleton)
 //   error       the reads answer 500 (the error face with a retry)
@@ -42,7 +42,7 @@ const engineDocs = () => ({
   engines: [
     {
       kind: "sqlite",
-      displayName: "SQLite (embedded)",
+      displayName: "liustack/SQLite (embedded)",
       builtIn: true,
       capabilities: {
         durable: true,
@@ -61,28 +61,6 @@ const engineDocs = () => ({
         { key: "wal_limit", label: "WAL size limit (bytes)", kind: "int64", required: false, secret: false },
         { key: "synchronous", label: "Synchronous policy", kind: "enum", required: false, secret: false, enum: ["FULL", "NORMAL"] },
         { key: "fail_closed_on_sync_error", label: "Fail closed on sync error", kind: "bool", required: false, secret: false },
-      ],
-    },
-    {
-      kind: "postgres",
-      displayName: "PostgreSQL (external)",
-      builtIn: false,
-      capabilities: {
-        durable: true,
-        migrations: true,
-        rowLevelSecurity: true,
-        crossProcessLeases: true,
-        listenNotify: true,
-        embedded: false,
-        multiProcess: true,
-        requiresDSN: true,
-      },
-      settings: [
-        { key: "dsn_env", label: "DSN environment variable", kind: "env", required: true, secret: false },
-        { key: "schema", label: "Core schema", kind: "string", required: false, secret: false, default: "public" },
-        { key: "profile", label: "Deployment profile", kind: "enum", required: false, secret: false, enum: ["single", "cluster"], default: "single" },
-        { key: "max_conns", label: "Pool size limit", kind: "int", required: false, secret: false },
-        { key: "disable_rls", label: "Disable row-level security", kind: "bool", required: false, secret: false, default: false },
       ],
     },
   ],
@@ -110,11 +88,11 @@ const seedMounts = (): StubMount[] => [
     checkedAt: "2026-12-05T09:00:00Z",
   },
   {
-    name: "team-pg",
-    engine: "postgres",
+    name: "team-sqlite",
+    engine: "sqlite",
     core: false,
     boundScopes: ["board", "superagent"],
-    location: "schema keel (dsn_env KEEL_TEAM_DSN)",
+    location: "/var/lib/keel/team-sqlite.db",
     health: "healthy",
     checkedAt: "2026-12-05T09:00:00Z",
   },
@@ -134,9 +112,9 @@ let mounts: StubMount[] = scenario() === "empty" ? [] : seedMounts();
 let serveMounts = false;
 let revision = 3;
 let bindings: Array<{ scope: StorageScope; mount: string; revision: number }> = [
-  { scope: "board", mount: "team-pg", revision: 2 },
+  { scope: "board", mount: "team-sqlite", revision: 2 },
   { scope: "core", mount: "local", revision: 1 },
-  { scope: "superagent", mount: "team-pg", revision: 2 },
+  { scope: "superagent", mount: "team-sqlite", revision: 2 },
 ];
 /** The conflict scenario's winner: another client moved board back to local and
  * bumped the revision before this page's save landed. */
@@ -150,7 +128,7 @@ const bindingsWriteBody = () => ({ revision, restartRequired: true, bindings });
 
 const probeBody = (name: string) => {
   const mount = mounts.find((row) => row.name === name);
-  return { mount, error: "dial tcp 10.0.0.12:5432: connect: connection refused", code: "storage_probe_failed" };
+  return { mount, error: "sqlite probe: database file is not writable: permission denied", code: "storage_probe_failed" };
 };
 
 const stub: FetchLike = async (input, init) => {
@@ -193,7 +171,7 @@ const stub: FetchLike = async (input, init) => {
     if (!mount) return respond(404, { error: `mount ${name} is not declared`, code: "mount_not_found" });
     if (name === "archive" || scenario() === "probe-fail") {
       mount.health = "unavailable";
-      mount.detail = "dial tcp 10.0.0.12:5432: connect: connection refused";
+      mount.detail = "sqlite probe: database file is not writable: permission denied";
       mount.checkedAt = "2026-12-06T10:00:00Z";
       return respond(503, probeBody(name));
     }
@@ -212,7 +190,7 @@ const stub: FetchLike = async (input, init) => {
       return respond(409, { error: "the binding revision moved; re-read bindings and retry", code: "revision_conflict" });
     }
     if (scenario() === "refused") {
-      return respond(400, { error: 'mount "ghost-pg" is not declared', code: "storage_bad_request" });
+      return respond(400, { error: 'mount "ghost-sqlite" is not declared', code: "storage_bad_request" });
     }
     if (expected !== revision) {
       return respond(409, { error: "the binding revision moved; re-read bindings and retry", code: "revision_conflict" });

@@ -133,7 +133,7 @@ broken —— 持有者必须让 run 失败（诊断 `drain-expired`）。
 
 ## 5. run 元数据与只读查询
 
-迁移 `internal/kernel/schema/0005-loadout-revision.sql`（合并 W4 后编号顺延：0003/0004 已被 handoff 占用）：`runs` 增加
+迁移 `internal/store/sqliteadapter/schema.go:1073`（租户 schema v8/v9；原 `internal/kernel/schema/0005-loadout-revision.sql` 的 PostgreSQL 文件已随 #749 删除）：`runs` / `run_attempts` 增加
 `loadout_id` / `loadout_revision` / `loadout_generation` / `loadout_owner_epoch`。
 Finish 事务（持 session 行锁）内写入，与 run 结算同源。
 

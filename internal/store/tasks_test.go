@@ -3,28 +3,19 @@ package store
 import (
 	"context"
 	"encoding/json"
-	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 )
 
-// Task and submission rows: the PostgreSQL projection of internal/durable's
-// state machine. Skipped when KEEL_TEST_DSN is unset, like the other store
-// integration tests.
+// Task and submission rows: the durable projection of internal/durable's
+// state machine, over SQLite (issue #749: SQLite is the only backend).
 
 func taskTestStore(t *testing.T) (*Store, uuid.UUID, uuid.UUID) {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	st, err := Open(context.Background(), Config{DSN: dsn})
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	t.Cleanup(st.Close)
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "tasks.db"))
 	tenant := uuid.New()
 	session := uuid.New()
 	ctx := context.Background()

@@ -11,11 +11,11 @@ import (
 	"github.com/jixoai/keel/internal/store"
 )
 
-// StoreManifest is the durable Manifest over the core store. PostgreSQL and
-// SQLite are selected by the store itself, so the file plugin never holds a
-// *pgxpool.Pool and the same adapter serves both backends. The store owns the
-// SQL and the tenant-file routing (tenant schema v5 on SQLite); this adapter
-// owns the contract's entry validation and translates the store's rows.
+// StoreManifest is the durable Manifest over the core store. SQLite is the
+// only engine (issue #749), so the file plugin never holds a concrete driver
+// handle; the store owns the SQL and the tenant-file routing (tenant schema
+// v5); this adapter owns the contract's entry validation and translates the
+// store's rows.
 type StoreManifest struct {
 	core *store.Store
 }

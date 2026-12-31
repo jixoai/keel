@@ -2,43 +2,29 @@ package store
 
 import (
 	"context"
-	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store/sqliteadapter"
 )
 
+// readyTestStore opens a fresh SQLite control database per test (issue #749:
+// SQLite is the only backend, so every former KEEL_TEST_DSN test now runs).
 func readyTestStore(t *testing.T) *Store {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	st, err := Open(context.Background(), Config{DSN: dsn})
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	t.Cleanup(st.Close)
-	// Readiness covers the kernel's additive columns, and cmd/runtime applies
-	// the kernel migration at boot. Tests that check readiness directly must do
-	// the same, so `go test ./internal/store` on a fresh database is not racy
-	// against whichever package migrates first. (The handoff tables are applied
-	// only by the readiness tests; see applyHandoffSchema.)
-	applyKernelSchema(t, st)
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "control.db"))
 	return st
 }
 
 func TestCheckReady(t *testing.T) {
 	st := readyTestStore(t)
-	applyHandoffSchema(t, st)
 	if err := st.CheckReady(context.Background()); err != nil {
 		t.Fatalf("ready: %v", err)
 	}
 }
-
-// TestCheckReadyRequiresEveryKernelColumn moved to ready_probe_pgtest_test.go:
-// it needs CREATE SCHEMA / ALTER TABLE rights, so it runs under -tags pgtest.
 
 func TestCheckReadyAfterClose(t *testing.T) {
 	st := readyTestStore(t)
@@ -75,9 +61,8 @@ func TestCountPendingRuns(t *testing.T) {
 func TestClaimRunReportsExpiredLease(t *testing.T) {
 	st := readyTestStore(t)
 	ctx := context.Background()
-	// ClaimRun is a global queue shared with every other package's kernel
-	// claims. Retry with a fresh session if a concurrent claim took our row;
-	// the assertion needs our own run to come back with previous_status=running.
+	// Each test opens its own SQLite control database, so ClaimRun sees only
+	// this test's runs; the retry keeps the assertion robust for the loop.
 	for attempt := 0; attempt < 5; attempt++ {
 		tenant, session := runTestSession(t, st)
 		if err := st.EnqueueRun(ctx, tenant, session); err != nil {
@@ -85,9 +70,12 @@ func TestClaimRunReportsExpiredLease(t *testing.T) {
 		}
 		makeOldest := func() {
 			t.Helper()
-			if _, err := st.PoolForTest().Exec(ctx,
-				`UPDATE runs SET updated_at = now() - interval '100 years'
-				 WHERE tenant_id = $1 AND session_id = $2`, tenant, session); err != nil {
+			if err := st.sqlite.(*sqliteBackend).withTenantWrite(ctx, tenant, func(db *sqliteadapter.Tx) error {
+				_, err := db.Exec(ctx,
+					`UPDATE runs SET updated_at = updated_at - 3155760000000
+					 WHERE tenant_id = ?1 AND session_id = ?2`, tenant.String(), session.String())
+				return err
+			}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -97,7 +85,7 @@ func TestClaimRunReportsExpiredLease(t *testing.T) {
 			t.Fatal(err)
 		}
 		if first.TenantID != tenant || first.SessionID != session {
-			continue // another package's claim won the race
+			continue // another test's claim won the race
 		}
 		if first.Reclaimed {
 			t.Fatal("first claim reported a reclaim")

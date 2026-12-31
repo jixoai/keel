@@ -1,0 +1,85 @@
+# gates evidence (issue #749 — keel-liustack-sqlite-only)
+date: 2026-12-31T03:27:58Z
+base: 839fc5feb4c2eb98d3933a7dcc568d847285cb69 (origin/main; branch rebased onto it)
+head: 7aa7b0515aa364689f58b233e844dda90b542979 (pre-final-amend snapshot; code tree identical to the PR head)
+env: macOS arm64, go go1.27.5, node v26.15.1, nsh nsh 0.11.1 (9b9260c)
+
+## Go gates
+### gofmt -l cmd internal
+[empty above = formatted]
+### go build ./...
+BUILD OK
+### CGO_ENABLED=0 go build ./cmd/keel
+CGO_ENABLED=0 BUILD OK
+### go vet ./...
+vet exit: 0
+### full test sweep: TMPDIR=/private/tmp/keel-desk-tmp go test ./internal/... ./cmd/... -count=1
+ok packages: 127  fail lines: 0
+ok  	github.com/jixoai/keel/cmd/runtime	0.443s
+EXIT=0
+### targeted small packages (post-rebase, TMPDIR workaround for the macOS symlink desk tests)
+$ TMPDIR=/private/tmp/keel-desk-tmp go test ./internal/storageengine ./internal/storagemount ./internal/deploymentconfig ./internal/architecture ./internal/handoff ./internal/tasklog ./internal/notify ./internal/approval ./internal/storageregistry ./internal/mcp/oauth -count=1
+ok  	github.com/jixoai/keel/internal/storageengine	0.094s
+ok  	github.com/jixoai/keel/internal/storagemount	0.322s
+ok  	github.com/jixoai/keel/internal/deploymentconfig	0.264s
+ok  	github.com/jixoai/keel/internal/architecture	5.188s
+ok  	github.com/jixoai/keel/internal/handoff	7.108s
+ok  	github.com/jixoai/keel/internal/tasklog	4.152s
+ok  	github.com/jixoai/keel/internal/notify	2.196s
+ok  	github.com/jixoai/keel/internal/approval	1.621s
+ok  	github.com/jixoai/keel/internal/storageregistry	0.185s
+ok  	github.com/jixoai/keel/internal/mcp/oauth	0.421s
+### race subset: TMPDIR=/private/tmp/keel-desk-tmp go test -race <same packages> -count=1
+ok  	github.com/jixoai/keel/internal/storageengine	1.356s
+ok  	github.com/jixoai/keel/internal/storagemount	1.850s
+ok  	github.com/jixoai/keel/internal/deploymentconfig	1.576s
+ok  	github.com/jixoai/keel/internal/architecture	10.754s
+ok  	github.com/jixoai/keel/internal/approval	11.297s
+ok  	github.com/jixoai/keel/internal/notify	13.457s
+ok  	github.com/jixoai/keel/internal/tasklog	27.531s
+ok  	github.com/jixoai/keel/internal/handoff	18.674s
+ok  	github.com/jixoai/keel/internal/mcp/oauth	1.738s
+ok  	github.com/jixoai/keel/internal/storageregistry	1.462s
+EXIT=0
+### cross-process identity SSE wake (real two-process tests)
+=== RUN   TestSQLiteCrossStoreIdentityWakeup
+--- PASS: TestSQLiteCrossStoreIdentityWakeup (1.50s)
+=== RUN   TestSQLiteCrossStoreSessionEventWakeup
+--- PASS: TestSQLiteCrossStoreSessionEventWakeup (0.14s)
+PASS
+ok  	github.com/jixoai/keel/internal/store	1.852s
+=== RUN   TestAdminProjectRejectsPostgresCore
+--- PASS: TestAdminProjectRejectsPostgresCore (0.00s)
+=== RUN   TestEntityRealtimeCrossProcessSSE
+=== RUN   TestEntityRealtimeCrossProcessSSE/identity_team_write_wakes_all
+=== RUN   TestEntityRealtimeCrossProcessSSE/board_task_write_wakes_the_feed
+--- PASS: TestEntityRealtimeCrossProcessSSE (2.72s)
+PASS
+ok  	github.com/jixoai/keel/cmd/keel	3.104s
+
+## Web / node gates (post-rebase)
+### cd web && nsh check
+→ No type errors in . (nsh 0.11.1)
+### cd web && nsh test --target tui src/screens/settings-storage.test.tsx src/screens/settings-storage-live.test.tsx src/data/storage-admin.test.ts src/data/storage-events.test.ts
+✓ 41 tests: 41 passed, 0 failed (53.4s)
+### ui-alignment (--self-test + --web web): PASS/clean
+### ui-doctrine-lint (--self-test + --web web): 0 新增违例（基线 570，扫描 511 文件）
+### gen-weight-registry --check: up to date (6 domains)
+### ui-composition-lint (--self-test + --web web): 0 新增违例（基线 72，扫描 300 文件）
+### kit-size-vocabulary --check --require-typings: current (89 members)
+### kit-size-lint (--self-test + --web web): clean
+### kit-icon-lint (--self-test + --web web): clean
+### kit-imports (--self-test + --web web + test.mjs): clean / ok
+### solid-glass-imports (--self-test + --web web): clean
+### kit-disposition (--self-test + --web web): clean (47 modules)
+### sg-no-style-override (--self-test + --web web): clean (46 consuming modules)
+### table-columns (--self-test + --web web): clean
+### gen-weight-renderers --check (web/kit/gen-weight-renderers.mjs): up to date (1 domain)
+### pages-coverage --check (NODE_PATH=.../auth-server/node_modules): pages-coverage: PASS
+### i18n-lint (--web web): violations 2879 (baseline 2879, fresh 0, resolved 0), 500 files
+### i18n-lint.test.mjs: 35 passed, 0 failed
+### test practice gate (third_party/nsh-solid-glass/scripts/check-test-practice.mjs --root .): clean — 260 test files
+### check-citations.mjs: CITATIONS OK (1660)
+### git diff --check origin/main HEAD: exit 0 (clean)
+### scripts/keel-config-smoke.sh: result: ok
+### openspec validate keel-liustack-sqlite-only --strict: 0 errors, 5 long-text warnings (same class as existing keel-liustack-cutover) -> see openspec-validate.txt

@@ -47,21 +47,16 @@ func TestSQLiteSurfaceDecisionTableIsWellFormed(t *testing.T) {
 	for _, surface := range []string{
 		"command execution",
 		"trigger catch-up cursor",
-		"ListenNotifications()",
 	} {
 		if !seen[surface] {
 			t.Fatalf("required surface %q is missing from the decision table", surface)
 		}
 	}
 	// The parity slice closed every product surface: nothing in the default
-	// desktop flow may claim a request-time refusal any more. The only
-	// remaining accepted-501 row is ListenNotifications, which has no product
-	// route (SSE uses the cdc/queue watcher).
+	// desktop flow may claim a request-time refusal any more. With PostgreSQL
+	// removed there is no accepted-501 row left.
 	for _, decision := range SQLiteSurfaceDecisions {
-		if decision.Status != SQLiteSurfaceAccepted501 {
-			continue
-		}
-		if decision.Surface != "ListenNotifications()" {
+		if decision.Status == SQLiteSurfaceAccepted501 {
 			t.Fatalf("%s still claims accepted-501 after the parity slice", decision.Surface)
 		}
 	}
@@ -86,7 +81,7 @@ func TestSQLiteSurfaceDecisionTableMatchesDocs(t *testing.T) {
 	rows := 0
 	for _, line := range strings.Split(string(data), "\n") {
 		trimmed := strings.TrimSpace(line)
-		if trimmed == "### PostgreSQL-only surface decisions" {
+		if trimmed == "### Surface decisions (SQLite is the only engine)" {
 			inSection = true
 			continue
 		}
@@ -419,11 +414,8 @@ func TestSQLiteSurfaceConformance(t *testing.T) {
 			case SQLiteProbeOperatorScoped:
 				err := st.OperatorScoped(ctx, func(TenantTx) error { return nil })
 				assertUnsupported(t, "OperatorScoped", err)
-			case SQLiteProbeListenNotifications:
-				err := st.ListenNotifications(ctx, "keel_events", func(string) {})
-				assertUnsupported(t, "ListenNotifications", err)
 			case SQLiteProbeCapabilities:
-				caps := st.pool.Capabilities()
+				caps := st.sqlite.(*sqliteBackend).control.Capabilities()
 				if caps.RowLevelSecurity || caps.ListenNotify || caps.CrossProcessLeases {
 					t.Fatalf("capabilities = %+v, want RLS/notify/leases false", caps)
 				}
@@ -435,14 +427,6 @@ func TestSQLiteSurfaceConformance(t *testing.T) {
 				var one int
 				if err := db.QueryRow(ctx, "SELECT 1").Scan(&one); err != nil || one != 1 {
 					t.Fatalf("ControlDB query = %d, %v", one, err)
-				}
-			case SQLiteProbePoolForTest:
-				if st.PoolForTest() != nil {
-					t.Fatal("PoolForTest() must be nil for SQLite")
-				}
-			case SQLiteProbePoolStats:
-				if st.PoolStats() != nil {
-					t.Fatal("PoolStats() must be nil for SQLite")
 				}
 			default:
 				t.Fatalf("unknown probe %q", decision.Probe)

@@ -5,23 +5,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"strings"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/jixoai/keel/internal/store"
-	"github.com/jixoai/keel/internal/store/pgadapter"
-	"github.com/jixoai/keel/internal/store/storage"
 )
 
-// The contract-kernel test suite runs against both implementations:
-// MemStore always, PGStore when KEEL_TEST_DSN is set (the repository's gated
-// integration pattern — no DSN means skip, not fail).
+// The contract-kernel test suite runs against both implementations: MemStore
+// and the SQLite kernel store (github.com/liustack/sqlite is the only compiled
+// backend, issue #749).
 
 type impl struct {
 	name  string
@@ -30,13 +26,7 @@ type impl struct {
 
 func implementations(t *testing.T) []impl {
 	t.Helper()
-	out := []impl{{name: "mem", build: newMemHarness}}
-	if os.Getenv("KEEL_TEST_DSN") == "" {
-		t.Log("KEEL_TEST_DSN not set: PostgreSQL implementation skipped")
-	} else {
-		out = append(out, impl{name: "pg", build: newPGHarness})
-	}
-	return out
+	return []impl{{name: "mem", build: newMemHarness}, {name: "sqlite", build: newSQLiteHarness}}
 }
 
 // testClock is the fake clock the mem harness drives.
@@ -119,8 +109,7 @@ type harness struct {
 	k     *Kernel
 	log   LogStore
 	mem   *MemStore
-	st    *store.Store // pg only
-	pg    *PGStore     // pg only
+	st    *store.Store // sqlite only
 	clock *testClock
 	lims  *testLimits
 
@@ -169,54 +158,69 @@ func newMemHarness(t *testing.T) *harness {
 	return h
 }
 
-func newPGHarness(t *testing.T) *harness {
+func newSQLiteHarness(t *testing.T) *harness {
 	t.Helper()
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: os.Getenv("KEEL_TEST_DSN")})
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "kernel.db"),
+	})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(st.Close)
-	pg, err := NewPGTestOnly(ctx, st.ControlDB(), WithBlobRefs(st))
+	logStore, err := NewSQLite(st)
 	if err != nil {
-		t.Fatalf("open kernel pg store: %v", err)
+		t.Fatalf("open kernel sqlite store: %v", err)
 	}
-	h := &harness{t: t, log: pg, st: st, pg: pg}
+	h := &harness{t: t, log: logStore, st: st}
 	h.tenant = uuid.New()
 	h.session = uuid.New()
 	h.scope = Scope{TenantID: h.tenant, SessionID: h.session}
-	if err := st.CreateTenant(ctx, h.tenant, "kernel-test"); err != nil {
+	if _, err := st.CreateTenantReport(ctx, h.tenant, "kernel-test"); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.CreateSession(ctx, h.tenant, h.session); err != nil {
 		t.Fatal(err)
 	}
-	seedPGBootstrapCard(t, st, h.tenant, h.session)
+	seedBootstrapCard(t, st, h.tenant, h.session)
 	if err := st.EnqueueRun(ctx, h.tenant, h.session); err != nil {
 		t.Fatal(err)
 	}
-	h.k = New(pg, Options{Audit: h.recordViolation})
+	h.k = New(logStore, Options{Audit: h.recordViolation})
 	return h
 }
 
-// seedPGBootstrapCard gives the test session an open initial Task card before
+// kernelTenantExec runs a test-only statement in one scoped tenant
+// transaction (SQLite is the only backend, issue #749).
+func kernelTenantExec(t *testing.T, st *store.Store, tenant uuid.UUID, query string, args ...any) {
+	t.Helper()
+	if err := st.TenantScoped(context.Background(), tenant, func(tx store.TenantTx) error {
+		_, err := tx.Exec(context.Background(), query, args...)
+		return err
+	}); err != nil {
+		t.Fatalf("tenant exec %q: %v", query, err)
+	}
+}
+
+// seedBootstrapCard gives the test session an open initial Task card before
 // EnqueueRun, so the harness starts with an empty event log (seq 1 = first
 // test event). Production Run creation materializes its card through the
 // ledger; the kernel contract suite is testing event sequencing/dedupe, not
 // the fixture bootstrap.
-func seedPGBootstrapCard(t *testing.T, st *store.Store, tenant, session uuid.UUID) {
+func seedBootstrapCard(t *testing.T, st *store.Store, tenant, session uuid.UUID) {
 	t.Helper()
 	card := uuid.New()
 	err := st.TenantScoped(context.Background(), tenant, func(tx store.TenantTx) error {
 		if _, err := tx.Exec(context.Background(),
 			`INSERT INTO task_cards (tenant_id, session_id, task_id, title, status, origin)
-			 VALUES ($1, $2, $3, 'Session', 'open', 'session')`,
-			tenant, session, card); err != nil {
+			 VALUES (?1, ?2, ?3, 'Session', 'open', 'session')`,
+			tenant.String(), session.String(), card.String()); err != nil {
 			return err
 		}
 		_, err := tx.Exec(context.Background(),
-			`UPDATE sessions SET active_task_id = $3 WHERE tenant_id = $1 AND session_id = $2`,
-			tenant, session, card)
+			`UPDATE sessions SET active_task_id = ?3 WHERE tenant_id = ?1 AND session_id = ?2`,
+			tenant.String(), session.String(), card.String())
 		return err
 	})
 	if err != nil {
@@ -237,7 +241,7 @@ func (h *harness) newSession() Scope {
 	if err := h.st.CreateSession(ctx, scope.TenantID, scope.SessionID); err != nil {
 		h.t.Fatal(err)
 	}
-	seedPGBootstrapCard(h.t, h.st, scope.TenantID, scope.SessionID)
+	seedBootstrapCard(h.t, h.st, scope.TenantID, scope.SessionID)
 	if err := h.st.EnqueueRun(ctx, scope.TenantID, scope.SessionID); err != nil {
 		h.t.Fatal(err)
 	}
@@ -254,13 +258,13 @@ func (h *harness) foreignSession() Scope {
 		return scope
 	}
 	ctx := context.Background()
-	if err := h.st.CreateTenant(ctx, scope.TenantID, "kernel-test-foreign"); err != nil {
+	if _, err := h.st.CreateTenantReport(ctx, scope.TenantID, "kernel-test-foreign"); err != nil {
 		h.t.Fatal(err)
 	}
 	if err := h.st.CreateSession(ctx, scope.TenantID, scope.SessionID); err != nil {
 		h.t.Fatal(err)
 	}
-	seedPGBootstrapCard(h.t, h.st, scope.TenantID, scope.SessionID)
+	seedBootstrapCard(h.t, h.st, scope.TenantID, scope.SessionID)
 	if err := h.st.EnqueueRun(ctx, scope.TenantID, scope.SessionID); err != nil {
 		h.t.Fatal(err)
 	}
@@ -783,7 +787,7 @@ func TestKernelContract(t *testing.T) {
 					if err := h.st.CreateSession(ctx, twin.TenantID, twin.SessionID); err != nil {
 						t.Fatal(err)
 					}
-					seedPGBootstrapCard(t, h.st, twin.TenantID, twin.SessionID)
+					seedBootstrapCard(t, h.st, twin.TenantID, twin.SessionID)
 					if err := h.st.EnqueueRun(ctx, twin.TenantID, twin.SessionID); err != nil {
 						t.Fatal(err)
 					}
@@ -1247,15 +1251,6 @@ func TestConcurrentCommitsAndMigrations(t *testing.T) {
 					}
 				}(i)
 			}
-			if h.pg != nil {
-				for i := 0; i < 3; i++ {
-					wg.Add(1)
-					go func(i int) {
-						defer wg.Done()
-						record(h.pg.Migrate(context.Background()))
-					}(i)
-				}
-			}
 			wg.Wait()
 			for _, err := range errCh {
 				t.Fatalf("commit storm surfaced: %v", err)
@@ -1274,270 +1269,7 @@ func TestConcurrentCommitsAndMigrations(t *testing.T) {
 				RequestID: "w0-0", Payload: userPayload("x")}); !r.Deduped {
 				t.Fatalf("replay after storm = %+v", r)
 			}
-			if h.pg != nil {
-				t.Logf("postgres replayed %d transient failures during the storm", h.pg.retries.Load())
-			}
-		})
-	}
-}
-
-// TestPGRetryableClassification pins the transient classification the retry
-// loops rely on: the storage adapter's transient taxonomy (deadlock,
-// serialization, lock unavailable) is replayed, and every other failure
-// surfaces at once.
-func TestPGRetryableClassification(t *testing.T) {
-	for _, code := range []string{"40P01", "40001", "55P03"} {
-		if err := pgFail(pgadapter.Classify(&pgconn.PgError{Code: code})); !isRetryableTx(err) {
-			t.Errorf("code %s is not marked retryable", code)
-		}
-	}
-	for _, code := range []string{"23505", "42703", "57014"} {
-		if err := pgFail(pgadapter.Classify(&pgconn.PgError{Code: code})); isRetryableTx(err) {
-			t.Errorf("code %s is wrongly marked retryable", code)
-		}
-	}
-	if isRetryableTx(pgFail(nil)) {
-		t.Error("nil error marked retryable")
-	}
-}
-
-// capabilityDB exposes only a capability set; every data operation would panic,
-// which is the point: NewPG must refuse before any SQL runs.
-type capabilityDB struct{ storage.DB }
-
-func (capabilityDB) Capabilities() storage.Capabilities {
-	return storage.Capabilities{Durable: true, Migrations: true}
-}
-
-// TestNewPGRequiresCrossProcessLeases pins the fail-closed gate: a handle that
-// does not declare cross-process leases is refused with storage.ErrUnsupported
-// instead of running PostgreSQL DDL and lease SQL against it. SQLite is not a
-// kernel backend in this slice.
-func TestNewPGRequiresCrossProcessLeases(t *testing.T) {
-	_, err := NewPGTestOnly(context.Background(), capabilityDB{})
-	if !errors.Is(err, storage.ErrUnsupported) {
-		t.Fatalf("NewPGTestOnly(no lease capability) = %v, want ErrUnsupported", err)
-	}
-	if !strings.Contains(err.Error(), "cross_process_leases") {
-		t.Fatalf("NewPG error = %v, want the missing capability named", err)
-	}
-}
-
-// TestPGRetryTxReplaysTransientFailures pins the adapter replay loop: transient
-// failures are replayed inside the budget, permanent ones surface at once, and
-// an exhausted budget surfaces the last transient failure.
-func TestPGRetryTxReplaysTransientFailures(t *testing.T) {
-	ctx := context.Background()
-
-	s := &PGStore{}
-	calls := 0
-	if err := s.retryTx(ctx, func() error {
-		calls++
-		if calls < 3 {
-			return markRetryable(errors.New("deadlock detected"))
-		}
-		return nil
-	}); err != nil || calls != 3 {
-		t.Fatalf("transient replay: err=%v calls=%d, want nil/3", err, calls)
-	}
-	if n := s.retries.Load(); n != 2 {
-		t.Fatalf("replay counter = %d, want 2", n)
-	}
-
-	permanent := errors.New("column does not exist")
-	calls = 0
-	if err := s.retryTx(ctx, func() error { calls++; return permanent }); !errors.Is(err, permanent) || calls != 1 {
-		t.Fatalf("permanent failure: err=%v calls=%d, want the error and one attempt", err, calls)
-	}
-
-	calls = 0
-	err := s.retryTx(ctx, func() error { calls++; return markRetryable(errors.New("still deadlocking")) })
-	if !isRetryableTx(err) || calls != retryBudget {
-		t.Fatalf("exhausted budget: err=%v calls=%d, want a transient error after %d attempts", err, calls, retryBudget)
-	}
-}
-
-// pgNeedsDSN skips a PostgreSQL-only test when no test database is configured.
-func pgNeedsDSN(t *testing.T) {
-	t.Helper()
-	if os.Getenv("KEEL_TEST_DSN") == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-}
-
-// waitForClaimBlocked waits until a backend is blocked inside the claim's run
-// write, so the test can order its settle after the claim has taken its
-// candidate snapshot and locked the session row.
-func waitForClaimBlocked(t *testing.T, h *harness) {
-	t.Helper()
-	ctx := context.Background()
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		var blocked int
-		err := h.st.PoolForTest().QueryRow(ctx,
-			`SELECT count(*) FROM pg_stat_activity
-			 WHERE wait_event_type = 'Lock'
-			   AND (query LIKE '%attempts = attempts + 1%'
-			        OR query LIKE '%pending_input%read_watermark%FROM runs%')`).Scan(&blocked)
-		if err != nil {
-			t.Fatalf("pg_stat_activity probe: %v", err)
-		}
-		if blocked > 0 {
-			return
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	t.Fatal("claim never blocked on the contended run row")
-}
-
-// TestClaimDoesNotResurrectSettledRun is the regression test for the reviewed
-// P0: a claim's candidate snapshot sees a claimable run, another writer settles
-// that run before the claim's write lands, and the claim must not bring it back
-// to running. The interleaving is forced with a row lock held by the racing
-// writer: the claim takes its snapshot and locks the session row, blocks on the
-// run row, the settle commits, and the guarded claim write must find nothing.
-//
-// PostgreSQL only: MemStore serializes everything under one lock, which is
-// exactly why the fake cannot express this interleaving.
-func TestClaimDoesNotResurrectSettledRun(t *testing.T) {
-	pgNeedsDSN(t)
-	ctx := context.Background()
-
-	race := func(t *testing.T, claim func(h *harness) (Lease, error), expectNoRunnable bool) {
-		t.Helper()
-		h := newPGHarness(t)
-		old := h.claimShort(h.scope, "runtime-old")
-		h.expire(old) // the crashed owner: running, lease expired
-
-		// The racing writer takes the run row lock it is about to settle under.
-		tx, err := h.st.PoolForTest().Begin(ctx)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer tx.Rollback(ctx)
-		var status string
-		if err := tx.QueryRow(ctx,
-			`SELECT status FROM runs WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE`,
-			h.scope.TenantID, h.scope.SessionID).Scan(&status); err != nil {
-			t.Fatalf("lock run row: %v", err)
-		}
-
-		type outcome struct {
-			lease Lease
-			err   error
-		}
-		done := make(chan outcome, 1)
-		go func() {
-			lease, err := claim(h)
-			done <- outcome{lease, err}
-		}()
-		waitForClaimBlocked(t, h)
-
-		// Settle the run the way an unfenced writer (a drained runtime's legacy
-		// finish) would, then let the claim's write proceed.
-		if _, err := tx.Exec(ctx,
-			`UPDATE runs SET status = 'done' WHERE tenant_id = $1 AND session_id = $2`,
-			h.scope.TenantID, h.scope.SessionID); err != nil {
-			t.Fatal(err)
-		}
-		if err := tx.Commit(ctx); err != nil {
-			t.Fatal(err)
-		}
-
-		res := <-done
-		statusNow, _, _ := h.runStatus(h.scope)
-		if statusNow != RunStatusDone {
-			t.Fatalf("settled run resurrected: status = %s (claim result %+v)", statusNow, res)
-		}
-		if res.err == nil && res.lease.Scope == h.scope {
-			t.Fatalf("claim handed out a lease for the settled run: %+v", res.lease)
-		}
-		if expectNoRunnable && !iso(res.err, ErrNoRunnable) {
-			t.Fatalf("claim error = %v, want no-runnable", res.err)
-		}
-		state, err := h.k.LeaseState(ctx, h.scope)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if state.Live {
-			t.Fatalf("lease live after a refused claim: %+v", state)
-		}
-		if state.Lease.Token.Epoch != old.Token.Epoch {
-			t.Fatalf("failed claim left an epoch bump behind: %d -> %d", old.Token.Epoch, state.Lease.Token.Epoch)
-		}
-	}
-
-	t.Run("ClaimScope", func(t *testing.T) {
-		race(t, func(h *harness) (Lease, error) {
-			return h.k.ClaimScope(ctx, h.scope, "runtime-new", h.ttl())
-		}, true)
-	})
-}
-
-// TestClaimRefusesARunWithALiveMirror pins the fail-closed rule of the claim
-// scan: a run whose mirror says "held" is never re-claimed, even when the
-// session authority looks expired (the divergent state a racing writer leaves
-// behind). Both claim paths must leave the run row untouched.
-func TestClaimRefusesARunWithALiveMirror(t *testing.T) {
-	pgNeedsDSN(t)
-	ctx := context.Background()
-	for _, tc := range []struct {
-		name  string
-		claim func(h *harness) (Lease, error)
-	}{
-		{"ClaimScope", func(h *harness) (Lease, error) {
-			return h.k.ClaimScope(ctx, h.scope, "runtime-new", h.ttl())
-		}},
-		{"ClaimLease", func(h *harness) (Lease, error) {
-			return h.k.Claim(ctx, "runtime-new", h.ttl())
-		}},
-	} {
-		tc := tc
-		t.Run(tc.name, func(t *testing.T) {
-			h := newPGHarness(t)
-			// A held run whose authority lease already expired: the candidate
-			// scan may consider it, the run row itself says otherwise.
-			if _, err := h.st.PoolForTest().Exec(ctx,
-				`UPDATE sessions SET owner = 'runtime-ghost', owner_epoch = 7, lease_until = now() - interval '1 hour'
-				 WHERE tenant_id = $1 AND session_id = $2`,
-				h.scope.TenantID, h.scope.SessionID); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := h.st.PoolForTest().Exec(ctx,
-				`UPDATE runs SET status = 'running', attempt_count = 3
-				 WHERE tenant_id = $1 AND session_id = $2`,
-				h.scope.TenantID, h.scope.SessionID); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := h.st.PoolForTest().Exec(ctx,
-				`INSERT INTO run_attempts (tenant_id, attempt_id, run_id, owner, lease_epoch,
-				        status, lease_until, started_at)
-				 SELECT $1, gen_random_uuid(), s.head_run_id, 'runtime-ghost', 7,
-				        'running', now() + interval '1 hour', now()
-				   FROM sessions s
-				  WHERE s.tenant_id = $1 AND s.session_id = $2`,
-				h.scope.TenantID, h.scope.SessionID); err != nil {
-				t.Fatal(err)
-			}
-
-			lease, err := tc.claim(h)
-			if err == nil && lease.Scope == h.scope {
-				t.Fatalf("claim took a run that reports itself held: %+v", lease)
-			}
-			if err != nil && !iso(err, ErrNoRunnable) && !iso(err, ErrLeaseHeld) {
-				t.Fatalf("claim failed for an unexpected reason: %v", err)
-			}
-			status, cursor, attempts := h.runStatus(h.scope)
-			if status != RunStatusRunning || attempts != 3 || cursor != 0 {
-				t.Fatalf("run row was modified by a refused claim: status=%s attempts=%d cursor=%d", status, attempts, cursor)
-			}
-			state, err := h.k.LeaseState(ctx, h.scope)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if state.Live || state.Lease.Token.Epoch != 7 || state.Lease.Token.Owner != "runtime-ghost" {
-				t.Fatalf("authority changed by a refused claim: %+v", state)
-			}
+			wg.Wait()
 		})
 	}
 }

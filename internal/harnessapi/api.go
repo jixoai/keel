@@ -108,8 +108,8 @@ type TeamTaskLister interface {
 
 // Config wires the product API.
 type Config struct {
-	// Sessions lists sessions (PG-backed in production, a fake in tests). Nil
-	// answers 503 on the list endpoint.
+	// Sessions lists sessions (SQLite-backed in production, a fake in tests).
+	// Nil answers 503 on the list endpoint.
 	Sessions SessionLister
 	// TeamTasks reads the member task cards linked to a captain session
 	// (GET /v1/sessions/{id}/team-tasks). It is a read-only projection; nil
@@ -519,12 +519,12 @@ type Config struct {
 	// hub is process-local by design (keel serve is one process); a multi-replica
 	// deployment would need a shared fan-out in front of it.
 	IdentityEvents *IdentityEvents
-	// IdentityWatch starts one cross-process probe on the tenant's database
-	// file and returns a coalescing wake channel for GET /v1/identity/events.
-	// Nil keeps the stream in-process only. The host wires it to the store's
-	// tenant probe, which is shared with session SSE and reference-counted, so a
-	// commit made by another process wakes this tenant's identity streams with
-	// the coarse `all` fact.
+	// IdentityWatch returns a coalescing wake channel for
+	// GET /v1/identity/events. Nil keeps the stream in-process only. The host
+	// wires it to the store's per-tenant liustack cdc/queue watcher over the
+	// identity tables (store.SubscribeIdentityEvents, tenant_watch.go), so a
+	// commit made by another process — or by a non-handler path — wakes this
+	// tenant's identity streams with the coarse `all` fact.
 	IdentityWatch func(tenantID uuid.UUID) (<-chan struct{}, func())
 	// IdentityEventsHeartbeat is the SSE keepalive interval. Zero uses 15s,
 	// which stays under a typical 75s proxy idle timeout.

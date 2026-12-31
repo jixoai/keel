@@ -87,7 +87,7 @@ func TestInputRepairsBookkeepingAfterCrash(t *testing.T) {
 
 	// Simulate the crash: the edge commit ran (and queued the run), the
 	// submissions row was never written.
-	kernelLog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	kernelLog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,17 +132,21 @@ func TestInputRepairsBookkeepingAfterCrash(t *testing.T) {
 		status     string
 		seq        *int64
 	)
-	if err := st.PoolForTest().QueryRow(ctx,
-		`SELECT count(*) FROM events WHERE tenant_id = $1 AND session_id = $2 AND kind = 'user.message'`,
-		tenantID, session).Scan(&eventCount); err != nil {
+	if err := st.TenantRead(ctx, tenantID, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT count(*) FROM events WHERE tenant_id = ?1 AND session_id = ?2 AND kind = 'user.message'`,
+			tenantID.String(), session.String()).Scan(&eventCount)
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if eventCount != 1 {
 		t.Fatalf("user.message events = %d, want exactly 1 (the retry must not append)", eventCount)
 	}
-	if err := st.PoolForTest().QueryRow(ctx,
-		`SELECT status, seq FROM submissions WHERE tenant_id = $1 AND request_id = $2`,
-		tenantID, requestID).Scan(&status, &seq); err != nil {
+	if err := st.TenantRead(ctx, tenantID, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT status, seq FROM submissions WHERE tenant_id = ?1 AND request_id = ?2`,
+			tenantID.String(), requestID).Scan(&status, &seq)
+	}); err != nil {
 		t.Fatalf("submissions row: %v", err)
 	}
 	if status != "committed" || seq == nil || *seq != receipt.Seq {
@@ -154,9 +158,11 @@ func TestInputRepairsBookkeepingAfterCrash(t *testing.T) {
 		map[string]string{"text": "different text", "requestId": requestID}, nil); code != http.StatusConflict {
 		t.Fatalf("conflicting retry: %d, want 409", code)
 	}
-	if err := st.PoolForTest().QueryRow(ctx,
-		`SELECT count(*) FROM events WHERE tenant_id = $1 AND session_id = $2 AND kind = 'user.message'`,
-		tenantID, session).Scan(&eventCount); err != nil {
+	if err := st.TenantRead(ctx, tenantID, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT count(*) FROM events WHERE tenant_id = ?1 AND session_id = ?2 AND kind = 'user.message'`,
+			tenantID.String(), session.String()).Scan(&eventCount)
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if eventCount != 1 {

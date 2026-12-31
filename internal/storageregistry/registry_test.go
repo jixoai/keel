@@ -536,14 +536,10 @@ func TestScopeRules(t *testing.T) {
 	}
 }
 
-// TestPostgresStatementsUseDollarPlaceholders pins the dialect difference
-// without a PostgreSQL server: the same registry statement must carry $N on
-// PostgreSQL and the same-numbered ?N on SQLite.
-func TestPostgresStatementsUseDollarPlaceholders(t *testing.T) {
+// TestSQLiteStatementsUseNumberedPlaceholders pins the placeholder style: the
+// registry statement is rewritten to the same-numbered ?N form on SQLite.
+func TestSQLiteStatementsUseNumberedPlaceholders(t *testing.T) {
 	query := `UPDATE storage_bindings SET mount_name = $1, updated_at = $2 WHERE scope = $3`
-	if got := rebind(DialectPostgres, query); got != query {
-		t.Fatalf("postgres rebind changed the query: %q", got)
-	}
 	if got := rebind(DialectSQLite, query); got != `UPDATE storage_bindings SET mount_name = ?1, updated_at = ?2 WHERE scope = ?3` {
 		t.Fatalf("sqlite rebind = %q", got)
 	}
@@ -589,33 +585,15 @@ func TestStatementsNumberPlaceholdersInAppearanceOrder(t *testing.T) {
 	}
 }
 
-func TestPostgresDDLTypes(t *testing.T) {
-	statements, err := ddl(DialectPostgres)
+func TestSQLiteDDLTypes(t *testing.T) {
+	if _, err := ddl(Dialect("postgres")); err == nil {
+		t.Fatal("ddl accepted the removed postgres dialect")
+	}
+	statements, err := ddl(DialectSQLite)
 	if err != nil {
 		t.Fatalf("ddl: %v", err)
 	}
 	joined := strings.Join(statements, "\n")
-	for _, want := range []string{
-		"BIGSERIAL PRIMARY KEY",
-		"timestamptz NOT NULL",
-		"jsonb NOT NULL",
-		"CREATE TABLE IF NOT EXISTS storage_bindings",
-		"CREATE TABLE IF NOT EXISTS storage_meta",
-		"CREATE TABLE IF NOT EXISTS storage_audit",
-	} {
-		if !strings.Contains(joined, want) {
-			t.Fatalf("postgres DDL is missing %q:\n%s", want, joined)
-		}
-	}
-	if strings.Contains(joined, "AUTOINCREMENT") || strings.Contains(joined, "INTEGER NOT NULL") {
-		t.Fatalf("postgres DDL carries SQLite column types:\n%s", joined)
-	}
-
-	statements, err = ddl(DialectSQLite)
-	if err != nil {
-		t.Fatalf("ddl: %v", err)
-	}
-	joined = strings.Join(statements, "\n")
 	for _, want := range []string{
 		"INTEGER PRIMARY KEY AUTOINCREMENT",
 		"updated_at INTEGER NOT NULL",

@@ -1,10 +1,8 @@
 package harnessapi
 
 // SQLite transcript search and export (change keel-storage-mounts, task 4.2).
-//
-// The PostgreSQL query in session_query_pg.go keeps its LATERAL joins and
-// jsonb operators. SQLite has neither, so the same page semantics are written
-// against the tenant file with SQLite expressions:
+// SQLite is the only backend (issue #749), so the same page semantics are
+// written against the tenant file with SQLite expressions:
 //
 //   - events.created_at is INTEGER Unix microseconds (converted here);
 //   - event text is json_extract(e.payload, '$.text') (no ->> operator);
@@ -14,9 +12,9 @@ package harnessapi
 //     by the file's byte order;
 //   - the assistant-content concatenation is a small Go walk over the parsed
 //     content array, because SQLite has no jsonb_array_elements/string_agg
-//     equivalent that preserves the PostgreSQL ordering rule.
+//     equivalent that preserves the ordering rule.
 //
-// Bounds are identical to PostgreSQL: one keyset page of at most
+// Bounds are fixed: one keyset page of at most
 // maxSearchLimit hits, limit+1 fetched to prove hasMore, the snippet capped at
 // searchTextPreview characters, and the query itself capped by the HTTP layer.
 // The transcript partial index (tenant schema v17, events_transcript_created)
@@ -24,9 +22,8 @@ package harnessapi
 // with a bounded keyset predicate and LIMIT, so no read is an unbounded table
 // scan.
 //
-// The read runs on Store.TenantRead (a WAL read, no writer lock), which is the
-// SQLite analogue of the PostgreSQL control-database handle this projection
-// uses. Nothing here writes.
+// The read runs on Store.TenantRead (a WAL read, no writer lock). Nothing here
+// writes.
 
 import (
 	"context"
@@ -59,7 +56,7 @@ const sqliteMessageSearchSelect = `SELECT e.session_id, e.seq, e.kind, e.created
     ON s.tenant_id = e.tenant_id AND s.session_id = e.session_id`
 
 // SearchMessages answers one keyset page of transcript matches on SQLite.
-func (q *PGSessionQuery) searchMessagesSQLite(ctx context.Context, tenantID uuid.UUID, filter MessageSearchFilter) (MessageHitPage, error) {
+func (q *SessionQuery) searchMessagesSQLite(ctx context.Context, tenantID uuid.UUID, filter MessageSearchFilter) (MessageHitPage, error) {
 	if filter.Limit <= 0 || filter.Limit > maxSearchLimit {
 		filter.Limit = defaultSearchLimit
 	}
@@ -199,7 +196,7 @@ const sqliteFirstInputPredicate = `instr(lower(COALESCE((SELECT json_extract(e2.
 
 // SearchSessions answers one keyset page of sessions whose derived title or
 // last transcript message contains the query on SQLite.
-func (q *PGSessionQuery) searchSessionsSQLite(ctx context.Context, tenantID uuid.UUID, filter SessionSearchFilter) (SessionSearchPage, error) {
+func (q *SessionQuery) searchSessionsSQLite(ctx context.Context, tenantID uuid.UUID, filter SessionSearchFilter) (SessionSearchPage, error) {
 	if filter.Limit <= 0 || filter.Limit > maxSearchLimit {
 		filter.Limit = defaultSearchLimit
 	}
@@ -338,7 +335,7 @@ const sqliteExportableTextWhere = `(
 // SQLite. Only user/assistant messages are exported; the text is the payload's
 // "text" field, with the assistant content array flattened in Go (the same
 // text-run rule the PostgreSQL string_agg applies).
-func (q *PGSessionQuery) exportMessagesSQLite(ctx context.Context, tenantID, sessionID uuid.UUID, filter ExportFilter) (ExportPage, error) {
+func (q *SessionQuery) exportMessagesSQLite(ctx context.Context, tenantID, sessionID uuid.UUID, filter ExportFilter) (ExportPage, error) {
 	if filter.Limit <= 0 || filter.Limit > maxExportLimit {
 		filter.Limit = defaultExportLimit
 	}

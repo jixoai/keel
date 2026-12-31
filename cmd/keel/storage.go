@@ -74,7 +74,7 @@ Flags:
   --yes               confirm "reset-core" (required; without it nothing is written)
 
 Exit codes: 0 ok, 1 error, 2 usage (also: reset-core without --yes), 3 probe/
-health failure, 4 reset-core refused (PostgreSQL core / needs an external pg_dump).
+health failure, 4 reset-core refused (PostgreSQL core was removed in #749).
 `
 
 // runStorageCmd dispatches `keel storage <sub> ...`.
@@ -159,7 +159,6 @@ func openStorageManager(flags storageFlags) (*storagemount.Manager, error) {
 	return storagemount.Open(ctx, storagemount.Config{
 		CoreMount:    config.Storage.CoreMount,
 		Mounts:       config.Storage.Mounts,
-		DSNs:         project.Secrets.MountDSNs,
 		IdentityFile: storageIdentityFile(project),
 	}, storagemount.Deps{TenantID: tenant})
 }
@@ -348,11 +347,9 @@ func mountViewOf(status storagemount.MountStatus) storageMountView {
 }
 
 // mountLocationOf renders a mount's location from its spec alone, without
-// opening it and without a resolved DSN. It is the weaker of the two
-// projections: a PostgreSQL mount can only show its schema and the dsn_env NAME
-// here, while the authoritative host/database projection comes from
-// storagemount.Manager (List/Probe/Status), which is what the CLI actually
-// prints.
+// opening it and without a resolved DSN. SQLite is the only engine; the
+// authoritative host/path projection comes from storagemount.Manager
+// (List/Probe/Status), which is what the CLI actually prints.
 func mountLocationOf(mount storageengine.MountSpec) string {
 	layout, err := storagemount.NewLayout(mount)
 	if err != nil {
@@ -361,12 +358,6 @@ func mountLocationOf(mount storageengine.MountSpec) string {
 	switch mount.Engine {
 	case storageengine.KindSQLite:
 		return "sqlite " + layout.Core()
-	case storageengine.KindPostgres:
-		schema := layout.Core()
-		if mount.Postgres != nil && strings.TrimSpace(mount.Postgres.DSNEnv) != "" {
-			return "postgres schema " + schema + " (dsn_env " + mount.Postgres.DSNEnv + ")"
-		}
-		return "postgres schema " + schema
 	default:
 		return string(mount.Engine)
 	}
@@ -634,10 +625,6 @@ func runStorageResetCore(args []string, stdout, stderr io.Writer) int {
 	project, err := loadStorageProject(flags.project, flags.config)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel storage reset-core: %v\n", err)
-		if errors.Is(err, storageengine.ErrPostgresCoreMount) {
-			fmt.Fprintln(stderr, "a PostgreSQL core needs an external pg_dump and a fresh SQLite core; the kernel binds only SQLite")
-			return 4
-		}
 		return 1
 	}
 	config := project.Config
@@ -653,9 +640,6 @@ func runStorageResetCore(args []string, stdout, stderr io.Writer) int {
 	plan, err := storagemount.PlanResetCore(target.cfg)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel storage reset-core: %v\n", err)
-		if errors.Is(err, storagemount.ErrResetPostgresCore) {
-			return 4
-		}
 		return 1
 	}
 	if flags.json && !*confirmed {
@@ -696,9 +680,6 @@ func runStorageResetCore(args []string, stdout, stderr io.Writer) int {
 		if outcome.BackupPath != "" {
 			fmt.Fprintf(stderr, "backup: %s (inspect before retrying)\n", outcome.BackupPath)
 		}
-		if errors.Is(err, storagemount.ErrResetPostgresCore) {
-			return 4
-		}
 		return 1
 	}
 	if flags.json {
@@ -738,7 +719,6 @@ func resolveStorageResetTarget(project *deploymentconfig.Project, storage deploy
 	cfg := storagemount.Config{
 		CoreMount:    storage.CoreMount,
 		Mounts:       append([]storageengine.MountSpec(nil), storage.Mounts...),
-		DSNs:         project.Secrets.MountDSNs,
 		IdentityFile: storageIdentityFile(project),
 	}
 	root := strings.TrimSpace(explicitBackup)

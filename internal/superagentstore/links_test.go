@@ -3,7 +3,6 @@ package superagentstore_test
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 
@@ -12,38 +11,18 @@ import (
 	"github.com/jixoai/keel/internal/pluginstorage"
 	"github.com/jixoai/keel/internal/pluginstore"
 	"github.com/jixoai/keel/internal/pluginstore/conformance"
-	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/store/storage"
 	"github.com/jixoai/keel/internal/superagentplugin"
 	"github.com/jixoai/keel/internal/superagentstore"
 )
 
-func openTestKeelStore(t *testing.T) *store.Store {
-	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn, MaxConns: 4, MinConns: 1})
-	if err != nil {
-		t.Fatalf("open keel store: %v", err)
-	}
-	t.Cleanup(st.Close)
-	return st
-}
-
-// openTestNamespace opens the superagent namespace from the real PostgreSQL
-// test database. The namespace owns its own schema and ledger; the core store
-// is not consulted for the domain tables.
+// openTestNamespace opens the superagent namespace in a temporary SQLite
+// directory. The namespace owns its own file and ledger; the core store is not
+// consulted for the domain tables.
 func openTestNamespace(t *testing.T) pluginstorage.Namespace {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	provider, err := pluginstorage.NewPostgres(pluginstorage.PostgresConfig{DSN: dsn},
+	provider, err := pluginstorage.NewSQLite(pluginstorage.SQLiteConfig{BaseDir: t.TempDir()},
 		[]pluginstorage.Definition{superagentstore.Definition()})
 	if err != nil {
 		t.Fatalf("new superagent storage provider: %v", err)
@@ -58,7 +37,8 @@ func openTestNamespace(t *testing.T) pluginstorage.Namespace {
 
 func openTestStore(t *testing.T) *superagentstore.Store {
 	t.Helper()
-	domain, err := superagentstore.New(openTestNamespace(t))
+	ns := openTestNamespace(t)
+	domain, err := superagentstore.New(ns)
 	if err != nil {
 		t.Fatalf("new superagent store: %v", err)
 	}
@@ -98,24 +78,27 @@ func (f fakeNamespace) Capabilities() storage.Capabilities {
 func (f fakeNamespace) Migrate(context.Context) error { return nil }
 func (f fakeNamespace) Close() error                  { return nil }
 
-// TestNewRequiresACapableNamespace pins the fail-closed gates: a PostgreSQL
-// namespace without cross-process leases is refused before the writer-lease SQL
-// runs, while a SQLite namespace (which truthfully reports no cross-process
-// lease) is accepted and uses its process-local lease.
+// TestNewRequiresACapableNamespace pins the fail-closed gates: SQLite is the
+// only accepted kind, it truthfully reports no cross-process lease, and a
+// namespace claiming one is refused before any lease is built.
 func TestNewRequiresACapableNamespace(t *testing.T) {
 	_, err := superagentstore.New(nil)
 	if err == nil {
 		t.Fatal("New(nil) accepted a nil namespace")
 	}
 	_, err = superagentstore.New(fakeNamespace{
-		kind: pluginstorage.KindPostgres,
-		caps: storage.Capabilities{Durable: true, Migrations: true},
+		kind: "postgres",
+		caps: storage.Capabilities{Durable: true, Migrations: true, CrossProcessLeases: true},
 	})
 	if !errors.Is(err, storage.ErrUnsupported) {
-		t.Fatalf("New(postgres without leases) = %v, want ErrUnsupported", err)
+		t.Fatalf("New(postgres kind) = %v, want ErrUnsupported", err)
 	}
-	if !strings.Contains(err.Error(), "cross_process_leases") {
-		t.Fatalf("New error = %v, want the missing capability named", err)
+	_, err = superagentstore.New(fakeNamespace{
+		kind: pluginstorage.KindSQLite,
+		caps: storage.Capabilities{Durable: true, Migrations: true, CrossProcessLeases: true},
+	})
+	if err == nil || !strings.Contains(err.Error(), "cross-process leases") {
+		t.Fatalf("New(sqlite claiming leases) = %v, want a capability refusal", err)
 	}
 	_, err = superagentstore.New(fakeNamespace{
 		kind: pluginstorage.KindSQLite,
@@ -126,8 +109,8 @@ func TestNewRequiresACapableNamespace(t *testing.T) {
 	}
 	_, err = superagentstore.New(fakeNamespace{
 		name: pluginstorage.NamespaceBoard,
-		kind: pluginstorage.KindPostgres,
-		caps: storage.Capabilities{Durable: true, Migrations: true, CrossProcessLeases: true},
+		kind: pluginstorage.KindSQLite,
+		caps: storage.Capabilities{Durable: true, Migrations: true},
 	})
 	if err == nil || !strings.Contains(err.Error(), "not the superagent namespace") {
 		t.Fatalf("New(board namespace) = %v, want a namespace-name refusal", err)
@@ -190,32 +173,6 @@ func TestBoardLinksTenantIsolationAndIdempotency(t *testing.T) {
 	}
 	if err := adapter.SetBoardLinkClaimEpoch(ctx, tenantB, "superagent", "missing", superagentstore.BoardLinkTicket, 1); !errors.Is(err, superagentstore.ErrNotFound) {
 		t.Fatalf("missing epoch update = %v, want ErrNotFound", err)
-	}
-}
-
-func TestBoardLinksRLSIsForced(t *testing.T) {
-	ns := openTestNamespace(t)
-	ctx := context.Background()
-	var enabled, forced bool
-	if err := ns.DB().QueryRow(ctx, `
-		SELECT relrowsecurity, relforcerowsecurity
-		  FROM pg_class
-		 WHERE relname = 'superagent_board_links' AND relnamespace = $1::regnamespace`,
-		superagentstore.NamespaceSchema).Scan(&enabled, &forced); err != nil {
-		t.Fatalf("read superagent_board_links rls flags: %v", err)
-	}
-	if !enabled || !forced {
-		t.Fatalf("superagent_board_links rls enabled=%v forced=%v", enabled, forced)
-	}
-	var policies int
-	if err := ns.DB().QueryRow(ctx, `
-		SELECT count(*) FROM pg_policies
-		 WHERE schemaname = $1 AND tablename = 'superagent_board_links' AND policyname = 'tenant_isolation'`,
-		superagentstore.NamespaceSchema).Scan(&policies); err != nil {
-		t.Fatalf("read superagent_board_links policy: %v", err)
-	}
-	if policies != 1 {
-		t.Fatalf("superagent_board_links tenant_isolation policies = %d, want 1", policies)
 	}
 }
 

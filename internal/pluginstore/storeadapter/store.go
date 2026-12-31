@@ -1,7 +1,7 @@
 // Package storeadapter implements pluginstore.Store over the dialect-neutral
 // core store (internal/store). It is the only adapter the serving graph wires:
 // PostgreSQL and SQLite are selected by the core store, so the plugin platform
-// never holds a *pgxpool.Pool.
+// never holds a driver pool (PostgreSQL was removed in issue #749).
 //
 // The adapter owns the contract's input rules (empty plugin id/key rejection,
 // dependency vocabulary, the `{}` default document) and translates between

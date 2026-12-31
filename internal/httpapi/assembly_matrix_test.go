@@ -52,7 +52,7 @@ func TestAssemblyMatrix(t *testing.T) {
 			// cases into "on" ones.
 			t.Setenv("KEEL_ADMIN_KEY", "")
 			var drainer *GracefulDrainer
-			hs, _ := newTestServer(t, func(c *Config) {
+			hs, st := newTestServer(t, func(c *Config) {
 				c.AdminKey = tc.adminKey
 				if tc.metrics {
 					c.MetricsExporter = textExporter{body: "keel_matrix 1\n"}
@@ -64,6 +64,12 @@ func TestAssemblyMatrix(t *testing.T) {
 			})
 			hc := hs.Client()
 			tenant := uuid.NewString()
+			// SQLite requires the tenant catalog row before a tenant file can be
+			// opened (issue #749); provision it directly so the matrix stays about
+			// drain/OAuth seams, not provisioning auth.
+			if _, err := st.CreateTenantReport(context.Background(), uuid.MustParse(tenant), "matrix"); err != nil {
+				t.Fatalf("provision tenant: %v", err)
+			}
 
 			code := doJSON(t, hc, "POST", hs.URL+"/v1/tenants", tenant, map[string]string{"name": "m"}, nil)
 			if code != tc.wantAdmin {

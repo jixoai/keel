@@ -1,4 +1,7 @@
 // Identity invalidation stream (change keel-harness-v2, identity realtime).
+// Cross-process wakes come from the store's liustack cdc/queue watcher over the
+// tenant's identity tables (store.SubscribeIdentityEvents), not a PRAGMA
+// data_version probe; the in-process hub covers same-process handler writes.
 //
 // The identity pages (accounts, permission groups, Bots, TeamBots and the
 // session list's share state) must reflect a tenant-local change without a
@@ -301,10 +304,11 @@ func (s *Server) serveIdentityEvents(w http.ResponseWriter, r *http.Request, ten
 	defer subscription.Close()
 	// A cross-process commit on the tenant file (another serve, a worker, the
 	// CLI's direct store path) never reaches the in-process hub. The store's
-	// tenant probe wakes this stream with the coarse `all` fact; the probe is
-	// shared with session SSE and reference-counted, so the last identity or
-	// session subscriber stops it. Nil keeps the stream in-process only (a
-	// fixture or a deployment without the SQLite probe).
+	// per-tenant liustack cdc/queue watcher over the identity tables
+	// (store.SubscribeIdentityEvents) wakes this stream with the coarse `all`
+	// fact; it is reference-counted so the last identity subscriber stops it.
+	// Nil keeps the stream in-process only (a fixture or a deployment without
+	// the store watcher).
 	var watch <-chan struct{}
 	if s.cfg.IdentityWatch != nil {
 		wake, stopWatch := s.cfg.IdentityWatch(tenantID)
@@ -335,11 +339,10 @@ func (s *Server) serveIdentityEvents(w http.ResponseWriter, r *http.Request, ten
 	}
 	ticker := time.NewTicker(heartbeat)
 	defer ticker.Stop()
-	// The tenant data_version probe is identity-only now; it still wakes for
-	// any commit in the tenant file (including ordinary session appends). `all`
-	// is coarse and triggers several reads; coalesce it to
-	// at most one frame per second per connection, with one trailing frame for a
-	// burst (the fanout budget #87 names).
+	// The identity cdc watcher names no projection (many identity tables feed
+	// one coarse fact); `all` is coarse and triggers several reads; coalesce it
+	// to at most one frame per second per connection, with one trailing frame
+	// for a burst (the fanout budget #87 names).
 	const allMinInterval = time.Second
 	var (
 		lastAll  time.Time

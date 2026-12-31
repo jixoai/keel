@@ -6,7 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync/atomic"
@@ -21,13 +21,12 @@ import (
 
 func testStore(t *testing.T) *store.Store {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	st, err := store.Open(ctx, store.Config{DSN: dsn, MaxConns: 8, MinConns: 1})
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "jobqueue.db"),
+	})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -37,6 +36,9 @@ func testStore(t *testing.T) *store.Store {
 
 func newTestManager(t *testing.T, st *store.Store, tenant uuid.UUID, mutate func(*Options)) *Manager {
 	t.Helper()
+	if _, err := st.CreateTenantReport(context.Background(), tenant, "jobqueue-test"); err != nil {
+		t.Fatalf("create tenant: %v", err)
+	}
 	dir := t.TempDir()
 	opts := Options{
 		Store: st,
@@ -325,6 +327,9 @@ func TestLimitsRejectNewJobsWithoutKillingExisting(t *testing.T) {
 func TestRestartConvergesRunningJobsToInterrupted(t *testing.T) {
 	st := testStore(t)
 	tenant := uuid.New()
+	if _, err := st.CreateTenantReport(context.Background(), tenant, "jobqueue-restart"); err != nil {
+		t.Fatalf("create tenant: %v", err)
+	}
 	// Simulate a previous process: its goroutine died, the row still says running
 	// and its output blob is complete.
 	dir := t.TempDir()
@@ -403,6 +408,9 @@ func TestAdoptConvergesStaleRunningRow(t *testing.T) {
 func TestOrphanJobsAreCanceledWhenSessionArchived(t *testing.T) {
 	st := testStore(t)
 	tenant := uuid.New()
+	if _, err := st.CreateTenantReport(context.Background(), tenant, "jobqueue-orphan"); err != nil {
+		t.Fatalf("create tenant: %v", err)
+	}
 	session := uuid.New()
 	if err := st.CreateSession(context.Background(), tenant, session); err != nil {
 		t.Fatalf("create session: %v", err)

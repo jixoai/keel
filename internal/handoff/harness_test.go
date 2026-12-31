@@ -6,7 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -17,8 +17,8 @@ import (
 )
 
 // The handoff protocol suite runs against both persistence implementations:
-// MemStore + MemRegistry always, PGStore + DBRegistry when KEEL_TEST_DSN is
-// set (the repository's gated integration pattern: no DSN skips, never fails).
+// MemStore + MemRegistry and SQLiteStore + DBRegistry over a fresh SQLite
+// control file (github.com/liustack/sqlite is the only backend, issue #749).
 type impl struct {
 	name  string
 	build func(t *testing.T) *harness
@@ -26,16 +26,14 @@ type impl struct {
 
 func implementations(t *testing.T) []impl {
 	t.Helper()
-	out := []impl{{name: "mem", build: newMemHarness}}
-	if os.Getenv("KEEL_TEST_DSN") == "" {
-		t.Log("KEEL_TEST_DSN not set: PostgreSQL implementation skipped")
-	} else {
-		out = append(out, impl{name: "pg", build: newPGHarness})
+	return []impl{
+		{name: "mem", build: newMemHarness},
+		{name: "sqlite", build: newSQLiteHarness},
 	}
-	return out
 }
 
-// testClock is the fake clock the mem harness drives (PG uses now()).
+// testClock is the fake clock the mem harness drives (the SQLite harness uses
+// real kernel time).
 type testClock struct {
 	mu  sync.Mutex
 	now time.Time
@@ -63,9 +61,9 @@ type harness struct {
 	t     *testing.T
 	k     *kernel.Kernel
 	mem   *kernel.MemStore
-	st    *store.Store // pg only
+	st    *store.Store // sqlite only
 	reg   Registry
-	pg    *kernel.PGStore // pg only
+	klog  kernel.LogStore // sqlite only (SQLiteStore)
 	clock *testClock      // mem only
 
 	tenant  uuid.UUID
@@ -112,27 +110,30 @@ func newMemHarness(t *testing.T) *harness {
 	return h
 }
 
-func newPGHarness(t *testing.T) *harness {
+func newSQLiteHarness(t *testing.T) *harness {
 	t.Helper()
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: os.Getenv("KEEL_TEST_DSN")})
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "control.db"),
+	})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(st.Close)
-	kpg, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
-		t.Fatalf("open kernel pg store: %v", err)
+		t.Fatalf("open kernel store: %v", err)
 	}
-	reg, err := NewRegistry(ctx, st.ControlDB(), DialectPostgres, true)
+	reg, err := NewRegistry(ctx, st.ControlDB(), true)
 	if err != nil {
-		t.Fatalf("open pg registry: %v", err)
+		t.Fatalf("open registry: %v", err)
 	}
-	h := &harness{t: t, st: st, pg: kpg, reg: reg}
+	h := &harness{t: t, st: st, reg: reg, klog: klog, clock: newTestClock()}
 	h.tenant = uuid.New()
 	h.session = uuid.New()
 	h.scope = kernel.Scope{TenantID: h.tenant, SessionID: h.session}
-	if err := st.CreateTenant(ctx, h.tenant, "handoff-test"); err != nil {
+	if _, err := st.CreateTenantReport(ctx, h.tenant, "handoff-test"); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.CreateSession(ctx, h.tenant, h.session); err != nil {
@@ -148,7 +149,7 @@ func newPGHarness(t *testing.T) *harness {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	h.k = kernel.New(kpg, kernel.Options{Audit: h.recordViolation})
+	h.k = kernel.New(klog, kernel.Options{Audit: h.recordViolation})
 	return h
 }
 

@@ -85,7 +85,7 @@ func newWorkIATestAPIWithAccess(t *testing.T) (*Server, *store.Store, uuid.UUID,
 	api := New(Config{
 		Identity: st,
 		Access:   fa,
-		Sessions: NewPGSessionLister(st),
+		Sessions: NewSessionLister(st),
 		Logger:   testLogger(),
 	})
 	return api, st, tenant, account.ID, bot.ID, fa

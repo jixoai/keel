@@ -16,22 +16,19 @@ import (
 )
 
 // TestBindingForDefaultsToCore proves a fresh registry resolves every scope to
-// the core mount, and that a SQLite mount carries no DSN.
+// the core mount.
 func TestBindingForDefaultsToCore(t *testing.T) {
 	dir := t.TempDir()
 	cfg, deps := testConfig(t, sqliteCore("local", filepath.Join(dir, "keel.db")))
 	manager := openManager(t, cfg, deps)
 
 	for _, scope := range storageregistry.DefaultScopes() {
-		mount, layout, dsn, err := manager.BindingFor(scope)
+		mount, layout, err := manager.BindingFor(scope)
 		if err != nil {
 			t.Fatalf("BindingFor(%q): %v", scope, err)
 		}
 		if mount.Name != "local" {
 			t.Fatalf("scope %q mount = %q, want local", scope, mount.Name)
-		}
-		if dsn != "" {
-			t.Fatalf("scope %q dsn = %q, want empty for a sqlite mount", scope, dsn)
 		}
 		// The layout is the mount's, so the namespace the caller opens is the
 		// one the mount derives.
@@ -51,7 +48,7 @@ func TestBindingForDefaultsToCore(t *testing.T) {
 		}
 	}
 	// plugins is not a binding scope in v1.
-	if _, _, _, err := manager.BindingFor("plugins"); !errors.Is(err, storageregistry.ErrInvalidScope) {
+	if _, _, err := manager.BindingFor("plugins"); !errors.Is(err, storageregistry.ErrInvalidScope) {
 		t.Fatalf("plugins err = %v, want ErrInvalidScope", err)
 	}
 }
@@ -76,22 +73,19 @@ func TestBindingForSecondSQLiteMount(t *testing.T) {
 		t.Fatalf("RefreshBindings: %v", err)
 	}
 
-	mount, layout, dsn, err := manager.BindingFor(storageregistry.ScopeBoard)
+	mount, layout, err := manager.BindingFor(storageregistry.ScopeBoard)
 	if err != nil {
 		t.Fatalf("BindingFor(board): %v", err)
 	}
 	if mount.Name != "team-local" {
 		t.Fatalf("board mount = %q, want team-local", mount.Name)
 	}
-	if dsn != "" {
-		t.Fatalf("board dsn = %q, want empty", dsn)
-	}
 	wantBoard := filepath.Join(dir, "team", "team.board.db")
 	if layout.Board() != wantBoard {
 		t.Fatalf("board namespace = %q, want %q", layout.Board(), wantBoard)
 	}
 	// Core stays on its own mount.
-	coreMount, coreLayout, _, err := manager.BindingFor(storageregistry.ScopeCore)
+	coreMount, coreLayout, err := manager.BindingFor(storageregistry.ScopeCore)
 	if err != nil {
 		t.Fatalf("BindingFor(core): %v", err)
 	}
@@ -125,7 +119,7 @@ func TestBindingForUndeclaredMount(t *testing.T) {
 		t.Fatalf("close: %v", err)
 	}
 	reopened := openManager(t, narrowed, deps)
-	_, _, _, err := reopened.BindingFor(storageregistry.ScopeBoard)
+	_, _, err := reopened.BindingFor(storageregistry.ScopeBoard)
 	if !errors.Is(err, ErrMountUnconfigured) {
 		t.Fatalf("err = %v, want ErrMountUnconfigured", err)
 	}
@@ -229,43 +223,6 @@ func TestRequireEnabledBindingsRejectsUnknownScope(t *testing.T) {
 	}
 }
 
-// TestBindingForPostgresCarriesDSN proves a postgres binding returns the
-// resolved secret and an empty DSN is a typed refusal.
-func TestBindingForPostgresCarriesDSN(t *testing.T) {
-	dir := t.TempDir()
-	core := sqliteCore("core-local", filepath.Join(dir, "core.db"))
-	team := storageengine.MountSpec{
-		Name: "team-pg", Engine: storageengine.KindPostgres,
-		Postgres: &storageengine.PostgresSettings{DSNEnv: "TEAM_DSN", Schema: "keel_team"},
-	}
-	cfg := Config{
-		CoreMount: "core-local", Mounts: []storageengine.MountSpec{core, team},
-		DSNs:         map[string]string{"team-pg": "postgres://db/keel"},
-		IdentityFile: filepath.Join(dir, AnchorFileName),
-	}
-	deps := Deps{Logger: newSlogLogger(&captureHandler{})}
-	manager := openManager(t, cfg, deps)
-	if _, err := storageregistry.PutBindings(context.Background(), manager.Core().ControlDB(),
-		storageregistry.DialectSQLite,
-		map[string]string{storageregistry.ScopeBoard: "team-pg"},
-		manager.Bindings().Revision, "test"); err != nil {
-		t.Fatalf("PutBindings: %v", err)
-	}
-	if _, err := manager.RefreshBindings(context.Background()); err != nil {
-		t.Fatalf("RefreshBindings: %v", err)
-	}
-	mount, layout, dsn, err := manager.BindingFor(storageregistry.ScopeBoard)
-	if err != nil {
-		t.Fatalf("BindingFor(board): %v", err)
-	}
-	if mount.Name != "team-pg" || dsn != "postgres://db/keel" {
-		t.Fatalf("board = %q dsn=%q", mount.Name, dsn)
-	}
-	if layout.Board() != "keel_team_board" {
-		t.Fatalf("board schema = %q, want keel_team_board", layout.Board())
-	}
-}
-
 // TestPutBindingsThroughManager proves the manager is the write authority: it
 // validates the target against the configured mounts, bumps the global revision
 // and refreshes the cache so BindingFor reflects the write immediately.
@@ -287,7 +244,7 @@ func TestPutBindingsThroughManager(t *testing.T) {
 	}
 	// The cache was refreshed: BindingFor answers the new mount without a
 	// separate RefreshBindings call.
-	mount, layout, _, err := manager.BindingFor(storageregistry.ScopeBoard)
+	mount, layout, err := manager.BindingFor(storageregistry.ScopeBoard)
 	if err != nil {
 		t.Fatalf("BindingFor(board) after write: %v", err)
 	}
@@ -299,7 +256,7 @@ func TestPutBindingsThroughManager(t *testing.T) {
 	}
 	// Core and superagent keep their mount.
 	for _, scope := range []string{storageregistry.ScopeCore, storageregistry.ScopeSuperagent} {
-		mount, _, _, err := manager.BindingFor(scope)
+		mount, _, err := manager.BindingFor(scope)
 		if err != nil {
 			t.Fatalf("BindingFor(%q): %v", scope, err)
 		}
@@ -366,10 +323,10 @@ func TestManagerPutBindingsRefusals(t *testing.T) {
 func TestManagerEnginesNeedsNoDatabase(t *testing.T) {
 	var nilManager *Manager
 	engines := nilManager.Engines()
-	if len(engines) != 2 {
-		t.Fatalf("Engines() = %d descriptors, want sqlite+postgres", len(engines))
+	if len(engines) != 1 {
+		t.Fatalf("Engines() = %d descriptors, want sqlite only", len(engines))
 	}
-	if engines[0].Kind != storageengine.KindPostgres || engines[1].Kind != storageengine.KindSQLite {
-		t.Fatalf("engine order = %q, %q", engines[0].Kind, engines[1].Kind)
+	if engines[0].Kind != storageengine.KindSQLite {
+		t.Fatalf("engine = %q, want sqlite", engines[0].Kind)
 	}
 }

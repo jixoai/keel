@@ -105,7 +105,6 @@
   "github.com/jixoai/keel/internal/storagemount": 3.12,
   "github.com/jixoai/keel/internal/storageregistry": 1.26,
   "github.com/jixoai/keel/internal/store": 306.1,
-  "github.com/jixoai/keel/internal/store/pgadapter": 1.06,
   "github.com/jixoai/keel/internal/store/sqliteadapter": 80.11,
   "github.com/jixoai/keel/internal/store/storage": 1.01,
   "github.com/jixoai/keel/internal/stream": 1.15,

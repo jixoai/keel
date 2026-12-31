@@ -292,25 +292,12 @@ func (e Evidence) Source(key string) (Source, bool) {
 // Secrets holds values resolved from environment references. The effective
 // Config never contains them.
 type Secrets struct {
-	// MountDSNs maps a postgres mount name to the DSN its dsn_env variable
-	// holds. A secret value appears only here, never in Config or in an error.
-	MountDSNs map[string]string
-	// DSN is the legacy single-backend PostgreSQL DSN. Board/superagent code
-	// that has not moved to mounts yet still reads it; new core wiring uses
-	// MountDSNs[core mount] instead.
-	DSN string
 	// SuperagentToken is the token referenced by modules.superagent.token_env.
 	SuperagentToken string
 	// DataRemoteToken is the bearer token referenced by
 	// project.data_remote_token_env. It is never written to the config document
 	// or logs.
 	DataRemoteToken string
-}
-
-// DSNFor returns the resolved DSN for a postgres mount and whether it exists.
-func (s Secrets) DSNFor(mount string) (string, bool) {
-	dsn, ok := s.MountDSNs[mount]
-	return dsn, ok && strings.TrimSpace(dsn) != ""
 }
 
 // Global is the loaded global layer plus its evidence.

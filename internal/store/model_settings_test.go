@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -12,11 +13,11 @@ import (
 	"github.com/google/uuid"
 )
 
-// Model settings integration tests (change keel-model-settings). Skipped when
-// KEEL_TEST_DSN is unset, like the other store integration tests.
+// Model settings tests (change keel-model-settings) over SQLite (issue #749:
+// SQLite is the only backend).
 
-// modelSettingsHistoryRow is one raw history row, read back through the pool so
-// the test verifies what was actually persisted.
+// modelSettingsHistoryRow is one raw history row, read back through the
+// tenant file so the test verifies what was actually persisted.
 type modelSettingsHistoryRow struct {
 	Revision  int64
 	Document  *string
@@ -26,23 +27,32 @@ type modelSettingsHistoryRow struct {
 
 func readModelSettingsHistory(t *testing.T, st *Store, tenantID uuid.UUID) []modelSettingsHistoryRow {
 	t.Helper()
-	rows, err := st.PoolForTest().Query(context.Background(),
-		`SELECT revision, document::text, source, created_at
-		 FROM model_settings_history WHERE tenant_id = $1 ORDER BY revision`, tenantID)
+	var out []modelSettingsHistoryRow
+	err := st.TenantRead(context.Background(), tenantID, func(q TenantQuerier) error {
+		rows, err := q.Query(context.Background(),
+			`SELECT revision, document, source, created_at
+			 FROM model_settings_history WHERE tenant_id = ?1 ORDER BY revision`, tenantID.String())
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var row modelSettingsHistoryRow
+			var document sql.NullString
+			var createdRaw int64
+			if err := rows.Scan(&row.Revision, &document, &row.Source, &createdRaw); err != nil {
+				return err
+			}
+			if document.Valid {
+				row.Document = &document.String
+			}
+			row.CreatedAt = microTime(createdRaw)
+			out = append(out, row)
+		}
+		return rows.Err()
+	})
 	if err != nil {
 		t.Fatalf("read history: %v", err)
-	}
-	defer rows.Close()
-	var out []modelSettingsHistoryRow
-	for rows.Next() {
-		var row modelSettingsHistoryRow
-		if err := rows.Scan(&row.Revision, &row.Document, &row.Source, &row.CreatedAt); err != nil {
-			t.Fatalf("scan history: %v", err)
-		}
-		out = append(out, row)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatalf("history rows: %v", err)
 	}
 	return out
 }
@@ -51,6 +61,9 @@ func TestModelSettingsReadWriteAndHistory(t *testing.T) {
 	st := tenancyTestStore(t)
 	ctx := context.Background()
 	tenant := uuid.New()
+	if created, err := st.CreateTenantReport(ctx, tenant, "model-settings"); err != nil || !created {
+		t.Fatalf("create tenant: created=%v err=%v", created, err)
+	}
 
 	// Nothing stored: the tenant runs on its deployment document, revision 0.
 	doc, revision, updatedAt, found, err := st.GetModelSettings(ctx, tenant)
@@ -155,6 +168,9 @@ func TestModelSettingsRevisionMonotonicAcrossReset(t *testing.T) {
 	st := tenancyTestStore(t)
 	ctx := context.Background()
 	tenant := uuid.New()
+	if created, err := st.CreateTenantReport(ctx, tenant, "model-settings-monotonic"); err != nil || !created {
+		t.Fatalf("create tenant: created=%v err=%v", created, err)
+	}
 	doc := json.RawMessage(`{"selection":{"providerId":"s2api","modelId":"deepseek-v4.1-flash"}}`)
 
 	var revisions []int64
@@ -198,6 +214,11 @@ func TestModelSettingsCrossTenantIsolation(t *testing.T) {
 	st := tenancyTestStore(t)
 	ctx := context.Background()
 	a, b := uuid.New(), uuid.New()
+	for _, tenant := range []uuid.UUID{a, b} {
+		if created, err := st.CreateTenantReport(ctx, tenant, "model-settings-isolation-"+tenant.String()[:8]); err != nil || !created {
+			t.Fatalf("create tenant: created=%v err=%v", created, err)
+		}
+	}
 	docA := json.RawMessage(`{"selection":{"providerId":"s2api","modelId":"a-model"}}`)
 	docB := json.RawMessage(`{"selection":{"providerId":"s2api","modelId":"b-model"}}`)
 
@@ -246,6 +267,9 @@ func TestModelSettingsExpectedRevisionGuard(t *testing.T) {
 	st := tenancyTestStore(t)
 	ctx := context.Background()
 	tenant := uuid.New()
+	if created, err := st.CreateTenantReport(ctx, tenant, "model-settings-guard"); err != nil || !created {
+		t.Fatalf("create tenant: created=%v err=%v", created, err)
+	}
 	doc := json.RawMessage(`{"selection":{"providerId":"s2api","modelId":"m"}}`)
 
 	if _, err := st.SetModelSettings(ctx, tenant, 0, doc); err != nil {
@@ -280,6 +304,9 @@ func TestModelSettingsExpectedRevisionGuard(t *testing.T) {
 
 	// Concurrent writers holding the same expectation: exactly one wins.
 	tenant2 := uuid.New()
+	if created, err := st.CreateTenantReport(ctx, tenant2, "model-settings-guard-race"); err != nil || !created {
+		t.Fatalf("create tenant2: created=%v err=%v", created, err)
+	}
 	if _, err := st.SetModelSettings(ctx, tenant2, 0, doc); err != nil {
 		t.Fatalf("seed tenant2: %v", err)
 	}

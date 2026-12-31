@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"os"
 	"testing"
 
 	"github.com/google/uuid"
@@ -19,16 +18,8 @@ import (
 )
 
 func TestSessionOwnerCallback(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(st.Close)
+	st := openCollabTestStore(t)
 	tenant := uuid.New()
 	if err := st.CreateTenant(ctx, tenant, "session-owner-"+tenant.String()[:8]); err != nil {
 		t.Fatal(err)

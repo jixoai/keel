@@ -10,10 +10,9 @@ package storagemount
 //
 // # What it does
 //
-//  1. Plan the core mount and its layout from the CURRENT config, refusing a
-//     PostgreSQL core (Keel cannot file-backup an external database; the
-//     operator takes a pg_dump and points a fresh DSN at a new deployment
-//     instead).
+//  1. Plan the core mount and its layout from the CURRENT config. SQLite
+//     (github.com/liustack/sqlite) is the only engine, so every core is a
+//     file-backed database this procedure can back up.
 //  2. Back up every core-mount SQLite database — control, board, superagent and
 //     each tenant file — plus the anchor, before anything is opened for writing.
 //     Each database is snapshotted with VACUUM INTO over a read-only handle, so
@@ -61,10 +60,6 @@ var resetSnapshot = vacuumInto
 
 // Reset errors. Each is an actionable refusal.
 var (
-	// ErrResetPostgresCore reports a reset against a PostgreSQL core mount. Keel
-	// does not file-backup an external database; the operator takes a pg_dump and
-	// then points a fresh DSN at a new deployment instead.
-	ErrResetPostgresCore = errors.New("storagemount: reset-core supports only a SQLite core mount")
 	// ErrResetBackupDir reports a missing, unusable or overlapping backup
 	// directory.
 	ErrResetBackupDir = errors.New("storagemount: invalid reset backup directory")
@@ -145,8 +140,7 @@ type resetManifest struct {
 
 // PlanResetCore validates the current config for a reset and enumerates what the
 // backup phase reads. It opens nothing, so it is safe to call with the same
-// document a failed boot used. A PostgreSQL core is refused with
-// ErrResetPostgresCore.
+// document a failed boot used.
 func PlanResetCore(cfg Config) (ResetCorePlan, error) {
 	coreName := strings.TrimSpace(cfg.CoreMount)
 	if coreName == "" {
@@ -157,9 +151,7 @@ func PlanResetCore(cfg Config) (ResetCorePlan, error) {
 		return ResetCorePlan{}, fmt.Errorf("storagemount: core mount %q is not declared", coreName)
 	}
 	if mount.Engine != storageengine.KindSQLite {
-		return ResetCorePlan{}, fmt.Errorf(
-			"%w: core mount %q is a %s mount; Keel cannot back up an external database. Take an external pg_dump of the core schema, then point a fresh DSN (a new PostgreSQL database or schema) at a new deployment instead",
-			ErrResetPostgresCore, coreName, mount.Engine)
+		return ResetCorePlan{}, fmt.Errorf("%w: core mount %q has engine %q", ErrUnknownEngine, coreName, mount.Engine)
 	}
 	// The same uniqueness pass Open applies: a reset must not open one file as
 	// two mounts.
@@ -269,7 +261,7 @@ func ResetCoreResult(ctx context.Context, cfg Config, deps Deps, backupDir strin
 	// for writing. StoreConfig + store.Open deliberately bypass the anchor
 	// pre-flight: this command exists to replace the anchor.
 	coreMount, _ := mountByName(cfg.Mounts, plan.CoreMount)
-	storeCfg, err := coreStoreConfig(coreMount, plan.layout, cfg.DSNs, deps)
+	storeCfg, err := coreStoreConfig(coreMount, plan.layout, deps)
 	if err != nil {
 		return outcome, err
 	}
@@ -293,7 +285,7 @@ func ResetCoreResult(ctx context.Context, cfg Config, deps Deps, backupDir strin
 	dialect := storageregistry.Dialect(core.Backend())
 	if dialect != storageregistry.DialectSQLite {
 		core.Close()
-		return outcome, fmt.Errorf("%w: core mount %q reported backend %q", ErrResetPostgresCore, plan.CoreMount, core.Backend())
+		return outcome, fmt.Errorf("%w: core mount %q reported backend %q", ErrUnsupportedMount, plan.CoreMount, core.Backend())
 	}
 	if err := core.Migrate(ctx); err != nil {
 		core.Close()

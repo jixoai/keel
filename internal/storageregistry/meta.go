@@ -159,8 +159,7 @@ func ResetIdentity(ctx context.Context, db storage.DB, dialect Dialect,
 // AppendAudit appends one standalone audit row outside a transaction. Binding
 // writes call appendAuditTx instead, so their audit row commits with the
 // binding rows. Detail must be a JSON object; an empty value becomes "{}" and a
-// malformed value is refused rather than stored as text a jsonb column would
-// reject.
+// malformed value is refused rather than stored as text.
 func AppendAudit(ctx context.Context, db storage.DB, dialect Dialect, entry AuditEntry) error {
 	if db == nil {
 		return errors.New("storageregistry: database is required")
@@ -187,30 +186,22 @@ func AppendAudit(ctx context.Context, db storage.DB, dialect Dialect, entry Audi
 	return nil
 }
 
-// rebind rewrites a $N statement into the dialect's placeholder style. Every
+// rebind rewrites a $N statement into SQLite's ?N placeholder style. Every
 // value still travels as a bind parameter: only the marker changes, so no
-// value is ever concatenated into SQL. The rewrite is the shared
-// storage.SQLitePlaceholders implementation, so every dual-dialect package
-// normalizes `$N` to `?N` with the same rules.
+// value is ever concatenated into SQL.
 func rebind(dialect Dialect, query string) string {
-	if dialect != DialectSQLite {
-		return query
-	}
 	return storage.SQLitePlaceholders(query)
 }
 
-// timeValue binds a time for the dialect: PostgreSQL takes time.Time; SQLite
-// binds INTEGER Unix microseconds, the SQLite control schema's convention.
+// timeValue binds a time as INTEGER Unix microseconds, the SQLite control
+// schema's convention.
 func timeValue(dialect Dialect, t time.Time) any {
-	if dialect == DialectSQLite {
-		return t.UnixMicro()
-	}
-	return t
+	return t.UnixMicro()
 }
 
 // timeFromValue converts a scanned updated_at into UTC. SQLite returns int64
-// microseconds; PostgreSQL returns time.Time. A []byte or string is parsed as
-// a decimal integer so a text-affinity SQLite column still reads.
+// microseconds. A []byte or string is parsed as a decimal integer so a
+// text-affinity SQLite column still reads.
 func timeFromValue(dialect Dialect, value any) (time.Time, error) {
 	switch v := value.(type) {
 	case nil:

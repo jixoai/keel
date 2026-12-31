@@ -54,47 +54,9 @@ const supervisorFailedLookback = 24 * time.Hour
 // with its explicit tenant column. after=nil starts at the beginning; a full
 // page is continued by passing the last row's SupervisorCursor.
 func (s *Store) ListSupervisorRuns(ctx context.Context, limit int, after *SupervisorCursor) ([]SupervisorRun, error) {
-	if s.sqlite != nil {
-		return s.sqlite.listSupervisorRuns(ctx, limit, after)
-	}
-	if limit <= 0 {
-		limit = 200
-	}
-	var afterAt any
-	var afterTenant, afterSession any
-	if after != nil {
-		afterAt = after.UpdatedAt
-		afterTenant = after.TenantID
-		afterSession = after.SessionID
-	}
-	rows, err := s.pool.Query(ctx, `
-		SELECT r.tenant_id, r.session_id, r.status, r.attempt_count,
-		       (SELECT a.lease_until FROM run_attempts a
-		         WHERE a.tenant_id = r.tenant_id AND a.run_id = r.run_id
-		           AND a.status IN ('running', 'canceling')
-		         ORDER BY a.lease_epoch DESC, a.attempt_id DESC LIMIT 1),
-		       r.cursor_seq, COALESCE(r.last_error, ''), r.updated_at
-		  FROM runs r
-		 WHERE (r.status IN ('pending', 'running')
-		    OR (r.status = 'failed' AND r.updated_at >= now() - $2::interval))
-		   AND ($3::timestamptz IS NULL
-		        OR (r.updated_at, r.tenant_id, r.session_id) > ($3::timestamptz, $4::uuid, $5::uuid))
-		 ORDER BY r.updated_at ASC, r.tenant_id, r.session_id
-		 LIMIT $1`, limit, supervisorFailedLookback.String(), afterAt, afterTenant, afterSession)
-	if err != nil {
-		return nil, fmt.Errorf("store: list supervisor runs: %w", err)
-	}
-	defer rows.Close()
-	var out []SupervisorRun
-	for rows.Next() {
-		var run SupervisorRun
-		if err := rows.Scan(&run.TenantID, &run.SessionID, &run.Status, &run.Attempts,
-			&run.LeaseUntil, &run.CursorSeq, &run.LastError, &run.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("store: scan supervisor run: %w", err)
-		}
-		out = append(out, run)
-	}
-	return out, rows.Err()
+
+	return s.sqlite.listSupervisorRuns(ctx, limit, after)
+
 }
 
 // ParkRun moves a pending or expired-running head row to the resumable failed
@@ -195,110 +157,46 @@ func (s *Store) ParkRun(ctx context.Context, tenantID, sessionID uuid.UUID, reas
 // It mints the supervisor's idempotency ordinal; the kernel's dedupe index
 // makes a concurrent scan with the same ordinal a no-op.
 func (s *Store) ResumeAttemptCount(ctx context.Context, tenantID, sessionID uuid.UUID) (int, error) {
-	if s.sqlite != nil {
-		return s.sqlite.resumeAttemptCount(ctx, tenantID, sessionID)
-	}
-	return s.countSessionEvents(ctx, tenantID, sessionID, `
-		kind = 'resume.attempt'`)
+
+	return s.sqlite.resumeAttemptCount(ctx, tenantID, sessionID)
+
 }
 
 // AutoResumeCount counts the supervisor automatic resumes charged to the retry
 // budget. Operator resumes are deliberately excluded: an explicit operator
 // decision restarts the budget rather than consuming it.
 func (s *Store) AutoResumeCount(ctx context.Context, tenantID, sessionID uuid.UUID) (int, error) {
-	if s.sqlite != nil {
-		return s.sqlite.autoResumeCount(ctx, tenantID, sessionID)
-	}
-	return s.countSessionEvents(ctx, tenantID, sessionID, `
-		kind = 'resume.attempt'
-		AND COALESCE(payload->>'actor', '') = 'supervisor'
-		AND COALESCE(payload->>'counted', 'false') = 'true'`)
+
+	return s.sqlite.autoResumeCount(ctx, tenantID, sessionID)
+
 }
 
 // LastAutoResume returns the newest counted automatic resume time.
 func (s *Store) LastAutoResume(ctx context.Context, tenantID, sessionID uuid.UUID) (time.Time, bool, error) {
-	if s.sqlite != nil {
-		return s.sqlite.lastAutoResume(ctx, tenantID, sessionID)
-	}
-	var at *time.Time
-	err := s.pool.QueryRow(ctx, `
-		SELECT max(created_at)
-		  FROM events
-		 WHERE tenant_id = $1 AND session_id = $2
-		   AND kind = 'resume.attempt'
-		   AND COALESCE(payload->>'actor', '') = 'supervisor'
-		   AND COALESCE(payload->>'counted', 'false') = 'true'`,
-		tenantID, sessionID).Scan(&at)
-	if err != nil {
-		return time.Time{}, false, fmt.Errorf("store: last supervisor resume: %w", err)
-	}
-	if at == nil {
-		return time.Time{}, false, nil
-	}
-	return *at, true, nil
+
+	return s.sqlite.lastAutoResume(ctx, tenantID, sessionID)
+
 }
 
 // EscalationCount counts committed supervision.escalated facts.
 func (s *Store) EscalationCount(ctx context.Context, tenantID, sessionID uuid.UUID) (int, error) {
-	if s.sqlite != nil {
-		return s.sqlite.escalationCount(ctx, tenantID, sessionID)
-	}
-	return s.countSessionEvents(ctx, tenantID, sessionID, `
-		kind = 'supervision.escalated'`)
+
+	return s.sqlite.escalationCount(ctx, tenantID, sessionID)
+
 }
 
 // EscalationsSince counts escalations at or after one failure epoch's start.
 func (s *Store) EscalationsSince(ctx context.Context, tenantID, sessionID uuid.UUID, since time.Time) (int, error) {
-	if s.sqlite != nil {
-		return s.sqlite.escalationsSince(ctx, tenantID, sessionID, since)
-	}
-	var count int
-	if err := s.pool.QueryRow(ctx, `
-		SELECT count(*)
-		  FROM events
-		 WHERE tenant_id = $1 AND session_id = $2
-		   AND kind = 'supervision.escalated'
-		   AND created_at >= $3`,
-		tenantID, sessionID, since).Scan(&count); err != nil {
-		return 0, fmt.Errorf("store: escalations since: %w", err)
-	}
-	return count, nil
+
+	return s.sqlite.escalationsSince(ctx, tenantID, sessionID, since)
+
 }
 
 // LatestSelection returns the newest selection fact (the model identity a run
 // resolves) or nil. It backs the providerFallback decision without replaying a
 // long log.
 func (s *Store) LatestSelection(ctx context.Context, tenantID, sessionID uuid.UUID) (json.RawMessage, error) {
-	if s.sqlite != nil {
-		return s.sqlite.latestSelection(ctx, tenantID, sessionID)
-	}
-	var raw []byte
-	err := s.pool.QueryRow(ctx, `
-		SELECT payload->'selection'
-		  FROM events
-		 WHERE tenant_id = $1 AND session_id = $2
-		   AND kind IN ('user.message', 'resume.attempt')
-		   AND payload->'selection' IS NOT NULL
-		   AND payload->'selection' <> 'null'::jsonb
-		 ORDER BY seq DESC
-		 LIMIT 1`, tenantID, sessionID).Scan(&raw)
-	if errors.Is(err, ErrNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("store: latest selection: %w", err)
-	}
-	if len(raw) == 0 {
-		return nil, nil
-	}
-	return json.RawMessage(raw), nil
-}
 
-func (s *Store) countSessionEvents(ctx context.Context, tenantID, sessionID uuid.UUID, predicate string) (int, error) {
-	var count int
-	query := `SELECT count(*) FROM events WHERE tenant_id = $1 AND session_id = $2 AND ` + predicate
-	if err := s.pool.QueryRow(ctx, query, tenantID, sessionID).Scan(&count); err != nil {
-		return 0, fmt.Errorf("store: count session events: %w", err)
-	}
-	return count, nil
+	return s.sqlite.latestSelection(ctx, tenantID, sessionID)
+
 }

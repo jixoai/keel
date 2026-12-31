@@ -174,51 +174,18 @@ func (s *Store) RecordBrowserPortJournal(ctx context.Context, row BrowserPortJou
 	if err := row.validateNew(); err != nil {
 		return err
 	}
-	if s.sqlite != nil {
-		return s.sqlite.recordBrowserPortJournal(ctx, row)
-	}
-	_, err := s.pool.Exec(ctx,
-		`INSERT INTO browser_port_journal
-		 (tenant_id, journal_id, request_id, caller_kind, caller_id, bot_id, account_id,
-		  session_id, tool_call_id, account_ref, profile_ref, lease_id, command, outcome,
-		  phase, attempted, html_sha256, text_sha256, snapshot_sha256, screenshot_sha256,
-		  download_sha256, created_at, purge_at)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,
-		         $20,$21,$22,$23)`,
-		row.TenantID, row.JournalID, row.RequestID, row.CallerKind, row.CallerID,
-		row.BotID, row.AccountID, row.SessionID, row.ToolCallID, row.AccountRef,
-		row.ProfileRef, row.LeaseID, row.Command, row.Outcome, row.Phase, row.Attempted,
-		row.HTMLSHA256, row.TextSHA256, row.SnapshotSHA256, row.ScreenshotSHA256,
-		row.DownloadSHA256, row.CreatedAt, row.PurgeAt)
-	if errors.Is(err, ErrConflict) {
-		return fmt.Errorf("%w: %s", ErrBrowserPortJournalExists, row.JournalID)
-	}
-	if err != nil {
-		return fmt.Errorf("store: record browser port journal: %w", err)
-	}
-	return nil
+
+	return s.sqlite.recordBrowserPortJournal(ctx, row)
+
 }
 
 // GetBrowserPortJournal reads one entry by tenant + journalId. It is the
 // operator read; a trusted caller uses GetBrowserPortJournalForCaller so the
 // five identity fields are checked in the same query.
 func (s *Store) GetBrowserPortJournal(ctx context.Context, tenantID uuid.UUID, journalID string) (BrowserPortJournalRow, error) {
-	if s.sqlite != nil {
-		return s.sqlite.getBrowserPortJournal(ctx, tenantID, journalID)
-	}
-	if tenantID == uuid.Nil || !validBrowserPortJournalID(journalID) {
-		return BrowserPortJournalRow{}, fmt.Errorf("%w: tenant and journalId are required", ErrBrowserPortJournalInvalid)
-	}
-	row, err := scanBrowserPortJournal(s.pool.QueryRow(ctx,
-		`SELECT `+browserPortJournalColumns+` FROM browser_port_journal
-		 WHERE tenant_id=$1 AND journal_id=$2`, tenantID, journalID))
-	if errors.Is(err, ErrNotFound) {
-		return BrowserPortJournalRow{}, ErrBrowserPortJournalNotFound
-	}
-	if err != nil {
-		return BrowserPortJournalRow{}, fmt.Errorf("store: get browser port journal: %w", err)
-	}
-	return row, nil
+
+	return s.sqlite.getBrowserPortJournal(ctx, tenantID, journalID)
+
 }
 
 // GetBrowserPortJournalForCaller reads an entry only when the verified caller
@@ -226,120 +193,33 @@ func (s *Store) GetBrowserPortJournal(ctx context.Context, tenantID uuid.UUID, j
 // caller cannot read another Bot/account/session/tool-call row even inside its
 // own tenant.
 func (s *Store) GetBrowserPortJournalForCaller(ctx context.Context, tenantID uuid.UUID, journalID, botID string, accountID, sessionID uuid.UUID, toolCallID string) (BrowserPortJournalRow, error) {
-	if s.sqlite != nil {
-		return s.sqlite.getBrowserPortJournalForCaller(ctx, tenantID, journalID, botID, accountID, sessionID, toolCallID)
-	}
-	if tenantID == uuid.Nil || accountID == uuid.Nil || sessionID == uuid.Nil ||
-		!validBrowserPortJournalID(journalID) || strings.TrimSpace(botID) == "" ||
-		strings.TrimSpace(toolCallID) == "" {
-		return BrowserPortJournalRow{}, fmt.Errorf("%w: tenant, journalId, bot, account, session and toolCallId are required", ErrBrowserPortJournalInvalid)
-	}
-	row, err := scanBrowserPortJournal(s.pool.QueryRow(ctx,
-		`SELECT `+browserPortJournalColumns+` FROM browser_port_journal
-		 WHERE tenant_id=$1 AND journal_id=$2 AND bot_id=$3 AND account_id=$4
-		   AND session_id=$5 AND tool_call_id=$6`,
-		tenantID, journalID, botID, accountID, sessionID, toolCallID))
-	if errors.Is(err, ErrNotFound) {
-		return BrowserPortJournalRow{}, ErrBrowserPortJournalNotFound
-	}
-	if err != nil {
-		return BrowserPortJournalRow{}, fmt.Errorf("store: get browser port journal for caller: %w", err)
-	}
-	return row, nil
+
+	return s.sqlite.getBrowserPortJournalForCaller(ctx, tenantID, journalID, botID, accountID, sessionID, toolCallID)
+
 }
 
 // ListBrowserPortJournal is the operator time-range read. from is inclusive and
 // to is exclusive; a zero bound is open. Rows are newest first.
 func (s *Store) ListBrowserPortJournal(ctx context.Context, tenantID uuid.UUID, from, to time.Time, limit int) ([]BrowserPortJournalRow, error) {
-	if s.sqlite != nil {
-		return s.sqlite.listBrowserPortJournal(ctx, tenantID, from, to, limit)
-	}
-	if tenantID == uuid.Nil {
-		return nil, fmt.Errorf("%w: tenant is required", ErrBrowserPortJournalInvalid)
-	}
-	if !from.IsZero() && !to.IsZero() && !from.Before(to) {
-		return nil, fmt.Errorf("%w: from must be before to", ErrBrowserPortJournalInvalid)
-	}
-	if limit <= 0 || limit > 1000 {
-		limit = 100
-	}
-	query := `SELECT ` + browserPortJournalColumns + ` FROM browser_port_journal WHERE tenant_id=$1`
-	args := []any{tenantID}
-	if !from.IsZero() {
-		args = append(args, from)
-		query += fmt.Sprintf(" AND created_at >= $%d", len(args))
-	}
-	if !to.IsZero() {
-		args = append(args, to)
-		query += fmt.Sprintf(" AND created_at < $%d", len(args))
-	}
-	args = append(args, limit)
-	query += fmt.Sprintf(" ORDER BY created_at DESC, journal_id LIMIT $%d", len(args))
-	rows, err := s.pool.Query(ctx, query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("store: list browser port journal: %w", err)
-	}
-	defer rows.Close()
-	var out []BrowserPortJournalRow
-	for rows.Next() {
-		row, err := scanBrowserPortJournal(rows)
-		if err != nil {
-			return nil, fmt.Errorf("store: scan browser port journal: %w", err)
-		}
-		out = append(out, row)
-	}
-	return out, rows.Err()
+
+	return s.sqlite.listBrowserPortJournal(ctx, tenantID, from, to, limit)
+
 }
 
 // ReconcileBrowserPortJournal records the result of a human/read path that
 // resolved an unknown outcome. It updates the existing unknown row; a second
 // reconciliation is a typed conflict.
 func (s *Store) ReconcileBrowserPortJournal(ctx context.Context, tenantID uuid.UUID, journalID, reconciliation string, reconciledAt time.Time) (BrowserPortJournalRow, error) {
-	if s.sqlite != nil {
-		return s.sqlite.reconcileBrowserPortJournal(ctx, tenantID, journalID, reconciliation, reconciledAt)
-	}
-	if tenantID == uuid.Nil || !validBrowserPortJournalID(journalID) {
-		return BrowserPortJournalRow{}, fmt.Errorf("%w: tenant and journalId are required", ErrBrowserPortJournalInvalid)
-	}
-	if !browserPortJournalReconciliationSet[reconciliation] {
-		return BrowserPortJournalRow{}, fmt.Errorf("%w: reconciliation %q", ErrBrowserPortJournalInvalid, reconciliation)
-	}
-	if reconciledAt.IsZero() {
-		return BrowserPortJournalRow{}, fmt.Errorf("%w: reconciledAt is required", ErrBrowserPortJournalInvalid)
-	}
-	row, err := scanBrowserPortJournal(s.pool.QueryRow(ctx,
-		`UPDATE browser_port_journal SET reconciled_at=$3, reconciliation=$4
-		  WHERE tenant_id=$1 AND journal_id=$2 AND reconciled_at IS NULL
-		  RETURNING `+browserPortJournalColumns,
-		tenantID, journalID, reconciledAt, reconciliation))
-	if errors.Is(err, ErrNotFound) {
-		if _, getErr := s.GetBrowserPortJournal(ctx, tenantID, journalID); getErr == nil {
-			return BrowserPortJournalRow{}, ErrBrowserPortJournalReconciled
-		} else if !errors.Is(getErr, ErrBrowserPortJournalNotFound) {
-			return BrowserPortJournalRow{}, getErr
-		}
-		return BrowserPortJournalRow{}, ErrBrowserPortJournalNotFound
-	}
-	if err != nil {
-		return BrowserPortJournalRow{}, fmt.Errorf("store: reconcile browser port journal: %w", err)
-	}
-	return row, nil
+
+	return s.sqlite.reconcileBrowserPortJournal(ctx, tenantID, journalID, reconciliation, reconciledAt)
+
 }
 
 // PurgeBrowserPortJournal deletes the tenant's expired entries. Deletion is by
 // (tenant_id, purge_at) and is identical on PostgreSQL and SQLite; the store
 // never builds this statement outside the adapter.
 func (s *Store) PurgeBrowserPortJournal(ctx context.Context, tenantID uuid.UUID, now time.Time) (int64, error) {
-	if s.sqlite != nil {
-		return s.sqlite.purgeBrowserPortJournal(ctx, tenantID, now)
-	}
-	if tenantID == uuid.Nil || now.IsZero() {
-		return 0, fmt.Errorf("%w: tenant and now are required", ErrBrowserPortJournalInvalid)
-	}
-	tag, err := s.pool.Exec(ctx,
-		`DELETE FROM browser_port_journal WHERE tenant_id=$1 AND purge_at <= $2`, tenantID, now)
-	if err != nil {
-		return 0, fmt.Errorf("store: purge browser port journal: %w", err)
-	}
-	return tag.RowsAffected(), nil
+
+	return s.sqlite.purgeBrowserPortJournal(ctx, tenantID, now)
+
 }

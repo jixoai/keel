@@ -21,6 +21,13 @@ import (
 	"github.com/jixoai/keel/internal/store/storage"
 )
 
+// sqliteStore is the complete SQLite backend surface: the core subset plus the
+// identity/auth methods. A *sqliteBackend satisfies it.
+type sqliteStore interface {
+	sqliteSubset
+	sqliteIdentityStore
+}
+
 type sqliteSubset interface {
 	migrate(context.Context) error
 	// probeReady reports the control database's readiness (open, schema version,
@@ -67,20 +74,16 @@ type sqliteSubset interface {
 	// tenantRead runs a read against one tenant file without a transaction, so
 	// a lookup does not take the writer lock.
 	tenantRead(context.Context, uuid.UUID, func(TenantQuerier) error) error
-	// watchTenantEvents starts one cross-process PRAGMA data_version probe on
-	// the tenant's file (tenant_watch.go). It holds a tenant-pool reference
-	// until the returned stop runs, so the LRU cannot evict the file while
-	// identity subscribers depend on it. signal is invoked after another
-	// connection committed a change; it must not block. done closes when the
-	// probe's fanout goroutine exits (explicit stop, canceled context or a
-	// failed query), so the caller can drop a dead probe entry and let a later
-	// subscriber start a fresh one.
-	watchTenantEvents(ctx context.Context, tenantID uuid.UUID, signal func()) (stop func(), done <-chan struct{}, err error)
 	// watchTenantSessionCDC starts one liustack cdc/queue Follow watcher on the
 	// tenant's events table (cdc_watch.go). It holds a tenant-pool reference
 	// until stop/done cleanup runs; onWake is the per-session/coarse refractory
 	// callback invoked from the Follow goroutine.
 	watchTenantSessionCDC(ctx context.Context, tenantID uuid.UUID, onWake func(all bool, sessions []uuid.UUID)) (stop func(), done <-chan struct{}, err error)
+	// watchTenantIdentityCDC starts one liustack cdc/queue Follow watcher over
+	// the tenant's identity tables (tenant_watch.go). It holds a tenant-pool
+	// reference until stop/done cleanup runs; onWakes is the coarse identity
+	// invalidation callback invoked from the Follow goroutine.
+	watchTenantIdentityCDC(ctx context.Context, tenantID uuid.UUID, onWakes func()) (stop func(), done <-chan struct{}, err error)
 
 	createSession(context.Context, uuid.UUID, uuid.UUID) error
 	getSessionOwnership(context.Context, uuid.UUID, uuid.UUID) (SessionOwnership, error)
@@ -207,6 +210,8 @@ type sqliteSubset interface {
 	sumUsage(context.Context, UsageQuery) ([]UsageTotals, error)
 
 	createSubmission(context.Context, SubmissionRow) (SubmissionRow, bool, error)
+	getSubmission(context.Context, uuid.UUID, uuid.UUID) (SubmissionRow, error)
+	saveSubmission(context.Context, SubmissionRow) error
 	getSubmissionByRequest(context.Context, uuid.UUID, uuid.UUID, string) (SubmissionRow, error)
 	listSubmissions(context.Context, uuid.UUID, uuid.UUID) ([]SubmissionRow, error)
 

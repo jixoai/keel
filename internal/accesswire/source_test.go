@@ -3,7 +3,8 @@ package accesswire
 import (
 	"context"
 	"encoding/json"
-	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -11,16 +12,14 @@ import (
 	"github.com/jixoai/keel/internal/store"
 )
 
-// testStore opens the KEEL_TEST_DSN store or skips. Every test uses fresh
-// tenant ids, so the suite is independent of other packages sharing the
-// database.
+// testStore opens a fresh SQLite store (the only backend, issue #749). Every
+// test uses fresh tenant ids in its own control file.
 func testStore(t *testing.T) *store.Store {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	st, err := store.Open(context.Background(), store.Config{DSN: dsn})
+	st, err := store.Open(context.Background(), store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "accesswire.db"),
+	})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -157,16 +156,20 @@ func TestDirectGrantGroupSubjectIsRejectedAtEveryLayer(t *testing.T) {
 	}); err == nil {
 		t.Fatal("store accepted a group-subject direct grant")
 	}
-	// ...and the schema has the matching CHECK, so a row cannot exist to begin
-	// with. The adapter's ValidateDirectGrantSubject is the third layer.
-	var constraint bool
-	if err := st.PoolForTest().QueryRow(context.Background(),
-		`SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'permission_grants_subject_check')`).
-		Scan(&constraint); err != nil {
+	// ...and the schema has the matching CHECK (subject_type = 'account'), so a
+	// row cannot exist to begin with. The adapter's ValidateDirectGrantSubject
+	// is the third layer.
+	var schemaSQL string
+	if err := st.TenantRead(context.Background(), f.tenant, func(q store.TenantQuerier) error {
+		return q.QueryRow(context.Background(),
+			`SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'permission_grants'`).
+			Scan(&schemaSQL)
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if !constraint {
-		t.Fatal("permission_grants_subject_check is missing")
+	if !strings.Contains(schemaSQL, "subject_type   TEXT NOT NULL CHECK (subject_type = 'account')") &&
+		!strings.Contains(schemaSQL, "CHECK (subject_type = 'account')") {
+		t.Fatalf("permission_grants CHECK is missing: %s", schemaSQL)
 	}
 	if err := access.ValidateDirectGrantSubject("group"); err == nil {
 		t.Fatal("access accepted a group direct-grant subject")

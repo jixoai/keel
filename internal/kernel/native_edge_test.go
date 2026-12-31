@@ -5,9 +5,7 @@ package kernel
 import (
 	"context"
 	"encoding/json"
-	"os"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -88,69 +86,6 @@ func TestNativeEdgeMissingSessionIsNotFound(t *testing.T) {
 				t.Fatalf("native edge commit on missing session = %v, want not-found", err)
 			}
 		})
-	}
-}
-
-// TestNativeEdgeCommitSerializesWithPromotion is the deterministic N3
-// interleaving: the handler's fast pre-check reads "keel", then a promotion
-// commits, then the commit starts. It must block on the session row and be
-// refused after the promotion commits, leaving zero events.
-func TestNativeEdgeCommitSerializesWithPromotion(t *testing.T) {
-	if os.Getenv("KEEL_TEST_DSN") == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	h := newPGHarness(t)
-	ctx := context.Background()
-	scope := h.bareSession()
-
-	// The fast pre-check in the handler sees the session as native.
-	owner, exists, err := h.st.SessionOwner(ctx, scope.TenantID, scope.SessionID)
-	if err != nil || !exists || owner != StateOwnerKeel {
-		t.Fatalf("pre-check = owner %q exists %v err %v, want keel", owner, exists, err)
-	}
-
-	// The promotion wins the race and holds the session row lock until commit.
-	tx, err := h.st.PoolForTest().Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tx.Rollback(ctx)
-	if _, err := tx.Exec(ctx,
-		`UPDATE sessions SET state_owner = 'external', external_backend = 'dsh',
-		                     external_status = 'active', metering = 'none',
-		                     external_updated_at = now(), updated_at = now()
-		 WHERE tenant_id = $1 AND session_id = $2`,
-		scope.TenantID, scope.SessionID); err != nil {
-		t.Fatal(err)
-	}
-
-	done := make(chan error, 1)
-	go func() {
-		_, err := h.k.Commit(ctx, CommitRequest{
-			Scope: scope, Kind: KindUserMessage, RequestID: "racing-native-1",
-			Payload: userPayload("hi"), NativeEdge: true,
-		})
-		done <- err
-	}()
-	time.Sleep(200 * time.Millisecond)
-	select {
-	case err := <-done:
-		t.Fatalf("commit returned before the promotion committed (not atomic): %v", err)
-	default:
-	}
-	if err := tx.Commit(ctx); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case err := <-done:
-		if !iso(err, ErrExternalSession) {
-			t.Fatalf("commit after promotion = %v, want external-session", err)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("commit did not resume after the promotion committed")
-	}
-	if n := h.eventCount(scope); n != 0 {
-		t.Fatalf("racing native edge commit landed %d events, want 0", n)
 	}
 }
 

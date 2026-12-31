@@ -110,7 +110,7 @@ type SessionPage struct {
 }
 
 // SessionLister is the keyset session query. The production implementation is
-// PGSessionLister (internal/harnessapi); tests supply a fake.
+// SQLiteSessionLister (internal/harnessapi); tests supply a fake.
 type SessionLister interface {
 	ListSessionSummaries(ctx context.Context, tenantID uuid.UUID, limit int, after string) (SessionPage, error)
 }

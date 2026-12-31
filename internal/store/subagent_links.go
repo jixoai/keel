@@ -71,46 +71,9 @@ func (s *Store) RecordSubagentLink(ctx context.Context, link SubagentLinkRow) er
 			return errors.New("store: subagent link budget is not JSON")
 		}
 	}
-	if s.sqlite != nil {
-		return s.sqlite.recordSubagentLink(ctx, link)
-	}
-	tag, err := s.pool.Exec(ctx, `
-		INSERT INTO sessions (tenant_id, session_id, subagent_parent_session_id, subagent_depth,
-		                      subagent_mode, subagent_max_depth, subagent_max_children, subagent_budget,
-		                      spawn_parent_session_id, lineage_root_run_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $3,
-		        (SELECT lineage_root_run_id FROM sessions p
-		          WHERE p.tenant_id = $1 AND p.session_id = $3))
-		ON CONFLICT (tenant_id, session_id) DO UPDATE
-		   SET subagent_parent_session_id = EXCLUDED.subagent_parent_session_id,
-		       subagent_depth = EXCLUDED.subagent_depth,
-		       subagent_mode = EXCLUDED.subagent_mode,
-		       subagent_max_depth = EXCLUDED.subagent_max_depth,
-		       subagent_max_children = EXCLUDED.subagent_max_children,
-		       subagent_budget = EXCLUDED.subagent_budget,
-		       spawn_parent_session_id = COALESCE(sessions.spawn_parent_session_id,
-		                                          EXCLUDED.spawn_parent_session_id),
-		       lineage_root_run_id = COALESCE(sessions.lineage_root_run_id,
-		                                      EXCLUDED.lineage_root_run_id),
-		       updated_at = now()
-		 WHERE sessions.subagent_parent_session_id IS NULL
-		    OR sessions.subagent_parent_session_id = EXCLUDED.subagent_parent_session_id`,
-		link.TenantID, link.SessionID, link.ParentSessionID, link.Depth, link.ModeID,
-		link.MaxDepth, link.MaxChildren, budget)
-	if err != nil {
-		return fmt.Errorf("store: record subagent link: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		existing, found, readErr := s.SubagentLink(ctx, link.TenantID, link.SessionID)
-		if readErr != nil {
-			return readErr
-		}
-		if found && existing.ParentSessionID == link.ParentSessionID && existing.Depth == link.Depth && existing.ModeID == link.ModeID {
-			return nil
-		}
-		return fmt.Errorf("store: session %s already belongs to another sub-agent origin", link.SessionID)
-	}
-	return nil
+
+	return s.sqlite.recordSubagentLink(ctx, link)
+
 }
 
 // SubagentLink reads one session's projected link. found=false covers both "a
@@ -120,36 +83,9 @@ func (s *Store) SubagentLink(ctx context.Context, tenantID, childID uuid.UUID) (
 	if tenantID == uuid.Nil || childID == uuid.Nil {
 		return SubagentLinkRow{}, false, nil
 	}
-	if s.sqlite != nil {
-		return s.sqlite.subagentLink(ctx, tenantID, childID)
-	}
-	var (
-		parent      uuid.UUID
-		depth       int
-		mode        string
-		maxDepth    int
-		maxChildren int
-		budget      []byte
-	)
-	err := s.pool.QueryRow(ctx, `
-		SELECT subagent_parent_session_id, subagent_depth, subagent_mode,
-		       COALESCE(subagent_max_depth, 0), COALESCE(subagent_max_children, 0),
-		       subagent_budget
-		  FROM sessions
-		 WHERE tenant_id = $1 AND session_id = $2
-		   AND subagent_parent_session_id IS NOT NULL`,
-		tenantID, childID).Scan(&parent, &depth, &mode, &maxDepth, &maxChildren, &budget)
-	if errors.Is(err, ErrNotFound) {
-		return SubagentLinkRow{}, false, nil
-	}
-	if err != nil {
-		return SubagentLinkRow{}, false, fmt.Errorf("store: read subagent link: %w", err)
-	}
-	return SubagentLinkRow{
-		TenantID: tenantID, SessionID: childID, ParentSessionID: parent,
-		ModeID: mode, Depth: depth, MaxDepth: maxDepth, MaxChildren: maxChildren,
-		Budget: append(json.RawMessage(nil), budget...),
-	}, true, nil
+
+	return s.sqlite.subagentLink(ctx, tenantID, childID)
+
 }
 
 // SubagentChildren lists a session's direct children, oldest first. Archived
@@ -159,42 +95,9 @@ func (s *Store) SubagentChildren(ctx context.Context, tenantID, parentSessionID 
 	if tenantID == uuid.Nil || parentSessionID == uuid.Nil {
 		return nil, nil
 	}
-	if s.sqlite != nil {
-		return s.sqlite.subagentChildren(ctx, tenantID, parentSessionID)
-	}
-	rows, err := s.pool.Query(ctx, `
-		SELECT session_id, subagent_depth, subagent_mode,
-		       COALESCE(subagent_max_depth, 0), COALESCE(subagent_max_children, 0), subagent_budget
-		  FROM sessions
-		 WHERE tenant_id = $1 AND subagent_parent_session_id = $2
-		   AND archived_at IS NULL
-		 ORDER BY created_at, session_id
-		 LIMIT $3`,
-		tenantID, parentSessionID, MaxSubagentChildren)
-	if err != nil {
-		return nil, fmt.Errorf("store: list subagent children: %w", err)
-	}
-	defer rows.Close()
-	out := make([]SubagentLinkRow, 0)
-	for rows.Next() {
-		var (
-			childID     uuid.UUID
-			depth       int
-			mode        string
-			maxDepth    int
-			maxChildren int
-			budget      []byte
-		)
-		if err := rows.Scan(&childID, &depth, &mode, &maxDepth, &maxChildren, &budget); err != nil {
-			return nil, fmt.Errorf("store: scan subagent child: %w", err)
-		}
-		out = append(out, SubagentLinkRow{
-			TenantID: tenantID, SessionID: childID, ParentSessionID: parentSessionID,
-			ModeID: mode, Depth: depth, MaxDepth: maxDepth, MaxChildren: maxChildren,
-			Budget: append(json.RawMessage(nil), budget...),
-		})
-	}
-	return out, rows.Err()
+
+	return s.sqlite.subagentChildren(ctx, tenantID, parentSessionID)
+
 }
 
 // DeleteSubagentLink clears the projection of a spawn that never committed its
@@ -204,24 +107,9 @@ func (s *Store) DeleteSubagentLink(ctx context.Context, tenantID, childID uuid.U
 	if tenantID == uuid.Nil || childID == uuid.Nil {
 		return nil
 	}
-	if s.sqlite != nil {
-		return s.sqlite.deleteSubagentLink(ctx, tenantID, childID)
-	}
-	_, err := s.pool.Exec(ctx, `
-		UPDATE sessions
-		   SET subagent_parent_session_id = NULL,
-		       subagent_depth = NULL,
-		       subagent_mode = NULL,
-		       subagent_max_depth = NULL,
-		       subagent_max_children = NULL,
-		       subagent_budget = NULL,
-		       updated_at = now()
-		 WHERE tenant_id = $1 AND session_id = $2`,
-		tenantID, childID)
-	if err != nil {
-		return fmt.Errorf("store: delete subagent link: %w", err)
-	}
-	return nil
+
+	return s.sqlite.deleteSubagentLink(ctx, tenantID, childID)
+
 }
 
 // CountActiveSubagentChildren counts the direct children of one session whose
@@ -229,43 +117,20 @@ func (s *Store) DeleteSubagentLink(ctx context.Context, tenantID, childID uuid.U
 // it survives a restart (a resumed child is pending again) and a finished child
 // does not occupy a width slot.
 func (s *Store) CountActiveSubagentChildren(ctx context.Context, tenantID, parentSessionID uuid.UUID) (int, error) {
-	if s.sqlite != nil {
-		// SQLite-executed SQL spells its placeholders ?N; PostgreSQL keeps $N.
-		return s.sqlite.countActiveSubagent(ctx, tenantID,
-			`AND s.subagent_parent_session_id = ?2`, parentSessionID.String())
-	}
-	return s.countActiveSubagent(ctx, tenantID,
-		`AND s.subagent_parent_session_id = $2`, parentSessionID)
+
+	// SQLite-executed SQL spells its placeholders ?N; PostgreSQL keeps $N.
+	return s.sqlite.countActiveSubagent(ctx, tenantID,
+		`AND s.subagent_parent_session_id = ?2`, parentSessionID.String())
+
 }
 
 // CountActiveSubagentSessions counts the tenant's live sessions of one mode
 // (the mode concurrency guard).
 func (s *Store) CountActiveSubagentSessions(ctx context.Context, tenantID uuid.UUID, modeID string) (int, error) {
-	if s.sqlite != nil {
-		return s.sqlite.countActiveSubagent(ctx, tenantID,
-			`AND s.subagent_mode = ?2`, modeID)
-	}
-	return s.countActiveSubagent(ctx, tenantID,
-		`AND s.subagent_mode = $2`, modeID)
-}
 
-func (s *Store) countActiveSubagent(ctx context.Context, tenantID uuid.UUID, filter string, arg any) (int, error) {
-	if s == nil {
-		return 0, nil
-	}
-	var count int
-	err := s.pool.QueryRow(ctx, `
-		SELECT count(*)
-		  FROM sessions s
-		  JOIN runs r ON r.tenant_id = s.tenant_id AND r.session_id = s.session_id
-		 WHERE s.tenant_id = $1
-		   AND s.archived_at IS NULL
-		   AND r.status IN ('queued', 'pending', 'running') `+filter,
-		tenantID, arg).Scan(&count)
-	if err != nil {
-		return 0, fmt.Errorf("store: count active subagent sessions: %w", err)
-	}
-	return count, nil
+	return s.sqlite.countActiveSubagent(ctx, tenantID,
+		`AND s.subagent_mode = ?2`, modeID)
+
 }
 
 // SessionInfo is the session row projection the collaboration SessionIndex
@@ -284,26 +149,9 @@ func (s *Store) GetSessionInfo(ctx context.Context, tenantID, sessionID uuid.UUI
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return SessionInfo{}, ErrNoSession
 	}
-	if s.sqlite != nil {
-		return s.sqlite.getSessionInfo(ctx, tenantID, sessionID)
-	}
-	var (
-		botID    string
-		state    string
-		archived bool
-	)
-	err := s.pool.QueryRow(ctx, `
-		SELECT COALESCE(bot_id, ''), COALESCE(state, 'active'), archived_at IS NOT NULL
-		  FROM sessions
-		 WHERE tenant_id = $1 AND session_id = $2`,
-		tenantID, sessionID).Scan(&botID, &state, &archived)
-	if errors.Is(err, ErrNotFound) {
-		return SessionInfo{}, ErrNoSession
-	}
-	if err != nil {
-		return SessionInfo{}, fmt.Errorf("store: read session info: %w", err)
-	}
-	return SessionInfo{TenantID: tenantID, SessionID: sessionID, BotID: botID, State: state, Archived: archived}, nil
+
+	return s.sqlite.getSessionInfo(ctx, tenantID, sessionID)
+
 }
 
 // SetSessionState records the collaboration lifecycle on the session row
@@ -319,20 +167,9 @@ func (s *Store) SetSessionState(ctx context.Context, tenantID, sessionID uuid.UU
 	default:
 		return fmt.Errorf("store: session state %q is not in the closed vocabulary", state)
 	}
-	if s.sqlite != nil {
-		return s.sqlite.setSessionState(ctx, tenantID, sessionID, state)
-	}
-	tag, err := s.pool.Exec(ctx,
-		`UPDATE sessions SET state = $3, updated_at = now()
-		  WHERE tenant_id = $1 AND session_id = $2`,
-		tenantID, sessionID, state)
-	if err != nil {
-		return fmt.Errorf("store: set session state: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return ErrNoSession
-	}
-	return nil
+
+	return s.sqlite.setSessionState(ctx, tenantID, sessionID, state)
+
 }
 
 // SubagentTreeRow is one node of the durable sub-agent tree projection.
@@ -358,69 +195,9 @@ func (s *Store) SubagentTree(ctx context.Context, tenantID, rootSessionID uuid.U
 	if tenantID == uuid.Nil || rootSessionID == uuid.Nil {
 		return nil, nil
 	}
-	if s.sqlite != nil {
-		return s.sqlite.subagentTree(ctx, tenantID, rootSessionID)
-	}
-	rows, err := s.pool.Query(ctx, `
-		WITH RECURSIVE tree AS (
-		    SELECT session_id, subagent_parent_session_id, subagent_depth, subagent_mode,
-		           COALESCE(subagent_max_depth, 0) AS subagent_max_depth,
-		           COALESCE(subagent_max_children, 0) AS subagent_max_children,
-		           subagent_budget, COALESCE(bot_id, '') AS bot_id, archived_at, created_at, 0 AS level
-		      FROM sessions
-		     WHERE tenant_id = $1 AND session_id = $2
-		    UNION ALL
-		    SELECT c.session_id, c.subagent_parent_session_id, c.subagent_depth, c.subagent_mode,
-		           COALESCE(c.subagent_max_depth, 0) AS subagent_max_depth,
-		           COALESCE(c.subagent_max_children, 0) AS subagent_max_children,
-		           c.subagent_budget, COALESCE(c.bot_id, '') AS bot_id, c.archived_at, c.created_at, t.level + 1
-		      FROM sessions c
-		      JOIN tree t ON c.tenant_id = $1 AND c.subagent_parent_session_id = t.session_id
-		     WHERE t.level < 1024
-		)
-		SELECT t.session_id, t.subagent_parent_session_id, COALESCE(t.subagent_depth, 0),
-		       COALESCE(t.subagent_mode, ''), t.subagent_max_depth, t.subagent_max_children,
-		       t.subagent_budget, t.bot_id, COALESCE(r.status, ''), t.created_at
-		  FROM tree t
-		  LEFT JOIN runs r ON r.tenant_id = $1 AND r.session_id = t.session_id
-		 WHERE t.level > 0 AND t.archived_at IS NULL
-		 ORDER BY t.subagent_depth, t.created_at, t.session_id
-		 LIMIT $3`,
-		tenantID, rootSessionID, MaxSubagentChildren)
-	if err != nil {
-		return nil, fmt.Errorf("store: read subagent tree: %w", err)
-	}
-	defer rows.Close()
-	out := make([]SubagentTreeRow, 0)
-	for rows.Next() {
-		var (
-			row         SubagentTreeRow
-			parent      *uuid.UUID
-			depth       int
-			mode        string
-			maxDepth    int
-			maxChildren int
-			budget      []byte
-			botID       string
-			runState    string
-		)
-		if err := rows.Scan(&row.SessionID, &parent, &depth, &mode, &maxDepth, &maxChildren,
-			&budget, &botID, &runState, &row.CreatedAt); err != nil {
-			return nil, fmt.Errorf("store: scan subagent tree: %w", err)
-		}
-		if parent != nil {
-			row.ParentSessionID = *parent
-		}
-		row.Depth = depth
-		row.ModeID = mode
-		row.MaxDepth = maxDepth
-		row.MaxChildren = maxChildren
-		row.Budget = append(json.RawMessage(nil), budget...)
-		row.BotID = botID
-		row.RunStatus = runState
-		out = append(out, row)
-	}
-	return out, rows.Err()
+
+	return s.sqlite.subagentTree(ctx, tenantID, rootSessionID)
+
 }
 
 // CancelQueuedRun stops a queued/pending session head through the durable

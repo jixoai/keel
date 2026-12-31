@@ -146,8 +146,8 @@ before the HTTP response, `audit_id` is the keyset cursor, and approval
 refusals are written even though the manager was never called
 (`internal/harnessapi/plugin_approval.go:433`).
 
-The table itself is `plugin_audit` (`internal/store/schema.sql:1026`); the
-inventory tables are `plugins` (`internal/store/schema.sql:1001`).
+The table itself is `plugin_audit` (`internal/store/sqliteadapter/schema.go:453`); the
+inventory tables are `plugins` (`internal/store/sqliteadapter/schema.go:434`).
 
 ## 7. Lifecycle in the UI — backend vs client
 

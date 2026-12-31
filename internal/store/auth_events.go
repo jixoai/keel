@@ -22,7 +22,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
+
 	"time"
 
 	"github.com/google/uuid"
@@ -103,37 +103,9 @@ type AuthEvent struct {
 // RecordAuthEvent appends one audit row and returns its id. An empty result is
 // AuthResultOK; an empty kind is invalid input.
 func (s *Store) RecordAuthEvent(ctx context.Context, event AuthEvent) (int64, error) {
-	if s.identity != nil {
-		return s.identity.recordAuthEvent(ctx, event)
-	}
-	if event.TenantID == uuid.Nil {
-		return 0, invalidIdentity("record auth event", "tenant id is required")
-	}
-	event.Kind = strings.TrimSpace(event.Kind)
-	if event.Kind == "" {
-		return 0, invalidIdentity("record auth event", "kind is required")
-	}
-	if event.Result == "" {
-		event.Result = AuthResultOK
-	}
-	detail := event.Detail
-	if detail == nil {
-		detail = map[string]any{}
-	}
-	raw, err := json.Marshal(detail)
-	if err != nil {
-		return 0, invalidIdentity("record auth event", "detail is not JSON: %v", err)
-	}
-	var id int64
-	if err := s.pool.QueryRow(ctx,
-		`INSERT INTO auth_events
-		    (tenant_id, account_id, actor_account_id, kind, result, detail)
-		 VALUES ($1, $2, $3, $4, $5, $6::jsonb)
-		 RETURNING event_id`,
-		event.TenantID, event.AccountID, event.ActorAccountID, event.Kind, event.Result, raw).Scan(&id); err != nil {
-		return 0, identityWriteError("record auth event", err)
-	}
-	return id, nil
+
+	return s.sqlite.recordAuthEvent(ctx, event)
+
 }
 
 // AuthEventFilter bounds a read of the audit trail. A zero field is "any".
@@ -146,43 +118,9 @@ type AuthEventFilter struct {
 // ListAuthEvents returns up to limit audit rows, newest first. The result is
 // always bounded; there is no unbounded audit export in the request path.
 func (s *Store) ListAuthEvents(ctx context.Context, tenantID uuid.UUID, filter AuthEventFilter, limit int) ([]AuthEvent, error) {
-	if s.identity != nil {
-		return s.identity.listAuthEvents(ctx, tenantID, filter, limit)
-	}
-	if tenantID == uuid.Nil {
-		return nil, invalidIdentity("list auth events", "tenant id is required")
-	}
-	var since any
-	if !filter.Since.IsZero() {
-		since = filter.Since
-	}
-	rows, err := s.pool.Query(ctx,
-		`SELECT tenant_id, event_id, account_id, actor_account_id, kind, result, detail, created_at
-		   FROM auth_events
-		  WHERE tenant_id = $1
-		    AND ($2::uuid IS NULL OR account_id = $2)
-		    AND ($3 = '' OR kind = $3)
-		    AND ($4::timestamptz IS NULL OR created_at >= $4)
-		  ORDER BY event_id DESC
-		  LIMIT $5`,
-		tenantID, nullableUUID(filter.AccountID), strings.TrimSpace(filter.Kind), since,
-		identityListLimit(limit))
-	if err != nil {
-		return nil, identityWriteError("list auth events", err)
-	}
-	defer rows.Close()
-	out := make([]AuthEvent, 0, 16)
-	for rows.Next() {
-		event, err := scanAuthEventRow(rows)
-		if err != nil {
-			return nil, identityWriteError("scan auth event", err)
-		}
-		out = append(out, event)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, identityWriteError("list auth events", err)
-	}
-	return out, nil
+
+	return s.sqlite.listAuthEvents(ctx, tenantID, filter, limit)
+
 }
 
 // HasSuperAdmin reports whether the deployment has at least one enabled super
@@ -191,17 +129,9 @@ func (s *Store) ListAuthEvents(ctx context.Context, tenantID uuid.UUID, filter A
 // deployment to auth=required must still be able to bootstrap a real
 // administrator instead of locking the operator out.
 func (s *Store) HasSuperAdmin(ctx context.Context) (bool, error) {
-	if s.identity != nil {
-		return s.identity.hasSuperAdmin(ctx)
-	}
-	var exists bool
-	if err := s.pool.QueryRow(ctx,
-		`SELECT EXISTS (SELECT 1 FROM accounts
-		                 WHERE is_super_admin AND disabled_at IS NULL
-		                   AND password_hash IS NOT NULL)`).Scan(&exists); err != nil {
-		return false, identityWriteError("has super admin", err)
-	}
-	return exists, nil
+
+	return s.sqlite.hasSuperAdmin(ctx)
+
 }
 
 // AccountMustChangePassword reports whether a password reset left a temporary
@@ -212,29 +142,9 @@ func (s *Store) HasSuperAdmin(ctx context.Context) (bool, error) {
 // second password screen. Only password.reset (a CLI/admin-issued temporary
 // credential) opens the forced-change gate.
 func (s *Store) AccountMustChangePassword(ctx context.Context, tenantID, accountID uuid.UUID) (bool, error) {
-	if s.identity != nil {
-		return s.identity.accountMustChangePassword(ctx, tenantID, accountID)
-	}
-	if tenantID == uuid.Nil || accountID == uuid.Nil {
-		return false, invalidIdentity("account must change password", "tenant and account ids are required")
-	}
-	var must bool
-	if err := s.pool.QueryRow(ctx,
-		`SELECT EXISTS (
-		    SELECT 1 FROM auth_events b
-		     WHERE b.tenant_id = $1 AND b.account_id = $2
-		       AND b.kind = $3
-		       AND NOT EXISTS (
-		           SELECT 1 FROM auth_events c
-		            WHERE c.tenant_id = b.tenant_id AND c.account_id = b.account_id
-		              AND c.kind = $4 AND c.result = $5 AND c.event_id > b.event_id
-		       )
-		 )`,
-		tenantID, accountID, AuthEventPasswordReset,
-		AuthEventPasswordChange, AuthResultOK).Scan(&must); err != nil {
-		return false, identityWriteError("account must change password", err)
-	}
-	return must, nil
+
+	return s.sqlite.accountMustChangePassword(ctx, tenantID, accountID)
+
 }
 
 func scanAuthEventRow(row rowScanner) (AuthEvent, error) {

@@ -127,16 +127,16 @@ assert.deepEqual(
   realFirst.auto.map(({ entry, group }) => [entry.replace("github.com/jixoai/keel/", ""), group]),
   [
     ["internal/webpush", "c"],
-    ["internal/fetchurl", "b"],
+    ["internal/fetchurl", "c"],
   ],
-  "internal/webpush and internal/fetchurl land in a fixed group (regression for #392/#399)",
+  "internal/webpush and internal/fetchurl land in a fixed group (regression for #392/#399; after #749 removed internal/store/pgadapter the declared loads shifted both to c)",
 );
 // Independence from the sibling: each one alone lands in the same group as it
 // does next to the other, and in either input order.
 const webpushOnly = resolveGroups(realRepo.filter((pkg) => !pkg.endsWith("internal/fetchurl")), realDeclared, { weights: realWeights });
 const fetchurlOnly = resolveGroups(realRepo.filter((pkg) => !pkg.endsWith("internal/webpush")), realDeclared, { weights: realWeights });
 assert.deepEqual(webpushOnly.auto.map(({ entry, group }) => [entry.replace("github.com/jixoai/keel/", ""), group]), [["internal/webpush", "c"]], "webpush alone takes the same group (c) it takes next to fetchurl");
-assert.deepEqual(fetchurlOnly.auto.map(({ entry, group }) => [entry.replace("github.com/jixoai/keel/", ""), group]), [["internal/fetchurl", "b"]], "fetchurl alone takes the same group (b) it takes next to webpush");
+assert.deepEqual(fetchurlOnly.auto.map(({ entry, group }) => [entry.replace("github.com/jixoai/keel/", ""), group]), [["internal/fetchurl", "c"]], "fetchurl alone takes the same group (c) it takes next to webpush");
 assert.deepEqual(
   resolveGroups([...realRepo].reverse(), realDeclared, { weights: realWeights }).auto.map(({ entry, group }) => [entry, group]),
   realFirst.auto.map(({ entry, group }) => [entry, group]),

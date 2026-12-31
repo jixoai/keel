@@ -224,38 +224,33 @@ func rebindProjectSQL(query string) string {
 }
 
 func (s *Store) projectIDArg(id uuid.UUID) any {
-	if s.sqlite != nil {
-		return id.String()
-	}
-	return id
+
+	return id.String()
+
 }
 
 func (s *Store) projectTextID(column string) string {
-	if s.sqlite != nil {
-		return column
-	}
-	return column + "::text"
+
+	return column
+
 }
 
 func (s *Store) projectTime(column string) string {
-	if s.sqlite != nil {
-		return column
-	}
-	return "CAST(EXTRACT(EPOCH FROM " + column + ")*1000000 AS bigint)"
+
+	return column
+
 }
 
 func (s *Store) projectTimeArg(at time.Time) any {
-	if s.sqlite != nil {
-		return at.UTC().UnixMicro()
-	}
-	return at.UTC()
+
+	return at.UTC().UnixMicro()
+
 }
 
 func (s *Store) projectLogoText() string {
-	if s.sqlite != nil {
-		return "logo"
-	}
-	return "logo::text"
+
+	return "logo"
+
 }
 
 // projectSharedSessionExists is the SQL predicate for "this session has a
@@ -265,11 +260,6 @@ func (s *Store) projectLogoText() string {
 func (s *Store) projectSharedSessionExists(sessionAlias string) string {
 	idExpr := sessionAlias + ".session_id"
 	createdByExpr := "rr.created_by"
-	if s.sqlite == nil {
-		idExpr += "::text"
-		// PostgreSQL stores subject_id as text and created_by as uuid.
-		createdByExpr = "rr.created_by::text"
-	}
 	return `EXISTS (
 		SELECT 1 FROM resource_relations rr
 		 WHERE rr.tenant_id = ` + sessionAlias + `.tenant_id
@@ -280,46 +270,25 @@ func (s *Store) projectSharedSessionExists(sessionAlias string) string {
 }
 
 func (s *Store) projectQuery(query string) string {
-	if s.sqlite != nil {
-		return query
-	}
-	return rebindProjectSQL(query)
+
+	return query
+
 }
 
 // projectRead runs one read in the tenant's scope.
 func (s *Store) projectRead(ctx context.Context, tenantID uuid.UUID, fn func(projectDB) error) error {
-	if s.sqlite != nil {
-		return s.TenantRead(ctx, tenantID, func(q TenantQuerier) error {
-			return fn(adaptProjectDB(q))
-		})
-	}
-	if s.tenantPool != nil {
-		return s.TenantScoped(ctx, tenantID, func(tx TenantTx) error {
-			return fn(adaptProjectDB(tx))
-		})
-	}
-	return fn(adaptProjectDB(s.pool))
+
+	return s.TenantRead(ctx, tenantID, func(q TenantQuerier) error {
+		return fn(adaptProjectDB(q))
+	})
+
 }
 
 // projectWrite runs one transaction in the tenant's scope.
 func (s *Store) projectWrite(ctx context.Context, tenantID uuid.UUID, fn func(projectDB) error) error {
-	if s.sqlite != nil || s.tenantPool != nil {
-		return s.TenantScoped(ctx, tenantID, func(tx TenantTx) error {
-			return fn(adaptProjectDB(tx))
-		})
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("store: begin project write: %w", err)
-	}
-	defer tx.Rollback(ctx)
-	if err := fn(adaptProjectDB(tx)); err != nil {
-		return err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("store: commit project write: %w", err)
-	}
-	return nil
+	return s.TenantScoped(ctx, tenantID, func(tx TenantTx) error {
+		return fn(adaptProjectDB(tx))
+	})
 }
 
 func projectMicros(at time.Time) *time.Time {
@@ -330,14 +299,13 @@ func projectMicros(at time.Time) *time.Time {
 	return &utc
 }
 
-func scanProject(scanner storage.Row, sqlite bool) (ProjectRecord, error) {
+func scanProject(scanner storage.Row) (ProjectRecord, error) {
 	var (
 		record                ProjectRecord
 		id                    string
 		logo                  string
 		archived, created, up sql.NullInt64
 	)
-	_ = sqlite
 	if err := scanner.Scan(&id, &record.Name, &record.Description, &logo, &archived, &created, &up); err != nil {
 		return ProjectRecord{}, err
 	}
@@ -388,7 +356,7 @@ func (s *Store) CreateProject(ctx context.Context, record ProjectRecord) (Projec
 		if err != nil {
 			return identityWriteError("create project", err)
 		}
-		if err := syncIdentityResourceBlob(ctx, s.sqlite != nil, db, record.TenantID,
+		if err := syncIdentityResourceBlob(ctx, db, record.TenantID,
 			resourceTypeProject, record.ProjectID.String(), uuid.Nil, projectLogoBlobID(record.Logo)); err != nil {
 			return err
 		}
@@ -426,7 +394,7 @@ func (s *Store) CreateProjectBundle(ctx context.Context, record ProjectRecord, m
 			record.Name, record.Description, string(record.Logo)); err != nil {
 			return identityWriteError("create project", err)
 		}
-		if err := syncIdentityResourceBlob(ctx, s.sqlite != nil, db, record.TenantID,
+		if err := syncIdentityResourceBlob(ctx, db, record.TenantID,
 			resourceTypeProject, record.ProjectID.String(), uuid.Nil, projectLogoBlobID(record.Logo)); err != nil {
 			return err
 		}
@@ -483,7 +451,7 @@ func (s *Store) GetProject(ctx context.Context, tenantID, projectID uuid.UUID) (
 			       `+s.projectTime("archived_at")+`, `+s.projectTime("created_at")+`, `+s.projectTime("updated_at")+`
 			  FROM projects WHERE tenant_id = ? AND project_id = ?`),
 			s.projectIDArg(tenantID), s.projectIDArg(projectID))
-		scanned, err := scanProject(row, s.sqlite != nil)
+		scanned, err := scanProject(row)
 		if errors.Is(err, sql.ErrNoRows) || errors.Is(err, ErrNotFound) {
 			return ErrProjectNotFound
 		}
@@ -537,7 +505,7 @@ func (s *Store) ListProjects(ctx context.Context, tenantID uuid.UUID, includeArc
 		}
 		defer rows.Close()
 		for rows.Next() {
-			record, err := scanProject(rows, s.sqlite != nil)
+			record, err := scanProject(rows)
 			if err != nil {
 				return err
 			}
@@ -582,7 +550,7 @@ func (s *Store) UpdateProject(ctx context.Context, record ProjectRecord) (Projec
 		if tag.RowsAffected() == 0 {
 			return ErrProjectNotFound
 		}
-		return syncIdentityResourceBlob(ctx, s.sqlite != nil, db, record.TenantID,
+		return syncIdentityResourceBlob(ctx, db, record.TenantID,
 			resourceTypeProject, record.ProjectID.String(),
 			projectLogoBlobID(oldLogo), projectLogoBlobID(record.Logo))
 	})
@@ -630,23 +598,19 @@ func (s *Store) DeleteProject(ctx context.Context, tenantID, projectID uuid.UUID
 		if tag.RowsAffected() == 0 {
 			return ErrProjectNotFound
 		}
-		return syncIdentityResourceBlob(ctx, s.sqlite != nil, db, tenantID,
+		return syncIdentityResourceBlob(ctx, db, tenantID,
 			resourceTypeProject, projectID.String(), projectLogoBlobID(oldLogo), uuid.Nil)
 	})
 }
 
 // lockedProjectLogo reads the current logo inside a project write transaction.
-// PG takes a row lock so two concurrent updates serialize their old/new blob
-// pair; SQLite's tenant write transaction is already exclusive.
+// The tenant write transaction is exclusive, so two concurrent updates
+// serialize their old/new blob pair without an explicit row lock.
 func (s *Store) lockedProjectLogo(ctx context.Context, db projectDB, tenantID, projectID uuid.UUID) (json.RawMessage, error) {
-	lock := ""
-	if s.sqlite == nil {
-		lock = " FOR UPDATE"
-	}
 	var raw []byte
 	err := db.QueryRow(ctx, s.projectQuery(
 		`SELECT logo FROM projects
-		  WHERE tenant_id = ? AND project_id = ?`+lock),
+		  WHERE tenant_id = ? AND project_id = ?`),
 		s.projectIDArg(tenantID), s.projectIDArg(projectID)).Scan(&raw)
 	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, ErrNotFound) {
 		return nil, ErrProjectNotFound
@@ -889,7 +853,7 @@ func (s *Store) ListSessionProjects(ctx context.Context, tenantID, sessionID uui
 		}
 		defer rows.Close()
 		for rows.Next() {
-			record, err := scanProject(rows, s.sqlite != nil)
+			record, err := scanProject(rows)
 			if err != nil {
 				return err
 			}
@@ -964,12 +928,9 @@ func (s *Store) ListProjectChipsForSessions(ctx context.Context, tenantID uuid.U
 // lockPinOwner serializes one account's pin mutations on PostgreSQL. SQLite
 // already serializes writers with BEGIN IMMEDIATE, so it needs no extra lock.
 func (s *Store) lockPinOwner(ctx context.Context, db projectDB, tenantID, owner uuid.UUID) error {
-	if s.sqlite != nil {
-		return nil
-	}
-	_, err := db.Exec(ctx, s.projectQuery(
-		`SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))`), tenantID.String(), owner.String())
-	return err
+
+	return nil
+
 }
 
 // currentPinVersion reports the account's authoritative pin-order version: the

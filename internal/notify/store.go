@@ -137,21 +137,19 @@ func (s *MemoryStore) ClaimPush(_ context.Context, tenantID, notificationID uuid
 	return true, nil
 }
 
-// PostgresStore persists notifications through the core store, which owns the
-// SQL for both PostgreSQL and SQLite. The historical name is kept because
-// cmd/keel constructs it; it holds no pool and the same value serves a SQLite
-// tenant file (internal/store/notification.go, tenant schema v6).
-type PostgresStore struct {
+// SQLiteStore persists notifications through the core store, which owns the
+// SQL over the SQLite tenant file. SQLite is the only backend (issue #749).
+type SQLiteStore struct {
 	core *store.Store
 }
 
-// NewPostgresStore wraps an opened store. The store selects the dialect.
-func NewPostgresStore(st *store.Store) *PostgresStore {
-	return &PostgresStore{core: st}
+// NewSQLiteStore wraps an opened store.
+func NewSQLiteStore(st *store.Store) *SQLiteStore {
+	return &SQLiteStore{core: st}
 }
 
 // Create inserts a row unless the notification id exists.
-func (s *PostgresStore) Create(ctx context.Context, row Notification) (Notification, bool, error) {
+func (s *SQLiteStore) Create(ctx context.Context, row Notification) (Notification, bool, error) {
 	tenantID, notificationID, sessionID, err := parseNotificationIDs(row)
 	if err != nil {
 		return Notification{}, false, err
@@ -184,7 +182,7 @@ func (s *PostgresStore) Create(ctx context.Context, row Notification) (Notificat
 }
 
 // Get reads one row of a tenant.
-func (s *PostgresStore) Get(ctx context.Context, tenantID, notificationID uuid.UUID) (Notification, error) {
+func (s *SQLiteStore) Get(ctx context.Context, tenantID, notificationID uuid.UUID) (Notification, error) {
 	row, err := s.core.GetNotification(ctx, tenantID, notificationID)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
@@ -196,7 +194,7 @@ func (s *PostgresStore) Get(ctx context.Context, tenantID, notificationID uuid.U
 }
 
 // GetAny reads one row by id alone.
-func (s *PostgresStore) GetAny(ctx context.Context, notificationID uuid.UUID) (Notification, error) {
+func (s *SQLiteStore) GetAny(ctx context.Context, notificationID uuid.UUID) (Notification, error) {
 	row, err := s.core.GetNotificationAny(ctx, notificationID)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
@@ -208,7 +206,7 @@ func (s *PostgresStore) GetAny(ctx context.Context, notificationID uuid.UUID) (N
 }
 
 // List returns a tenant's rows, newest first.
-func (s *PostgresStore) List(ctx context.Context, tenantID uuid.UUID, sessionID *uuid.UUID, limit int) ([]Notification, error) {
+func (s *SQLiteStore) List(ctx context.Context, tenantID uuid.UUID, sessionID *uuid.UUID, limit int) ([]Notification, error) {
 	rows, err := s.core.ListNotifications(ctx, tenantID, sessionID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("notify: list notifications: %w", err)
@@ -225,7 +223,7 @@ func (s *PostgresStore) List(ctx context.Context, tenantID uuid.UUID, sessionID 
 }
 
 // ListDue returns due notifications and claimed-but-unrecorded pushes.
-func (s *PostgresStore) ListDue(ctx context.Context, now time.Time, limit int) ([]Notification, error) {
+func (s *SQLiteStore) ListDue(ctx context.Context, now time.Time, limit int) ([]Notification, error) {
 	rows, err := s.core.ListDueNotifications(ctx, now, limit)
 	if err != nil {
 		return nil, fmt.Errorf("notify: list notifications: %w", err)
@@ -242,7 +240,7 @@ func (s *PostgresStore) ListDue(ctx context.Context, now time.Time, limit int) (
 }
 
 // Save rewrites a row.
-func (s *PostgresStore) Save(ctx context.Context, row Notification) error {
+func (s *SQLiteStore) Save(ctx context.Context, row Notification) error {
 	tenantID, notificationID, sessionID, err := parseNotificationIDs(row)
 	if err != nil {
 		return err
@@ -270,7 +268,7 @@ func (s *PostgresStore) Save(ctx context.Context, row Notification) error {
 }
 
 // ClaimPush marks the single push attempt atomically.
-func (s *PostgresStore) ClaimPush(ctx context.Context, tenantID, notificationID uuid.UUID, at time.Time) (bool, error) {
+func (s *SQLiteStore) ClaimPush(ctx context.Context, tenantID, notificationID uuid.UUID, at time.Time) (bool, error) {
 	claimed, err := s.core.ClaimNotificationPush(ctx, tenantID, notificationID, at)
 	if err != nil {
 		return false, fmt.Errorf("notify: claim push: %w", err)

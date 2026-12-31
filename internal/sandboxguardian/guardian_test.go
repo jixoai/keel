@@ -45,21 +45,6 @@ func openSQLiteStore(t *testing.T) *store.Store {
 	return st
 }
 
-func openPGStore(t *testing.T) *store.Store {
-	t.Helper()
-	dsn := strings.TrimSpace(os.Getenv("KEEL_TEST_DSN"))
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN is not set; the PostgreSQL guardian parity test needs a real database")
-	}
-	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn, MaxConns: 4, MinConns: 1})
-	if err != nil {
-		t.Fatalf("open postgres store: %v", err)
-	}
-	t.Cleanup(st.Close)
-	return st
-}
-
 // guardianFixture is one tenant, one account-owned parent session, one child
 // sub-agent session and a host sandbox with a guardian `cat` command.
 type guardianFixture struct {
@@ -510,7 +495,6 @@ func TestGuardianDecisionSurvivesBrokerRestart(t *testing.T) {
 		open func(*testing.T) *store.Store
 	}{
 		{"sqlite", openSQLiteStore},
-		{"postgres", openPGStore},
 	} {
 		t.Run(backend.name, func(t *testing.T) {
 			f := newGuardianFixture(t, backend.open(t), 5000)

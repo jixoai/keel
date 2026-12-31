@@ -103,26 +103,12 @@ func TestHistogramSnapshotIsCumulative(t *testing.T) {
 	}
 }
 
-func TestBindPoolStatsNilPoolReportsZero(t *testing.T) {
-	reg := NewRegistry()
-	BindPoolStats(reg, func() PoolStats { return nil })
-	var buf bytes.Buffer
-	if err := reg.WriteText(context.Background(), &buf); err != nil {
-		t.Fatal(err)
-	}
-	text := buf.String()
-	if !strings.Contains(text, "pgxpool_max_conns 0") || !strings.Contains(text, "pgxpool_acquire_count_total 0") {
-		t.Fatalf("nil pool metrics = %s, want zero-valued series", text)
-	}
-}
-
 func TestSeriesCountFixedAcrossSessions(t *testing.T) {
 	reg := NewRegistry()
 	set := NewSet(reg)
 	BindGoRuntime(reg)
 	BindQueueDepth(reg, fixedPending(0))
 	BindStreams(reg, func() int64 { return 1 })
-	BindPoolStats(reg, func() PoolStats { return zeroPool{} })
 
 	countSeries := func() int {
 		var buf bytes.Buffer
@@ -240,20 +226,6 @@ func fixedPending(n int64) fixedPendingRuns { return fixedPendingRuns(n) }
 type fixedPendingRuns int64
 
 func (f fixedPendingRuns) CountPendingRuns(context.Context) (int64, error) { return int64(f), nil }
-
-type zeroPool struct{}
-
-func (zeroPool) AcquiredConns() int32           { return 0 }
-func (zeroPool) IdleConns() int32               { return 0 }
-func (zeroPool) TotalConns() int32              { return 0 }
-func (zeroPool) MaxConns() int32                { return 24 }
-func (zeroPool) ConstructingConns() int32       { return 0 }
-func (zeroPool) AcquireCount() int64            { return 0 }
-func (zeroPool) EmptyAcquireCount() int64       { return 0 }
-func (zeroPool) CanceledAcquireCount() int64    { return 0 }
-func (zeroPool) NewConnsCount() int64           { return 0 }
-func (zeroPool) MaxLifetimeDestroyCount() int64 { return 0 }
-func (zeroPool) MaxIdleDestroyCount() int64     { return 0 }
 
 func labelsMatch(have, want map[string]string) bool {
 	for key, value := range want {

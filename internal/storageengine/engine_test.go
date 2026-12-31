@@ -11,50 +11,30 @@ func sqliteMount(name, path string) MountSpec {
 	return MountSpec{Name: name, Engine: KindSQLite, SQLite: &SQLiteSettings{Path: path}}
 }
 
-func postgresMount(name, dsnEnv string) MountSpec {
-	return MountSpec{Name: name, Engine: KindPostgres, Postgres: &PostgresSettings{DSNEnv: dsnEnv}}
-}
-
 func TestBuiltinsListTruthfulDescriptors(t *testing.T) {
 	registry := Builtins()
 	descriptors := registry.List()
-	if len(descriptors) != 2 {
-		t.Fatalf("Builtins().List() returned %d descriptors, want 2", len(descriptors))
+	if len(descriptors) != 1 {
+		t.Fatalf("Builtins().List() returned %d descriptors, want 1", len(descriptors))
 	}
-	// List is sorted by kind: postgres before sqlite.
-	if descriptors[0].Kind != KindPostgres || descriptors[1].Kind != KindSQLite {
-		t.Fatalf("descriptor order = %q, %q; want postgres, sqlite", descriptors[0].Kind, descriptors[1].Kind)
+	sqlite := descriptors[0]
+	if sqlite.Kind != KindSQLite {
+		t.Fatalf("descriptor kind = %q, want sqlite", sqlite.Kind)
 	}
-	for _, descriptor := range descriptors {
-		if descriptor.DisplayName == "" {
-			t.Fatalf("engine %q has no display name", descriptor.Kind)
+	if sqlite.DisplayName == "" {
+		t.Fatal("sqlite has no display name")
+	}
+	if len(sqlite.Settings) == 0 {
+		t.Fatal("sqlite advertises no settings")
+	}
+	for _, field := range sqlite.Settings {
+		if field.Key == "" || field.Label == "" || field.Kind == "" {
+			t.Fatalf("sqlite field %+v is incomplete", field)
 		}
-		if len(descriptor.Settings) == 0 {
-			t.Fatalf("engine %q advertises no settings", descriptor.Kind)
-		}
-		for _, field := range descriptor.Settings {
-			if field.Key == "" || field.Label == "" || field.Kind == "" {
-				t.Fatalf("engine %q field %+v is incomplete", descriptor.Kind, field)
-			}
-			if field.Kind == "enum" && len(field.Enum) == 0 {
-				t.Fatalf("engine %q enum field %q has no values", descriptor.Kind, field.Key)
-			}
+		if field.Kind == "enum" && len(field.Enum) == 0 {
+			t.Fatalf("sqlite enum field %q has no values", field.Key)
 		}
 	}
-
-	postgres := descriptors[0]
-	if !postgres.Capabilities.RequiresDSN || postgres.Capabilities.Embedded {
-		t.Fatalf("postgres capabilities = %+v; want RequiresDSN and no Embedded", postgres.Capabilities)
-	}
-	if postgres.BuiltIn {
-		t.Fatal("postgres is not built-in")
-	}
-	if !postgres.Capabilities.RowLevelSecurity || !postgres.Capabilities.CrossProcessLeases ||
-		!postgres.Capabilities.ListenNotify || !postgres.Capabilities.MultiProcess {
-		t.Fatalf("postgres capabilities under-report native features: %+v", postgres.Capabilities)
-	}
-
-	sqlite := descriptors[1]
 	if !sqlite.BuiltIn || !sqlite.Capabilities.Embedded || sqlite.Capabilities.RequiresDSN {
 		t.Fatalf("sqlite capabilities = %+v, builtIn = %v; want embedded built-in without DSN",
 			sqlite.Capabilities, sqlite.BuiltIn)
@@ -62,6 +42,32 @@ func TestBuiltinsListTruthfulDescriptors(t *testing.T) {
 	if sqlite.Capabilities.RowLevelSecurity || sqlite.Capabilities.CrossProcessLeases ||
 		sqlite.Capabilities.ListenNotify || sqlite.Capabilities.MultiProcess {
 		t.Fatalf("sqlite over-claims capabilities: %+v", sqlite.Capabilities)
+	}
+	if !sqlite.Capabilities.Durable || !sqlite.Capabilities.Migrations {
+		t.Fatalf("sqlite under-claims durable/migrations: %+v", sqlite.Capabilities)
+	}
+}
+
+// TestPostgresEngineIsGone pins the owner decision (#749): the postgres engine
+// is not compiled in, no engine kind is registered under it, and configuring
+// engine = "postgres" fails with ErrUnknownEngine naming the supported kind.
+func TestPostgresEngineIsGone(t *testing.T) {
+	const removed = Kind("postgres")
+	if _, ok := Builtins().Lookup(removed); ok {
+		t.Fatal("Builtins() still advertises the removed postgres engine")
+	}
+	if _, ok := NewRegistry(SQLiteEngine{}).Lookup(removed); ok {
+		t.Fatal("a sqlite-only registry advertises postgres")
+	}
+	err := ValidateMounts(Builtins(), "team-pg", []MountSpec{{Name: "team-pg", Engine: removed}})
+	if !errors.Is(err, ErrUnknownEngine) {
+		t.Fatalf("validate engine=postgres: err = %v, want ErrUnknownEngine", err)
+	}
+	if !strings.Contains(err.Error(), "team-pg") || !strings.Contains(err.Error(), "sqlite") {
+		t.Fatalf("unknown-engine error does not name the mount and supported kinds: %v", err)
+	}
+	if strings.Contains(err.Error(), "postgres,") || strings.Contains(err.Error(), "(none)") {
+		t.Fatalf("unknown-engine error lists postgres as supported: %v", err)
 	}
 }
 
@@ -98,9 +104,6 @@ func TestRegistryLookupAndUnknownEngine(t *testing.T) {
 	if _, ok := registry.Lookup(KindSQLite); !ok {
 		t.Fatal("sqlite is missing from a registry built with it")
 	}
-	if _, ok := registry.Lookup(KindPostgres); ok {
-		t.Fatal("postgres is advertised by a registry that did not include it")
-	}
 	if len(registry.List()) != 1 {
 		t.Fatalf("List() = %d descriptors, want 1", len(registry.List()))
 	}
@@ -113,7 +116,7 @@ func TestRegistryLookupAndUnknownEngine(t *testing.T) {
 		t.Fatalf("nil registry List() = %v, want nil", list)
 	}
 
-	err := ValidateMounts(registry, "team-pg", []MountSpec{postgresMount("team-pg", "TEAM_DSN")})
+	err := ValidateMounts(registry, "team-pg", []MountSpec{{Name: "team-pg", Engine: Kind("postgres")}})
 	if !errors.Is(err, ErrUnknownEngine) {
 		t.Fatalf("validate postgres against a sqlite-only registry: err = %v, want ErrUnknownEngine", err)
 	}
@@ -137,16 +140,10 @@ func TestValidateMountsAcceptsDeclaredShapes(t *testing.T) {
 			Namespaces: map[string]string{ScopeBoard: "/data/board-adopted.db"},
 		},
 		{
-			Name:   "team-pg",
-			Engine: KindPostgres,
-			Postgres: &PostgresSettings{
-				DSNEnv:     "TEAM_PG_DSN",
-				Schema:     "keel_team",
-				Profile:    "Cluster",
-				MaxConns:   12,
-				DisableRLS: true,
-			},
-			Namespaces: map[string]string{ScopeSuperagent: "keel_team_superagent"},
+			Name:       "team-board",
+			Engine:     KindSQLite,
+			SQLite:     &SQLiteSettings{Path: "/data/team.db", Synchronous: "FULL"},
+			Namespaces: map[string]string{ScopeSuperagent: "/data/team-superagent.db"},
 		},
 	}
 	if err := ValidateMounts(Builtins(), "local", mounts); err != nil {
@@ -259,13 +256,6 @@ func TestSQLiteValidateRejectsBadShapes(t *testing.T) {
 			contains: []string{`"path"`},
 		},
 		{
-			name: "postgres settings on sqlite mount",
-			mount: MountSpec{Name: "local", Engine: KindSQLite,
-				SQLite: &SQLiteSettings{Path: "/a.db"}, Postgres: &PostgresSettings{DSNEnv: "DSN"}},
-			want:     ErrEngineMismatch,
-			contains: []string{`"local"`, "postgres"},
-		},
-		{
 			name: "synchronous off",
 			mount: MountSpec{Name: "local", Engine: KindSQLite,
 				SQLite: &SQLiteSettings{Path: "/a.db", Synchronous: "off"}},
@@ -342,100 +332,11 @@ func TestSQLiteValidateAcceptsDefaults(t *testing.T) {
 	}
 }
 
-func TestPostgresValidateRejectsBadShapes(t *testing.T) {
-	cases := []struct {
-		name     string
-		mount    MountSpec
-		want     error
-		contains []string
-	}{
-		{
-			name:  "missing settings",
-			mount: MountSpec{Name: "pg", Engine: KindPostgres},
-			want:  ErrMissingSetting,
-		},
-		{
-			name:     "missing dsn_env",
-			mount:    MountSpec{Name: "pg", Engine: KindPostgres, Postgres: &PostgresSettings{}},
-			want:     ErrMissingSetting,
-			contains: []string{`"dsn_env"`},
-		},
-		{
-			name: "bad dsn_env",
-			mount: MountSpec{Name: "pg", Engine: KindPostgres,
-				Postgres: &PostgresSettings{DSNEnv: "postgres://user:pw@host/db"}},
-			want:     ErrInvalidSetting,
-			contains: []string{`"dsn_env"`, "environment variable name"},
-		},
-		{
-			name: "unsafe schema",
-			mount: MountSpec{Name: "pg", Engine: KindPostgres,
-				Postgres: &PostgresSettings{DSNEnv: "PG_DSN", Schema: "Public"}},
-			want:     ErrInvalidSetting,
-			contains: []string{`"Public"`, "schema"},
-		},
-		{
-			name: "schema with quote",
-			mount: MountSpec{Name: "pg", Engine: KindPostgres,
-				Postgres: &PostgresSettings{DSNEnv: "PG_DSN", Schema: "a\"; DROP"}},
-			want:     ErrInvalidSetting,
-			contains: []string{"schema"},
-		},
-		{
-			name: "unknown profile",
-			mount: MountSpec{Name: "pg", Engine: KindPostgres,
-				Postgres: &PostgresSettings{DSNEnv: "PG_DSN", Profile: "ha"}},
-			want:     ErrInvalidSetting,
-			contains: []string{`"profile"`, "ha"},
-		},
-		{
-			name: "sqlite settings on postgres mount",
-			mount: MountSpec{Name: "pg", Engine: KindPostgres,
-				Postgres: &PostgresSettings{DSNEnv: "PG_DSN"}, SQLite: &SQLiteSettings{Path: "/a.db"}},
-			want:     ErrEngineMismatch,
-			contains: []string{`"pg"`, "sqlite"},
-		},
-		{
-			name: "negative max conns",
-			mount: MountSpec{Name: "pg", Engine: KindPostgres,
-				Postgres: &PostgresSettings{DSNEnv: "PG_DSN", MaxConns: -4}},
-			want:     ErrInvalidSetting,
-			contains: []string{`"max_conns"`},
-		},
-	}
-	for _, test := range cases {
-		t.Run(test.name, func(t *testing.T) {
-			err := PostgresEngine{}.Validate(test.mount)
-			if !errors.Is(err, test.want) {
-				t.Fatalf("err = %v, want %v", err, test.want)
-			}
-			for _, want := range test.contains {
-				if !strings.Contains(err.Error(), want) {
-					t.Fatalf("error %q does not contain %q", err, want)
-				}
-			}
-		})
-	}
-}
-
 func TestEngineValidateRejectsWrongKind(t *testing.T) {
-	if err := (SQLiteEngine{}).Validate(postgresMount("pg", "PG_DSN")); !errors.Is(err, ErrEngineMismatch) {
+	mount := sqliteMount("local", "/a.db")
+	mount.Engine = Kind("postgres")
+	if err := (SQLiteEngine{}).Validate(mount); !errors.Is(err, ErrEngineMismatch) {
 		t.Fatalf("sqlite validator accepted a postgres spec: %v", err)
-	}
-	if err := (PostgresEngine{}).Validate(sqliteMount("local", "/a.db")); !errors.Is(err, ErrEngineMismatch) {
-		t.Fatalf("postgres validator accepted a sqlite spec: %v", err)
-	}
-}
-
-// TestPostgresProfileRule pins the v1 profile rule: single/cluster accepted,
-// empty means single, anything else refused.
-func TestPostgresProfileRule(t *testing.T) {
-	for _, profile := range []string{"", "single", "cluster", "CLUSTER"} {
-		mount := postgresMount("pg", "PG_DSN")
-		mount.Postgres.Profile = profile
-		if err := (PostgresEngine{}).Validate(mount); err != nil {
-			t.Fatalf("profile %q rejected: %v", profile, err)
-		}
 	}
 }
 

@@ -63,7 +63,7 @@ func TestPartialsSubscribeAfterCompleteBacklog(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	log := testLogger()
-	klog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestPartialsSubscribeAfterCompleteBacklog(t *testing.T) {
 	go hub.Run(ctx)
 	var committedRead atomic.Int64
 	source := &backlogCountingSource{read: &committedRead, snapshot: "text from the last step", ready: make(chan struct{}, 1)}
-	product := New(Config{Sessions: NewPGSessionLister(st), Logger: log})
+	product := New(Config{Sessions: NewSessionLister(st), Logger: log})
 	edge := httpapi.New(httpapi.Config{
 		Store:     st,
 		Hub:       hub,
@@ -210,7 +210,7 @@ func TestPartialsSubscribeAfterBacklogWatermarkReadFailure(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	log := testLogger()
-	klog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestPartialsSubscribeAfterBacklogWatermarkReadFailure(t *testing.T) {
 	var committedRead atomic.Int64
 	var watermarkReads atomic.Int64
 	source := &backlogCountingSource{read: &committedRead, snapshot: "text from the last step", ready: make(chan struct{}, 1)}
-	product := New(Config{Sessions: NewPGSessionLister(st), Logger: log})
+	product := New(Config{Sessions: NewSessionLister(st), Logger: log})
 	edge := httpapi.New(httpapi.Config{
 		Store:     st,
 		Hub:       hub,
@@ -352,7 +352,7 @@ func TestPartialsSnapshotWithheldWhenGenerationMoved(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	log := testLogger()
-	klog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -360,7 +360,7 @@ func TestPartialsSnapshotWithheldWhenGenerationMoved(t *testing.T) {
 	hub := httpapi.NewHub(st, log)
 	go hub.Run(ctx)
 	partials := harnessext.NewPartialHub()
-	product := New(Config{Sessions: NewPGSessionLister(st), Logger: log})
+	product := New(Config{Sessions: NewSessionLister(st), Logger: log})
 	edge := httpapi.New(httpapi.Config{
 		Store:     st,
 		Hub:       hub,

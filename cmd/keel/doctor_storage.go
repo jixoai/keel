@@ -73,9 +73,6 @@ func mountDetail(mount storageengine.MountSpec, layout storagemount.Layout) stri
 	case storageengine.KindSQLite:
 		return fmt.Sprintf("sqlite core=%s tenants=%s board=%s superagent=%s",
 			layout.Core(), layout.Tenants(), layout.Board(), layout.Superagent())
-	case storageengine.KindPostgres:
-		return fmt.Sprintf("postgres schema=%s board=%s superagent=%s (dsn_env %s)",
-			layout.Core(), layout.Board(), layout.Superagent(), mount.Postgres.DSNEnv)
 	default:
 		return "engine " + string(mount.Engine)
 	}

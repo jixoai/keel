@@ -1,0 +1,17 @@
+# openspec validate evidence (issue #749)
+date: 2026-12-31T03:27:19Z
+command: openspec validate keel-liustack-sqlite-only --strict
+Change 'keel-liustack-sqlite-only' has issues
+⚠ [WARNING] ci/spec.md: MODIFIED "Core kernel is SQLite-only in shipped builds": Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+⚠ [WARNING] ops-runtime/spec.md: MODIFIED "运维命令按项目配置选择存储": Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+⚠ [WARNING] storage-mounts/spec.md: MODIFIED "Storage engines are listable and truthful": Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+⚠ [WARNING] storage-mounts/spec.md: MODIFIED "Data domains bind to exactly one mount": Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+⚠ [WARNING] storage-sqlite/spec.md: ADDED "Identity SSE uses liustack cdc/queue": Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
+Next steps:
+  - Ensure change has deltas in specs/: use headers ## ADDED/MODIFIED/REMOVED/RENAMED Requirements
+  - Each requirement MUST include at least one #### Scenario: block
+  - Debug parsed deltas: openspec show keel-liustack-sqlite-only --json --deltas-only
+exit=1
+
+error count: 0
+warning count: 5

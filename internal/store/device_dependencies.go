@@ -208,22 +208,13 @@ func (s *Store) deviceExistsIn(ctx context.Context, db projectDB, tenantID uuid.
 }
 
 // lockDeviceRemovalRows serializes a removal against every writer that could
-// add derived objects. PostgreSQL takes FOR UPDATE on the device row and then
-// on all current sandbox rows in sandbox_id order; the device lock blocks new
-// sandboxes (the sandboxes FK's KEY SHARE waits on it), and the sandbox locks
-// block new session selections/project grants/bot grants (their FKs also take
-// KEY SHARE). A writer that already committed before these locks appears in the
-// plan and changes the hash; a writer that arrives during the transaction waits
-// and then fails because the rows are gone. SQLite's tenant write transaction
-// already excludes other writers, so it needs no explicit lock.
+// add derived objects. The SQLite tenant write transaction already excludes
+// other writers, so no explicit row lock is needed: the device row and its
+// sandbox rows are read in the same write transaction that removes them.
 func (s *Store) lockDeviceRemovalRows(ctx context.Context, db projectDB, tenantID uuid.UUID, deviceID string) error {
-	lock := ""
-	if s.sqlite == nil {
-		lock = " FOR UPDATE"
-	}
 	var one int
 	err := db.QueryRow(ctx, s.projectQuery(
-		`SELECT 1 FROM devices WHERE tenant_id = ? AND device_id = ?`+lock),
+		`SELECT 1 FROM devices WHERE tenant_id = ? AND device_id = ?`),
 		s.projectIDArg(tenantID), deviceID).Scan(&one)
 	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, ErrNotFound) {
 		return ErrDeviceNotFound
@@ -236,7 +227,7 @@ func (s *Store) lockDeviceRemovalRows(ctx context.Context, db projectDB, tenantI
 	rows, err := db.Query(ctx, s.projectQuery(
 		`SELECT sandbox_id FROM sandboxes
 		  WHERE tenant_id = ? AND device_id = ?
-		  ORDER BY sandbox_id`+lock),
+		  ORDER BY sandbox_id`),
 		s.projectIDArg(tenantID), deviceID)
 	if err != nil {
 		return fmt.Errorf("store: lock device sandboxes for removal: %w", err)

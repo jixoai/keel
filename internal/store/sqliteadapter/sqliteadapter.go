@@ -207,11 +207,6 @@ type DB struct {
 	closeOnce        sync.Once
 	closeResult      error
 	closed           atomic.Bool
-	// watchMu guards watchStops, the live data_version probes (watch.go). Each
-	// probe runs on its own pool, which the main pool's Close cannot reach, so
-	// Close stops them explicitly.
-	watchMu    sync.Mutex
-	watchStops map[*watchProbe]struct{}
 }
 
 var _ storage.DB = (*DB)(nil)
@@ -553,7 +548,6 @@ func (d *DB) Close() {
 	}
 	d.closeOnce.Do(func() {
 		d.closed.Store(true)
-		d.stopWatches()
 		d.wal.close()
 		_ = d.db.Close()
 	})
@@ -577,7 +571,6 @@ func (d *DB) CloseWithCheckpoint() error {
 }
 
 func (d *DB) closeWithCheckpoint() error {
-	d.stopWatches()
 	if err := d.failure(); err != nil {
 		d.closeDB()
 		return err

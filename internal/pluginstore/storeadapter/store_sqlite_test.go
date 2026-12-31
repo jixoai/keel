@@ -314,3 +314,14 @@ func TestSQLitePluginPlatformConcurrentWriters(t *testing.T) {
 		t.Fatalf("dependencies = %+v err=%v", dependencies, err)
 	}
 }
+
+// sameJSON reports whether two JSON documents mean the same value.
+func sameJSON(left, right []byte) bool {
+	var a, b any
+	if json.Unmarshal(left, &a) != nil || json.Unmarshal(right, &b) != nil {
+		return false
+	}
+	leftCanonical, _ := json.Marshal(a)
+	rightCanonical, _ := json.Marshal(b)
+	return string(leftCanonical) == string(rightCanonical)
+}

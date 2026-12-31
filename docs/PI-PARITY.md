@@ -1,7 +1,7 @@
 # PI 对齐基线（PI Parity）
 
 > **Keel 是 PI 的 Go 重构，不是另起一套标准。**
-> 接口、事件语义、产物格式以 PI 为唯一参照；Keel 只替换运行时（无状态 / PostgreSQL /
+> 接口、事件语义、产物格式以 PI 为唯一参照；Keel 只替换运行时（无状态 / liustack SQLite /
 > 多租户 / 2GB / SSE），不改变对外契约。
 
 - 上游：`earendil-works/pi`
@@ -84,9 +84,9 @@ PI 的 MCP 是独立包 `@earendil-works/pi-mcp`，**不依赖官方 MCP SDK**�
 
 ## 4. 允许的差异（运行时替换，不是契约改变）
 
-- 存储：PI 的 JSONL/SQLite → PostgreSQL 事件表 + checkpoint；
+- 存储：PI 的 JSONL/SQLite → liustack/sqlite 多文件事件账本 + checkpoint；
 - 传输：PI 的本地进程 → HTTP/SSE + 多租户；
-- 并发：单会话串行不变，跨会话用租约 + `FOR UPDATE SKIP LOCKED`；
+- 并发：单会话串行不变，跨会话/跨进程用租约 + fencing（SQLite `BEGIN IMMEDIATE`）；
 - 部署：2GB 预算、反压、分块 blob；
 - 不含：TUI/CLI/REPL、主题、终端渲染、npm 包体系。
 
@@ -101,7 +101,7 @@ PI 的 MCP 是独立包 `@earendil-works/pi-mcp`，**不依赖官方 MCP SDK**�
 逐文件对照、已移植测试与未覆盖项见 [PI-CONFORMANCE.md](PI-CONFORMANCE.md)。
 当前：全仓 `go test ./...` 通过；覆盖 loop / compaction / MCP（含 stdio、Streamable HTTP、
 配置、OAuth 授权与 sign-in）/ skills / telemetry / hooks / durable / host / runner。
-MCP OAuth 的运行时代理层（PostgreSQL 加密存储 / 独立锁池刷新锁 / HTTP sign-in /
+MCP OAuth 的运行时代理层（加密存储 / 进程内刷新锁 / HTTP sign-in /
 同进程重连）见 `internal/mcp/oauth` 与 `internal/store/mcp_oauth.go`。
 
 ## 4.2 有意偏离：MCP 工具命名（keel-harness-v2）

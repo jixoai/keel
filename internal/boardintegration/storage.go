@@ -3,15 +3,11 @@ package boardintegration
 // Board storage assembly (change keel-storage-dialects, Phase 1).
 //
 // Keel's board mount owns the process wiring, not the dialect. The board module
-// declares the domain interfaces and the capability contract; a dialect
-// adapter (pgadapter or sqliteadapter) implements them and owns its schema.
-// This file selects one adapter explicitly, refuses an unsupported assembly
-// before opening or migrating anything, and exposes only the narrow interfaces
-// the rest of boardintegration uses.
-//
-// SQLite is a board-only backend in this change. Keel's own identity store
-// remains PostgreSQL; the board SQLite file is opened by the board adapter, not
-// by keel's pgx path, and the board adapter never shares keel's pool.
+// declares the domain interfaces and the capability contract; the SQLite
+// adapter (github.com/jixoai/keel-board/sqliteadapter) implements them and owns
+// its schema. PostgreSQL is gone (issue #749): SQLite is the only board
+// backend, the board SQLite file is opened by the board adapter, and the board
+// adapter never shares a keel pool because there is no pool.
 
 import (
 	"context"
@@ -25,8 +21,6 @@ import (
 
 	boardaudit "github.com/jixoai/keel-board/audit"
 	boardautomation "github.com/jixoai/keel-board/automation"
-	"github.com/jixoai/keel-board/pgadapter"
-	pglogstore "github.com/jixoai/keel-board/pgadapter/logstore"
 	"github.com/jixoai/keel-board/storage"
 	boardstore "github.com/jixoai/keel-board/store"
 	boardsyncstore "github.com/jixoai/keel-board/syncstore"
@@ -41,8 +35,9 @@ import (
 var ErrUnsupported = storage.ErrUnsupported
 
 // ErrNotConfigured means the board mount received no storage configuration at
-// all. A host treats it as a disabled board; New never guesses PostgreSQL. An
-// empty backend with a recognizable DSN is inferred from the scheme instead.
+// all. A host treats it as a disabled board; New never guesses a backend. An
+// empty backend with a recognizable SQLite DSN/path is inferred from the value
+// instead.
 var ErrNotConfigured = errors.New("boardintegration: no board storage backend is configured")
 
 // ErrInvalidStorageConfig marks an unusable backend/scheme/profile/setting
@@ -67,8 +62,8 @@ func mixedStorageSources(format string, args ...any) error {
 type Backend string
 
 const (
-	BackendPostgres Backend = "postgres"
-	BackendSQLite   Backend = "sqlite"
+	// BackendSQLite is the only board storage backend (issue #749).
+	BackendSQLite Backend = "sqlite"
 )
 
 // Profile names the process topology the board storage must support. cluster
@@ -83,8 +78,8 @@ const (
 )
 
 // LogStorage is the board log storage contract the mount depends on: the
-// board's append log plus the reads keel's owner reconciler uses. Both
-// pgadapter/logstore and sqliteadapter/logstore satisfy it.
+// board's append log plus the reads keel's owner reconciler uses.
+// sqliteadapter/logstore satisfies it.
 type LogStorage interface {
 	boardstore.EventStore
 	boardstore.HistoryStore
@@ -93,9 +88,8 @@ type LogStorage interface {
 	storage.Reporter
 }
 
-// SyncStorage is the board sync store contract. Both pgadapter.SyncStore and
-// sqliteadapter.SyncStore satisfy it; the mount never names either concrete
-// type.
+// SyncStorage is the board sync store contract. sqliteadapter.SyncStore
+// satisfies it; the mount never names a concrete type.
 type SyncStorage interface {
 	boardsyncstore.Store
 	Close()
@@ -197,22 +191,6 @@ func resolveStorageOptions(opts Options) (storageSelection, error) {
 		}
 	}
 	switch selection.backend {
-	case BackendPostgres:
-		if selection.dsn == "" {
-			return storageSelection{}, invalidStorageConfig("a board PostgreSQL DSN is required")
-		}
-		if !isPostgresDSN(selection.dsn) {
-			if isSQLiteDSN(selection.dsn) || looksLikeSQLitePath(selection.dsn) {
-				return storageSelection{}, mixedStorageSources("backend postgres contradicts the configured SQLite DSN")
-			}
-			return storageSelection{}, invalidStorageConfig("backend postgres requires a postgres://, postgresql:// or libpq keyword DSN")
-		}
-		if selection.sqlitePath != "" {
-			return storageSelection{}, mixedStorageSources("SQLitePath is set but the board backend is postgres")
-		}
-		if selection.sqliteBusyTimeout != 0 {
-			return storageSelection{}, invalidStorageConfig("SQLiteBusyTimeout is set but the board backend is postgres")
-		}
 	case BackendSQLite:
 		if err := validateSQLiteBusyTimeout(selection.sqliteBusyTimeout); err != nil {
 			return storageSelection{}, err
@@ -242,7 +220,7 @@ func resolveStorageOptions(opts Options) (storageSelection, error) {
 			selection.dsn = ""
 		}
 		if selection.schema != "" {
-			return storageSelection{}, invalidStorageConfig("Schema is PostgreSQL-only and is refused for the sqlite backend")
+			return storageSelection{}, invalidStorageConfig("Schema was removed with the postgres board backend; SQLite has no schemas")
 		}
 		if selection.sqlitePath == "" {
 			return storageSelection{}, invalidStorageConfig("a board SQLite file path is required")
@@ -251,7 +229,10 @@ func resolveStorageOptions(opts Options) (storageSelection, error) {
 			return storageSelection{}, err
 		}
 	default:
-		return storageSelection{}, invalidStorageConfig("unknown board storage backend %q (want postgres or sqlite)", opts.Backend)
+		if isPostgresDSN(selection.dsn) || selection.backend == "postgres" {
+			return storageSelection{}, invalidStorageConfig("board backend %q was removed; SQLite is the only board backend", "postgres")
+		}
+		return storageSelection{}, invalidStorageConfig("unknown board storage backend %q (want sqlite)", opts.Backend)
 	}
 	return selection, nil
 }
@@ -267,8 +248,7 @@ func inferStorageBackend(selection *storageSelection) error {
 	if selection.dsn != "" {
 		switch {
 		case isPostgresDSN(selection.dsn):
-			selection.backend = BackendPostgres
-			return nil
+			return invalidStorageConfig("a PostgreSQL board DSN was removed; use a SQLite path or sqlite:/file: DSN")
 		case isSQLiteDSN(selection.dsn):
 			path, ok, err := sqlitePathFromDSN(selection.dsn)
 			if err != nil {
@@ -290,7 +270,7 @@ func inferStorageBackend(selection *storageSelection) error {
 		case looksLikePlainPath(selection.dsn):
 			return invalidStorageConfig("a plain SQLite path must not contain %s; use sqlite:/path or a path-safe name", plainPathProblem(selection.dsn))
 		default:
-			return invalidStorageConfig("cannot infer the board storage backend from the configured DSN; set Backend to postgres or sqlite")
+			return invalidStorageConfig("cannot infer the board storage backend from the configured DSN; use sqlite:/file: or a path")
 		}
 	}
 	if selection.sqlitePath != "" {
@@ -301,7 +281,7 @@ func inferStorageBackend(selection *storageSelection) error {
 		return nil
 	}
 	if selection.schema != "" {
-		return invalidStorageConfig("Schema is PostgreSQL-only and needs a postgres backend/DSN")
+		return invalidStorageConfig("Schema was removed with the postgres board backend; SQLite has no schemas")
 	}
 	if selection.sqliteBusyTimeout != 0 {
 		return invalidStorageConfig("SQLiteBusyTimeout is set but no board storage backend is configured")
@@ -349,9 +329,9 @@ func isLibpqKeywordDSN(value string) bool {
 	return known
 }
 
-// libpqKeywords is the keyword set libpq, pgx and pgxpool connection strings
-// use. An arbitrary "a=b.db" is not a PostgreSQL DSN; treating it as one would
-// hide a mistyped SQLite path.
+// libpqKeywords is the keyword set libpq connection strings. PostgreSQL was
+// removed (issue #749), but a mistyped "a=b.db" path must still not be taken
+// for a PostgreSQL DSN; the keyword list stays as a misconfiguration guard.
 var libpqKeywords = map[string]struct{}{
 	"application_name": {}, "channel_binding": {}, "client_encoding": {},
 	"connect_timeout": {}, "database": {}, "dbname": {},
@@ -533,39 +513,18 @@ func openBoardNamespace(ctx context.Context, opts Options, selection storageSele
 		return entries, nil, nil
 	}
 	defs := []pluginstorage.Definition{boardconfigstore.Definition()}
-	var (
-		provider pluginstorage.Provider
-		err      error
-	)
-	switch selection.backend {
-	case BackendPostgres:
-		if selection.schema == "" {
-			// The board configuration rows live in the board's own schema so the
-			// host catalog does not carry them and a board backup includes them.
-			// The board adapter can still use the default schema on its own, but
-			// this namespace needs an explicit schema to share.
-			return nil, nil, invalidStorageConfig("modules.board.schema is required for PostgreSQL board storage: board_tenant_* rows must live in the board's schema, not the default host schema")
-		}
-		provider, err = pluginstorage.NewPostgres(pluginstorage.PostgresConfig{
-			DSN:        selection.dsn,
-			DisableRLS: opts.DisableBoardConfigRLS,
-			Schemas: map[pluginstorage.NamespaceName]string{
-				pluginstorage.NamespaceBoard: selection.schema,
-			},
-		}, defs)
-	case BackendSQLite:
-		provider, err = pluginstorage.NewSQLite(pluginstorage.SQLiteConfig{
-			Paths: map[pluginstorage.NamespaceName]string{
-				pluginstorage.NamespaceBoard: selection.sqlitePath,
-			},
-			BusyTimeout: selection.sqliteBusyTimeout,
-			// The board adapter owns this file with synchronous=FULL; keep the
-			// configuration rows on the same durability profile.
-			Synchronous: "FULL",
-		}, defs)
-	default:
+	if selection.backend != BackendSQLite {
 		return nil, nil, fmt.Errorf("boardintegration: unexpected board storage backend %q", selection.backend)
 	}
+	provider, err := pluginstorage.NewSQLite(pluginstorage.SQLiteConfig{
+		Paths: map[pluginstorage.NamespaceName]string{
+			pluginstorage.NamespaceBoard: selection.sqlitePath,
+		},
+		BusyTimeout: selection.sqliteBusyTimeout,
+		// The board adapter owns this file with synchronous=FULL; keep the
+		// configuration rows on the same durability profile.
+		Synchronous: "FULL",
+	}, defs)
 	if err != nil {
 		return nil, nil, fmt.Errorf("boardintegration: open board namespace: %w", err)
 	}
@@ -588,8 +547,6 @@ func openBoardNamespace(ctx context.Context, opts Options, selection storageSele
 func preflightStorage(selection storageSelection) error {
 	var declared storage.Capabilities
 	switch selection.backend {
-	case BackendPostgres:
-		declared = pgadapter.DeclaredCapabilities()
 	case BackendSQLite:
 		declared = sqliteDeclaredCapabilities()
 	default:
@@ -621,75 +578,15 @@ func requireCapabilities(capabilities storage.Capabilities, profile Profile) err
 	return nil
 }
 
-// openBoardStorage opens the selected backend. PostgreSQL keeps the historical
-// path exactly: the optional schema, the board's own migrations, and the
-// dedicated DSN. SQLite is opened by its adapter (build-tag selected) and never
-// through keel's pgx pool.
+// openBoardStorage opens the selected backend. SQLite is the only backend and
+// is opened by its adapter.
 func openBoardStorage(ctx context.Context, opts Options, selection storageSelection) (*boardStorage, error) {
 	switch selection.backend {
-	case BackendPostgres:
-		return openPostgresBoardStorage(ctx, opts, selection)
 	case BackendSQLite:
 		return openSQLiteBoardStorage(ctx, opts, selection)
 	default:
 		return nil, fmt.Errorf("boardintegration: unexpected board storage backend %q", selection.backend)
 	}
-}
-
-func openPostgresBoardStorage(ctx context.Context, opts Options, selection storageSelection) (*boardStorage, error) {
-	if selection.schema != "" {
-		if err := ensureSchema(ctx, selection.dsn, selection.schema); err != nil {
-			return nil, openError("create board schema", err, selection.dsn)
-		}
-	}
-	logStore, err := pglogstore.OpenLog(ctx, pglogstore.LogOptions{DSN: selection.dsn, SearchPath: selection.schema})
-	if err != nil {
-		return nil, openError("open board store", err, selection.dsn)
-	}
-	if err := verifyStorageCapabilities(logStore, selection.profile); err != nil {
-		logStore.Close()
-		return nil, err
-	}
-	syncStore, err := pgadapter.OpenSync(ctx, pgadapter.SyncOptions{
-		DSN: selection.dsn, SearchPath: selection.schema, Config: opts.SyncStoreConfig,
-	})
-	if err != nil {
-		logStore.Close()
-		return nil, openError("open sync store", err, selection.dsn)
-	}
-	if err := verifyStorageCapabilities(syncStore, selection.profile); err != nil {
-		syncStore.Close()
-		logStore.Close()
-		return nil, err
-	}
-	auditStore, err := pgadapter.OpenAudit(ctx, pgadapter.AuditOptions{DSN: selection.dsn, SearchPath: selection.schema})
-	if err != nil {
-		syncStore.Close()
-		logStore.Close()
-		return nil, openError("open board audit", err, selection.dsn)
-	}
-	if err := verifyStorageCapabilities(auditStore, selection.profile); err != nil {
-		auditStore.Close()
-		syncStore.Close()
-		logStore.Close()
-		return nil, err
-	}
-	opened := &boardStorage{log: logStore, sync: syncStore, audit: auditStore}
-	if opts.DisableAutomation {
-		return opened, nil
-	}
-	automationStore, err := pgadapter.OpenAutomation(ctx, pgadapter.AutomationOptions{DSN: selection.dsn, SearchPath: selection.schema})
-	if err != nil {
-		opened.Close()
-		return nil, openError("open automation store", err, selection.dsn)
-	}
-	if err := verifyStorageCapabilities(automationStore, selection.profile); err != nil {
-		automationStore.Close()
-		opened.Close()
-		return nil, err
-	}
-	opened.automation = automationStore
-	return opened, nil
 }
 
 // verifyStorageCapabilities checks the opened adapter, not only its static

@@ -99,7 +99,7 @@ External providers are declared in the same tenant configuration document as eve
 ## 4. State ownership: marked, never faked
 
 External sessions live in the same `sessions` table but carry marks that keep them out of the native
-machinery (`internal/store/schema.sql:32`):
+machinery (`internal/store/sqliteadapter/schema.go:640`):
 
 | Mark | Meaning |
 |---|---|
@@ -144,7 +144,7 @@ broken provider **degrades without dragging the runtime down** — reconnects fo
 | Artifact | What it is |
 |---|---|
 | `cmd/keel-dsh-ref` | a minimal reference sidecar implementing the method set; flags simulate slow streams, ignored cancels, crashes, handshake timeouts, version mismatch, env cleaning, grandchild processes (`docs/DSH-REFERENCE.md:41`) |
-| `scripts/external-gateway-smoke.sh` | 15-step smoke against a real runtime + real PostgreSQL + the reference sidecar; expects `SMOKE PASS (15 steps)` |
+| `scripts/external-gateway-smoke.sh` | 15-step smoke against a real runtime on SQLite + the reference sidecar; expects `SMOKE PASS (15 steps)` |
 | `docs/examples/external-gateway.json` | the configuration sample above |
 | `docs/DSH-REFERENCE.md` | the manual path for a real DSH (`@deepseek-ai/dsh@0.2.1-rc.5`), including the required protocol bridge and a troubleshooting table |
 

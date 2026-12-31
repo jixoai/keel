@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/jixoai/keel/internal/accesswire"
 	"github.com/jixoai/keel/internal/boardconfigstore"
@@ -33,46 +32,36 @@ import (
 
 // Options configure the keel-owned board surface.
 type Options struct {
-	// Backend selects the board storage dialect explicitly. Empty is inferred
-	// only from the DSN scheme (postgres:// vs sqlite:/file:/path) or
+	// Backend selects the board storage dialect explicitly. SQLite is the only
+	// backend (issue #749). Empty is inferred only from a sqlite:/file: DSN or
 	// SQLitePath; with no storage source New returns ErrNotConfigured and the
-	// host keeps the board disabled. Empty never means postgres. SQLite is
-	// board-only in this change: Keel's identity store stays PostgreSQL and the
-	// board adapter owns the SQLite file.
+	// host keeps the board disabled.
 	Backend Backend
 	// Profile is the process topology the board storage must support. Empty
 	// means cluster (multi-process, requires cross-process leases); single is
 	// exactly one process and is the only profile SQLite can satisfy.
 	Profile Profile
-	// DSN is the board database. For postgres it is the PostgreSQL URL the
-	// board's own migrations and RLS use; for sqlite it is a sqlite:/file: DSN
-	// or a path. When Backend is empty the scheme selects the dialect. A
-	// PostgreSQL DSN and SQLitePath together are refused as mixed.
+	// DSN is the board SQLite database: a sqlite:/file: DSN or a path. When
+	// Backend is empty the value selects SQLite. A PostgreSQL DSN is refused
+	// (the postgres backend was removed, issue #749).
 	DSN string
-	// Schema confines board tables to one PostgreSQL schema. Empty uses the
-	// database default (normally public). It is PostgreSQL-only and refused for
-	// the sqlite backend.
+	// Schema was removed with the postgres board backend. Any non-empty value
+	// is refused (SQLite has no schemas).
 	Schema string
 	// SQLitePath is the board's SQLite database file. It is required when
 	// Backend is sqlite and refused otherwise. The board adapter creates it
-	// with 0600, WAL, synchronous=FULL and its own migrations; Keel never opens
-	// this file through pgx.
+	// with 0600, WAL, synchronous=FULL and its own migrations.
 	SQLitePath string
 	// SQLiteBusyTimeout bounds SQLite's wait for another writer. Zero uses the
-	// board adapter's 5s default. It is refused for the postgres backend.
+	// board adapter's 5s default.
 	SQLiteBusyTimeout time.Duration
 	// Access is the edge-resolved authorization bridge. Required when enabled.
 	Access *accesswire.Bridge
 	// BoardNamespace, when non-nil, is the board storage namespace this mount
 	// uses. The caller keeps ownership (the mount does not close it). Nil opens
-	// the board namespace from the selected board storage: the board's schema or
-	// the board's SQLite file, through internal/pluginstorage.
+	// the board namespace from the board's SQLite file through
+	// internal/pluginstorage.
 	BoardNamespace pluginstorage.Namespace
-	// DisableBoardConfigRLS skips the board configuration namespace's
-	// tenant_isolation policies. It mirrors KEEL_RLS=off for a managed cluster
-	// that forbids CREATE ROLE; the namespace then reports
-	// RowLevelSecurity=false.
-	DisableBoardConfigRLS bool
 	// Store is keel's identity store, used for bot display names and the
 	// channel-owner relation writes. Defaults to Access.Store.
 	Store *keelstore.Store
@@ -311,7 +300,7 @@ func New(ctx context.Context, opts Options) (*Surface, error) {
 	server := boardserver.New(serverOptions)
 
 	owners := &ChannelOwners{
-		Store: opts.Store, Audit: opts.Access, Schema: selection.schema, DSN: selection.dsn,
+		Store: opts.Store, Audit: opts.Access,
 		Log: logStore, Backend: selection.backend, Logger: opts.Logger,
 		scanReady: make(chan struct{}),
 	}
@@ -599,10 +588,9 @@ func (s *Surface) Backend() Backend { return s.backend }
 // Profile reports the assembled board storage profile.
 func (s *Surface) Profile() Profile { return s.profile }
 
-// DSN reports the effective board PostgreSQL DSN (empty for SQLite). The serve
-// loop uses it for the RLS role check, so an Options-injected DSN is honored
-// instead of re-reading the environment. It contains deployment credentials and
-// must not be logged or rendered.
+// DSN reports the effective board storage source. It is empty in the SQLite
+// profile; the accessor is retained for diagnostics and must not be logged or
+// rendered.
 func (s *Surface) DSN() string { return s.dsn }
 
 // SyncStore returns the durable sync store. The tenant entry manager writes
@@ -673,24 +661,9 @@ func (e *combinedExporter) WriteText(ctx context.Context, w io.Writer) error {
 	return e.board.WritePrometheus(w)
 }
 
-// ensureSchema creates the board's schema when a deployment isolates it. The
-// board's migrations do not create a schema; a missing one would otherwise fail
-// inside the first migration with a less useful error.
-func ensureSchema(ctx context.Context, dsn, schema string) error {
-	conn, err := pgx.Connect(ctx, dsn)
-	if err != nil {
-		return err
-	}
-	defer conn.Close(context.Background())
-	if _, err := conn.Exec(ctx, "CREATE SCHEMA IF NOT EXISTS "+pgx.Identifier{schema}.Sanitize()); err != nil {
-		return err
-	}
-	return nil
-}
-
 // openError keeps a database error's cause while removing the DSN and its
-// password: pgx includes the connection string in parse failures, and the
-// board's DSN is deployment configuration.
+// password: the former PostgreSQL driver included the connection string in parse
+// failures, and the board's DSN is deployment configuration.
 func openError(what string, err error, dsn string) error {
 	if err == nil {
 		return nil
@@ -731,9 +704,9 @@ func redactStorageSource(text, source string) string {
 // quoted value with spaces or escaped quotes.
 var keywordPasswordPattern = regexp.MustCompile(`(?i)password\s*=\s*('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|[^\s]+)`)
 
-// pgx's own ParseConfigError redaction stops at an escaped quote and leaves the
-// password suffix in the message (`password=xxxxx s3cret'`). Treat the token
-// after that marker as secret too.
+// The former PostgreSQL driver's ParseConfigError redaction stopped at an escaped quote and
+// left the password suffix in the message (`password=xxxxx s3cret'`). Treat the
+// token after that marker as secret too.
 var truncatedDriverPasswordPattern = regexp.MustCompile(`(?i)password\s*=\s*x+\s+([^\s]+)`)
 
 var libpqEscapePattern = regexp.MustCompile(`\\(.)`)
@@ -782,9 +755,9 @@ func trimPasswordDelimiters(value string) string {
 	return value
 }
 
-// passwordFragments splits an unescaped value into the pieces pgx's own
-// redaction can leave behind. This is startup-error text only; over-redaction
-// is preferable to a credential fragment in logs.
+// passwordFragments splits an unescaped value into the pieces the former PG
+// driver's redaction could leave behind. This is startup-error text only;
+// over-redaction is preferable to a credential fragment in logs.
 func passwordFragments(value string) []string {
 	fields := strings.FieldsFunc(value, func(r rune) bool {
 		return r == '\'' || r == '"' || r == '\\' || r == ' ' || r == '\t' || r == '\n'
@@ -798,24 +771,6 @@ func passwordFragments(value string) []string {
 		fragments = append(fragments, field)
 	}
 	return fragments
-}
-
-// RoleBypassesRLS reports whether the board DSN's current role is a superuser
-// or has BYPASSRLS. Both bypass FORCE ROW LEVEL SECURITY; a deployment using
-// one still works, but its board tables are not protected at the database layer.
-// The caller logs a warning and does not refuse to start.
-func RoleBypassesRLS(ctx context.Context, dsn string) (bool, error) {
-	conn, err := pgx.Connect(ctx, dsn)
-	if err != nil {
-		return false, err
-	}
-	defer conn.Close(context.Background())
-	var bypass bool
-	if err := conn.QueryRow(ctx,
-		`SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user`).Scan(&bypass); err != nil {
-		return false, err
-	}
-	return bypass, nil
 }
 
 // DisabledHandler answers every board path with 404 board_disabled. It is the

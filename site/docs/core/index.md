@@ -103,9 +103,9 @@ TOML
 ./keel serve --project .
 ```
 
-An external PostgreSQL database is an explicit `[[storage.mounts]] engine = "postgres"` mount
-(`dsn_env` names the environment variable); it is never embedded or downloaded. A real
-deployment uses `auth = "required"` + `keel admin bootstrap --project .` +
+PostgreSQL is removed (issue #749): `engine = "postgres"` and `dsn_env` are rejected at config
+load, and a deployment with separate namespace files declares more `engine = "sqlite"` mounts in
+`[[storage.mounts]]`. A real deployment uses `auth = "required"` + `keel admin bootstrap --project .` +
 username/password (see [Operations](/harness/operations)).
 
 ```bash
@@ -162,10 +162,10 @@ The Core main line starts with the theory pages and the extension paths:
 | [Architecture](/core/architecture) | What are the ledger, the kernel, the service graph, loadout, handoff and backpressure, and where is the line between them? |
 | [Events and protocol](/core/events) | What are the event kinds, how is a commit classified, how is idempotency enforced, what does SSE guarantee? |
 | [Harness API reference](/core/agentapi) | Which HTTP endpoints exist on each face, with what request/response shapes and error codes? |
-| [Storage and runtime](/core/storage) | How is data stored (SQLite default / external PostgreSQL mounts, chunks, CAS), how are requests pooled, and what is the memory budget? |
+| [Storage and runtime](/core/storage) | How is data stored (the one embedded liustack/SQLite engine, chunks, CAS), how are requests pooled, and what is the memory budget? |
 | [Loadout and assembly](/core/assembly) | How do base, mode, preset and `config.toml` combine, and what does a row id override? |
 | [Placement and queues](/core/placement) | How are groups, leases and the queued 202 admission counted, and when is it a 429? |
-| [Tenancy and quotas](/core/tenancy) | How do tenants, RLS and the two quota vocabularies work in `keel serve` vs `cmd/runtime`? |
+| [Tenancy and quotas](/core/tenancy) | How do tenants, the tenant-file boundary and the two quota vocabularies work in `keel serve` vs `cmd/runtime`? |
 | [Files and blobs](/core/files) | How do the file manifest, tree objects, CAS, GC and thumbnails fit together? |
 | [Session query](/core/session-query) | How do search, export, deliverables, task panel and file preview read a session? |
 | [Extension map](/core/extend/) | I want to change X — which seam do I use? |

@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"github.com/jixoai/keel/internal/accesswire"
 	"github.com/jixoai/keel/internal/store"
@@ -240,16 +239,12 @@ func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 // boundary; the request path writes immediately after a 201 and this reconciler
 // repairs a crash window.
 type ChannelOwners struct {
-	Store  *store.Store
-	Audit  *accesswire.Bridge
-	DSN    string
-	Schema string
-	// Log is the board log storage. The SQLite reconciler reads it with
-	// per-tenant queries; Keel never opens the board SQLite file itself.
+	Store *store.Store
+	Audit *accesswire.Bridge
+	// Log is the board log storage. The reconciler reads it with per-tenant
+	// queries; Keel never opens the board SQLite file itself.
 	Log LogStorage
-	// Backend selects the scan implementation. Empty keeps the historical
-	// PostgreSQL cross-tenant SQL scan; sqlite uses the board storage
-	// interface's tenant listing and history so no pgx handle touches the file.
+	// Backend is the selected board storage dialect (always sqlite).
 	Backend Backend
 	Logger  *slog.Logger
 
@@ -628,7 +623,7 @@ func (c *ChannelOwners) scan(ctx context.Context) {
 	explicit, implicit, err := c.channelEvents(ctx)
 	if err != nil {
 		if ctx.Err() == nil {
-			c.Logger.Warn("board channel owner scan failed", "err", openError("scan channel events", err, c.DSN))
+			c.Logger.Warn("board channel owner scan failed", "err", openError("scan channel events", err, ""))
 		}
 		return
 	}
@@ -672,86 +667,19 @@ type channelCreatedRow struct {
 	payload channelCreatedEvent
 }
 
-// channelEvents reads both repair sources on one operator connection: every
-// explicit channel.created, and the earliest root message.posted per channel
-// (which is the implicit creation board derives when a child channel first
-// appears under a parent's editor). A reply has `re` set and is excluded in
-// SQL, so an ordinary reply can never name a creator.
+// channelEvents reads both repair sources through the board storage
+// interface: every explicit channel.created, and the earliest root
+// message.posted per channel (which is the implicit creation board derives
+// when a child channel first appears under a parent's editor). A reply has `re`
+// set and is never a creator.
 func (c *ChannelOwners) channelEvents(ctx context.Context) ([]channelCreatedRow, []channelCreatedRow, error) {
-	if c.Backend == BackendSQLite {
-		return c.channelEventsFromStorage(ctx)
-	}
-	conn, err := pgx.Connect(ctx, c.DSN)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer conn.Close(context.Background())
-	if c.Schema != "" {
-		if _, err := conn.Exec(ctx, "SET search_path TO "+pgx.Identifier{c.Schema}.Sanitize()); err != nil {
-			return nil, nil, err
-		}
-	}
-	// The scan is the one cross-tenant board read in keel; board's core RLS
-	// policy admits it only through the explicit bypass marker. The setting is
-	// session-local on this dedicated connection.
-	if _, err := conn.Exec(ctx, "SELECT set_config('keel.bypass_rls', 'on', false)"); err != nil {
-		return nil, nil, err
-	}
-	table := "board_events"
-	if c.Schema != "" {
-		table = pgx.Identifier{c.Schema, "board_events"}.Sanitize()
-	}
-	explicit, err := scanChannelEvents(conn.Query(ctx,
-		`SELECT tenant_id, seq, payload FROM `+table+` WHERE kind = 'channel.created' ORDER BY tenant_id, seq`))
-	if err != nil {
-		return nil, nil, err
-	}
-	implicit, err := scanChannelEvents(conn.Query(ctx, `
-		SELECT DISTINCT ON (tenant_id, channel) tenant_id, seq, payload
-		FROM `+table+`
-		WHERE kind = 'message.posted'
-		  AND (payload->>'re') IS NULL
-		  AND channel IS NOT NULL
-		  AND channel <> ''
-		ORDER BY tenant_id, channel, seq`))
-	if err != nil {
-		return nil, nil, err
-	}
-	return explicit, implicit, nil
+	return c.channelEventsFromStorage(ctx)
 }
 
-func scanChannelEvents(rows pgx.Rows, queryErr error) ([]channelCreatedRow, error) {
-	if queryErr != nil {
-		return nil, queryErr
-	}
-	defer rows.Close()
-	out := make([]channelCreatedRow, 0, 32)
-	for rows.Next() {
-		var (
-			tenant  string
-			seq     int64
-			payload []byte
-		)
-		if err := rows.Scan(&tenant, &seq, &payload); err != nil {
-			return nil, err
-		}
-		var parsed channelCreatedEvent
-		if err := json.Unmarshal(payload, &parsed); err != nil || parsed.Channel == "" {
-			continue
-		}
-		out = append(out, channelCreatedRow{tenant: tenant, seq: strconv.FormatInt(seq, 10), payload: parsed})
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-// channelEventsFromStorage is the SQLite reconciler. SQLite has no RLS and no
-// cross-tenant operator connection; the board adapter's tenant-scoped History
-// is read once per tenant named by the adapter's Tenants list. Every record
-// query therefore carries the predicate the adapter owns, and keel never opens
-// the board file with pgx.
+// channelEventsFromStorage is the board reconciler. The board adapter's
+// tenant-scoped History is read once per tenant named by the adapter's Tenants
+// list. Every record query therefore carries the predicate the adapter owns,
+// and keel never opens the board file with a database driver.
 func (c *ChannelOwners) channelEventsFromStorage(ctx context.Context) ([]channelCreatedRow, []channelCreatedRow, error) {
 	if c.Log == nil {
 		return nil, nil, errors.New("boardintegration: board storage is not wired for the channel owner scan")

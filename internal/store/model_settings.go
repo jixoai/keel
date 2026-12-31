@@ -60,38 +60,9 @@ func (e *ModelSettingsConflictError) Unwrap() error { return ErrModelSettingsCon
 // A tenant with no settings at all is not an error: the settings are keyed by
 // the tenant the session names, independent of the tenants row.
 func (s *Store) GetModelSettings(ctx context.Context, tenantID uuid.UUID) (json.RawMessage, int64, time.Time, bool, error) {
-	if s.sqlite != nil {
-		return s.sqlite.getModelSettings(ctx, tenantID)
-	}
-	var (
-		raw       []byte
-		revision  int64
-		updatedAt time.Time
-	)
-	err := s.pool.QueryRow(ctx,
-		`SELECT document, revision, updated_at FROM model_settings WHERE tenant_id = $1`,
-		tenantID).Scan(&raw, &revision, &updatedAt)
-	switch {
-	case err == nil:
-		return json.RawMessage(raw), revision, updatedAt, true, nil
-	case !errors.Is(err, ErrNotFound):
-		return nil, 0, time.Time{}, false, fmt.Errorf("store: get model settings: %w", err)
-	}
-	var headRevision *int64
-	var headAt *time.Time
-	err = s.pool.QueryRow(ctx,
-		`SELECT max(revision), max(created_at) FROM model_settings_history WHERE tenant_id = $1`,
-		tenantID).Scan(&headRevision, &headAt)
-	if err != nil {
-		return nil, 0, time.Time{}, false, fmt.Errorf("store: get model settings history head: %w", err)
-	}
-	if headRevision != nil {
-		revision = *headRevision
-	}
-	if headAt != nil {
-		updatedAt = *headAt
-	}
-	return nil, revision, updatedAt, false, nil
+
+	return s.sqlite.getModelSettings(ctx, tenantID)
+
 }
 
 // SetModelSettings stores a tenant's models override as the next revision and
@@ -108,43 +79,9 @@ func (s *Store) SetModelSettings(ctx context.Context, tenantID uuid.UUID, expect
 	if len(document) == 0 || !json.Valid(document) {
 		return 0, fmt.Errorf("store: model settings document is not valid JSON")
 	}
-	if s.sqlite != nil {
-		return s.sqlite.setModelSettings(ctx, tenantID, expectedRevision, document)
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("store: set model settings begin: %w", err)
-	}
-	defer tx.Rollback(ctx)
-	if err := lockModelSettings(ctx, tx, tenantID); err != nil {
-		return 0, err
-	}
-	current, err := modelSettingsRevision(ctx, tx, tenantID)
-	if err != nil {
-		return 0, err
-	}
-	if expectedRevision > 0 && expectedRevision != current {
-		return current, &ModelSettingsConflictError{Current: current}
-	}
-	next := current + 1
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO model_settings (tenant_id, revision, document, updated_at)
-		 VALUES ($1, $2, $3::jsonb, now())
-		 ON CONFLICT (tenant_id) DO UPDATE
-		 SET revision = EXCLUDED.revision, document = EXCLUDED.document, updated_at = EXCLUDED.updated_at`,
-		tenantID, next, string(document)); err != nil {
-		return 0, fmt.Errorf("store: set model settings: %w", err)
-	}
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO model_settings_history (tenant_id, revision, document, source)
-		 VALUES ($1, $2, $3::jsonb, $4)`,
-		tenantID, next, string(document), ModelSettingsSourceStored); err != nil {
-		return 0, fmt.Errorf("store: write model settings history: %w", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return 0, fmt.Errorf("store: set model settings commit: %w", err)
-	}
-	return next, nil
+
+	return s.sqlite.setModelSettings(ctx, tenantID, expectedRevision, document)
+
 }
 
 // DeleteModelSettings clears a tenant's override, returning it to the
@@ -156,48 +93,9 @@ func (s *Store) SetModelSettings(ctx context.Context, tenantID uuid.UUID, expect
 // A tenant with no override is refused with ErrNoModelSettings (the caller may
 // answer idempotently); expectedRevision guards exactly like SetModelSettings.
 func (s *Store) DeleteModelSettings(ctx context.Context, tenantID uuid.UUID, expectedRevision int64) (int64, error) {
-	if s.sqlite != nil {
-		return s.sqlite.deleteModelSettings(ctx, tenantID, expectedRevision)
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("store: delete model settings begin: %w", err)
-	}
-	defer tx.Rollback(ctx)
-	if err := lockModelSettings(ctx, tx, tenantID); err != nil {
-		return 0, err
-	}
-	var rowRevision int64
-	err = tx.QueryRow(ctx,
-		`SELECT revision FROM model_settings WHERE tenant_id = $1`, tenantID).Scan(&rowRevision)
-	if errors.Is(err, ErrNotFound) {
-		return 0, ErrNoModelSettings
-	}
-	if err != nil {
-		return 0, fmt.Errorf("store: read model settings: %w", err)
-	}
-	if expectedRevision > 0 && expectedRevision != rowRevision {
-		return rowRevision, &ModelSettingsConflictError{Current: rowRevision}
-	}
-	current, err := modelSettingsRevision(ctx, tx, tenantID)
-	if err != nil {
-		return 0, err
-	}
-	next := current + 1
-	if _, err := tx.Exec(ctx,
-		`DELETE FROM model_settings WHERE tenant_id = $1`, tenantID); err != nil {
-		return 0, fmt.Errorf("store: delete model settings: %w", err)
-	}
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO model_settings_history (tenant_id, revision, document, source)
-		 VALUES ($1, $2, NULL, $3)`,
-		tenantID, next, ModelSettingsSourceDeployment); err != nil {
-		return 0, fmt.Errorf("store: write model settings history: %w", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return 0, fmt.Errorf("store: delete model settings commit: %w", err)
-	}
-	return next, nil
+
+	return s.sqlite.deleteModelSettings(ctx, tenantID, expectedRevision)
+
 }
 
 // lockModelSettings serializes the read-derive-write of one tenant's settings

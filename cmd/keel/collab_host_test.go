@@ -1,15 +1,16 @@
 package main
 
 // Production collaboration seams (change keel-collab-subagent) against a real
-// PostgreSQL store: the SessionIndex recovers depth from the child ledger, the
+// SQLite store: the SessionIndex recovers depth from the child ledger, the
 // link projection round-trips, and the audit sink writes an auth_events row.
-// Skipped without KEEL_TEST_DSN, like every store-backed test here.
+// Every test opens its own temporary SQLite file; there is no KEEL_TEST_DSN
+// gate (issue #749 removed PostgreSQL).
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
@@ -22,11 +23,10 @@ import (
 
 func openCollabTestStore(t *testing.T) *store.Store {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	st, err := store.Open(context.Background(), store.Config{DSN: dsn})
+	st, err := store.Open(context.Background(), store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "collab.db"),
+	})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestCollabSessionIndexReadsDurableDepth(t *testing.T) {
 	st := openCollabTestStore(t)
 	ctx := context.Background()
 	tenant, root, child := uuid.New(), uuid.New(), uuid.New()
-	if err := st.CreateTenant(ctx, tenant, "collab-index"); err != nil {
+	if _, err := st.CreateTenantReport(ctx, tenant, "collab-index"); err != nil {
 		t.Fatal(err)
 	}
 	for _, session := range []uuid.UUID{root, child} {
@@ -71,7 +71,7 @@ func TestCollabSessionIndexReadsDurableDepth(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	klog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestCollabLinkProjectionAndAuditSink(t *testing.T) {
 	st := openCollabTestStore(t)
 	ctx := context.Background()
 	tenant, root, child := uuid.New(), uuid.New(), uuid.New()
-	if err := st.CreateTenant(ctx, tenant, "collab-links"); err != nil {
+	if _, err := st.CreateTenantReport(ctx, tenant, "collab-links"); err != nil {
 		t.Fatal(err)
 	}
 	for _, session := range []uuid.UUID{root, child} {

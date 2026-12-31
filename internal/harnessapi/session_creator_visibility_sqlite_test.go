@@ -130,7 +130,7 @@ func newCreatorVisibilitySQLiteEnv(t *testing.T) *creatorVisibilityEnv {
 		t.Fatal(err)
 	}
 	api := New(Config{
-		Identity: st, Access: bridge, Sessions: NewPGSessionLister(st),
+		Identity: st, Access: bridge, Sessions: NewSessionLister(st),
 		CheckpointPolicies: sessionpolicy.New(st, nil),
 		SessionStore:       st,
 		StartBotSession: func(ctx context.Context, request BotSessionRequest) (BotSessionResult, error) {

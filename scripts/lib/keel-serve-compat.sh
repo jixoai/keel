@@ -36,10 +36,6 @@ dsn="${KEEL_DSN:-}"
 config_file="${KEEL_CONFIG_FILE:-}"
 mcp_config="${KEEL_MCP_CONFIG:-}"
 mcp_project="${KEEL_MCP_PROJECT:-}"
-disable_rls=0
-case "$(printf '%s' "${KEEL_RLS:-}" | tr '[:upper:]' '[:lower:]')" in
-  off) disable_rls=1 ;;
-esac
 pass=()
 
 abspath() {
@@ -117,13 +113,8 @@ while [[ $# -gt 0 ]]; do
           shift
           ;;
         disable-rls)
-          if [[ "$has_value" == "1" ]]; then
-            parsed="$(parse_bool "$value" "--$name")"
-            disable_rls="$parsed"
-          else
-            disable_rls=1
-          fi
-          shift
+          echo "keel-serve-compat: --$name was removed with the postgres engine (SQLite is the only engine)" >&2
+          exit 2
           ;;
         store|store-backend|sqlite|sqlite-control|sqlite-tenants|auto-db)
           echo "keel-serve-compat: --$name is not a legacy serve flag; use [[storage.mounts]] in <project>/keel.toml" >&2
@@ -154,7 +145,7 @@ case "$auth" in
   *) echo "keel-serve-compat: --auth must be required|local-only|off (got $auth)" >&2; exit 2 ;;
 esac
 if [[ -z "$dsn" ]]; then
-  echo "keel-serve-compat: no DSN; pass --dsn or set KEEL_DSN (the wrapper writes a SQLite core mount; a postgres:// DSN is only a non-core external mount)" >&2
+  echo "keel-serve-compat: no DSN; pass --dsn or set KEEL_DSN (the wrapper writes a SQLite core mount; PostgreSQL was removed)" >&2
   exit 2
 fi
 insecure=0
@@ -203,13 +194,9 @@ trap 'exit 143' INT TERM HUP
 project="$tmp/project"
 mkdir -p "$project"
 
-# The core mount is ALWAYS SQLite (the kernel binds only
-# github.com/liustack/sqlite; a postgres core is refused at config load).
-# A legacy postgres:// DSN passed to the wrapper becomes a NON-CORE external
-# mount (board/superagent) whose dsn_env names the variable the environment
-# carries; a sqlite:<path> DSN is the SQLite core itself.
+# SQLite is the only engine (issue #749 removed PostgreSQL): --dsn/KEEL_DSN
+# must be a sqlite:<path> DSN; a postgres:// DSN is refused.
 core_path=""
-pg_mount=0
 case "$dsn" in
   sqlite:*)
     core_path="${dsn#sqlite:}"
@@ -219,17 +206,15 @@ case "$dsn" in
     esac
     ;;
   postgres://*|postgresql://*)
-    core_path="$project/runtime.db"
-    pg_mount=1
+    echo "keel-serve-compat: a postgres:// DSN was removed with the postgres engine; SQLite is the only engine (use --dsn sqlite:<path>)" >&2
+    exit 2
     ;;
   *)
-    echo "keel-serve-compat: --dsn/KEEL_DSN must be a sqlite:<path> DSN or a postgres:// external-mount DSN (got a non-sqlite/non-postgres value)" >&2
+    echo "keel-serve-compat: --dsn/KEEL_DSN must be a sqlite:<path> DSN (got a non-sqlite value)" >&2
     exit 2
     ;;
 esac
 reject_unsafe core "$core_path"
-dsn_env="KEEL_SERVE_COMPAT_DSN"
-export "$dsn_env=$dsn"
 
 {
   printf 'version = 1\n'
@@ -246,15 +231,6 @@ export "$dsn_env=$dsn"
   printf 'name = "local"\n'
   printf 'engine = "sqlite"\n'
   printf 'path = "%s"\n' "$core_path"
-  if [[ "$pg_mount" == "1" ]]; then
-    printf '\n[[storage.mounts]]\n'
-    printf 'name = "external-pg"\n'
-    printf 'engine = "postgres"\n'
-    printf 'dsn_env = "%s"\n' "$dsn_env"
-    if [[ "$disable_rls" == "1" ]]; then
-      printf 'disable_rls = true\n'
-    fi
-  fi
   if [[ -n "$config_file" ]]; then
     printf '\n[assembly]\n'
     printf 'file = "%s"\n' "$(abspath "$config_file")"

@@ -1,9 +1,9 @@
 package store
 
-// SQLite parity + PG-gated tests for permission_policies (change
-// keel-bash-host-exec, #621; Slice S1). The SQLite half runs by default; the
-// PostgreSQL half is readyTestStore (skips without KEEL_TEST_DSN) and proves
-// the same store API, RLS registration and migration on the PG schema.
+// SQLite tests for permission_policies (change keel-bash-host-exec, #621;
+// Slice S1). Every test opens its own temporary SQLite store through
+// readyTestStore; issue #749 removed the PostgreSQL half and its KEEL_TEST_DSN
+// gate.
 
 import (
 	"context"

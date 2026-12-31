@@ -52,86 +52,20 @@ type SessionOwnership struct {
 // account other than the one named by its Profile. Repeating the same ownership
 // is idempotent; changing it for a live session is ErrConflict.
 func (s *Store) CreateOwnedSession(ctx context.Context, ownership SessionOwnership) error {
-	if s.identity != nil {
-		return s.identity.createOwnedSession(ctx, ownership)
-	}
-	ownership.BotID = strings.TrimSpace(ownership.BotID)
-	ownership.TeamBotID = strings.TrimSpace(ownership.TeamBotID)
-	switch {
-	case ownership.TenantID == uuid.Nil || ownership.SessionID == uuid.Nil:
-		return invalidIdentity("create owned session", "tenant and session ids are required")
-	case ownership.BotID == "":
-		return invalidIdentity("create owned session", "bot id is required (every session belongs to a bot)")
-	case ownership.AccountID == uuid.Nil:
-		return invalidIdentity("create owned session", "account id is required")
-	case ownership.CreatedByAccountID == uuid.Nil:
-		return invalidIdentity("create owned session", "created-by account id is required")
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return identityWriteError("create owned session", err)
-	}
-	defer tx.Rollback(ctx)
-	if err := verifySessionOwnerTargets(ctx, tx, ownership); err != nil {
-		return err
-	}
-	tag, err := tx.Exec(ctx,
-		`INSERT INTO sessions
-		    (tenant_id, session_id, bot_id, account_id, created_by_account_id, team_bot_id)
-		 VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''))
-		 ON CONFLICT (tenant_id, session_id) DO NOTHING`,
-		ownership.TenantID, ownership.SessionID, ownership.BotID, ownership.AccountID,
-		ownership.CreatedByAccountID, ownership.TeamBotID)
-	if err != nil {
-		return identityWriteError("create owned session", err)
-	}
-	inserted := tag.RowsAffected() == 1
-	grantCreatorEditor := inserted
-	if !inserted {
-		existing, err := readSessionOwnership(ctx, tx, ownership.TenantID, ownership.SessionID)
-		if err != nil {
-			return err
-		}
-		switch {
-		case existing.BotID == ownership.BotID && existing.AccountID == ownership.AccountID:
-			// Idempotent repeat of the same ownership and the same creator. A
-			// different created-by is a conflict: repeating someone else's
-			// ownership must never mint an editor relation for the caller.
-			if existing.CreatedByAccountID != ownership.CreatedByAccountID {
-				return conflictIdentity("create owned session",
-					"session %s was created by account %s, not %s",
-					ownership.SessionID, existing.CreatedByAccountID, ownership.CreatedByAccountID)
-			}
-			grantCreatorEditor = true
-		case existing.BotID == "" && existing.AccountID == uuid.Nil && existing.CreatedByAccountID == uuid.Nil:
-			// The session was created unowned by the pre-A4 path (POST
-			// /v1/sessions without a bot, or a UI shell that creates first). A
-			// legacy account-owned session has only an owner relation. Claim it
-			// atomically; an existing owner relation may only belong to the
-			// claiming creator, and a concurrent claim loses the WHERE bot_id IS
-			// NULL race.
-			if err := verifyClaimableSessionOwner(ctx, tx, ownership); err != nil {
-				return err
-			}
-			claimed, err := tx.Exec(ctx,
-				`UPDATE sessions
-				    SET bot_id = $3, account_id = $4, created_by_account_id = $5,
-				        team_bot_id = NULLIF($6, ''), updated_at = now()
-				  WHERE tenant_id = $1 AND session_id = $2 AND bot_id IS NULL`,
-				ownership.TenantID, ownership.SessionID, ownership.BotID,
-				ownership.AccountID, ownership.CreatedByAccountID, ownership.TeamBotID)
-			if err != nil {
-				return identityWriteError("create owned session", err)
-			}
-			if claimed.RowsAffected() == 0 {
-				return conflictIdentity("create owned session", "session %s was claimed concurrently", ownership.SessionID)
-			}
-			grantCreatorEditor = true
-		default:
-			return conflictIdentity("create owned session",
-				"session %s is already owned by bot %q account %s", ownership.SessionID, existing.BotID, existing.AccountID)
-		}
-	}
+
+	return s.sqlite.createOwnedSession(ctx, ownership)
+
+	// Idempotent repeat of the same ownership and the same creator. A
+	// different created-by is a conflict: repeating someone else's
+	// ownership must never mint an editor relation for the caller.
+
+	// The session was created unowned by the pre-A4 path (POST
+	// /v1/sessions without a bot, or a UI shell that creates first). A
+	// legacy account-owned session has only an owner relation. Claim it
+	// atomically; an existing owner relation may only belong to the
+	// claiming creator, and a concurrent claim loses the WHERE bot_id IS
+	// NULL race.
+
 	// Default private: the owner relation grants the Bot's account. A non-owner
 	// creator (the human that started the conversation on the Bot) also gets an
 	// editor relation so they can read and continue the session they started
@@ -140,32 +74,7 @@ func (s *Store) CreateOwnedSession(ctx context.Context, ownership SessionOwnersh
 	// an ownership-derived self-grant: the "shared" predicates exclude that
 	// (relation=editor AND subject_id=created_by) shape, so only real shares to
 	// another account count as shared.
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO resource_relations
-		    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
-		 VALUES ($1, 'session', $2, $3, $4, $5, $6)
-		 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
-		 DO NOTHING`,
-		ownership.TenantID, ownership.SessionID.String(), RelationOwner,
-		RelationSubjectAccount, ownership.AccountID.String(), ownership.CreatedByAccountID); err != nil {
-		return identityWriteError("create owned session", err)
-	}
-	if grantCreatorEditor && ownership.CreatedByAccountID != ownership.AccountID {
-		if _, err := tx.Exec(ctx,
-			`INSERT INTO resource_relations
-			    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
-			 VALUES ($1, 'session', $2, $3, $4, $5::text, $5::uuid)
-			 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
-			 DO NOTHING`,
-			ownership.TenantID, ownership.SessionID.String(), RelationEditor,
-			RelationSubjectAccount, ownership.CreatedByAccountID.String()); err != nil {
-			return identityWriteError("create owned session creator relation", err)
-		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return identityWriteError("create owned session", err)
-	}
-	return nil
+
 }
 
 // verifyClaimableSessionOwner guards the claim branch of CreateOwnedSession. A
@@ -236,66 +145,9 @@ func verifyClaimableSessionOwner(ctx context.Context, tx storage.Tx, ownership S
 // Bot); an existing unowned session is claimed; repeating the same claim is
 // idempotent. A different account can never take over an existing owner.
 func (s *Store) CreateAccountOwnedSession(ctx context.Context, tenantID, sessionID, accountID uuid.UUID) error {
-	if s.identity != nil {
-		return s.identity.createAccountOwnedSession(ctx, tenantID, sessionID, accountID)
-	}
-	if tenantID == uuid.Nil || sessionID == uuid.Nil || accountID == uuid.Nil {
-		return invalidIdentity("create account session", "tenant, session and account ids are required")
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return identityWriteError("create account session", err)
-	}
-	defer tx.Rollback(ctx)
-	tag, err := tx.Exec(ctx,
-		`INSERT INTO sessions (tenant_id, session_id)
-		 VALUES ($1, $2) ON CONFLICT (tenant_id, session_id) DO NOTHING`,
-		tenantID, sessionID)
-	if err != nil {
-		return identityWriteError("create account session", err)
-	}
-	if tag.RowsAffected() == 0 {
-		existing, err := readSessionOwnership(ctx, tx, tenantID, sessionID)
-		if err != nil {
-			return err
-		}
-		if existing.BotID != "" || existing.AccountID != uuid.Nil {
-			return conflictIdentity("create account session",
-				"session %s is already owned by bot %q account %s",
-				sessionID, existing.BotID, existing.AccountID)
-		}
-	}
-	var owner *uuid.UUID
-	err = tx.QueryRow(ctx,
-		`SELECT subject_id FROM resource_relations
-		  WHERE tenant_id = $1 AND resource_type = 'session' AND resource_id = $2
-		    AND relation = $3 AND subject_type = $4
-		  LIMIT 1`,
-		tenantID, sessionID.String(), RelationOwner, RelationSubjectAccount).Scan(&owner)
-	switch {
-	case err == nil:
-		if *owner != accountID {
-			return conflictIdentity("create account session",
-				"session %s already has a different owner relation", sessionID)
-		}
-	case errors.Is(err, ErrNotFound):
-		if _, err := tx.Exec(ctx,
-			`INSERT INTO resource_relations
-			    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
-			 VALUES ($1, 'session', $2, $3, $4, $5::text, $5::uuid)
-			 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
-			 DO NOTHING`,
-			tenantID, sessionID.String(), RelationOwner,
-			RelationSubjectAccount, accountID.String()); err != nil {
-			return identityWriteError("create account session", err)
-		}
-	default:
-		return identityWriteError("create account session", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return identityWriteError("create account session", err)
-	}
-	return nil
+
+	return s.sqlite.createAccountOwnedSession(ctx, tenantID, sessionID, accountID)
+
 }
 
 // CreateSessionLikeParent creates a child session (sub-agent spawn/fork) with
@@ -391,30 +243,9 @@ func (s *Store) CreateSpawnedSession(ctx context.Context, tenantID, parentSessio
 // SessionOwnerAccount returns the account named by a session's owner relation.
 // found=false is a session with no account owner tuple.
 func (s *Store) SessionOwnerAccount(ctx context.Context, tenantID, sessionID uuid.UUID) (uuid.UUID, bool, error) {
-	if s.identity != nil {
-		return s.identity.sessionOwnerAccount(ctx, tenantID, sessionID)
-	}
-	if tenantID == uuid.Nil || sessionID == uuid.Nil {
-		return uuid.Nil, false, invalidIdentity("session owner account", "tenant and session ids are required")
-	}
-	var raw string
-	err := s.pool.QueryRow(ctx,
-		`SELECT subject_id FROM resource_relations
-		  WHERE tenant_id = $1 AND resource_type = 'session' AND resource_id = $2
-		    AND relation = $3 AND subject_type = $4
-		  LIMIT 1`,
-		tenantID, sessionID.String(), RelationOwner, RelationSubjectAccount).Scan(&raw)
-	if errors.Is(err, ErrNotFound) {
-		return uuid.Nil, false, nil
-	}
-	if err != nil {
-		return uuid.Nil, false, identityWriteError("session owner account", err)
-	}
-	accountID, err := uuid.Parse(raw)
-	if err != nil {
-		return uuid.Nil, false, identityWriteError("session owner account", err)
-	}
-	return accountID, true, nil
+
+	return s.sqlite.sessionOwnerAccount(ctx, tenantID, sessionID)
+
 }
 
 // GetSessionOwnership reads a session's ownership. A missing or foreign session
@@ -423,10 +254,9 @@ func (s *Store) GetSessionOwnership(ctx context.Context, tenantID, sessionID uui
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return SessionOwnership{}, invalidIdentity("get session ownership", "tenant and session ids are required")
 	}
-	if s.sqlite != nil {
-		return s.sqlite.getSessionOwnership(ctx, tenantID, sessionID)
-	}
-	return readSessionOwnership(ctx, s.pool, tenantID, sessionID)
+
+	return s.sqlite.getSessionOwnership(ctx, tenantID, sessionID)
+
 }
 
 type ownershipQuerier interface {

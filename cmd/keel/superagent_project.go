@@ -128,19 +128,11 @@ func moduleActorSet(actors []string) (map[string]bool, error) {
 }
 
 // superagentProjectStorageConfig names the plugin's namespace. The superagent
-// namespace never shares the core catalog or the board file: it owns one file
-// (SQLite) or one schema (PostgreSQL) with its own ledger.
+// namespace never shares the core catalog or the board file: it owns one SQLite
+// file with its own ledger.
 type superagentProjectStorageConfig struct {
-	// Backend selects the namespace dialect. Empty means sqlite (the lite
-	// profile); a PostgreSQL core keeps its namespace in the same database.
+	// Backend selects the namespace dialect; only sqlite is supported.
 	Backend pluginstorage.Kind
-	// DSN is the PostgreSQL DSN for the postgres backend.
-	DSN string
-	// Schema overrides the namespace's PostgreSQL schema. Empty uses the
-	// definition default (keel_superagent).
-	Schema string
-	// DisableRLS mirrors storage.disable_rls for the PostgreSQL namespace.
-	DisableRLS bool
 	// SQLitePath is the namespace file. When empty, BaseDir plus the
 	// superagentstore default file name is used.
 	SQLitePath string
@@ -173,12 +165,11 @@ func (s *superagentProjectStorage) Close() error {
 }
 
 // superagentBinding is the resolved super-agent binding: the mount the scope
-// points at, its layout and the mount's PostgreSQL DSN (empty for SQLite). Err
-// carries a resolution failure an enabled module turns into a startup error.
+// points at and its layout. Err carries a resolution failure an enabled module
+// turns into a startup error.
 type superagentBinding struct {
 	Mount  storageengine.MountSpec
 	Layout storagemount.Layout
-	DSN    string
 	Err    error
 }
 
@@ -190,11 +181,11 @@ func superagentBindingFor(opts serveOptions) superagentBinding {
 	if opts.StorageManager == nil {
 		return superagentBinding{}
 	}
-	mount, layout, dsn, err := opts.StorageManager.BindingFor(storageregistry.ScopeSuperagent)
+	mount, layout, err := opts.StorageManager.BindingFor(storageregistry.ScopeSuperagent)
 	if err != nil {
 		return superagentBinding{Err: err}
 	}
-	return superagentBinding{Mount: mount, Layout: layout, DSN: dsn}
+	return superagentBinding{Mount: mount, Layout: layout}
 }
 
 // superagentConfigFromBinding is the serve entry point: it names the binding
@@ -217,20 +208,13 @@ func superagentConfigFromBinding(cfg deploymentconfig.SuperagentModuleConfig, se
 // superagentStorageConfigForServe maps the super-agent BINDING to the plugin
 // namespace's storage config.
 //
-// The mount decides the namespace: a PostgreSQL mount supplies its resolved DSN
-// and the superagent schema derived from the mount's core schema, and a SQLite
-// mount supplies the derived superagent file. There is no fallback to
-// [modules.superagent] storage keys and no inference from the core DSN, so
-// "superagent on another mount" needs no superagent-local storage settings.
+// The mount decides the namespace: a SQLite mount supplies the derived
+// superagent file. There is no fallback to [modules.superagent] storage keys
+// and no inference from the core DSN, so "superagent on another mount" needs no
+// superagent-local storage settings.
 func superagentStorageConfigForServe(binding superagentBinding, opts serveOptions) superagentProjectStorageConfig {
+	_ = opts
 	switch binding.Mount.Engine {
-	case storageengine.KindPostgres:
-		return superagentProjectStorageConfig{
-			Backend:    pluginstorage.KindPostgres,
-			DSN:        binding.DSN,
-			Schema:     binding.Layout.Superagent(),
-			DisableRLS: opts.DisableRLS || binding.Mount.Postgres.DisableRLS,
-		}
 	case storageengine.KindSQLite:
 		return superagentProjectStorageConfig{
 			Backend:     pluginstorage.KindSQLite,
@@ -246,10 +230,9 @@ func superagentStorageConfigForServe(binding superagentBinding, opts serveOption
 
 // openSuperagentProjectStorage opens the super-agent plugin's namespace for an
 // enabled project config and returns the domain store plus the provider that
-// must outlive it. The namespace is SQLite for a lite project (its own file) and
-// PostgreSQL for a PostgreSQL core (its own schema); it never shares the core
-// catalog or the board file. A disabled module returns (nil, nil) and opens
-// nothing.
+// must outlive it. The namespace is SQLite (its own file); it never shares the
+// core catalog or the board file. A disabled module returns (nil, nil) and
+// opens nothing.
 func openSuperagentProjectStorage(ctx context.Context, cfg superagentConfig, storage superagentProjectStorageConfig) (*superagentProjectStorage, error) {
 	if !cfg.Enabled {
 		return nil, nil
@@ -258,23 +241,9 @@ func openSuperagentProjectStorage(ctx context.Context, cfg superagentConfig, sto
 		return nil, fmt.Errorf("%w: super-agent sqlite_busy_timeout: %w", ErrSuperagentModuleConfig, err)
 	}
 	defs := []pluginstorage.Definition{superagentstore.Definition()}
-	var (
-		provider pluginstorage.Provider
-		err      error
-	)
+	var provider pluginstorage.Provider
+	var err error
 	switch storage.Backend {
-	case pluginstorage.KindPostgres:
-		dsn := strings.TrimSpace(storage.DSN)
-		if dsn == "" {
-			return nil, fmt.Errorf("%w: the postgres super-agent namespace needs a DSN", ErrSuperagentModuleConfig)
-		}
-		pgConfig := pluginstorage.PostgresConfig{DSN: dsn, DisableRLS: storage.DisableRLS}
-		if schema := strings.TrimSpace(storage.Schema); schema != "" {
-			pgConfig.Schemas = map[pluginstorage.NamespaceName]string{
-				pluginstorage.NamespaceSuperagent: schema,
-			}
-		}
-		provider, err = pluginstorage.NewPostgres(pgConfig, defs)
 	case "", pluginstorage.KindSQLite:
 		path := strings.TrimSpace(storage.SQLitePath)
 		base := strings.TrimSpace(storage.BaseDir)

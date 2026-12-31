@@ -266,7 +266,7 @@ registry.Register(commands.DefineCommand("mcp", func(ctx context.Context, inv *c
 - `jobs`：必须用 `Register` **覆盖**（否则脚本里 `jobs` 会 127；覆盖后行为由 keel 定义）。
 - `fg`/`bg`：**不要注册**。gbash 的 SPEC 明确 job control 是非目标（见 §5），注册成「假前台
   切换」只会制造错误期望。若模型调用，让它 127 并给 `unknown` 语义。
-- 这些命令的**数据源**是 keel JobManager（Postgres 表），不是 gbash 进程内状态——见 §5。
+- 这些命令的**数据源**是 keel JobManager（SQLite 表），不是 gbash 进程内状态——见 §5。
 
 **（c）命令实现的硬约束**（来自 `Invocation` 契约）
 
@@ -464,7 +464,7 @@ roots"）。keel 的两个后端都不得使用。
 
 | 能力 | 归属 | gbash 提供什么 |
 |---|---|---|
-| 作业登记、上限、查询、输出引用、退出状态 | **keel JobManager**（Postgres 表） | 无 |
+| 作业登记、上限、查询、输出引用、退出状态 | **keel JobManager**（SQLite 表） | 无 |
 | 作业的跨 `Exec` 存活 | **keel** | 无（出 Exec 即 kill，§5.2） |
 | 后台执行的实际载体 | **keel**（独立 goroutine + 独立 gbash `Session`） | `Session` + `context` |
 | `nohup`/`jobs`/`ps` 的**视图** | **keel**（自研命令，读 JobManager） | `Register` 覆盖命名（§4.1b） |
@@ -487,7 +487,7 @@ roots"）。keel 的两个后端都不得使用。
   `server` 模式的 session 也只是内存对象 + TTL（`server/server.go:25` 默认 30min），
   SPEC 把 "restart-persistent sessions" 列为**非目标**（`SPEC.md:281` 附近）。
 - **keel 侧可行为什么成立**：作业的**持久化事实**（id、命令、cwd、环境、创建时间、输出 blob 引用、
-  退出码）在 Postgres 里。keel 重启后：
+  退出码）在 SQLite 里。keel 重启后：
   - 若作业已死（进程不在了）：从 blob 引用恢复输出，把状态定为 `interrupted`/`exited`，
     **不需要「重新登记一个活的作业」**。
   - 若作业仍活着：**不可能**——它是 keel 进程内的 goroutine，进程死则 goroutine 死。

@@ -39,7 +39,6 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -65,10 +64,6 @@ var (
 	ErrIdentityMismatch = errors.New("storagemount: storage identity mismatch")
 	// ErrAnchorInvalid reports an unreadable or malformed anchor file.
 	ErrAnchorInvalid = errors.New("storagemount: storage identity anchor is invalid")
-	// ErrCoreDSNMissing reports a non-core binding whose postgres mount has no
-	// resolved DSN. (Postgres can never be the core mount; see
-	// storageengine.ErrPostgresCoreMount.)
-	ErrCoreDSNMissing = errors.New("storagemount: mount DSN is missing")
 	// ErrClosed reports an operation on a closed Manager.
 	ErrClosed = errors.New("storagemount: manager is closed")
 )
@@ -80,11 +75,9 @@ type Config struct {
 	// CoreMount is the mount holding the core namespace. Required.
 	CoreMount string
 	// Mounts is the declared mount list (already validated by the config loader
-	// or by Manager.Open).
+	// or by Manager.Open). Every mount is sqlite: github.com/liustack/sqlite is
+	// the only compiled engine.
 	Mounts []storageengine.MountSpec
-	// DSNs maps a postgres mount name to its resolved DSN. A sqlite mount needs
-	// no entry.
-	DSNs map[string]string
 	// IdentityFile is the storage-identity.json path. Empty resolves the default
 	// (<project>/.keel/storage-identity.json, or $KEEL_HOME/ for keel start).
 	IdentityFile string
@@ -118,8 +111,7 @@ type coreStore interface {
 }
 
 // MountStatus is the non-secret health projection of one mount. Location is the
-// redacted description (a SQLite path, or a postgres host/database + schema +
-// dsn env name); it never carries a DSN value, a user or a password.
+// mount's SQLite control path.
 type MountStatus struct {
 	Name      string             `json:"name"`
 	Engine    storageengine.Kind `json:"engine"`
@@ -214,7 +206,7 @@ func Open(ctx context.Context, cfg Config, deps Deps) (*Manager, error) {
 		return nil, err
 	}
 
-	storeCfg, err := coreStoreConfig(coreMount, layout, cfg.DSNs, deps)
+	storeCfg, err := coreStoreConfig(coreMount, layout, deps)
 	if err != nil {
 		return nil, err
 	}
@@ -239,11 +231,8 @@ func Open(ctx context.Context, cfg Config, deps Deps) (*Manager, error) {
 		}
 	}
 
-	// The core mount is SQLite-only (ValidateMounts refused a postgres core):
-	// the core store opens the SQLite control/tenant files, so no external
-	// schema bootstrap runs here. Non-core postgres mounts stay external mount
-	// providers and are probed read-only.
-
+	// The core store opens the SQLite control/tenant files (liustack/sqlite);
+	// every mount is sqlite because Builtins() registers no other engine.
 	openStore := deps.OpenStore
 	if openStore == nil {
 		openStore = func(ctx context.Context, cfg store.Config) (coreStore, error) {
@@ -262,9 +251,7 @@ func Open(ctx context.Context, cfg Config, deps Deps) (*Manager, error) {
 		return fail(fmt.Errorf("storagemount: migrate core mount %q: %w", cfg.CoreMount, err))
 	}
 	dialect := storageregistry.Dialect(core.Backend())
-	switch dialect {
-	case storageregistry.DialectPostgres, storageregistry.DialectSQLite:
-	default:
+	if dialect != storageregistry.DialectSQLite {
 		return fail(fmt.Errorf("storagemount: core mount %q has unsupported backend %q",
 			cfg.CoreMount, core.Backend()))
 	}
@@ -454,23 +441,21 @@ func (m *Manager) Engines() []storageengine.Descriptor {
 	return storageengine.Builtins().List()
 }
 
-// BindingFor resolves one scope to its bound mount, layout and PostgreSQL DSN.
+// BindingFor resolves one scope to its bound mount and layout.
 //
 // It reads the cached binding set (RefreshBindings updates it after a write
 // through another handle) and answers for core, board and superagent only: a
 // plugins query is a programming error, because plugin data follows the mount
 // of the module that owns it. A binding naming a mount the config does not
-// declare fails with ErrMountUnconfigured; the DSN is empty for a SQLite mount
-// and is the resolved secret for a PostgreSQL one, so a caller can hand it to
-// an adapter without ever reading the environment.
-func (m *Manager) BindingFor(scope string) (storageengine.MountSpec, Layout, string, error) {
+// declare fails with ErrMountUnconfigured.
+func (m *Manager) BindingFor(scope string) (storageengine.MountSpec, Layout, error) {
 	if m == nil {
-		return storageengine.MountSpec{}, Layout{}, "", ErrClosed
+		return storageengine.MountSpec{}, Layout{}, ErrClosed
 	}
 	switch scope {
 	case storageregistry.ScopeCore, storageregistry.ScopeBoard, storageregistry.ScopeSuperagent:
 	default:
-		return storageengine.MountSpec{}, Layout{}, "", fmt.Errorf("%w: %q is not a binding scope",
+		return storageengine.MountSpec{}, Layout{}, fmt.Errorf("%w: %q is not a binding scope",
 			storageregistry.ErrInvalidScope, scope)
 	}
 	bindings := m.Bindings()
@@ -484,31 +469,22 @@ func (m *Manager) BindingFor(scope string) (storageengine.MountSpec, Layout, str
 	if mountName == "" {
 		// A scope with no row means the registry was not seeded for it. Naming
 		// the scope is the useful part: the operator reruns the default seed.
-		return storageengine.MountSpec{}, Layout{}, "", fmt.Errorf(
+		return storageengine.MountSpec{}, Layout{}, fmt.Errorf(
 			"%w: no binding row for scope %q (the defaults seed core/board/superagent to the core mount)",
 			ErrMountUnconfigured, scope)
 	}
 	mount, ok := m.spec(mountName)
 	if !ok {
-		return storageengine.MountSpec{}, Layout{}, "", fmt.Errorf(
+		return storageengine.MountSpec{}, Layout{}, fmt.Errorf(
 			"%w: scope %q is bound to mount %q, which the config does not declare; rebind it or restore the mount",
 			ErrMountUnconfigured, scope, mountName)
 	}
 	layout, err := NewLayout(mount)
 	if err != nil {
-		return storageengine.MountSpec{}, Layout{}, "", fmt.Errorf(
+		return storageengine.MountSpec{}, Layout{}, fmt.Errorf(
 			"storagemount: scope %q mount %q: %w", scope, mountName, err)
 	}
-	dsn := ""
-	if mount.Engine == storageengine.KindPostgres {
-		dsn = strings.TrimSpace(m.cfg.DSNs[mountName])
-		if dsn == "" {
-			return storageengine.MountSpec{}, Layout{}, "", fmt.Errorf(
-				"%w: scope %q mount %q reads %s, which is not resolved",
-				ErrCoreDSNMissing, scope, mountName, mount.Postgres.DSNEnv)
-		}
-	}
-	return mount, layout, dsn, nil
+	return mount, layout, nil
 }
 
 // RequireEnabledBindings validates the bindings of the modules this process
@@ -517,8 +493,7 @@ func (m *Manager) BindingFor(scope string) (storageengine.MountSpec, Layout, str
 // affect.
 //
 //   - core is always required to resolve; without it nothing can serve.
-//   - an enabled board/superagent binding must name a declared mount and, when
-//     the mount is PostgreSQL, have a resolved DSN.
+//   - an enabled board/superagent binding must name a declared mount.
 //   - a scope not listed in enabledScopes is reported through the logger as a
 //     warning when its binding names an undeclared mount, and otherwise
 //     ignored.
@@ -539,11 +514,11 @@ func (m *Manager) RequireEnabledBindings(enabledScopes []string) error {
 		}
 	}
 	// Core is never optional: the process cannot run without its own store.
-	if _, _, _, err := m.BindingFor(storageregistry.ScopeCore); err != nil {
+	if _, _, err := m.BindingFor(storageregistry.ScopeCore); err != nil {
 		return fmt.Errorf("storagemount: core binding: %w", err)
 	}
 	for _, scope := range []string{storageregistry.ScopeBoard, storageregistry.ScopeSuperagent} {
-		_, _, _, err := m.BindingFor(scope)
+		_, _, err := m.BindingFor(scope)
 		switch {
 		case err == nil:
 		case enabled[scope]:
@@ -557,8 +532,8 @@ func (m *Manager) RequireEnabledBindings(enabledScopes []string) error {
 					"scope", scope, "err", err)
 			}
 		default:
-			// A resolved mount with a broken DSN is not a disabled-module case:
-			// it is a configuration problem worth surfacing.
+			// A resolved mount with a broken layout is not a disabled-module
+			// case: it is a configuration problem worth surfacing.
 			if m.logger != nil {
 				m.logger.Warn("storage binding for a disabled module is unusable",
 					"scope", scope, "err", err)
@@ -611,7 +586,7 @@ func (m *Manager) List() []MountStatus {
 			// only source, and a blank location would read as "unknown engine".
 			status = MountStatus{
 				Name: mount.Name, Engine: mount.Engine, Health: HealthUnchecked,
-				Location: redactedLocationOf(mount, m.cfg.DSNs),
+				Location: redactedLocationOf(mount),
 			}
 		}
 		status.Core = mount.Name == m.cfg.CoreMount
@@ -632,10 +607,10 @@ func (m *Manager) Status(name string) (MountStatus, bool) {
 	return MountStatus{}, false
 }
 
-// Probe checks one declared mount read-only. SQLite stats the control file and
-// checks the parent directory is writable; PostgreSQL parses the DSN and pings
-// with a short-lived pool. It never calls store.Open, never migrates and never
-// creates a file or schema, so probing an unbound mount stays side-effect free.
+// Probe checks one declared mount read-only: it stats the SQLite control file
+// and checks the parent directory is writable. It never calls store.Open, never
+// migrates and never creates a file, so probing an unbound mount stays
+// side-effect free.
 func (m *Manager) Probe(ctx context.Context, name string) (MountStatus, error) {
 	if m == nil {
 		return MountStatus{}, ErrClosed
@@ -651,28 +626,13 @@ func (m *Manager) Probe(ctx context.Context, name string) (MountStatus, error) {
 		Name: mount.Name, Engine: mount.Engine, Core: mount.Name == m.cfg.CoreMount,
 		Bound: boundScopes(m.Bindings(), mount.Name), Health: HealthHealthy, CheckedAt: m.now().UTC(),
 	}
-	switch mount.Engine {
-	case storageengine.KindSQLite:
-		status.Location = mount.SQLite.Path
-		detail, err := probeSQLite(mount)
-		if err != nil {
-			status.Health = HealthUnavailable
-			status.Detail = err.Error()
-		} else {
-			status.Detail = detail
-		}
-	case storageengine.KindPostgres:
-		status.Location = postgresLocation(mount, m.cfg.DSNs)
-		detail, err := probePostgres(ctx, mount, m.cfg.DSNs)
-		if err != nil {
-			status.Health = HealthUnavailable
-			status.Detail = err.Error()
-		} else {
-			status.Detail = detail
-		}
-	default:
-		return MountStatus{}, fmt.Errorf("%w: mount %q has engine %q",
-			ErrMountUnconfigured, mount.Name, mount.Engine)
+	status.Location = mount.SQLite.Path
+	detail, err := probeSQLite(mount)
+	if err != nil {
+		status.Health = HealthUnavailable
+		status.Detail = err.Error()
+	} else {
+		status.Detail = detail
 	}
 	m.mu.Lock()
 	m.health[mount.Name] = status
@@ -727,7 +687,7 @@ func (m *Manager) spec(name string) (storageengine.MountSpec, bool) {
 func (m *Manager) initialHealth() {
 	status := MountStatus{
 		Name: m.coreMount.Name, Engine: m.coreMount.Engine, Core: true,
-		Health: HealthHealthy, Location: redactedLocationOf(m.coreMount, m.cfg.DSNs), CheckedAt: m.now().UTC(),
+		Health: HealthHealthy, Location: redactedLocationOf(m.coreMount), CheckedAt: m.now().UTC(),
 	}
 	m.health[m.coreMount.Name] = status
 	for _, mount := range m.cfg.Mounts {
@@ -736,7 +696,7 @@ func (m *Manager) initialHealth() {
 		}
 		m.health[mount.Name] = MountStatus{
 			Name: mount.Name, Engine: mount.Engine, Health: HealthUnchecked,
-			Location: redactedLocationOf(mount, m.cfg.DSNs),
+			Location: redactedLocationOf(mount),
 		}
 	}
 }
@@ -752,11 +712,6 @@ func preflightAnchorAgainstLocation(anchor Anchor, configuredCore string, mount 
 	if anchor.CoreMount != configuredCore {
 		return fmt.Errorf("%w: anchor names core mount %q but the config names %q",
 			ErrIdentityMismatch, anchor.CoreMount, configuredCore)
-	}
-	if mount.Engine != storageengine.KindSQLite {
-		// A PostgreSQL mount's database lives elsewhere; its emptiness is only
-		// knowable by connecting.
-		return nil
 	}
 	info, err := os.Stat(layout.Core())
 	if errors.Is(err, os.ErrNotExist) {
@@ -941,89 +896,39 @@ func reconcileCoreMeta(ctx context.Context, control storage.DB, dialect storager
 	return nil
 }
 
-// coreStoreConfig maps a mount to the core store constructor. This is the only
-// bridge from mount semantics to the legacy store.Config.
 // StoreConfig maps a mount to the core store constructor: the one bridge from
 // mount semantics to the legacy store.Config. The CLI and the Manager both call
 // it, so the mapping cannot drift between the serve path and the admin path.
-//
-// A postgres mount's DSN is looked up by mount name in dsn; the value is
-// interpolated into the connection string here and nowhere else.
-func StoreConfig(mount storageengine.MountSpec, layout Layout, dsn map[string]string) (store.Config, error) {
-	cfg := store.Config{MountName: mount.Name}
-	switch mount.Engine {
-	case storageengine.KindSQLite:
-		cfg.Backend = store.BackendSQLite
-		cfg.DSN = "sqlite:" + layout.Core()
-		cfg.SQLiteTenantDir = layout.Tenants()
-		cfg.SQLiteBusyTimeout = mount.SQLite.BusyTimeout
-		cfg.SQLiteWALLimit = mount.SQLite.WALLimit
-		cfg.SQLiteFailClosedOnSyncError = mount.SQLite.FailClosedOnSyncError
-		cfg.SQLiteSynchronous = mount.SQLite.Synchronous
-		return cfg, nil
-	case storageengine.KindPostgres:
-		// PostgreSQL is an external mount provider for non-core namespaces only;
-		// the kernel binds only github.com/liustack/sqlite.
-		return store.Config{}, fmt.Errorf(
-			"%w: mount %q is a postgres mount; the core store is SQLite-only (postgres mounts may serve board/superagent/plugins namespaces only)",
-			storageengine.ErrPostgresCoreMount, mount.Name)
-	default:
+func StoreConfig(mount storageengine.MountSpec, layout Layout) (store.Config, error) {
+	if mount.Engine != storageengine.KindSQLite || mount.SQLite == nil {
 		return store.Config{}, fmt.Errorf("%w: mount %q has engine %q", ErrUnsupportedMount, mount.Name, mount.Engine)
 	}
+	cfg := store.Config{
+		MountName:                   mount.Name,
+		Backend:                     store.BackendSQLite,
+		DSN:                         "sqlite:" + layout.Core(),
+		SQLiteTenantDir:             layout.Tenants(),
+		SQLiteBusyTimeout:           mount.SQLite.BusyTimeout,
+		SQLiteWALLimit:              mount.SQLite.WALLimit,
+		SQLiteFailClosedOnSyncError: mount.SQLite.FailClosedOnSyncError,
+		SQLiteSynchronous:           mount.SQLite.Synchronous,
+	}
+	return cfg, nil
 }
 
-// coreStoreConfig layers the host's runtime overrides (tenant, RLS switch,
-// engine metrics) onto StoreConfig.
-func coreStoreConfig(mount storageengine.MountSpec, layout Layout, dsn map[string]string, deps Deps) (store.Config, error) {
-	cfg, err := StoreConfig(mount, layout, dsn)
+// coreStoreConfig layers the host's runtime overrides (tenant, engine metrics)
+// onto StoreConfig.
+func coreStoreConfig(mount storageengine.MountSpec, layout Layout, deps Deps) (store.Config, error) {
+	cfg, err := StoreConfig(mount, layout)
 	if err != nil {
 		return store.Config{}, err
 	}
-	cfg.PluginTenant = deps.TenantID
 	cfg.SQLiteObserver = deps.SQLiteObserver
-	cfg.DisableRLS = cfg.DisableRLS || deps.DisableRLS
 	return cfg, nil
 }
 
 // ErrUnsupportedMount reports a mount whose engine has no store mapping.
 var ErrUnsupportedMount = errors.New("storagemount: unsupported mount engine")
-
-// postgresDSNWithSchema returns the DSN with search_path pinned to the mount's
-// core schema. pgx passes an unknown URL query key as a run-time parameter
-// (the server's search_path), so keel's unqualified core SQL resolves in that
-// schema. public is the default and needs no parameter.
-func postgresDSNWithSchema(dsn, schema string) string {
-	if schema == "" || schema == "public" {
-		return dsn
-	}
-	// pgx accepts both forms. A URL DSN gets the parameter through the query
-	// string; a keyword DSN appends it as a keyword. Concatenating "?search_path"
-	// onto "host=… dbname=…" would produce an invalid DSN, which is why the two
-	// forms are handled separately.
-	if isPostgresURL(dsn) {
-		parsed, err := url.Parse(dsn)
-		if err != nil {
-			// A malformed URL is a caller error the open path will surface;
-			// returning the input unchanged keeps this helper a pure transform.
-			return dsn
-		}
-		query := parsed.Query()
-		query.Set("search_path", schema)
-		parsed.RawQuery = query.Encode()
-		return parsed.String()
-	}
-	// Keyword form. schema already matches [a-z_][a-z0-9_]*, so it needs no
-	// quoting. pgx carries an unknown keyword into RuntimeParams, which the
-	// server applies as search_path.
-	return strings.TrimSpace(dsn) + " search_path=" + schema
-}
-
-// isPostgresURL reports whether dsn uses the URL form pgx parses with
-// net/url, rather than the keyword form.
-func isPostgresURL(dsn string) bool {
-	trimmed := strings.TrimSpace(dsn)
-	return strings.HasPrefix(trimmed, "postgres://") || strings.HasPrefix(trimmed, "postgresql://")
-}
 
 // mountByName finds a declared mount.
 func mountByName(mounts []storageengine.MountSpec, name string) (storageengine.MountSpec, bool) {
@@ -1060,19 +965,11 @@ func sortedKeys(updates map[string]string) []string {
 	return keys
 }
 
-// redactedLocationOf describes a mount without a secret. A SQLite mount shows its
-// path; a PostgreSQL mount shows host/database and the schema plus the variable
-// NAME, never the value or a credential.
-func redactedLocationOf(mount storageengine.MountSpec, dsn map[string]string) string {
-	switch mount.Engine {
-	case storageengine.KindSQLite:
-		if mount.SQLite != nil {
-			return mount.SQLite.Path
-		}
-	case storageengine.KindPostgres:
-		if mount.Postgres != nil {
-			return postgresLocation(mount, dsn)
-		}
+// redactedLocationOf describes a mount without a secret: its SQLite control
+// path (the only engine).
+func redactedLocationOf(mount storageengine.MountSpec) string {
+	if mount.SQLite != nil {
+		return mount.SQLite.Path
 	}
 	return ""
 }
@@ -1097,19 +994,11 @@ var ErrDuplicateLocation = errors.New("storagemount: duplicate mount location")
 
 // mountLocationKey mirrors the config loader's uniqueness key.
 func mountLocationKey(mount storageengine.MountSpec) string {
-	switch {
-	case mount.Engine == storageengine.KindSQLite && mount.SQLite != nil:
+	if mount.Engine == storageengine.KindSQLite && mount.SQLite != nil {
 		if layout, err := NewLayout(mount); err == nil {
 			return "sqlite|" + layout.Core()
 		}
 		return "sqlite|" + mount.SQLite.Path
-	case mount.Engine == storageengine.KindPostgres && mount.Postgres != nil:
-		schema := strings.TrimSpace(mount.Postgres.Schema)
-		if schema == "" {
-			schema = "public"
-		}
-		return "postgres|" + strings.TrimSpace(mount.Postgres.DSNEnv) + "|" + schema
-	default:
-		return "invalid|" + mount.Name
 	}
+	return "invalid|" + mount.Name
 }

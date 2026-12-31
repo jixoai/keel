@@ -29,7 +29,7 @@ working in a checkout of this repository (or a fork) — see
 | Ship a plugin package (tools, hooks, triggers, UI or slot contributions) | a `plugin.yaml` package with `provides`/`contributes`/`slots` (`internal/pluginpkg/manifest.go:142`), installed through `/v1/plugins` | [Harness plugins](/harness/plugins/) · frozen contract in `docs/PLUGIN-EXTENSIBILITY.md:1` |
 | Override a service row for one deployment, mode or preset | assembly row overlay: base → mode → preset → `config.toml`, by row id (`internal/assembly`, `docs/ASSEMBLY.md:41`) | [Write a service descriptor](/core/extend/service-descriptor) |
 | Add a new event kind | in-repo change: `kindRegistry` + `internal/store` constants + transcript/SSE/R1 rules move together | [Events and protocol](/core/events) |
-| Change storage or add a table | in-repo change: `internal/store/schema.sql` or a numbered kernel migration | [Storage and runtime](/core/storage) |
+| Change storage or add a table | in-repo change: the SQLite adapter's versioned schema (`internal/store/sqliteadapter/schema.go`, `schema_v*.go`) | [Storage and runtime](/core/storage) |
 | Build a UI | the Harness API + SSE (versioned `/v1`, capability discovery) | [Harness API reference](/core/agentapi) |
 
 ## The two hard rules

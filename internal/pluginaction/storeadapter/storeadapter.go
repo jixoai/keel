@@ -1,7 +1,7 @@
 // Package storeadapter implements pluginaction.Store over the dialect-neutral
 // core store (internal/store). It is the only adapter the serving graph wires:
 // PostgreSQL and the SQLite tenant file answer the same contract through the
-// core store, so this package never holds a pgx pool or a SQLite handle.
+// core store, so this package never holds a driver handle or a SQLite handle.
 package storeadapter
 
 import (

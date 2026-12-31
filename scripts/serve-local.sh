@@ -16,9 +16,6 @@
 #   KEEL_SQLITE_PATH      SQLite core database path (default: $CONFIG_DIR/keel.db;
 #                         the core mount is SQLite-only — the kernel binds only
 #                         github.com/liustack/sqlite)
-#   KEEL_DSN              optional non-core PostgreSQL DSN, declared as an
-#                         external `postgres` mount for board/superagent; it is
-#                         NEVER the core mount (a postgres core fails config load)
 #   KEEL_SERVE_TENANT     tenant UUID this process acts as (required)
 #   KEEL_SECRET_KEY       32-byte base64/hex signing key
 #                         (required unless KEEL_AUTH=local-only|off)
@@ -26,7 +23,6 @@
 #   KEEL_BOOTSTRAP_TOKEN  optional one-time setup token for a first boot
 #                         (the container-friendly alternative to the CLI)
 #   KEEL_AUTH             required|local-only|off (default required)
-#   KEEL_RLS              "off" maps to the postgres mount's disable_rls (managed clusters)
 #   KEEL_CONFIG_FILE      optional tenant assembly document ([assembly] file;
 #                         this script still honors it even though `keel serve`
 #                         itself reads [assembly].file from the project config)
@@ -40,10 +36,9 @@
 # The script writes a throw-away project layer (keel.toml) with the listener,
 # auth mode, tenant and storage source and passes it to
 # `keel serve --project … --config …/global.toml`. The core mount is a SQLite
-# file (KEEL_SQLITE_PATH, default under the config dir). An optional KEEL_DSN is
-# only ever an external non-core postgres mount (board/superagent), never the
-# core; the DSN stays in the environment (dsn_env = "KEEL_DSN") and is never
-# written to disk.
+# file (KEEL_SQLITE_PATH, default under the config dir). SQLite is the only
+# engine (issue #749 removed PostgreSQL): a stray KEEL_DSN in the env file is
+# ignored by the config.
 #
 # First start on an empty database: run `keel admin bootstrap` (or set
 # KEEL_BOOTSTRAP_TOKEN before boot) and complete setup in the browser. The
@@ -165,22 +160,15 @@ ASSEMBLY="${KEEL_SERVE_ASSEMBLY:-${KEEL_CONFIG_FILE:-}}"
 source "$ROOT/scripts/lib/keel-project-config.sh"
 SQLITE_PATH="${KEEL_SQLITE_PATH:-$CONFIG_DIR/keel.db}"
 config_args=(--addr "$ADDR" --auth "$AUTH_MODE" --tenant "$KEEL_SERVE_TENANT" --sqlite-path "$SQLITE_PATH")
-if [[ -n "${KEEL_DSN:-}" ]]; then
-  # PostgreSQL is non-core only: an external mount for board/superagent.
-  config_args+=(--external-pg-env KEEL_DSN --external-pg-name external-pg)
-fi
 if [[ "$AUTH_MODE" == "off" ]]; then
   config_args+=(--insecure)
-fi
-if [[ "$(printf '%s' "${KEEL_RLS:-}" | tr '[:upper:]' '[:lower:]')" == "off" ]]; then
-  config_args+=(--disable-rls)
 fi
 if [[ -n "$ASSEMBLY" ]]; then
   config_args+=(--assembly "$ASSEMBLY")
 fi
 PROJECT="$(keel_write_serve_project "$CONFIG_DIR" "${config_args[@]}")" || exit 1
 
-echo "keel serve on $ADDR (tenant ${KEEL_SERVE_TENANT%%-*}…, auth $AUTH_MODE, core SQLite $SQLITE_PATH${KEEL_DSN:+, external PG mount}, web $WEB_DIR)"
+echo "keel serve on $ADDR (tenant ${KEEL_SERVE_TENANT%%-*}…, auth $AUTH_MODE, core SQLite $SQLITE_PATH, web $WEB_DIR)"
 echo "project config: $PROJECT/keel.toml (global: $PROJECT/global.toml)"
 if [[ "$AUTH_MODE" == "required" ]]; then
   if [[ -n "${KEEL_BOOTSTRAP_TOKEN:-}" ]]; then

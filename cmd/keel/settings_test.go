@@ -3,8 +3,9 @@ package main
 // End-to-end settings test (change keel-model-settings) over the real HTTP
 // surface: the store, the service runtime, the harnessapi settings endpoints and
 // the runtime edge's per-request selection seam are the production ones; only
-// the kernel is the in-memory implementation. Skipped without KEEL_TEST_DSN
-// (the write path is durable).
+// the kernel is the in-memory implementation. The store is a temporary SQLite
+// file (the write path is durable); there is no KEEL_TEST_DSN gate (issue #749
+// removed PostgreSQL).
 
 import (
 	"bytes"
@@ -14,7 +15,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -76,17 +76,9 @@ const settingsDeploymentDocument = `{
 // next run resolves the new identity — the input edge agrees, the stored read
 // converges, and a reset returns everything to the deployment document.
 func TestSettingsEndToEndOverHTTP(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
 	log := settingsTestLogger()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	t.Cleanup(st.Close)
+	st := openCollabTestStore(t)
 
 	tenant := uuid.New()
 	if err := st.CreateTenant(ctx, tenant, "settings-e2e"); err != nil {

@@ -1,7 +1,7 @@
 // Package storeadapter binds browserport.Journal to the dialect-neutral core
 // store (internal/store). It is the only adapter the serving graph should wire:
 // PostgreSQL and the SQLite tenant file answer the same JournalStore contract
-// through the core store, so this package never holds a pgx pool or a SQLite
+// through the core store, so this package never holds a driver handle or a SQLite
 // handle and never builds SQL.
 package storeadapter
 

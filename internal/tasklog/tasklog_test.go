@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -16,32 +16,30 @@ import (
 	"github.com/jixoai/keel/internal/tasklog"
 )
 
-// The task log's integration suites need a real PostgreSQL (KEEL_TEST_DSN),
-// like the other store/kernel integration tests: the projection is SQL, and a
-// fake would not prove that rebuilds converge. They skip otherwise, so
-// `go test` on a laptop stays green.
+// The task log's integration suites run on SQLite (github.com/liustack/sqlite),
+// the only storage backend (issue #749): the projection is SQL and a fake would
+// not prove that rebuilds converge.
 
 func taskLogHarness(t *testing.T) (*store.Store, *kernel.Kernel, *tasklog.Service, kernel.Scope) {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "control.db"),
+	})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(st.Close)
 	tenant := uuid.New()
 	session := uuid.New()
-	if err := st.CreateTenant(ctx, tenant, "tasklog-"+tenant.String()[:8]); err != nil {
+	if _, err := st.CreateTenantReport(ctx, tenant, "tasklog-"+tenant.String()[:8]); err != nil {
 		t.Fatalf("create tenant: %v", err)
 	}
 	if err := st.CreateSession(ctx, tenant, session); err != nil {
 		t.Fatalf("create session: %v", err)
 	}
-	kernelLog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	kernelLog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatalf("kernel: %v", err)
 	}
@@ -49,7 +47,7 @@ func taskLogHarness(t *testing.T) (*store.Store, *kernel.Kernel, *tasklog.Servic
 	service := tasklog.New(tasklog.Options{
 		Committer:  kern,
 		Reader:     kern,
-		Projection: tasklog.NewPGProjection(st),
+		Projection: tasklog.NewSQLiteProjection(st),
 		Now:        func() time.Time { return time.Now().UTC() },
 	})
 	return st, kern, service, kernel.Scope{TenantID: tenant, SessionID: session}
@@ -109,7 +107,7 @@ func TestConcurrentInitialCardAndSuccessorConverge(t *testing.T) {
 	st, kern, _, scope := taskLogHarness(t)
 	ctx := context.Background()
 	service := tasklog.New(tasklog.Options{
-		Committer: kern, Reader: kern, Projection: tasklog.NewPGProjection(st), Pointers: st,
+		Committer: kern, Reader: kern, Projection: tasklog.NewSQLiteProjection(st), Pointers: st,
 	})
 	const workers = 8
 	ids := make([]uuid.UUID, workers)

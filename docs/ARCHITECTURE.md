@@ -30,21 +30,20 @@
 ```
 
 **为什么不是每用户一个进程/容器**：2GB / 200 租户 = 每租户 10MB，Go runtime 自身就要
-10–20MB，进程模型从算术上就不可能。逻辑隔离（`tenant_id` + RLS + 配额）是唯一可行解。
+10–20MB，进程模型从算术上就不可能。逻辑隔离（`tenant_id` + 文件边界 + 配额）是唯一可行解。
 
-**2026-12-06 存储模型（keel-storage-mounts）**：存储不再是“全局选一个后端”，而是
-**引擎（Engine）→ 挂载（Mount）→ 绑定（Binding）**。v1 引擎有 `sqlite`（默认，内嵌）与
-`postgres`（外部 DSN）；一个部署只有一个 core mount（`storage.core_mount`），board、
-superagent 是命名空间，默认跟随 core，可改绑其他 mount。SQLite 采用多文件布局
-（control DB + 每 tenant/cell 一个 DB + `board`/`superagent` 命名空间文件），同租户的
-session/event/checkpoint/task/run 行在同一文件内，事务不跨文件；只有 control DB 在启动时
-打开，tenant 文件按需打开并经 LRU 回收。绑定存在 core store 的 `storage_bindings` 表，
-改绑只改变下次启动打开的命名空间，不复制/移动数据。PostgreSQL 是可选的外部 mount，只服务 board/superagent/plugins 等非 core 命名空间，
-不是默认、不内嵌、不下载，也**不能**做 core/内核后端（`storage.core_mount` 指向
-`postgres` 会被配置校验拒绝；内核只绑定 `github.com/liustack/sqlite`）。
-`cmd/runtime`/Docker 已改为自包含的 SQLite 运行时（无 PostgreSQL 服务，`/data` 卷），仍不
-使用 `[[storage.mounts]]` 模型。命名空间布局、身份防误指与旧数据接管见 `docs/STORAGE-MOUNTS.md`，SQLite
-能力矩阵与多文件约束见 `docs/SQLITE.md`。
+**2026-12-29 存储模型（keel-storage-mounts + #749 SQLite-only）**：存储是
+**引擎（Engine）→ 挂载（Mount）→ 绑定（Binding）**。v1 只编译 `sqlite` 一个引擎
+（`github.com/liustack/sqlite`，内嵌私有 SQLite）；PostgreSQL 引擎、pgx 依赖与所有 PG
+路径已由 issue #749 彻底删除（`engine = "postgres"` 以 typed `storageengine.ErrUnknownEngine`
+拒绝）。一个部署只有一个 core mount（`storage.core_mount`），board、superagent 是命名空间，
+默认跟随 core，可改绑其他 SQLite mount。SQLite 采用多文件布局（control DB + 每 tenant/cell
+一个 DB + `board`/`superagent` 命名空间文件），同租户的 session/event/checkpoint/task/run
+行在同一文件内，事务不跨文件；只有 control DB 在启动时打开，tenant 文件按需打开并经 LRU
+回收。绑定存在 core store 的 `storage_bindings` 表，改绑只改变下次启动打开的命名空间，
+不复制/移动数据。`cmd/runtime`/Docker 是自包含的 SQLite 运行时（无外部数据库服务，
+`/data` 卷），不使用 `[[storage.mounts]]` 模型。命名空间布局、身份防误指与旧数据接管见
+`docs/STORAGE-MOUNTS.md`，SQLite 能力矩阵与多文件约束见 `docs/SQLITE.md`。
 
 ## 3. 无状态执行模型（从 TS spike 继承的已验证语义）
 
@@ -99,23 +98,23 @@ TS spike（pi-durable）已用 7 个 E2E 场景证明以下语义可行（报告
 
 ## 4. 存储：engine → mount → binding + 分块大对象
 
-存储由三部分组成：**引擎**（SQLite 内嵌默认 / PostgreSQL 外部）、**mount**（命名实例，
-持有 SQLite 路径或 PostgreSQL DSN 环境变量 + schema）、**binding**（core 固定为
-`storage.core_mount`（必须为 SQLite），board/superagent 默认跟随 core，可改绑）。命名空间布局：
+存储由三部分组成：**引擎**（`sqlite`，`github.com/liustack/sqlite`，唯一引擎）、**mount**
+（命名实例，持有 SQLite 控制库路径）、**binding**（core 固定为 `storage.core_mount`，
+board/superagent 默认跟随 core，可改绑）。命名空间布局：
 
-| 命名空间 | SQLite mount（`path=/data/keel.db`） | PostgreSQL mount（`schema=keel`） |
-|---|---|---|
-| core | `/data/keel.db` | —（core 只支持 SQLite mount） |
-| board | `/data/keel.board.db` | `keel_board` |
-| superagent | `/data/keel.superagent.db` | `keel_superagent` |
-| tenants | `/data/keel.db.tenants/` | —（租户目录只属于 SQLite core） |
+| 命名空间 | SQLite mount（`path=/data/keel.db`） |
+|---|---|
+| core | `/data/keel.db` |
+| board | `/data/keel.board.db` |
+| superagent | `/data/keel.superagent.db` |
+| tenants | `/data/keel.db.tenants/` |
 
 每个命名空间有自己的 migration ledger；一个部署只有一个 core mount，租户目录/租户文件只
 属于它。不做租户跨 mount 分片，也不存在跨 mount 事务/外键。改绑不搬数据；`namespaces.*`
-只用于接管旧文件/旧 schema。core 只能是 SQLite mount；`postgres` mount 只作为外部
-provider 承载 board/superagent/plugins 命名空间。会话事件跨进程唤醒使用
-liustack/sqlite 的 `cdc.Watch` + `queue.Follow`（每进程都收到每条变更），identity 流保留
-`PRAGMA data_version` 粗粒度探针；详见 `docs/SQLITE.md` 与 `docs/STORAGE-MOUNTS.md`。
+只用于接管旧文件。会话事件与 identity 的跨进程唤醒都使用 liustack/sqlite 的
+`cdc.Watch` + `queue.Follow`（每个 serve 进程都收到每条已提交变更，`identity` 流按身份表
+路由为粗粒度 `all` 失效）；旧的 `PRAGMA data_version` 探针已随 #749 删除。详见
+`docs/SQLITE.md` 与 `docs/STORAGE-MOUNTS.md`。
 
 分块大对象方案在 PostgreSQL 18 上实测验证（2GB 容器，本机 NVMe），SQLite 使用同一套
 `blobs`/`blob_chunks` 分块语义（WAL、单写者，详见 `docs/SQLITE.md`）：
@@ -156,9 +155,9 @@ CREATE TABLE blob_chunks (
 - `ref_count` 由事件引用维护；`expires_at` 供未引用 blob 的 TTL 回收。
 - 原图（>1MB 或非会话必需）写本地 CAS（sha256 两级目录），数据库只存元数据。
 
-**外部 PostgreSQL mount 2GB 调参**（实测稳定）：`shared_buffers=384MB`、`max_connections=60`、
-`work_mem=4MB`、`maintenance_work_mem=64MB`、`wal_buffers=16MB`、`max_wal_size=1GB`、
-应用侧 `pgxpool` 24–32 连接。
+**SQLite 2GB 调参**：`synchronous=NORMAL`（进程重启安全；`FULL` 用于掉电安全）、
+`wal_limit=64MiB`、`busy_timeout=5s`、单进程写协调 FIFO + `BEGIN IMMEDIATE`；详见
+`docs/SQLITE.md`。
 
 ## 5. 图片流式与反压
 

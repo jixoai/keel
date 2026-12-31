@@ -27,16 +27,13 @@ func TestApprovalNotifyConstructorsWorkOnSQLite(t *testing.T) {
 		t.Fatalf("open sqlite store: %v", err)
 	}
 	t.Cleanup(st.Close)
-	if st.PoolForTest() != nil {
-		t.Fatal("SQLite store exposes a pool; this test is not exercising the nil-pool path")
-	}
 	tenant, session := uuid.New(), uuid.New()
 	if created, err := st.CreateTenantReport(ctx, tenant, "serve-approval-notify"); err != nil || !created {
 		t.Fatalf("create tenant: created=%v err=%v", created, err)
 	}
 
 	// Approval provenance: open -> answer -> read back through the service.
-	approvals := approval.NewService(approval.Options{Store: approval.NewPostgresStore(st)})
+	approvals := approval.NewService(approval.Options{Store: approval.NewSQLiteStore(st)})
 	decision := uuid.New()
 	if _, created, err := approvals.Open(ctx, approval.Record{
 		TenantID: tenant.String(), SessionID: session.String(), DecisionID: decision.String(),
@@ -60,7 +57,7 @@ func TestApprovalNotifyConstructorsWorkOnSQLite(t *testing.T) {
 
 	// Notifications: push -> read -> list through the service.
 	notifications := notify.NewService(notify.Options{
-		Store: notify.NewPostgresStore(st),
+		Store: notify.NewSQLiteStore(st),
 	})
 	// The read path detaches a fallback sweep (#349 stage 4, review P2). Registered
 	// after st.Close, so it runs first (t.Cleanup is LIFO): the sweep must be done

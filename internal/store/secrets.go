@@ -9,7 +9,7 @@ package store
 import (
 	"context"
 	"errors"
-	"fmt"
+
 	"time"
 
 	"github.com/google/uuid"
@@ -70,29 +70,9 @@ func TenantSecretAAD(tenantID uuid.UUID, name string) []byte {
 // tenant's secrets in name order. A tenant with none is an empty slice, not an
 // error.
 func (s *Store) ListTenantSecrets(ctx context.Context, tenantID uuid.UUID) ([]TenantSecretMeta, error) {
-	if s.sqlite != nil {
-		return s.sqlite.listTenantSecrets(ctx, tenantID)
-	}
-	rows, err := s.pool.Query(ctx,
-		`SELECT name, preview, created_at, updated_at FROM tenant_secrets
-		 WHERE tenant_id = $1 ORDER BY name`, tenantID)
-	if err != nil {
-		return nil, fmt.Errorf("store: list tenant secrets: %w", err)
-	}
-	defer rows.Close()
-	out := make([]TenantSecretMeta, 0, 8)
-	for rows.Next() {
-		var meta TenantSecretMeta
-		var preview *string
-		if err := rows.Scan(&meta.Name, &preview, &meta.CreatedAt, &meta.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("store: scan tenant secret: %w", err)
-		}
-		if preview != nil {
-			meta.Preview = *preview
-		}
-		out = append(out, meta)
-	}
-	return out, rows.Err()
+
+	return s.sqlite.listTenantSecrets(ctx, tenantID)
+
 }
 
 // GetTenantSecret decrypts one secret for the resolving path (an attempt, a
@@ -104,24 +84,9 @@ func (s *Store) GetTenantSecret(ctx context.Context, tenantID uuid.UUID, name st
 	if box == nil {
 		return nil, false, ErrSecretKeyMissing
 	}
-	if s.sqlite != nil {
-		return s.sqlite.getTenantSecret(ctx, tenantID, name, box)
-	}
-	var sealed []byte
-	err := s.pool.QueryRow(ctx,
-		`SELECT ciphertext FROM tenant_secrets WHERE tenant_id = $1 AND name = $2`,
-		tenantID, name).Scan(&sealed)
-	if errors.Is(err, ErrNotFound) {
-		return nil, false, nil
-	}
-	if err != nil {
-		return nil, false, fmt.Errorf("store: get tenant secret: %w", err)
-	}
-	plaintext, err := box.Open(sealed, TenantSecretAAD(tenantID, name))
-	if err != nil {
-		return nil, false, err
-	}
-	return plaintext, true, nil
+
+	return s.sqlite.getTenantSecret(ctx, tenantID, name, box)
+
 }
 
 // PutTenantSecret encrypts and upserts one secret, returning the row's
@@ -133,39 +98,16 @@ func (s *Store) PutTenantSecret(ctx context.Context, tenantID uuid.UUID, name st
 	if box == nil {
 		return time.Time{}, ErrSecretKeyMissing
 	}
-	if s.sqlite != nil {
-		return s.sqlite.putTenantSecret(ctx, tenantID, name, plaintext, box)
-	}
-	sealed, err := box.Seal(plaintext, TenantSecretAAD(tenantID, name))
-	if err != nil {
-		return time.Time{}, err
-	}
-	var updatedAt time.Time
-	err = s.pool.QueryRow(ctx,
-		`INSERT INTO tenant_secrets (tenant_id, name, ciphertext, preview)
-		 VALUES ($1, $2, $3, $4)
-		 ON CONFLICT (tenant_id, name) DO UPDATE
-		 SET ciphertext = EXCLUDED.ciphertext, preview = EXCLUDED.preview, updated_at = now()
-		 RETURNING updated_at`,
-		tenantID, name, sealed, SecretPreview(plaintext)).Scan(&updatedAt)
-	if err != nil {
-		return time.Time{}, fmt.Errorf("store: put tenant secret: %w", err)
-	}
-	return updatedAt, nil
+
+	return s.sqlite.putTenantSecret(ctx, tenantID, name, plaintext, box)
+
 }
 
 // DeleteTenantSecret drops one secret. The bool reports whether a row existed:
 // a delete of a name that was never stored is not an error, and the caller may
 // answer idempotently.
 func (s *Store) DeleteTenantSecret(ctx context.Context, tenantID uuid.UUID, name string) (bool, error) {
-	if s.sqlite != nil {
-		return s.sqlite.deleteTenantSecret(ctx, tenantID, name)
-	}
-	tag, err := s.pool.Exec(ctx,
-		`DELETE FROM tenant_secrets WHERE tenant_id = $1 AND name = $2`,
-		tenantID, name)
-	if err != nil {
-		return false, fmt.Errorf("store: delete tenant secret: %w", err)
-	}
-	return tag.RowsAffected() > 0, nil
+
+	return s.sqlite.deleteTenantSecret(ctx, tenantID, name)
+
 }

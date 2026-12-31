@@ -6,19 +6,21 @@ import (
 	"time"
 )
 
-// SQLiteEngine is the embedded, file-backed engine. It is always compiled into
-// the binary and is the default core engine: it needs no network and no
-// external service.
+// SQLiteEngine is the embedded, file-backed liustack/sqlite engine. It is
+// always compiled into the binary and is the one built-in engine: it needs no
+// network and no external service.
 type SQLiteEngine struct{}
 
 var _ Engine = SQLiteEngine{}
 
 // Descriptor describes the sqlite engine truthfully: durable and
-// migration-owning, but single-process, without RLS and without LISTEN/NOTIFY.
+// migration-owning, embedded in the process, single-process for leases, without
+// RLS and without SQL LISTEN/NOTIFY (cross-process wakeups and queues come from
+// github.com/liustack/sqlite's cdc/queue APIs, not from a database-level pub/sub).
 func (SQLiteEngine) Descriptor() Descriptor {
 	return Descriptor{
 		Kind:        KindSQLite,
-		DisplayName: "SQLite (embedded)",
+		DisplayName: "liustack/SQLite (embedded)",
 		Capabilities: Capabilities{
 			Durable:            true,
 			Migrations:         true,
@@ -70,8 +72,8 @@ func (SQLiteEngine) Descriptor() Descriptor {
 	}
 }
 
-// Validate enforces the sqlite mount shape: a control path, no PostgreSQL
-// settings, a durable synchronous policy and the single-process profile.
+// Validate enforces the sqlite mount shape: a control path, a durable
+// synchronous policy and the single-process profile.
 func (SQLiteEngine) Validate(spec MountSpec) error {
 	if err := validateName(spec); err != nil {
 		return err
@@ -81,12 +83,8 @@ func (SQLiteEngine) Validate(spec MountSpec) error {
 			ErrEngineMismatch, displayName(spec), spec.Engine, KindSQLite)
 	}
 	if spec.SQLite == nil {
-		return fmt.Errorf("%w: mount %q (sqlite) needs a [storage.mounts.sqlite] settings table",
+		return fmt.Errorf("%w: mount %q (sqlite) needs a [[storage.mounts]] settings block",
 			ErrMissingSetting, displayName(spec))
-	}
-	if spec.Postgres != nil {
-		return fmt.Errorf("%w: mount %q is sqlite but declares postgres settings",
-			ErrEngineMismatch, displayName(spec))
 	}
 	if err := validateNamespaces(spec); err != nil {
 		return err

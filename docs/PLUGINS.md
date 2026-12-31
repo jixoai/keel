@@ -82,7 +82,8 @@ result — callers must not put credentials in an action payload; this path has 
 secret-resolution step.
 
 The dispatcher claims one task with a bounded lease, renews it while the plugin
-call is in flight, and settles the row. PostgreSQL claims with `FOR UPDATE SKIP
+call is in flight, and settles the row. SQLite claims inside one `BEGIN IMMEDIATE`
+tenant-file transaction (PostgreSQL is gone since issue #749).
 LOCKED`; SQLite claims under `BEGIN IMMEDIATE` on the tenant file. A second
 dispatcher receives no task. A settle/renew from a stale or expired lease is
 refused.
@@ -139,14 +140,14 @@ plugin leaves the routes at 503 and reports `plugins.actions=false` /
 
 ## Storage matrix
 
-| Contract | PostgreSQL | SQLite |
-|---|---|---|
-| registry/assembly | yes | yes |
-| process supervisor + dial-only session | yes | yes |
-| `plugin_action_tasks` | `schema.sql`, RLS policy | tenant schema v15 |
-| single-winner claim | `FOR UPDATE SKIP LOCKED` | one `BEGIN IMMEDIATE` tenant-file transaction |
-| durable leases | yes | yes (writer lock is cross-process) |
-| missing backend/capability | typed `ErrUnsupported`, no in-memory fallback | typed `ErrUnsupported`, no in-memory fallback |
+| Contract | SQLite (only engine) |
+|---|---|
+| registry/assembly | yes |
+| process supervisor + dial-only session | yes |
+| `plugin_action_tasks` | tenant schema v15 |
+| single-winner claim | one `BEGIN IMMEDIATE` tenant-file transaction |
+| durable leases | yes (writer lock is cross-process) |
+| missing backend/capability | typed `ErrUnsupported`, no in-memory fallback |
 
 External services (MCP connection pools, BU/CU bridges, the SSE fan-out hub)
 keep only ephemeral in-memory connection state. A mutating operation from one of
@@ -163,4 +164,4 @@ go test ./internal/pluginaction/... ./internal/store
 go test -race ./internal/pluginassembly ./internal/pluginaction
 ```
 
-`KEEL_TEST_DSN` enables the PostgreSQL store parity test; SQLite runs always.
+SQLite is the only engine (issue #749 removed PostgreSQL and `KEEL_TEST_DSN`): the suite runs on temporary SQLite files.

@@ -1,9 +1,9 @@
 // Distribution assets for the single `keel` product binary. The release
 // workflow fills assets/web.tar.gz (the compressed web client) and, per
 // platform, assets/client.tar.gz (a gzip tar of Keel.app on darwin) or
-// assets/client.zip (the NSH Windows app directory). It embeds no PostgreSQL
-// runtime: the local product starts a SQLite mount under KEEL_HOME, and a
-// deployment that wants PostgreSQL configures an external postgres mount.
+// assets/client.zip (the NSH Windows app directory). It embeds no external
+// database runtime: liustack/sqlite is the only engine (issue #749 removed
+// PostgreSQL), and the local product starts a SQLite mount under KEEL_HOME.
 //
 // A source checkout builds with no runtime assets at all; `keel start` then
 // falls back to web/dist and the local SQLite mount.

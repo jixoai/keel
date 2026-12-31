@@ -2,8 +2,8 @@ package harnessapi
 
 // The external-run projection route's wire contract (change keel-oar-renderer):
 // GET /v1/sessions/{id}/external/projection. The six cells the change names
-// are covered here against a real PostgreSQL (KEEL_TEST_DSN) and a temporary
-// journal directory:
+// are covered here against a real SQLite store (issue #749 removed PostgreSQL
+// and the KEEL_TEST_DSN gate) and a temporary journal directory:
 //
 //   - records:   200 + the exact keel.oar.render-projection/1 document;
 //   - empty:     missing and empty journals answer the same-schema empty document;

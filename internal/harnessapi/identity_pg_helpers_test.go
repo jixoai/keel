@@ -7,7 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -79,23 +79,16 @@ func (f *fakeBotSessionStarter) start(ctx context.Context, request BotSessionReq
 
 func newIdentityEnv(t *testing.T) *identityEnv {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	st, err := store.Open(context.Background(), store.Config{DSN: dsn})
+	st, err := store.Open(context.Background(), store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "identity.db"),
+	})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(st.Close)
 	ctx := context.Background()
 	tenant := uuid.New()
-	// HasSuperAdmin is deployment-global: clear the flag at teardown so another
-	// package's bootstrap test does not inherit this fixture's super admin.
-	t.Cleanup(func() {
-		_, _ = st.PoolForTest().Exec(context.Background(),
-			`UPDATE accounts SET is_super_admin = false WHERE tenant_id = $1`, tenant)
-	})
 	if err := st.CreateTenant(ctx, tenant, "a41-"+tenant.String()[:8]); err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +213,7 @@ func newIdentityEnv(t *testing.T) *identityEnv {
 	env.bridge = bridge
 	env.starter = &fakeBotSessionStarter{t: t, st: st}
 	api := New(Config{
-		Sessions: NewPGSessionLister(st),
+		Sessions: NewSessionLister(st),
 		Identity: st, Access: bridge, StartBotSession: env.starter.start,
 		// The invalidation stream's tests use a short keepalive; the production
 		// default is 15s.

@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store"
 )
 
 // TestCheckpointProjection pins the compaction-projection contract on both
@@ -236,10 +238,23 @@ func TestPruneCheckpointRequestsBoundsLedger(t *testing.T) {
 			}
 			if h.mem != nil {
 				h.clock.advanceTo(h.clock.Now().Add(48 * time.Hour))
-			} else if _, err := h.st.PoolForTest().Exec(ctx,
-				`UPDATE checkpoint_requests SET created_at = now() - interval '10 days'
-				  WHERE tenant_id = $1 AND session_id = $2`, scope.TenantID, scope.SessionID); err != nil {
-				t.Fatalf("age request rows: %v", err)
+			} else {
+				var old int64
+				if err := h.st.TenantRead(ctx, scope.TenantID, func(q store.TenantQuerier) error {
+					var raw int64
+					if err := q.QueryRow(ctx,
+						`SELECT created_at FROM checkpoint_requests WHERE tenant_id = ?1 AND session_id = ?2 LIMIT 1`,
+						scope.TenantID.String(), scope.SessionID.String()).Scan(&raw); err != nil {
+						return err
+					}
+					old = raw - 10*24*int64(time.Hour/time.Microsecond)
+					return nil
+				}); err != nil {
+					t.Fatalf("read request age: %v", err)
+				}
+				kernelTenantExec(t, h.st, scope.TenantID,
+					`UPDATE checkpoint_requests SET created_at = ?3 WHERE tenant_id = ?1 AND session_id = ?2`,
+					scope.TenantID.String(), scope.SessionID.String(), old)
 			}
 			pruned, err = h.k.PruneCheckpointRequests(ctx, scope, CheckpointRequestPruneRequest{TTL: 24 * time.Hour})
 			if err != nil || pruned != 4 {
@@ -373,15 +388,12 @@ func TestPruneCheckpointsKeepsNewest(t *testing.T) {
 
 			// TTL pruning never deletes the newest, even when it is older than the
 			// TTL. Age every row past the TTL first.
-			age := time.Now().Add(-48 * time.Hour)
 			if h.mem != nil {
 				h.clock.advanceTo(time.Now().Add(48 * time.Hour))
 			} else {
-				if _, err := h.st.PoolForTest().Exec(ctx,
-					`UPDATE checkpoints SET created_at = $3 WHERE tenant_id = $1 AND session_id = $2`,
-					scope.TenantID, scope.SessionID, age); err != nil {
-					t.Fatalf("age checkpoints: %v", err)
-				}
+				kernelTenantExec(t, h.st, scope.TenantID,
+					`UPDATE checkpoints SET created_at = created_at - 172800000000 WHERE tenant_id = ?1 AND session_id = ?2`,
+					scope.TenantID.String(), scope.SessionID.String())
 			}
 			pruned, err = h.k.PruneCheckpoints(ctx, scope, PruneRequest{TTL: time.Hour})
 			if err != nil {

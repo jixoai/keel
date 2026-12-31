@@ -1,10 +1,12 @@
 package deploymentconfig
 
-// Mount document conversion, path resolution, cross-mount uniqueness and
-// per-mount secret resolution. Everything here feeds storageengine.MountSpec:
-// the engine package owns the per-mount rules, while this file owns what only
-// the layered loader knows — which file declared an entry, what a relative path
-// resolves against and which environment variable holds a DSN.
+// Mount document conversion, path resolution and cross-mount uniqueness.
+// Everything here feeds storageengine.MountSpec: the engine package owns the
+// per-mount rules, while this file owns what only the layered loader knows —
+// which file declared an entry and what a relative path resolves against.
+// SQLite (github.com/liustack/sqlite) is the only compiled engine; the removed
+// postgres engine and its dsn_env/schema/profile/max_conns/disable_rls keys are
+// rejected by the mount layer validation.
 
 import (
 	"errors"
@@ -23,10 +25,9 @@ var ErrDuplicateMountLocation = errors.New("deploymentconfig: duplicate mount lo
 // specs. Duration and byte-size strings are parsed here; the array position is
 // preserved so a parse error can name storage.mounts[i].
 //
-// Engine-specific keys are populated on both possible settings structs only
-// when a key of that engine was actually present. That is what lets the engine
-// validator refuse a mixed mount: an absent struct means "no foreign keys", a
-// present one with values means the document mixed engines.
+// Engine-specific keys: only the SQLite settings struct exists. A removed
+// postgres key (dsn_env, schema, profile, max_conns, disable_rls) is rejected
+// by validateMountLayer before conversion, so no legacy field can survive.
 func mountsFromLayer(evidence Evidence, layer []mountLayer) ([]storageengine.MountSpec, error) {
 	if len(layer) == 0 {
 		return nil, nil
@@ -39,9 +40,9 @@ func mountsFromLayer(evidence Evidence, layer []mountLayer) ([]storageengine.Mou
 			Engine: storageengine.Kind(strings.TrimSpace(stringValue(entry.Engine))),
 		}
 
-		// SQLite settings: present whenever a sqlite key is declared, whichever
-		// engine the entry names, so a postgres mount that sets `path` fails
-		// validation instead of silently ignoring the key.
+		// SQLite settings are populated whenever a sqlite key is declared or the
+		// entry selects sqlite, so the engine validator sees the full shape and
+		// can reject a non-sqlite engine with its own message.
 		if hasSQLiteKeys(entry) || mount.Engine == storageengine.KindSQLite {
 			busy, err := durationFromEvidence(evidence, key+".busy_timeout", entry.BusyTimeout)
 			if err != nil {
@@ -58,17 +59,6 @@ func mountsFromLayer(evidence Evidence, layer []mountLayer) ([]storageengine.Mou
 				WALLimit:              walLimit,
 				Synchronous:           optionalText(entry.Synchronous),
 				FailClosedOnSyncError: entry.FailClosedOnSyncError,
-			}
-		}
-		// PostgreSQL settings likewise: present whenever a postgres key is
-		// declared, so a sqlite mount that sets dsn_env fails validation.
-		if hasPostgresKeys(entry) || mount.Engine == storageengine.KindPostgres {
-			mount.Postgres = &storageengine.PostgresSettings{
-				DSNEnv:     strings.TrimSpace(stringValue(entry.DSNEnv)),
-				Schema:     optionalText(entry.Schema),
-				Profile:    optionalText(entry.Profile),
-				MaxConns:   intValue(entry.MaxConns),
-				DisableRLS: boolValue(entry.DisableRLS),
 			}
 		}
 		if entry.Namespaces != nil {
@@ -88,16 +78,9 @@ func hasSQLiteKeys(entry mountLayer) bool {
 		entry.WALLimit != nil || entry.Synchronous != nil || entry.FailClosedOnSyncError != nil
 }
 
-// hasPostgresKeys reports whether the entry declares any postgres-only key.
-func hasPostgresKeys(entry mountLayer) bool {
-	return entry.DSNEnv != nil || entry.Schema != nil || entry.Profile != nil ||
-		entry.MaxConns != nil || entry.DisableRLS != nil
-}
-
 // resolveMountPaths resolves every observable mount path against the file that
-// declared the [[storage.mounts]] array. PostgreSQL schema names are not paths
-// and are validated instead; a namespaces override on a sqlite mount is a file,
-// so it is resolved like path and tenants.
+// declared the [[storage.mounts]] array. A namespaces override is a file, so it
+// is resolved like path and tenants.
 func resolveMountPaths(config *Config, evidence Evidence) error {
 	if len(config.Storage.Mounts) == 0 {
 		return nil
@@ -122,37 +105,7 @@ func resolveMountPaths(config *Config, evidence Evidence) error {
 			}
 			mount.SQLite.Tenants = resolved
 		}
-		if mount.Postgres != nil && strings.TrimSpace(mount.Postgres.Schema) != "" {
-			if err := ValidateSchemaName(mount.Postgres.Schema); err != nil {
-				return &Error{
-					File: source.File, Key: fmt.Sprintf("storage.mounts[%d].schema", index),
-					Msg: err.Error(),
-				}
-			}
-		}
-		// A PostgreSQL mount's namespace overrides are schema names, so they get
-		// the reserved-name check too: a board row set in public would land in the
-		// host catalog. The layout already refuses non-identifiers.
-		if mount.Engine == storageengine.KindPostgres {
-			keys := make([]string, 0, len(mount.Namespaces))
-			for key := range mount.Namespaces {
-				keys = append(keys, key)
-			}
-			sort.Strings(keys)
-			for _, key := range keys {
-				// ValidateSchemaName covers the grammar, the 63-byte PostgreSQL
-				// identifier bound and the reserved set; a namespace override is a
-				// schema name and deserves all three.
-				if err := ValidateSchemaName(mount.Namespaces[key]); err != nil {
-					return &Error{
-						File: source.File,
-						Key:  fmt.Sprintf("storage.mounts[%d].namespaces.%s", index, key),
-						Msg:  err.Error(),
-					}
-				}
-			}
-		}
-		if mount.Engine != storageengine.KindSQLite || len(mount.Namespaces) == 0 {
+		if len(mount.Namespaces) == 0 {
 			continue
 		}
 		namespaces := make(map[string]string, len(mount.Namespaces))
@@ -192,12 +145,6 @@ func validateMountConfig(config Config) error {
 		return nil
 	}
 	if err := storageengine.ValidateMounts(storageengine.Builtins(), config.Storage.CoreMount, mounts); err != nil {
-		if errors.Is(err, storageengine.ErrPostgresCoreMount) {
-			// The kernel binds only github.com/liustack/sqlite; point the
-			// operator at the key they must change. External postgres mounts
-			// remain legal for board/superagent/plugins namespaces.
-			return &Error{Key: "storage.core_mount", Err: err, Msg: err.Error()}
-		}
 		// Point at the offending mount entry when the engine message names a
 		// mount this document declares, so an operator edits the right array
 		// position rather than only reading the mount name.
@@ -254,17 +201,7 @@ func mountIndex(mounts []storageengine.MountSpec, name string) int {
 }
 
 // checkCrossMountUniqueness refuses two mounts resolving to one canonical
-// location. The identity a config can compare is (engine, canonical location,
-// schema):
-//
-//	sqlite   -> sqlite  + absolute cleaned control path
-//	postgres -> postgres + dsn_env name + core schema (public when unset)
-//
-// A postgres mount is keyed by the variable NAME, never its value: two mounts
-// reading the same variable with different schemas are distinct namespaces,
-// while the same variable and schema is one database reached twice. The DSN
-// value never enters this comparison, so two env names that happen to hold the
-// same DSN are not reported here; the manager's core identity covers that case.
+// location: the cleaned SQLite control path.
 func checkCrossMountUniqueness(mounts []storageengine.MountSpec) error {
 	seen := make(map[string]string, len(mounts))
 	for _, mount := range mounts {
@@ -280,8 +217,7 @@ func checkCrossMountUniqueness(mounts []storageengine.MountSpec) error {
 
 // mountLocationKey is the canonical uniqueness key of one mount.
 func mountLocationKey(mount storageengine.MountSpec) string {
-	switch {
-	case mount.Engine == storageengine.KindSQLite && mount.SQLite != nil:
+	if mount.Engine == storageengine.KindSQLite && mount.SQLite != nil {
 		// The layout cleans the path; Identity resolves it absolutely. For
 		// config-level uniqueness the cleaned declaration is enough: the loader
 		// has already resolved relative paths against their declaring file.
@@ -290,57 +226,10 @@ func mountLocationKey(mount storageengine.MountSpec) string {
 			path = layout.Core()
 		}
 		return "sqlite|" + path
-	case mount.Engine == storageengine.KindPostgres && mount.Postgres != nil:
-		schema := strings.TrimSpace(mount.Postgres.Schema)
-		if schema == "" {
-			schema = "public"
-		}
-		return "postgres|" + strings.TrimSpace(mount.Postgres.DSNEnv) + "|" + schema
-	default:
-		// An unknown engine is refused earlier; returning a per-mount key keeps
-		// this function total and cannot mask a duplicate.
-		return "invalid|" + mount.Name
 	}
-}
-
-// resolveMountSecrets resolves one DSN per postgres mount. A missing variable
-// fails with a typed error naming the mount and the key; a DSN value never
-// appears in the message. The legacy Secrets.DSN is filled from the core mount
-// when that mount is postgres, so board/superagent code that has not migrated
-// keeps working.
-func resolveMountSecrets(config Config, evidence Evidence, lookup func(string) (string, bool),
-	secrets *Secrets) error {
-	if secrets.MountDSNs == nil {
-		secrets.MountDSNs = map[string]string{}
-	}
-	for index, mount := range config.Storage.Mounts {
-		if mount.Engine != storageengine.KindPostgres || mount.Postgres == nil {
-			continue
-		}
-		env := strings.TrimSpace(mount.Postgres.DSNEnv)
-		if env == "" {
-			// ValidateMounts already refused this; skipping keeps the loop total
-			// for a document validated elsewhere (the global layer alone).
-			continue
-		}
-		key := fmt.Sprintf("storage.mounts[%d].dsn_env", index)
-		source := evidenceSource(evidence, "storage.mounts")
-		if !envNamePattern.MatchString(env) {
-			return &Error{File: source.File, Key: key,
-				Msg: "environment variable name is invalid (want [A-Za-z_][A-Za-z0-9_]*)"}
-		}
-		value, ok := lookup(env)
-		if !ok || strings.TrimSpace(value) == "" {
-			return &SecretError{File: source.File, Key: key, Env: env}
-		}
-		secrets.MountDSNs[mount.Name] = value
-	}
-	// The legacy single DSN mirror: board/superagent consumers still read
-	// Secrets.DSN for the core database.
-	if coreDSN, ok := secrets.MountDSNs[config.Storage.CoreMount]; ok {
-		secrets.DSN = coreDSN
-	}
-	return nil
+	// An unknown engine is refused earlier; returning a per-mount key keeps
+	// this function total and cannot mask a duplicate.
+	return "invalid|" + mount.Name
 }
 
 // resolveOptionalDeclaredPath resolves a maybe-empty path against the declaring

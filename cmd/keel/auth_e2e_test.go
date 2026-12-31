@@ -9,6 +9,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -19,9 +20,10 @@ import (
 )
 
 // These tests exercise the real auth controller over HTTP against a real
-// PostgreSQL database. They are skipped unless KEEL_TEST_DSN names a dedicated
-// database; the test tenant's accounts are deleted on cleanup so the
-// deployment-wide "no super admin" predicate is repeatable.
+// liustack/sqlite database (each test opens its own temporary file; issue #749
+// removed PostgreSQL and the KEEL_TEST_DSN gate). The test tenant's accounts
+// are deleted on cleanup so the deployment-wide "no super admin" predicate is
+// repeatable.
 type authTestEnv struct {
 	t        *testing.T
 	st       *store.Store
@@ -63,12 +65,11 @@ func newAuthTestEnvWithProduct(t *testing.T, mode authMode, tenantID uuid.UUID, 
 // mount extra handlers (for example /plugins/) behind the same middleware.
 func newAuthTestEnvWithMux(t *testing.T, mode authMode, tenantID uuid.UUID, mount func(*http.ServeMux, *store.Store)) *authTestEnv {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "auth-e2e.db"),
+	})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -298,29 +299,10 @@ func (e *authTestEnv) bootstrapAdmin(password string) (uuid.UUID, map[string]str
 
 func cleanupAuthTenant(t *testing.T, st *store.Store, tenantID uuid.UUID) {
 	t.Helper()
-	if st.Backend() == store.BackendSQLite {
-		// SQLite test stores are per-test temp files; cleanup SQL would need a
-		// pgx pool that SQLite does not have.
-		return
-	}
-	t.Cleanup(func() {
-		ctx := context.Background()
-		// Delete in FK order: bots -> profiles -> roles -> accounts. Audit rows
-		// deliberately stay (auth_events is append-only).
-		for _, statement := range []string{
-			`DELETE FROM notifications WHERE tenant_id = $1`,
-			`DELETE FROM bot_api_keys WHERE tenant_id = $1`,
-			`DELETE FROM bots WHERE tenant_id = $1`,
-			`DELETE FROM profiles WHERE tenant_id = $1`,
-			`DELETE FROM roles WHERE tenant_id = $1`,
-			`DELETE FROM permission_group_members WHERE tenant_id = $1`,
-			`DELETE FROM accounts WHERE tenant_id = $1`,
-		} {
-			if _, err := st.PoolForTest().Exec(ctx, statement, tenantID); err != nil {
-				t.Logf("cleanup %q: %v", statement, err)
-			}
-		}
-	})
+	// Each SQLite test store is a per-test temp file, so there is no shared
+	// deployment-wide account table to clean (SQLite is the only backend).
+	_ = st
+	_ = tenantID
 }
 
 // TestEnsureServeTenantProvisionsEmptyDatabase covers the container bootstrap
@@ -328,21 +310,16 @@ func cleanupAuthTenant(t *testing.T, st *store.Store, tenantID uuid.UUID) {
 // tenants row. The tenant must exist before the token is stored or the first
 // session placement write fails on groups_tenant_fk.
 func TestEnsureServeTenantProvisionsEmptyDatabase(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "auth-provision.db"),
+	})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
 	t.Cleanup(st.Close)
 	tenantID := uuid.New()
-	t.Cleanup(func() {
-		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM auth_events WHERE tenant_id = $1`, tenantID)
-		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM tenants WHERE tenant_id = $1`, tenantID)
-	})
 	if err := ensureServeTenant(ctx, st, tenantID, discardLogger()); err != nil {
 		t.Fatalf("ensure serve tenant: %v", err)
 	}

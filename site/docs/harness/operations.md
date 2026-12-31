@@ -39,11 +39,9 @@ and module topology come only from that document; `keel serve`/`keel daemon`
 reject the legacy topology flags and env (`--dsn`, `--tenant`, `--auth`, `--addr`,
 `KEEL_DSN`, `KEEL_SERVE_TENANT`, `KEEL_CONFIG_FILE`, `KEEL_BOARD_*`, ...).
 
-For an external PostgreSQL database, declare a second mount and bind a non-core
-namespace (for example `board`) to it with `keel storage bind board <mount>`
-(`dsn_env` names the environment variable; the DSN itself is never written to the
-document). `core_mount` must stay SQLite; a PostgreSQL core is rejected at
-config load. See
+PostgreSQL is removed (issue #749): `engine = "postgres"` and `dsn_env`/`schema`/`profile`
+are rejected at config load. A second `engine = "sqlite"` mount can hold a non-core namespace,
+bound with `keel storage bind board <mount>`. See
 [Storage mounts](https://github.com/jixoai/keel/blob/main/docs/STORAGE-MOUNTS.md).
 
 | Variable / flag | Meaning | Default |
@@ -55,7 +53,7 @@ config load. See
 | `[server].tenant` | the single tenant this process acts as (required when auth is on) | — |
 | `[server].insecure` | explicit acknowledgement for `auth = "off"` | `false` |
 | `[storage].core_mount` | name of the `[[storage.mounts]]` entry that holds core | — |
-| `[[storage.mounts]]` | `name`, `engine = "sqlite" \| "postgres"`, `path` or `dsn_env`/`schema`/`profile` | — |
+| `[[storage.mounts]]` | `name`, `engine = "sqlite"`, `path`, `tenants`, `busy_timeout`, `wal_limit`, `synchronous`, `fail_closed_on_sync_error` | — |
 | `[assembly].file` | tenant assembly `config.toml` (the old `--config-file` role) | — |
 | `KEEL_SECRET_KEY` | 32-byte base64/hex key for cookie + CSRF signing; also enables AES-256-GCM tenant secret storage | required (`auth=required`) |
 | `KEEL_BOOTSTRAP_TOKEN` | one-time setup token for a container-like first boot | — |
@@ -97,8 +95,8 @@ Operational facts worth knowing before you expose the port:
 - `keel serve` is **single-tenant** (`[server].tenant` in the project config);
   multi-tenant reuse needs the multi-tenant front (that is a product decision,
   not a flag).
-- The process is stateless: every fact is in the core mount (SQLite files only; PostgreSQL is
-  an external mount for non-core namespaces) plus the CAS for large blobs, so
+- The process is stateless: every fact is in the core mount (SQLite files only; PostgreSQL
+  was removed) plus the CAS for large blobs, so
   `kill -9` is a supported failure mode, not an incident
   (`docs/ARCHITECTURE.md` §3). A SQLite deployment is single-process: stop the
   old process before the new binary starts.
@@ -145,8 +143,8 @@ directory; the ledger does not contain plugin binaries.
 | Where plugins come from | bundled manifests embedded in the binary (`internal/pluginpkg/builtin/`, twelve of them) **plus** packages discovered under the plugins root at boot |
 | Install / update | `POST /v1/plugins/install` `{path}`; `POST /v1/plugins/{id}/update` `{path?}` — two-phase: `202` opens a durable approval (`POST /v1/plugin-approvals/{decisionId}` answers it), then the retry with `decisionId` answers `201`; a refusal is `409` |
 | Enable / disable / uninstall | `POST /v1/plugins/{id}/enable` (likewise `disable`, `uninstall`); uninstall requires `disabled` and no enabled dependents; bundled plugins are disabled, never uninstalled |
-| State | persisted in the `plugins` table (`internal/store/schema.sql:1001`): `installed`/`enabled`/`disabled`/`failed`/`invalid`; the row keeps its state when the package goes missing so the reason stays visible |
-| Audit | `GET /v1/plugins/audit` (`internal/store/schema.sql:1026`): every lifecycle action and every refused approval or permission denial, keyset-paginated by `after` |
+| State | persisted in the `plugins` table (`internal/store/sqliteadapter/schema.go:434`): `installed`/`enabled`/`disabled`/`failed`/`invalid`; the row keeps its state when the package goes missing so the reason stays visible |
+| Audit | `GET /v1/plugins/audit` (`internal/store/sqliteadapter/schema.go:453`): every lifecycle action and every refused approval or permission denial, keyset-paginated by `after` |
 | Visible at | `GET /v1/plugins` (`internal/harnessapi/plugins.go:56`) + the web plugin page; the plugin's UI at `/plugins/<id>/` for enabled plugins |
 | Persistence rule | a persisted disable survives restarts; only a first boot applies a bundled plugin's default enablement |
 
@@ -181,11 +179,11 @@ log query, not a debugging session (`internal/servicehost/audit.go`,
 
 The **handoff** shift change is a `cmd/runtime` feature: two `cmd/runtime`
 processes share one **SQLite** control database (`internal/handoff/runtime_process_test.go:1`;
-`cmd/runtime/main.go:232` builds the handoff registry from `st.ControlDB()`) and the coordinator is
-wired as the HTTP `Control` surface (`cmd/runtime/main.go:691`; full protocol in
+`cmd/runtime/main.go:231` builds the handoff registry from `st.ControlDB()`) and the coordinator is
+wired as the HTTP `Control` surface (`cmd/runtime/main.go:690`; full protocol in
 `docs/HANDOFF.md` and
 [Recovery and compaction](/harness/recovery-and-compaction) §3). `keel serve`
-never sets `httpapi.Config.Control` (`cmd/keel/serve.go:1994`), so
+never sets `httpapi.Config.Control` (`cmd/keel/serve.go:1966`), so
 `POST /v1/runtime/drain` and `GET /v1/runtime/status` answer 503 there
 (`internal/httpapi/runtime.go:211`, `:225`).
 

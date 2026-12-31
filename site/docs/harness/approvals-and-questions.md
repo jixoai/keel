@@ -41,9 +41,9 @@ open ──▶ (waiting) ──┬─▶ answered      (option and/or free text;
   decisions is a bug (`internal/harnessext/decisions.go:413`).
 - The primitive is **single-writer per session**: waiters, timeout timers and
   per-question locks live in this process, and the durable row exists for
-  crash-restart recovery of the same process. A multi-replica deployment routes
-  a session to one replica (PostgreSQL single primary + lease); concurrent
-  answering of one decision from two replicas is out of scope (see the
+  crash-restart recovery of the same process. One process owns a session (every
+  SQLite file has one writer); concurrent answering of one decision from two
+  processes is out of scope (see the
   decisions (approvals and questions) operational constraints in
   `docs/RUNBOOK.md` and `docs/MATURITY.md`).
 - An MCP elicitation (`mcp.elicitation`) that is skipped records
@@ -76,7 +76,7 @@ other questions remain answerable, the decision remains `open`, and the
 intermediate journal/stream entry is `question_answered`. A replay of the same
 question answer is idempotent; a different answer is a 409 conflict. Durable
 rows keep the per-question answers in the task document, so a restart or
-`kill -9` resumes the same locked set on SQLite and PostgreSQL alike.
+`kill -9` resumes the same locked set (SQLite is the only engine).
 
 Because the decision id is deterministic, a client that resends an answer after
 a network failure converges instead of forking the conversation.

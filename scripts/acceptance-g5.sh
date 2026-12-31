@@ -11,9 +11,9 @@
 # Usage:
 #   scripts/acceptance-g5.sh [evidence-dir]
 #
-# The DSN is read from KEEL_TEST_DSN or .env.local and never written to the
-# report or logs. The default evidence directory is the keel-ga change's G5
-# evidence folder.
+# SQLite is the only engine (issue #749 removed PostgreSQL and KEEL_TEST_DSN);
+# the gates run on SQLite files. The default evidence directory is the keel-ga
+# change's G5 evidence folder.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -55,7 +55,6 @@ meta = {
     "dirty": bool(run("git", "status", "--porcelain")),
     "goVersion": run("go", "version"),
     "dockerVersion": run("docker", "version", "--format", "{{.Server.Version}}"),
-    "pgVersion": run("docker", "exec", "keel-pg", "psql", "-U", "postgres", "-Atc", "select version()"),
     "host": platform.platform(),
     "arch": platform.machine(),
     "profile": {
@@ -65,10 +64,10 @@ meta = {
         "image": "1MiB every 60s",
         "fakeProviderDelayMS": 30000,
         "chaos": "SIGKILL every 30s for 600s; settle 20s; 16 sessions",
-        "databases": ["keel_test_ga_g5", "keel_test_ga_g5_chaos"],
+        "databases": ["sqlite (temporary control files)"],
         "ports": [13750, 13751, 13760, 13761],
     },
-    "reproduce": "KEEL_TEST_DSN=... scripts/acceptance-g5.sh",
+    "reproduce": "scripts/acceptance-g5.sh",
 }
 with open(sys.argv[1], "w", encoding="utf-8") as fh:
     json.dump(meta, fh, ensure_ascii=False, indent=2)

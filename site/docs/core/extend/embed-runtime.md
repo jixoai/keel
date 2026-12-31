@@ -42,18 +42,19 @@ Both entry points build the same pieces in the same order; `cmd/runtime` is the 
    `Backend: store.BackendSQLite`) — opens the SQLite core store (the kernel binds only
    github.com/liustack/sqlite; `openRuntimeStore` refuses a `postgres://` DSN with
    `store.ErrBackendUnsupported` before calling `store.Open`, `cmd/runtime/main.go:71`). A bare
-   `store.Open` with a `postgres://` DSN would resolve to PostgreSQL and try to open a pgx pool.
+   `store.Open` with a `postgres://` DSN is refused by `store.resolveBackend` with
+   `store.ErrBackendUnsupported` before any file is opened.
 2. `kernel.NewSQLite(st, ...)` — applies the tenant-file migrations and binds the SQLite kernel
    log store (`cmd/runtime/main.go:172`).
 3. `kernel.New(kernelLog, kernel.Options{Audit, Limits, OnCommit})` — the ledger object; `OnCommit`
-   feeds metrics without blocking the write path (`cmd/runtime/main.go:214`,
+   feeds metrics without blocking the write path (`cmd/runtime/main.go:213`,
    `internal/kernel/kernel.go:756`).
 4. `servicehost.Boot(ctx, cfg)` — resolves the default loadout from the tenant document, applies it
    through the service-graph engine, asserts every run-path service is `ACTIVE`, and starts the
-   host ticker that collects expired generations (`cmd/runtime/main.go:435`,
+   host ticker that collects expired generations (`cmd/runtime/main.go:434`,
    `internal/servicehost/host.go:254`).
 5. `httpapi.New(httpapi.Config{...})` — the HTTP/SSE shell reads its projection and write-path
-   handles from the **service instances**, not from globals (`cmd/runtime/main.go:556`).
+   handles from the **service instances**, not from globals (`cmd/runtime/main.go:555`).
 
 `servicehost.Config` is the embedding surface (`internal/servicehost/host.go:161`):
 

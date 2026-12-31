@@ -1,9 +1,9 @@
 package store
 
 // Session binding projection (change keel-bot-identity-access, A4.2b3a). These
-// tests run against the real test database (KEEL_TEST_DSN): the schema no
-// longer carries the pre-A4 bound_* columns, sessions.bot_id/team_bot_id are
-// the ownership truth, and a selection can never move that ownership.
+// tests run over SQLite (the only backend, issue #749): the schema no longer
+// carries the pre-A4 bound_* columns, sessions.bot_id/team_bot_id are the
+// ownership truth, and a selection can never move that ownership.
 
 import (
 	"context"
@@ -13,65 +13,67 @@ import (
 	"github.com/google/uuid"
 )
 
-func cleanupSessionBindingTenant(t *testing.T, st *Store, tenants ...uuid.UUID) {
-	t.Helper()
-	t.Cleanup(func() {
-		ctx := context.Background()
-		for _, tenant := range tenants {
-			_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM events WHERE tenant_id = $1`, tenant)
-			_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM sessions WHERE tenant_id = $1`, tenant)
-			_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM team_bots WHERE tenant_id = $1`, tenant)
-			_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM bots WHERE tenant_id = $1`, tenant)
-			_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM profiles WHERE tenant_id = $1`, tenant)
-			_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM roles WHERE tenant_id = $1`, tenant)
-			_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM accounts WHERE tenant_id = $1`, tenant)
-			_, _ = st.PoolForTest().Exec(ctx, `DELETE FROM tenants WHERE tenant_id = $1`, tenant)
-		}
-	})
-}
-
 // TestSessionBindingSchemaDropsLegacyColumns pins the retirement: the old
 // newest-selection columns and indexes are gone, and the ownership columns the
 // projection reads exist.
 func TestSessionBindingSchemaDropsLegacyColumns(t *testing.T) {
 	st := readyTestStore(t)
 	ctx := context.Background()
+	tenant := uuid.New()
+	if err := st.CreateTenant(ctx, tenant, "binding-schema"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.CreateSession(ctx, tenant, uuid.New()); err != nil {
+		t.Fatal(err)
+	}
 
-	for _, column := range []string{"bound_agent_id", "bound_team_id", "bound_seq", "bound_at"} {
-		var exists bool
-		if err := st.PoolForTest().QueryRow(ctx,
-			`SELECT EXISTS (
-			    SELECT 1 FROM information_schema.columns
-			     WHERE table_schema = current_schema() AND table_name = 'sessions' AND column_name = $1
-			 )`, column).Scan(&exists); err != nil {
+	columns := func(table string) map[string]bool {
+		t.Helper()
+		out := map[string]bool{}
+		err := st.TenantRead(ctx, tenant, func(q TenantQuerier) error {
+			rows, err := q.Query(ctx, `SELECT name FROM pragma_table_info(?1)`, table)
+			if err != nil {
+				return err
+			}
+			defer rows.Close()
+			for rows.Next() {
+				var name string
+				if err := rows.Scan(&name); err != nil {
+					return err
+				}
+				out[name] = true
+			}
+			return rows.Err()
+		})
+		if err != nil {
 			t.Fatal(err)
 		}
-		if exists {
+		return out
+	}
+	sessionColumns := columns("sessions")
+	for _, column := range []string{"bound_agent_id", "bound_team_id", "bound_seq", "bound_at"} {
+		if sessionColumns[column] {
 			t.Fatalf("sessions.%s still exists; the legacy binding projection was not dropped", column)
 		}
 	}
-	for _, index := range []string{"sessions_bound_agent", "sessions_bound_team"} {
-		var exists bool
-		if err := st.PoolForTest().QueryRow(ctx,
-			`SELECT to_regclass($1) IS NOT NULL`, index).Scan(&exists); err != nil {
-			t.Fatal(err)
-		}
-		if exists {
-			t.Fatalf("index %s still exists", index)
-		}
-	}
 	for _, column := range []string{"bot_id", "team_bot_id"} {
-		var exists bool
-		if err := st.PoolForTest().QueryRow(ctx,
-			`SELECT EXISTS (
-			    SELECT 1 FROM information_schema.columns
-			     WHERE table_schema = current_schema() AND table_name = 'sessions' AND column_name = $1
-			 )`, column).Scan(&exists); err != nil {
-			t.Fatal(err)
-		}
-		if !exists {
+		if !sessionColumns[column] {
 			t.Fatalf("sessions.%s is missing", column)
 		}
+	}
+	if err := st.TenantRead(ctx, tenant, func(q TenantQuerier) error {
+		var n int
+		if err := q.QueryRow(ctx,
+			`SELECT count(*) FROM sqlite_schema WHERE type = 'index' AND name IN ('sessions_bound_agent', 'sessions_bound_team')`).
+			Scan(&n); err != nil {
+			return err
+		}
+		if n != 0 {
+			t.Fatalf("legacy binding indexes still exist (%d)", n)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -81,7 +83,6 @@ func TestSessionBindingIsOwnership(t *testing.T) {
 	st := readyTestStore(t)
 	ctx := context.Background()
 	account, _, _, bot := identityFixture(t, st)
-	cleanupSessionBindingTenant(t, st, account.TenantID)
 
 	team, err := st.CreateTeamBot(ctx, TeamBotRecord{
 		TenantID: account.TenantID, ID: "team-" + account.Username, Name: "Team",
@@ -123,7 +124,6 @@ func TestSessionBindingNeverMovesOwnership(t *testing.T) {
 	st := readyTestStore(t)
 	ctx := context.Background()
 	account, _, profile, bot := identityFixture(t, st)
-	cleanupSessionBindingTenant(t, st, account.TenantID)
 	member, err := st.CreateBot(ctx, BotRecord{
 		TenantID: account.TenantID, ID: bot.ID + "-member", Name: "Member",
 		ProfileID: profile.ID, ModelKind: "text",
@@ -163,7 +163,6 @@ func TestSessionBindingRefusesUnownedSession(t *testing.T) {
 	st := readyTestStore(t)
 	ctx := context.Background()
 	account, _, _, bot := identityFixture(t, st)
-	cleanupSessionBindingTenant(t, st, account.TenantID)
 	sessionID := uuid.New()
 	if err := st.CreateSession(ctx, account.TenantID, sessionID); err != nil {
 		t.Fatal(err)
@@ -174,7 +173,11 @@ func TestSessionBindingRefusesUnownedSession(t *testing.T) {
 	if _, err := st.SetSessionBinding(ctx, account.TenantID, uuid.New(), bot.ID, ""); !errors.Is(err, ErrNoSession) {
 		t.Fatalf("missing session binding err = %v, want ErrNoSession", err)
 	}
-	if _, err := st.SetSessionBinding(ctx, uuid.New(), sessionID, bot.ID, ""); !errors.Is(err, ErrNoSession) {
+	foreign := uuid.New()
+	if created, err := st.CreateTenantReport(ctx, foreign, "binding-foreign"); err != nil || !created {
+		t.Fatalf("create foreign tenant: created=%v err=%v", created, err)
+	}
+	if _, err := st.SetSessionBinding(ctx, foreign, sessionID, bot.ID, ""); !errors.Is(err, ErrNoSession) {
 		t.Fatalf("foreign session binding err = %v, want ErrNoSession", err)
 	}
 }
@@ -185,7 +188,6 @@ func TestSessionBindingTeamSnapshotIsExact(t *testing.T) {
 	st := readyTestStore(t)
 	ctx := context.Background()
 	account, _, _, bot := identityFixture(t, st)
-	cleanupSessionBindingTenant(t, st, account.TenantID)
 	first, err := st.CreateTeamBot(ctx, TeamBotRecord{
 		TenantID: account.TenantID, ID: "team-first-" + account.Username, Name: "First",
 		Mission: "ship", Roster: []byte(`[{"botId":"` + bot.ID + `","role":"captain"}]`),

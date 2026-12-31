@@ -47,14 +47,16 @@ type taskGraphCounts struct {
 func readTaskGraphCounts(t *testing.T, st *store.Store, tenant, session uuid.UUID) taskGraphCounts {
 	t.Helper()
 	var counts taskGraphCounts
-	err := st.PoolForTest().QueryRow(context.Background(), `
-		SELECT
-		  (SELECT count(*) FROM task_cards  WHERE tenant_id = $1 AND session_id = $2),
-		  (SELECT count(*) FROM task_events WHERE tenant_id = $1 AND session_id = $2),
-		  (SELECT count(*) FROM task_events WHERE tenant_id = $1 AND session_id = $2 AND kind = 'task.created'),
-		  (SELECT count(*) FROM events      WHERE tenant_id = $1 AND session_id = $2 AND kind = 'task.created'),
-		  (SELECT count(*) FROM events      WHERE tenant_id = $1 AND session_id = $2)`,
-		tenant, session).Scan(&counts.Cards, &counts.TaskEvents, &counts.TaskCreated, &counts.LedgerTaskCreated, &counts.LedgerEvents)
+	err := st.TenantRead(context.Background(), tenant, func(q store.TenantQuerier) error {
+		return q.QueryRow(context.Background(), `
+			SELECT
+			  (SELECT count(*) FROM task_cards  WHERE tenant_id = ?1 AND session_id = ?2),
+			  (SELECT count(*) FROM task_events WHERE tenant_id = ?1 AND session_id = ?2),
+			  (SELECT count(*) FROM task_events WHERE tenant_id = ?1 AND session_id = ?2 AND kind = 'task.created'),
+			  (SELECT count(*) FROM events      WHERE tenant_id = ?1 AND session_id = ?2 AND kind = 'task.created'),
+			  (SELECT count(*) FROM events      WHERE tenant_id = ?1 AND session_id = ?2)`,
+			tenant.String(), session.String()).Scan(&counts.Cards, &counts.TaskEvents, &counts.TaskCreated, &counts.LedgerTaskCreated, &counts.LedgerEvents)
+	})
 	if err != nil {
 		t.Fatalf("task graph counts: %v", err)
 	}
@@ -109,7 +111,7 @@ func TestExternalProjectionDoesNotPolluteTaskGraph(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("create external session: %v", err)
 	}
-	kernelLog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	kernelLog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatalf("kernel store: %v", err)
 	}
@@ -117,7 +119,7 @@ func TestExternalProjectionDoesNotPolluteTaskGraph(t *testing.T) {
 	tasks := tasklog.New(tasklog.Options{
 		Committer:  kern,
 		Reader:     kern,
-		Projection: tasklog.NewPGProjection(st),
+		Projection: tasklog.NewSQLiteProjection(st),
 		Now:        func() time.Time { return time.Now().UTC() },
 	})
 	scope := kernel.Scope{TenantID: tenant, SessionID: sessionID}
@@ -207,9 +209,11 @@ func TestExternalProjectionDoesNotPolluteTaskGraph(t *testing.T) {
 		t.Fatalf("projection identity = %+v", wire)
 	}
 	var cardStillThere bool
-	if err := st.PoolForTest().QueryRow(ctx,
-		`SELECT EXISTS (SELECT 1 FROM task_cards WHERE tenant_id = $1 AND session_id = $2 AND task_id = $3)`,
-		tenant, sessionID, card.TaskID).Scan(&cardStillThere); err != nil {
+	if err := st.TenantRead(ctx, tenant, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT EXISTS (SELECT 1 FROM task_cards WHERE tenant_id = ?1 AND session_id = ?2 AND task_id = ?3)`,
+			tenant.String(), sessionID.String(), card.TaskID.String()).Scan(&cardStillThere)
+	}); err != nil {
 		t.Fatalf("card existence: %v", err)
 	}
 	if !cardStillThere {

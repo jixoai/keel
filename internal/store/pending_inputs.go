@@ -146,19 +146,9 @@ func (s *Store) mutatePendingInput(ctx context.Context, tenantID, sessionID uuid
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return PendingInput{}, fmt.Errorf("store: pending input: tenant and session are required")
 	}
-	if s.sqlite != nil {
-		return s.mutatePendingInputSQLite(ctx, tenantID, sessionID, requestID, op)
-	}
-	var out PendingInput
-	err := retryTx(ctx, func() error {
-		var err error
-		out, err = s.mutatePendingInputPG(ctx, tenantID, sessionID, requestID, op)
-		return err
-	})
-	if err != nil {
-		return PendingInput{}, err
-	}
-	return out, nil
+
+	return s.mutatePendingInputSQLite(ctx, tenantID, sessionID, requestID, op)
+
 }
 
 // applyPendingInputMutation is the backend-independent decision: given the
@@ -331,57 +321,6 @@ func (s *Store) loadInputFacts(ctx context.Context, tenantID, sessionID uuid.UUI
 		}
 	}
 	return out, nil
-}
-
-// --- PostgreSQL transaction ------------------------------------------------
-
-func (s *Store) mutatePendingInputPG(ctx context.Context, tenantID, sessionID uuid.UUID, requestID string, op any) (PendingInput, error) {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return PendingInput{}, fmt.Errorf("store: pending input begin: %w", err)
-	}
-	defer tx.Rollback(ctx)
-	var next int64
-	if err := tx.QueryRow(ctx,
-		`SELECT next_seq FROM sessions
-		 WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE`,
-		tenantID, sessionID).Scan(&next); err != nil {
-		if errors.Is(err, ErrNotFound) {
-			return PendingInput{}, ErrNoSession
-		}
-		return PendingInput{}, fmt.Errorf("store: pending input lock session: %w", err)
-	}
-	facts, err := loadInputFactsTx(ctx, tx, tenantID, sessionID, false)
-	if err != nil {
-		return PendingInput{}, err
-	}
-	result, appendOp, err := applyPendingInputMutation(facts, requestID, op)
-	if err != nil {
-		return PendingInput{}, err
-	}
-	if appendOp == nil {
-		return result, nil
-	}
-	raw, err := json.Marshal(appendOp.payload)
-	if err != nil {
-		return PendingInput{}, fmt.Errorf("store: pending input marshal: %w", err)
-	}
-	if _, err := tx.Exec(ctx,
-		`UPDATE sessions SET next_seq = next_seq + 1, updated_at = now()
-		 WHERE tenant_id = $1 AND session_id = $2`, tenantID, sessionID); err != nil {
-		return PendingInput{}, fmt.Errorf("store: pending input allocate seq: %w", err)
-	}
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO events (tenant_id, session_id, seq, kind, payload)
-		 VALUES ($1, $2, $3, $4, $5)`,
-		tenantID, sessionID, next, appendOp.kind, raw); err != nil {
-		return PendingInput{}, fmt.Errorf("store: pending input insert event: %w", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return PendingInput{}, fmt.Errorf("store: pending input commit: %w", err)
-	}
-	s.notifyEvent(appendOp.kind)
-	return result, nil
 }
 
 func loadInputFactsTx(ctx context.Context, q storage.Queryer, tenantID, sessionID uuid.UUID, sqlite bool) ([]pendinginputs.Fact, error) {

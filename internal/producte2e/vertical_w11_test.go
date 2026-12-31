@@ -13,10 +13,10 @@ package producte2e
 //
 // Every step is observed on the real product surface: cmd/keel serve boots the
 // product layer (agent worker, jobqueue/bash workspace, file plugin, task log,
-// sub-agent runner, plugin manager) against a dedicated PostgreSQL database,
-// and the test reads the same HTTP routes the web UI reads (/v1/sessions/...,
-// /v1/sessions/{id}/task-panel, /v1/plugins). It needs KEEL_TEST_DSN and skips
-// without one, like the rest of the repository's database tests.
+// sub-agent runner, plugin manager) against a dedicated SQLite database
+// (issue #749 removed PostgreSQL and the KEEL_TEST_DSN gate), and the test
+// reads the same HTTP routes the web UI reads (/v1/sessions/...,
+// /v1/sessions/{id}/task-panel, /v1/plugins).
 
 import (
 	"bytes"

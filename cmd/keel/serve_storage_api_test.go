@@ -71,8 +71,8 @@ func TestServeStorageAPIIntegration(t *testing.T) {
 	if err := json.Unmarshal(body, &engines); err != nil {
 		t.Fatalf("engines body: %v (%s)", err, body)
 	}
-	if len(engines.Engines) != 2 {
-		t.Fatalf("engines = %+v", engines.Engines)
+	if len(engines.Engines) != 1 || engines.Engines[0].Kind != "sqlite" || !engines.Engines[0].BuiltIn {
+		t.Fatalf("engines = %+v, want the one built-in sqlite engine", engines.Engines)
 	}
 
 	// GET mounts: the declared mount, its core flag, health and revision.

@@ -52,10 +52,8 @@ func EnsureDefaults(ctx context.Context, db storage.DB, dialect Dialect, coreMou
 	defer tx.Rollback(ctx)
 
 	// Two processes may boot the same fresh database at once (a supervised
-	// restart racing a manual start). Without the advisory lock both could read
-	// "no rows" and both try to insert the same primary keys; the loser would
-	// fail boot for a condition that is not an error. The lock is held for the
-	// whole check-and-seed transaction.
+	// restart racing a manual start). BEGIN IMMEDIATE serializes the whole
+	// check-and-seed transaction on SQLite.
 	if err := lockDefaults(ctx, tx, dialect); err != nil {
 		return BindingSet{}, false, err
 	}
@@ -131,7 +129,7 @@ func GetBindings(ctx context.Context, db storage.DB, dialect Dialect) (BindingSe
 // PutBindings applies a batch rebind under one compare-and-swap on the global
 // revision. It runs in a single transaction:
 //
-//  1. lock the revision row (PostgreSQL; SQLite writes already serialize);
+//  1. lock the revision row (a no-op on SQLite: writers already serialize);
 //  2. read every row and the global revision;
 //  3. refuse without changing a row when expectedRevision differs, when the
 //     update names core, or when the registry has no rows at all;
@@ -181,12 +179,9 @@ func PutBindings(ctx context.Context, db storage.DB, dialect Dialect, updates ma
 	}
 	defer tx.Rollback(ctx)
 
-	// Serialize the read-compare-write. SQLite needs nothing extra: its
-	// transactions begin IMMEDIATE (the adapter pins _txlock=immediate), so a
-	// second writer waits for the first. PostgreSQL runs at READ COMMITTED, so
-	// two transactions could both read revision N and both commit N+1; locking
-	// the revision row closes that window. The lock is taken before the read so
-	// the comparison sees the value the lock protects.
+	// Serialize the read-compare-write. SQLite transactions begin IMMEDIATE
+	// (the adapter pins _txlock=immediate), so a second writer waits for the
+	// first; lockRevision stays as the explicit seam.
 	if err := lockRevision(ctx, tx, dialect); err != nil {
 		return 0, err
 	}
@@ -264,48 +259,23 @@ func PutBindings(ctx context.Context, db storage.DB, dialect Dialect, updates ma
 	return newRevision, nil
 }
 
-// lockDefaults serializes a first-boot seed on PostgreSQL. It takes the same
-// package-scoped advisory key as Migrate: concurrent first boots queue here,
-// then the loser reads the winner's rows and reports created=false instead of
-// failing on a duplicate primary key. SQLite needs nothing extra (BEGIN
-// IMMEDIATE already serializes the writers).
+// lockDefaults is a no-op on SQLite: BEGIN IMMEDIATE already serializes the
+// writers, so concurrent first boots queue behind the transaction instead of
+// racing the primary keys.
 func lockDefaults(ctx context.Context, tx storage.Tx, dialect Dialect) error {
-	if dialect != DialectPostgres {
-		return nil
-	}
-	if _, err := tx.Exec(ctx, fmt.Sprintf("SELECT pg_advisory_xact_lock(%d)", migrateLockKey)); err != nil {
-		return fmt.Errorf("storageregistry: ensure defaults lock: %w", err)
-	}
+	_ = ctx
+	_ = tx
+	_ = dialect
 	return nil
 }
 
-// lockRevision makes the binding CAS serial on PostgreSQL. It is a no-op on
-// SQLite, whose transactions already serialize writers (BEGIN IMMEDIATE), and
-// a no-op when the revision row is absent (the caller then fails with
-// ErrRegistryEmpty before writing).
-//
-// FOR UPDATE on the one revision row is the cheapest serialization point that
-// every writer must touch, so they queue behind it instead of racing at READ
-// COMMITTED.
+// lockRevision is a no-op on SQLite: its transactions begin IMMEDIATE so
+// writers already serialize (the caller's ErrRegistryEmpty check covers a
+// missing revision row).
 func lockRevision(ctx context.Context, tx storage.Tx, dialect Dialect) error {
-	if dialect != DialectPostgres {
-		return nil
-	}
-	// A missing row is not an error: SELECT ... FOR UPDATE with no match returns
-	// no rows, and the caller's ErrRegistryEmpty check handles it.
-	rows, err := tx.Query(ctx,
-		rebind(dialect, `SELECT value FROM storage_meta WHERE key = $1 FOR UPDATE`), KeyBindingsRevision)
-	if err != nil {
-		return fmt.Errorf("storageregistry: lock %s: %w", KeyBindingsRevision, err)
-	}
-	defer rows.Close()
-	// Drain: database/sql releases the lock-holding statement only when the
-	// result set is closed, and a driver may need Next to execute the query.
-	for rows.Next() {
-	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("storageregistry: lock %s: %w", KeyBindingsRevision, err)
-	}
+	_ = ctx
+	_ = tx
+	_ = dialect
 	return nil
 }
 

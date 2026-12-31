@@ -5,8 +5,8 @@
 //
 //   · the core mount's state card — name, engine, health, bindings revision;
 //   · the compiled-in engines, with the capabilities the API reports (nothing
-//     is hardcoded per engine: SQLite's single-process fact and PostgreSQL's
-//     RLS/multi-process facts come from their descriptors);
+//     is hardcoded per engine: liustack/sqlite's single-process, embedded,
+//     no-RLS/no-LISTEN-NOTIFY facts come from its descriptor);
 //   · the declared mounts: redacted location, health/detail/last check, which
 //     scopes use each one, and a read-only 连接测试 per mount. An unbound mount
 //     reports degraded; it never blocks the page;
@@ -106,8 +106,8 @@ const draftSuperagent = createCell("");
 
 /** The「新增 mount」sample: the name and engine the reader picks. The block
  * writes no file. */
-const newMountName = createCell("team-pg");
-const newMountEngine = createCell<StorageEngineKind>("postgres");
+const newMountName = createCell("team-sqlite");
+const newMountEngine = createCell<StorageEngineKind>("sqlite");
 /** The sample's last clipboard answer, so a read-only clipboard says so: the
  * hidden/success/danger face is `settings.notice`'s state, the sentence is the
  * notice payload. */
@@ -672,7 +672,7 @@ function AddMountCard() {
   const engines = () => store.storageEngines()?.engines ?? [];
   const kinds = (): SelectItem[] => {
     const available: StorageEngineKind[] = [];
-    for (const kind of ["postgres", "sqlite"] as StorageEngineKind[]) {
+    for (const kind of ["sqlite"] as StorageEngineKind[]) {
       const engine = engineNamed(engines(), kind);
       if (engine) available.push(kind);
     }
@@ -704,7 +704,7 @@ function AddMountCard() {
                   accessibilityLabel="新 mount 名称"
                   value={newMountName()}
                   size="field"
-                  placeholder="team-pg"
+                  placeholder="team-sqlite"
                   onChange={(value) => newMountName.set(value)}
                 />
               </Field>
@@ -719,7 +719,7 @@ function AddMountCard() {
                   size="field"
                   disabled={kinds().length === 0}
                   onChange={(value) => {
-                    if (value === "sqlite" || value === "postgres") newMountEngine.set(value);
+                    if (value === "sqlite") newMountEngine.set(value);
                   }}
                 />
               </Field>
@@ -780,7 +780,7 @@ function AddMountCard() {
               }}
             >
               片段只包含可追加的 [[storage.mounts]] 块，不含 [storage] core_mount（core 由部署配置固定，不在这里改）。
-              规则：SQLite 与 PostgreSQL 的设置不能混用；[[storage.mounts]] 是数组，按分层配置整体替换；
+              规则：只有 liustack/sqlite 这一个编译引擎；[[storage.mounts]] 是数组，按分层配置整体替换；
               两个 mount 不能解析到同一个 (engine, location, schema)。完整字段与旧配置对照见文档。
             </Text>
             <Text testID="settings-storage-docs-hint" style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>
@@ -1040,8 +1040,8 @@ export function resetStorageDraftsForTest(): void {
   lastSeedKey = null;
   draftBoard.set("");
   draftSuperagent.set("");
-  newMountName.set("team-pg");
-  newMountEngine.set("postgres");
+  newMountName.set("team-sqlite");
+  newMountEngine.set("sqlite");
   snippetCopy.set(null);
   confirmingSave.set(false);
 }

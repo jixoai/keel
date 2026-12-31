@@ -9,7 +9,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"os"
 	"strings"
 	"testing"
 
@@ -330,21 +329,16 @@ func TestRejectedReloadKeepsTheServingGeneration(t *testing.T) {
 // document fails closed naming the secret — never falling back to the
 // environment that happens to hold the name.
 func TestStoredSecretResolvesAnAttempt(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	t.Cleanup(st.Close)
+	st := openServicehostStore(t)
 	box, err := store.NewSecretBox(bytes.Repeat([]byte{0x5a}, 32))
 	if err != nil {
 		t.Fatalf("secret box: %v", err)
 	}
 	tenant := uuid.New()
+	if err := st.CreateTenant(ctx, tenant, "stored-secret-test"); err != nil {
+		t.Fatalf("create tenant: %v", err)
+	}
 	const plaintext = "stored-gateway-key"
 	if _, err := st.PutTenantSecret(ctx, tenant, "gw_key", []byte(plaintext), box); err != nil {
 		t.Fatalf("put secret: %v", err)

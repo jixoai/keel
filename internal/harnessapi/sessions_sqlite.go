@@ -3,10 +3,9 @@ package harnessapi
 // SQLite session list projection (change keel-runtime-architecture; SQLite
 // parity slice).
 //
-// The PostgreSQL lister in sessions_pg.go keeps its LATERAL/row-value SQL. A
-// SQLite store has no PostgreSQL pool and its tenant rows live in a per-tenant
-// file, so the same projection is written against the tenant file with SQLite
-// expressions:
+// The PostgreSQL lister was removed with the engine (issue #749). A SQLite
+// store's tenant rows live in a per-tenant file, so the projection is written
+// against the tenant file with SQLite expressions:
 //
 //   - times are INTEGER Unix microseconds, scanned and converted here;
 //   - the first user.message text is json_extract(e.payload, '$.text') (SQLite
@@ -119,11 +118,11 @@ const sqliteSharedSessionExists = `EXISTS (
             AND rr.relation IN ('viewer', 'editor')
             AND NOT (rr.relation = 'editor' AND rr.subject_type = 'account' AND rr.subject_id = rr.created_by))`
 
-func (l *PGSessionLister) listSessionSummariesSQLite(ctx context.Context, tenantID uuid.UUID, limit int, after string) (SessionPage, error) {
+func (l *SQLiteSessionLister) listSessionSummariesSQLite(ctx context.Context, tenantID uuid.UUID, limit int, after string) (SessionPage, error) {
 	return l.listSessionSummariesSQLiteMode(ctx, tenantID, "sessions", limit, after)
 }
 
-func (l *PGSessionLister) listSessionSummariesSQLiteMode(ctx context.Context, tenantID uuid.UUID, mode string, limit int, after string) (SessionPage, error) {
+func (l *SQLiteSessionLister) listSessionSummariesSQLiteMode(ctx context.Context, tenantID uuid.UUID, mode string, limit int, after string) (SessionPage, error) {
 	if l.store == nil {
 		return SessionPage{}, fmt.Errorf("harnessapi: session lister is not configured")
 	}

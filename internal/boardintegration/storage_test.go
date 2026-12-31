@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	boardstorage "github.com/jixoai/keel-board/storage"
 )
 
@@ -27,67 +26,44 @@ func TestResolveStorageOptions(t *testing.T) {
 		fail        bool
 	}{
 		{
-			name:    "postgres inferred from dsn scheme",
+			name:    "postgres dsn was removed",
 			options: Options{DSN: "postgres://user@host/db"},
-			want: storageSelection{
-				backend: BackendPostgres, profile: ProfileCluster, dsn: "postgres://user@host/db",
-			},
+			errIs:   ErrInvalidStorageConfig,
 		},
 		{
-			name:    "postgresql inferred from dsn scheme",
+			name:    "postgresql dsn was removed",
 			options: Options{DSN: "postgresql://user@host/db"},
-			want: storageSelection{
-				backend: BackendPostgres, profile: ProfileCluster, dsn: "postgresql://user@host/db",
-			},
+			errIs:   ErrInvalidStorageConfig,
 		},
 		{
-			name:    "postgres inferred from libpq keyword dsn",
+			name:    "libpq keyword dsn was removed",
 			options: Options{DSN: "host=/var/run/postgresql dbname=keel"},
-			want: storageSelection{
-				backend: BackendPostgres, profile: ProfileCluster, dsn: "host=/var/run/postgresql dbname=keel",
-			},
+			errIs:   ErrInvalidStorageConfig,
 		},
 		{
-			name:    "postgres inferred from pgxpool keyword dsn",
+			name:    "pgxpool keyword dsn was removed",
 			options: Options{DSN: "pool_max_conns=10 host=/tmp dbname=keel"},
-			want: storageSelection{
-				backend: BackendPostgres, profile: ProfileCluster, dsn: "pool_max_conns=10 host=/tmp dbname=keel",
-			},
+			errIs:   ErrInvalidStorageConfig,
 		},
 		{
-			name:    "postgres inferred from pgx statement cache keyword",
+			name:    "pgx statement cache keyword was removed",
 			options: Options{DSN: "statement_cache_capacity=100 host=localhost dbname=keel"},
-			want: storageSelection{
-				backend: BackendPostgres, profile: ProfileCluster, dsn: "statement_cache_capacity=100 host=localhost dbname=keel",
-			},
+			errIs:   ErrInvalidStorageConfig,
 		},
 		{
-			name:    "postgres inferred from database keyword",
+			name:    "database keyword dsn was removed",
 			options: Options{DSN: "database=keel host=/tmp"},
-			want: storageSelection{
-				backend: BackendPostgres, profile: ProfileCluster, dsn: "database=keel host=/tmp",
-			},
+			errIs:   ErrInvalidStorageConfig,
 		},
 		{
-			name:    "postgres inferred from keyword dsn with password",
-			options: Options{DSN: "host=localhost dbname=keel password=s3cret"},
-			want: storageSelection{
-				backend: BackendPostgres, profile: ProfileCluster, dsn: "host=localhost dbname=keel password=s3cret",
-			},
+			name:    "postgres explicit keyword dsn was removed",
+			options: Options{Backend: Backend("postgres"), Profile: ProfileSingle, DSN: "host=localhost dbname=keel"},
+			errIs:   ErrInvalidStorageConfig,
 		},
 		{
-			name:    "postgres explicit keyword dsn",
-			options: Options{Backend: BackendPostgres, Profile: ProfileSingle, DSN: "host=localhost dbname=keel"},
-			want: storageSelection{
-				backend: BackendPostgres, profile: ProfileSingle, dsn: "host=localhost dbname=keel",
-			},
-		},
-		{
-			name:    "postgres explicit single allowed",
-			options: Options{Backend: BackendPostgres, Profile: ProfileSingle, DSN: "postgres://user@host/db"},
-			want: storageSelection{
-				backend: BackendPostgres, profile: ProfileSingle, dsn: "postgres://user@host/db",
-			},
+			name:    "postgres explicit single was removed",
+			options: Options{Backend: Backend("postgres"), Profile: ProfileSingle, DSN: "postgres://user@host/db"},
+			errIs:   ErrInvalidStorageConfig,
 		},
 		{
 			name:    "sqlite inferred from sqlite dsn",
@@ -189,12 +165,12 @@ func TestResolveStorageOptions(t *testing.T) {
 		},
 		{name: "no storage config", options: Options{}, errIs: ErrNotConfigured},
 		{name: "unknown backend", options: Options{Backend: "duckdb", DSN: "duckdb://x"}, errIs: ErrInvalidStorageConfig},
-		{name: "unknown profile", options: Options{DSN: "postgres://x", Profile: "ha"}, errIs: ErrInvalidStorageConfig},
+		{name: "unknown profile", options: Options{DSN: "sqlite:/tmp/board.db", Profile: "ha"}, errIs: ErrInvalidStorageConfig},
 		{name: "unknown dsn scheme", options: Options{DSN: "duckdb://x"}, errIs: ErrInvalidStorageConfig},
 		{name: "ambiguous bare token without backend", options: Options{DSN: "board"}, errIs: ErrInvalidStorageConfig},
 		{name: "unknown keyword pair is not PostgreSQL", options: Options{DSN: "a=b.db"}, errIs: ErrInvalidStorageConfig, errContains: "plain SQLite path"},
 		{name: "unknown keyword token is not PostgreSQL", options: Options{DSN: "foo=bar"}, errIs: ErrInvalidStorageConfig},
-		{name: "unknown keyword pair explicit postgres", options: Options{Backend: BackendPostgres, DSN: "foo=bar"}, errIs: ErrInvalidStorageConfig},
+		{name: "unknown keyword pair explicit postgres", options: Options{Backend: Backend("postgres"), DSN: "foo=bar"}, errIs: ErrInvalidStorageConfig},
 		{name: "sqlite url form", options: Options{DSN: "sqlite:///tmp/board.db"}, errIs: ErrInvalidStorageConfig, errContains: "not a :// URL"},
 		{name: "sqlite empty scheme path", options: Options{DSN: "sqlite:"}, errIs: ErrInvalidStorageConfig, errContains: "file path"},
 		{name: "sqlite NUL scheme path", options: Options{DSN: "sqlite:/tmp/a\x00b.db"}, errIs: ErrInvalidStorageConfig, errContains: "NUL"},
@@ -211,17 +187,17 @@ func TestResolveStorageOptions(t *testing.T) {
 		{name: "SQLitePath as URL", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "postgres://x"}, errIs: ErrInvalidStorageConfig, errContains: "not a URL"},
 		{name: "sqlite with postgres dsn", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, DSN: "postgres://x"}, errIs: ErrMixedStorageSources},
 		{name: "sqlite with keyword dsn", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, DSN: "host=localhost dbname=keel"}, errIs: ErrMixedStorageSources},
-		{name: "postgres backend with sqlite dsn", options: Options{Backend: BackendPostgres, DSN: "sqlite:/tmp/board.db"}, errIs: ErrMixedStorageSources},
-		{name: "postgres backend with plain sqlite path", options: Options{Backend: BackendPostgres, DSN: "/tmp/board.db"}, errIs: ErrMixedStorageSources},
+		{name: "postgres backend with sqlite dsn", options: Options{Backend: Backend("postgres"), DSN: "sqlite:/tmp/board.db"}, errIs: ErrInvalidStorageConfig},
+		{name: "postgres backend with plain sqlite path", options: Options{Backend: Backend("postgres"), DSN: "/tmp/board.db"}, errIs: ErrInvalidStorageConfig},
 		{name: "sqlite with schema", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, Schema: "board", SQLitePath: "/tmp/board.db"}, errIs: ErrInvalidStorageConfig},
 		{name: "sqlite inferred dsn with schema", options: Options{DSN: "sqlite:/tmp/board.db", Schema: "board"}, errIs: ErrInvalidStorageConfig},
 		{name: "sqlite without path", options: Options{Backend: BackendSQLite, Profile: ProfileSingle}, errIs: ErrInvalidStorageConfig},
 		{name: "sqlite negative busy timeout", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/board.db", SQLiteBusyTimeout: -time.Second}, errIs: ErrInvalidStorageConfig},
 		{name: "sqlite sub-millisecond busy timeout", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/board.db", SQLiteBusyTimeout: 500 * time.Microsecond}, errIs: ErrInvalidStorageConfig, errContains: "at least 1ms"},
 		{name: "sqlite fractional-millisecond busy timeout", options: Options{Backend: BackendSQLite, Profile: ProfileSingle, SQLitePath: "/tmp/board.db", SQLiteBusyTimeout: 1500 * time.Microsecond}, errIs: ErrInvalidStorageConfig, errContains: "whole number of milliseconds"},
-		{name: "both dsn and path without backend", options: Options{DSN: "postgres://x", SQLitePath: "/tmp/board.db"}, errIs: ErrMixedStorageSources},
-		{name: "keyword dsn and sqlite path", options: Options{DSN: "host=localhost dbname=keel", SQLitePath: "/tmp/board.db"}, errIs: ErrMixedStorageSources},
-		{name: "postgres with sqlite path", options: Options{Backend: BackendPostgres, DSN: "postgres://x", SQLitePath: "/tmp/board.db"}, errIs: ErrMixedStorageSources},
+		{name: "both dsn and path without backend", options: Options{DSN: "sqlite:/tmp/board.db", SQLitePath: "/tmp/board.db"}, errIs: ErrMixedStorageSources},
+		{name: "keyword dsn and sqlite path", options: Options{DSN: "sqlite:/tmp/board.db", SQLitePath: "/tmp/board.db"}, errIs: ErrMixedStorageSources},
+		{name: "postgres with sqlite path", options: Options{Backend: Backend("postgres"), DSN: "postgres://x", SQLitePath: "/tmp/board.db"}, errIs: ErrInvalidStorageConfig},
 		{name: "postgres with sqlite busy timeout", options: Options{DSN: "postgres://x", SQLiteBusyTimeout: time.Second}, errIs: ErrInvalidStorageConfig},
 	}
 	for _, test := range cases {
@@ -320,19 +296,6 @@ func TestOpenErrorRedactsSecrets(t *testing.T) {
 	}
 }
 
-// TestOpenErrorRedactsRealDriverParseError drives pgx's own ParseConfig error,
-// which redacts only up to an escaped quote and leaves the password suffix.
-func TestOpenErrorRedactsRealDriverParseError(t *testing.T) {
-	dsn := `host=localhost password='it\'s s3cret' sslmode=bogus`
-	_, parseErr := pgconn.ParseConfig(dsn)
-	if parseErr == nil {
-		t.Fatal("the malformed DSN unexpectedly parsed")
-	}
-	if err := openError("open", parseErr, dsn); strings.Contains(err.Error(), "s3cret") {
-		t.Fatalf("real driver parse error leaked the password suffix: %v", err)
-	}
-}
-
 // TestSQLiteSchemePathRejectsDirectory proves scheme inference does not skip
 // the target type check just because the path came from sqlite:/file:.
 func TestSQLiteSchemePathRejectsDirectory(t *testing.T) {
@@ -416,22 +379,22 @@ func TestNewRefusesUnknownBackend(t *testing.T) {
 	}
 }
 
-// TestBoardNamespaceRejectsHostSchemas pins the isolation guard at the mount:
-// the board configuration rows may not share public/the host schema, and a
-// PostgreSQL board must name its schema explicitly so a backup includes them.
-func TestBoardNamespaceRejectsHostSchemas(t *testing.T) {
+// TestBoardNamespaceRefusesRemovedPostgres pins the removal guard at the mount:
+// a PostgreSQL board selection (with or without a schema) is refused before any
+// namespace opens because SQLite is the only board backend (issue #749).
+func TestBoardNamespaceRefusesRemovedPostgres(t *testing.T) {
 	ctx := context.Background()
 	if _, _, err := openBoardNamespace(ctx, Options{}, storageSelection{
-		backend: BackendPostgres,
+		backend: Backend("postgres"),
 		dsn:     "postgres://example/db",
-	}); !errors.Is(err, ErrInvalidStorageConfig) {
-		t.Fatalf("board namespace without a schema = %v, want ErrInvalidStorageConfig", err)
+	}); err == nil || !strings.Contains(err.Error(), "unexpected board storage backend") {
+		t.Fatalf("postgres board selection = %v, want the removed-backend refusal", err)
 	}
 	if _, _, err := openBoardNamespace(ctx, Options{}, storageSelection{
-		backend: BackendPostgres,
+		backend: Backend("postgres"),
 		dsn:     "postgres://example/db",
 		schema:  "public",
-	}); err == nil {
-		t.Fatal("the host public schema was accepted for board configuration rows")
+	}); err == nil || !strings.Contains(err.Error(), "unexpected board storage backend") {
+		t.Fatalf("postgres board with a schema = %v, want the removed-backend refusal", err)
 	}
 }

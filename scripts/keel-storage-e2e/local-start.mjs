@@ -198,8 +198,8 @@ try {
     steps.check('the core card marks it core', mountsText.includes('core'), brief(mountsText));
     const enginesText = browser.textOf('settings-storage-engines');
     steps.check(
-      'both engines are described',
-      enginesText.includes('SQLite (embedded)') && enginesText.includes('PostgreSQL (external)'),
+      'the one compiled engine (liustack/sqlite) is described',
+      enginesText.includes('liustack/SQLite (embedded)') && !enginesText.includes('PostgreSQL'),
       brief(enginesText),
     );
     const matrix = browser.textOf('settings-storage-bindings');

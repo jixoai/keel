@@ -17,14 +17,6 @@ func sqliteSpec(name, path string) storageengine.MountSpec {
 	}
 }
 
-func postgresSpec(name, schema string) storageengine.MountSpec {
-	return storageengine.MountSpec{
-		Name:     name,
-		Engine:   storageengine.KindPostgres,
-		Postgres: &storageengine.PostgresSettings{DSNEnv: "KEEL_PG_DSN", Schema: schema},
-	}
-}
-
 func TestNewLayoutSQLiteDefault(t *testing.T) {
 	// Expectations are built with filepath so the test holds on Windows:
 	// filepath.Clean("C:/data/keel.db") is "C:\\data\\keel.db".
@@ -120,100 +112,11 @@ func TestNewLayoutSQLiteCleansPaths(t *testing.T) {
 	}
 }
 
-func TestNewLayoutPostgresDefault(t *testing.T) {
-	layout, err := NewLayout(postgresSpec("team-pg", ""))
-	if err != nil {
-		t.Fatalf("NewLayout: %v", err)
-	}
-	if got := layout.Core(); got != "public" {
-		t.Fatalf("Core() = %q, want public for an empty schema", got)
-	}
-	if got := layout.Board(); got != "public_board" {
-		t.Fatalf("Board() = %q, want public_board", got)
-	}
-	if got := layout.Superagent(); got != "public_superagent" {
-		t.Fatalf("Superagent() = %q, want public_superagent", got)
-	}
-	if got := layout.Tenants(); got != "" {
-		t.Fatalf("Tenants() = %q, want empty for postgres", got)
-	}
-}
-
-// TestPostgresPublicSchemaIsTheDefault proves public is a legal core schema. It
-// is the documented default (design D3), so the reserved-schema list must not
-// include it: refusing public would fail every default PostgreSQL mount.
-func TestPostgresPublicSchemaIsTheDefault(t *testing.T) {
-	for _, schema := range []string{"", "public"} {
-		layout, err := NewLayout(postgresSpec("team-pg", schema))
-		if err != nil {
-			t.Fatalf("schema %q: NewLayout: %v", schema, err)
-		}
-		if layout.Core() != "public" {
-			t.Fatalf("schema %q: core = %q, want public", schema, layout.Core())
-		}
-		// Derived namespaces are not public, so no in-mount collision.
-		if layout.Board() != "public_board" || layout.Superagent() != "public_superagent" {
-			t.Fatalf("schema %q: derived = %q/%q", schema, layout.Board(), layout.Superagent())
-		}
-	}
-	// An explicit override to public collides with the core schema and is
-	// refused by the collision check (not the reserved list).
-	spec := postgresSpec("team-pg", "")
-	spec.Namespaces = map[string]string{storageengine.ScopeBoard: "public"}
-	if _, err := NewLayout(spec); !errors.Is(err, ErrCollision) {
-		t.Fatalf("board override public err = %v, want ErrCollision", err)
-	}
-	// Truly reserved schemas are still refused.
-	for _, schema := range []string{"pg_catalog", "information_schema", "pg_toast"} {
-		if _, err := NewLayout(postgresSpec("team-pg", schema)); !errors.Is(err, ErrUnsafeSchema) {
-			t.Fatalf("schema %q: err = %v, want ErrUnsafeSchema", schema, err)
-		}
-	}
-}
-
-func TestNewLayoutPostgresDerivesFromSchema(t *testing.T) {
-	layout, err := NewLayout(postgresSpec("team-pg", "keel_team"))
-	if err != nil {
-		t.Fatalf("NewLayout: %v", err)
-	}
-	if got := layout.Core(); got != "keel_team" {
-		t.Fatalf("Core() = %q, want keel_team", got)
-	}
-	if got := layout.Board(); got != "keel_team_board" {
-		t.Fatalf("Board() = %q, want keel_team_board", got)
-	}
-	if got := layout.Superagent(); got != "keel_team_superagent" {
-		t.Fatalf("Superagent() = %q, want keel_team_superagent", got)
-	}
-}
-
-func TestNewLayoutPostgresOverrides(t *testing.T) {
-	spec := postgresSpec("team-pg", "keel_team")
-	spec.Namespaces = map[string]string{
-		storageengine.ScopeBoard:      "adopted_board",
-		storageengine.ScopeSuperagent: "adopted_superagent",
-	}
-	layout, err := NewLayout(spec)
-	if err != nil {
-		t.Fatalf("NewLayout: %v", err)
-	}
-	if got := layout.Board(); got != "adopted_board" {
-		t.Fatalf("Board() = %q, want the override", got)
-	}
-	if got := layout.Superagent(); got != "adopted_superagent" {
-		t.Fatalf("Superagent() = %q, want the override", got)
-	}
-	if got := layout.Core(); got != "keel_team" {
-		t.Fatalf("Core() = %q, want keel_team", got)
-	}
-}
-
 func TestNewLayoutCollisions(t *testing.T) {
 	cases := []struct {
 		name  string
 		build func() storageengine.MountSpec
-		// want lists substrings the refusal must name. A case may hit the
-		// stricter unsafe-identifier refusal instead of a collision.
+		// want lists substrings the refusal must name.
 		want []string
 	}{
 		{
@@ -259,45 +162,12 @@ func TestNewLayoutCollisions(t *testing.T) {
 			},
 			want: []string{"tenants", "board"},
 		},
-		{
-			name: "postgres board equals superagent",
-			build: func() storageengine.MountSpec {
-				spec := postgresSpec("team-pg", "keel_team")
-				spec.Namespaces = map[string]string{
-					storageengine.ScopeBoard:      "same_schema",
-					storageengine.ScopeSuperagent: "same_schema",
-				}
-				return spec
-			},
-			want: []string{"board", "superagent", "same_schema"},
-		},
-		{
-			name: "postgres board equals core",
-			build: func() storageengine.MountSpec {
-				spec := postgresSpec("team-pg", "keel_team")
-				spec.Namespaces = map[string]string{storageengine.ScopeBoard: "keel_team"}
-				return spec
-			},
-			want: []string{"core", "board"},
-		},
-		{
-			// An uppercase override is refused as an unsafe identifier before
-			// collision detection runs: Keel only writes unquoted schemas, so
-			// KEEL_TEAM is not a schema it could use, folded or not.
-			name: "postgres override uppercase",
-			build: func() storageengine.MountSpec {
-				spec := postgresSpec("team-pg", "keel_team")
-				spec.Namespaces = map[string]string{storageengine.ScopeBoard: "KEEL_TEAM"}
-				return spec
-			},
-			want: []string{"KEEL_TEAM"},
-		},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
 			_, err := NewLayout(test.build())
-			if !errors.Is(err, ErrCollision) && !errors.Is(err, ErrUnsafeSchema) {
-				t.Fatalf("err = %v, want ErrCollision or ErrUnsafeSchema", err)
+			if !errors.Is(err, ErrCollision) {
+				t.Fatalf("err = %v, want ErrCollision", err)
 			}
 			for _, want := range test.want {
 				if !strings.Contains(err.Error(), want) {
@@ -309,11 +179,11 @@ func TestNewLayoutCollisions(t *testing.T) {
 }
 
 func TestNewLayoutRejectsInvalidMount(t *testing.T) {
-	// An unsafe PostgreSQL schema is refused by the engine validator before
-	// any derivation happens.
-	spec := postgresSpec("team-pg", "Public;DROP")
-	if _, err := NewLayout(spec); !errors.Is(err, ErrInvalidMount) {
-		t.Fatalf("err = %v, want ErrInvalidMount", err)
+	// The removed postgres engine is refused: no compiled engine exists under
+	// that kind, so a spec selecting it fails before any derivation.
+	removed := storageengine.MountSpec{Name: "team-pg", Engine: "postgres"}
+	if _, err := NewLayout(removed); !errors.Is(err, ErrUnknownEngine) {
+		t.Fatalf("engine=postgres err = %v, want ErrUnknownEngine", err)
 	}
 	// A missing engine is a layout-level refusal.
 	unknown := storageengine.MountSpec{Name: "x", Engine: "mysql"}
@@ -400,44 +270,6 @@ func TestIdentityRelativePathsAreAbsolute(t *testing.T) {
 	}
 	if relative != absolute {
 		t.Fatalf("relative identity %q != absolute identity %q", relative, absolute)
-	}
-}
-
-func TestIdentityPostgresUsesEnvNameNotValue(t *testing.T) {
-	// The spec carries only the variable name, never a DSN value; Identity's
-	// documented input is "postgres|<dsn_env>|<schema>", so a password cannot
-	// reach the hash. Pinning the constant name here makes a future change to
-	// the input that includes a value fail this test.
-	spec := postgresSpec("team-pg", "")
-	identity, err := Identity(spec)
-	if err != nil {
-		t.Fatalf("Identity: %v", err)
-	}
-	if len(identity) != 64 {
-		t.Fatalf("identity %q is not a SHA-256 hex digest", identity)
-	}
-	// Same env name + schema is the same identity; a schema change is not.
-	renamed := postgresSpec("another-name", "")
-	renamed.Postgres.DSNEnv = "KEEL_PG_DSN"
-	if got, err := Identity(renamed); err != nil || got != identity {
-		t.Fatalf("identity changed with the mount name: %q vs %q (%v)", got, identity, err)
-	}
-	other, err := Identity(postgresSpec("team-pg", "keel_team"))
-	if err != nil {
-		t.Fatalf("Identity: %v", err)
-	}
-	if other == identity {
-		t.Fatal("two schemas share an identity")
-	}
-	// A different DSN variable (pointing at a different database) differs.
-	repointed := postgresSpec("team-pg", "")
-	repointed.Postgres.DSNEnv = "OTHER_PG_DSN"
-	other, err = Identity(repointed)
-	if err != nil {
-		t.Fatalf("Identity: %v", err)
-	}
-	if other == identity {
-		t.Fatal("two DSN variables share an identity")
 	}
 }
 

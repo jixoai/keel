@@ -2,8 +2,9 @@ package store
 
 // Durable plugin action tasks on SQLite (tenant schema v15): idempotent
 // enqueue, single-winner claim, lease expiry/unknown, retry/requeue semantics,
-// tenant isolation and restart recovery. The PostgreSQL parity test lives in
-// plugin_actions_test.go and skips without KEEL_TEST_DSN.
+// tenant isolation and restart recovery. There is no PostgreSQL parity test:
+// issue #749 removed the engine and the KEEL_TEST_DSN gate, so
+// plugin_actions_test.go runs on the same SQLite schema.
 
 import (
 	"context"

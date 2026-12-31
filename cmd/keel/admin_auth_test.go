@@ -249,13 +249,10 @@ tenants = "./data/tenants"
 }
 
 // TestAdminProjectRejectsPostgresCore proves a PostgreSQL core project fails at
-// config load with the typed storage.core_mount error before admin opens
-// anything.
+// config load before admin opens anything: issue #749 removed the engine and
+// its keys, so the loader refuses them by name (engine=postgres is not in the
+// storageengine registry; dsn_env was removed). No KEEL_TEST_DSN gate exists.
 func TestAdminProjectRejectsPostgresCore(t *testing.T) {
-	dsn := strings.TrimSpace(os.Getenv("KEEL_TEST_DSN"))
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	root := filepath.Join(t.TempDir(), "project")
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		t.Fatal(err)
@@ -282,8 +279,12 @@ dsn_env = "KEEL_TEST_DSN"
 	globalPath := filepath.Join(t.TempDir(), "no-global.toml")
 	var stdout, stderr bytes.Buffer
 	code := runAdminCmd([]string{"tenant", "list", "--project", root, "--config", globalPath}, &stdout, &stderr)
-	if code != 1 || !strings.Contains(stderr.String(), "postgres cannot be the core mount") {
+	if code != 1 {
 		t.Fatalf("postgres core admin exit=%d stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "dsn_env was removed") ||
+		!strings.Contains(stderr.String(), "sqlite") {
+		t.Fatalf("postgres core admin stderr does not name the removed key and sqlite: %s", stderr.String())
 	}
 }
 

@@ -306,8 +306,8 @@ try {
     steps.check('core card shows the control path', norm(core).includes(norm(CORE_DB)), brief(core));
     const enginesText = browser.textOf('settings-storage-engines');
     steps.check(
-      'engine cards list both engines',
-      enginesText.includes('SQLite (embedded)') && enginesText.includes('PostgreSQL (external)'),
+      'engine card lists the one compiled engine (liustack/sqlite)',
+      enginesText.includes('liustack/SQLite (embedded)') && !enginesText.includes('PostgreSQL'),
       brief(enginesText),
     );
     const mounts = browser.textOf('settings-storage-mounts');

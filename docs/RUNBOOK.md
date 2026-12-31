@@ -1,6 +1,6 @@
 # 运行手册
 
-## 本地存储：SQLite core（唯一内核后端）或外部 PostgreSQL mount（仅非 core）
+## 本地存储：SQLite core（唯一存储引擎）
 
 `keel start` 不需要任何数据库准备工作：首次运行创建 `$KEEL_HOME/data/keel.db` 并使用
 内置的 local SQLite mount，控制库与每租户文件都在 `$KEEL_HOME/data` 下。它不下载、不启动
@@ -35,7 +35,10 @@ wal_limit = 67108864
 synchronous = "NORMAL"
 ```
 
-需要 PostgreSQL 时配置一个**外部** `postgres` mount（只能绑给 board/superagent 等非 core 命名空间；`core_mount` 必须保持 SQLite，PG core 会在配置加载阶段被拒绝。DSN 只通过 `dsn_env` 引用环境变量）：
+PostgreSQL 已彻底删除（issue #749）：`engine = "postgres"`、`dsn_env`/`schema`/`profile`/
+`max_conns`/`disable_rls` 与 pgx 依赖全部移除；配置加载会按 key 拒绝旧 PG 键并以
+`storageengine.ErrUnknownEngine` 拒绝 `engine = "postgres"`（提示只支持 sqlite）。需要独立
+命名空间时再声明一个 `engine = "sqlite"` mount 并改绑：
 
 ```toml
 [storage]
@@ -45,26 +48,17 @@ name = "local"
 engine = "sqlite"
 path = "/var/lib/keel/keel.db"
 [[storage.mounts]]
-name = "pg"
-engine = "postgres"
-dsn_env = "KEEL_TEAM_DSN"             # 只写环境变量名
-schema = "keel"                       # profile = "cluster"
+name = "team"
+engine = "sqlite"
+path = "/var/lib/keel/team.db"
 ```
 
 ```bash
-export KEEL_TEAM_DSN='postgres://<user>@127.0.0.1:5432/keel?sslmode=disable'
-./keel storage bind board pg --project . && ./keel serve --project .
+./keel storage bind board team --project . && ./keel serve --project .
 ```
 
-PG 实例由外部提供（本机、容器或托管均可）。Docker 一次性实例（仅用于测试/验收，端口
-13741 与 `cmd/runtime` 示例一致）：
-
-```bash
-docker run -d --name keel-runtime-pg \
-  -e POSTGRES_PASSWORD=runtime -e POSTGRES_DB=runtime \
-  -p 13741:5432 --memory=2g --cpus=2 postgres:18
-export KEEL_TEAM_DSN='postgres://postgres:runtime@127.0.0.1:13741/runtime?sslmode=disable'
-```
+`postgres://` DSN 在打开任何文件前被 `store.ErrBackendUnsupported` 拒绝；没有外部数据库
+服务或临时 PG 容器需要启动。
 
 `keel serve` / `keel daemon` 只从分层配置读取监听、认证与模块拓扑，不接受
 `--dsn/--tenant/--auth/--addr` 或 `KEEL_DSN` 等旧拓扑输入。旧 `[storage]
@@ -149,7 +143,7 @@ synchronous = "NORMAL"           # FULL 用于掉电持久性
 
 - 控制库只有 `tenants`、路由目录、handoff 审计与迁移账本；每个租户一个文件在
   `tenants` 下，按需懒打开（默认 LRU 上限 16，busy handle 不会被驱逐）。
-- 单进程模型：不要多进程共享同一 SQLite mount；跨进程 lease 需要 `postgres` mount。
+- 单进程模型：不要多进程共享同一 SQLite mount；没有 `postgres` mount 可绕过这一约束（issue #749 已删除）。
 - SQLite 数据、WAL 与在线 `.backup` 边界见 `docs/SQLITE.md`；mount 命名空间布局见
   `docs/STORAGE-MOUNTS.md`。
 
@@ -159,14 +153,13 @@ synchronous = "NORMAL"           # FULL 用于掉电持久性
   `keel.superagent.db`；在线快照对每个文件执行 `sqlite3 <file> "PRAGMA
   wal_checkpoint(TRUNCATE);"` 后 `.backup`/`VACUUM INTO`。不要只复制主 `.db` 而漏掉
   WAL 或租户目录。
-- **PostgreSQL mount（仅非 core）**：用外部 `pg_dump`/物理备份覆盖 board/superagent schema；core 只支持 SQLite，不能是 PostgreSQL mount；Keel 不提供跨引擎导出。
 - **身份 anchor**：core 库与 `storage-identity.json`（项目默认 `.keel/`，`keel start`
   默认 `$KEEL_HOME/`）必须一起移动；只把库拷到新路径而 anchor 仍记旧位置会被身份检查
   拒绝。没有 anchor 的旧库（如旧 SQLite 控制库）是接管路径：以库内 `deployment_id` 为准
   补写 anchor，不换身份。唯一显式重置路径是
   `keel storage reset-core --project <dir> --yes`：先做一致性备份（`VACUUM INTO`，含
-  anchor），再重建 `deployment_id` 并对齐当前 core mount/位置；bindings 与 revision 保留；
-  PG core 配置加载即拒绝（core 只支持 SQLite；先外部 `pg_dump` 并换新 DSN）。
+  anchor），再重建 `deployment_id` 并对齐当前 core mount/位置；bindings 与 revision 保留。
+  `engine = "postgres"` 的 mount 在配置加载阶段即被拒绝（只支持 sqlite）。
 - **排障**：
 
 | 现象 | 检查 |
@@ -174,7 +167,7 @@ synchronous = "NORMAL"           # FULL 用于掉电持久性
 | 启动报 core identity mismatch | anchor 与 core 库是否同一次部署；是否把 core 指到空库；需要时 `reset-core` |
 | 启动报 mount 未配置但仍绑定 | 恢复该 mount，或 `keel storage bind <scope> <other>` 后重启 |
 | board/superagent 数据“不见了” | 改绑不会搬数据；检查旧 mount 的 namespace 是否还在 |
-| PG mount 不可达 | `dsn_env` 是否设置、网络/权限、`profile` 是否匹配；`keel storage test <mount>` |
+| 启动报 unknown engine `postgres` | 旧配置仍在；删除 `engine = "postgres"` 的 mount 及 `dsn_env`/`schema` 等键，只声明 `engine = "sqlite"` |
 | SQLite 写忙 | 单进程模型；不要多进程共享同一 SQLite mount；检查 `busy_timeout` |
 | 旧配置启动失败 | 按错误里的 `[[storage.mounts]]` 示例改写；旧键不翻译 |
 
@@ -212,7 +205,7 @@ isolate = true           # 受管子进程；省略/false = 进程内
 ## Windows 实机验收
 
 Windows 发布只有一个 `keel.exe`（zip）；本地库在 `$KEEL_HOME\data\keel.db`，不需要
-PostgreSQL 进程或 DSN。实机验收仍待完成，不能把交叉编译绿灯当成 Windows 验收。
+任何外部数据库进程或 DSN。实机验收仍待完成，不能把交叉编译绿灯当成 Windows 验收。
 `0.6.1` 修复了两个首启缺陷，`0.6.2` 修复了中文 `KEEL_HOME`（见下方排障）。
 
 ```powershell
@@ -225,7 +218,7 @@ Expand-Archive .\keel-<ver>-windows-amd64.zip -DestinationPath .\keel -Force
 # 2) 无参首启（等价双击）：首次会自动安装到 %LOCALAPPDATA%\Keel
 $env:KEEL_DSN = $null; $env:KEEL_HOME = $null
 Start-Process .\keel\keel.exe
-# 等 ready 200；serving 127.0.0.1:13750，任务管理器里不应出现 postgres
+# 等 ready 200；serving 127.0.0.1:13750，任务管理器里不应出现任何数据库进程
 for ($i=0; $i -lt 120; $i++) {
   try { if ((Invoke-WebRequest http://127.0.0.1:13750/v1/ready -UseBasicParsing).StatusCode -eq 200) { break } } catch {}
   Start-Sleep -Seconds 1
@@ -253,10 +246,7 @@ Invoke-RestMethod -Method Put -Headers @{Authorization="Bearer $env:KEEL_ADMIN_K
   -Body '{"board":{"enabled":true,"sync":{"enabled":true}}}' `
   "http://127.0.0.1:13750/v1/tenants/$tenant/config"
 
-# 6) 外部 PG mount 冒烟（可选）：在 keel.toml 加 postgres mount + dsn_env，
-#    停进程、设置 DSN 环境变量后再启动，确认 /v1/ready 200 且数据在远端的 schema 内。
-
-# 7) 自更新：keel.exe update --check
+# 6) 自更新：keel.exe update --check
 ```
 
 - Windows 无 code signing：浏览器下载的 zip 可能带 Mark-of-the-Web，SmartScreen 可能提示；
@@ -290,7 +280,7 @@ Invoke-RestMethod -Method Put -Headers @{Authorization="Bearer $env:KEEL_ADMIN_K
   不触发 UAC；`keel uninstall --purge` 才删数据。
 - Windows 下若 `KEEL_HOME` 含非 ASCII（如中文）路径，内嵌 runtime 会解到
   `%LOCALAPPDATA%\Keel\runtime\<version>`；数据库与 tenant 仍在 `$KEEL_HOME`。
-  旧 PostgreSQL runtime 路径不再使用；启动日志会打印实际 runtime 路径。
+  旧版 runtime 路径不再使用；启动日志会打印实际 runtime 路径。
 
 ### 首启排障
 
@@ -329,9 +319,9 @@ keel admin bootstrap --project . --tenant "$KEEL_SERVE_TENANT"  # 空库首次�
 keel serve --project .
 ```
 
-需要 PostgreSQL 时把 `[storage]` 换成一个外部 `postgres` mount（`dsn_env` 指向环境变量，
-见本文开头），不要写回旧的 `[storage] backend/dsn_env`。`keel admin` 默认读
-`KEEL_SERVE_TENANT`，存储也来自 `--project`（或全局配置），不再读 `KEEL_DSN`。
+存储只有 SQLite mount（见本文开头）；`[storage] backend/dsn_env` 与 `engine = "postgres"`
+都是破坏性删除，启动即报错。`keel admin` 默认读 `KEEL_SERVE_TENANT`，存储也来自
+`--project`（或全局配置），不再读 `KEEL_DSN`。
 
 拓扑只来自分层配置（全局 `~/.keel/config.toml` < `keel.toml` < `keel.local.toml`）；
 `keel serve`/`keel daemon` 不再接受 `--dsn/--tenant/--auth/--addr` 或 `KEEL_DSN` 等旧拓扑输入。
@@ -396,7 +386,7 @@ env = { LOG_LEVEL = "info" }
   `KEEL_PLUGIN_ACTION_CALL_TIMEOUT`（默认 30s）、`KEEL_PLUGIN_ACTION_POLL`
   （默认 250ms）。
 
-动作任务（tenant 数据，PG / SQLite 同一状态机）：
+动作任务（tenant 数据，SQLite 单一状态机）：
 
 ```bash
 # 入队（202 新建；200 表示幂等重放）
@@ -420,11 +410,10 @@ decision（审批/问句）的 waiter、超时 timer 与逐题锁都在**进程�
 durable 行只用于**同进程崩溃重启恢复**（重启后重读行、重挂 deadline、继续作答）。
 
 - **重启恢复可用**：`kill -9` / 进程重启后，未答决策仍在原 `open` 状态并可续答；
-  已锁的题（含 `skipped`）保留。SQLite 与 PostgreSQL 语义一致。
-- **单副本每会话**：同一 session 同一时刻必须只由一个副本服务。多副本部署沿用
-  PG 单主 + 无状态 + 租约模型（租约把 session 固定到一个副本），决策面属于
-  「单副本每会话」；**跨副本并发作答不在支持范围**——`store.SaveTask` 是整行
-  UPDATE，没有 CAS，两处同时作答会丢题。
+  已锁的题（含 `skipped`）保留。
+- **单副本每会话**：同一 session 同一时刻必须只由一个进程服务。多进程共享一套数据不在
+  支持范围（每个 SQLite 文件一个写者）；决策面属于「单进程每会话」；**多进程并发作答不在
+  支持范围**——`store.SaveTask` 是整行 UPDATE，没有 CAS，两处同时作答会丢题。
 - 若将来需要跨副本共享作答，需另立 change（DB 层原子读-合并-写 + 跨进程唤醒），
   不要靠调大副本数解决。
 
@@ -458,48 +447,36 @@ enabled = true
 ```
 
 board 的存储不再来自 `[modules.board]` 的 backend/dsn_env/schema/sqlite_path（这些是破坏性
-删除的旧键）。board 是 `board` 命名空间，默认跟随 core mount；需要独立文件/schema 时声明
-另一个 mount，再用 `keel storage bind board <mount>` 改绑：
+删除的旧键）。board 是 `board` 命名空间，默认跟随 core mount；需要独立文件时声明另一个
+`engine = "sqlite"` mount，再用 `keel storage bind board <mount>` 改绑：
 
 ```toml
 [[storage.mounts]]
-name = "board-pg"
-engine = "postgres"
-dsn_env = "BOARD_DSN"
-schema = "keel_board"
-profile = "cluster"
+name = "board-sqlite"
+engine = "sqlite"
+path = "/var/lib/keel/board.db"
 [storage.mounts.namespaces]
-board = "keel_board"              # 接管旧 board schema 时才需要；默认 keel_board
+board = "/var/lib/keel/legacy-board.db"   # 接管旧 board 文件时才需要
 ```
 
 ```bash
-keel storage bind board board-pg
+keel storage bind board board-sqlite
 # 输出 restart_required=true；改绑只改变下次启动打开的命名空间，不搬数据
 ```
 
 绑定存 core store 的 `storage_bindings` 表（带全局 revision 的 CAS 写入），
 `keel storage bindings` 与 `PUT /v1/storage/bindings` 读/写同一矩阵；`namespaces.board`
-只用于接管旧文件/旧 schema，不是绑定。
+只用于接管旧文件，不是绑定。
 
 `KEEL_SECRET_KEY` 仍是进程环境 secret（sync 凭据必需；缺失时 credential=missing，sync fail closed）。
 
-- 启动幂等执行 board 的 `board_*` 迁移（core / sync / automation / audit RLS）。
-- **RLS 双设置边界**：keel 既有表用 `app.tenant_id`；board 表用 `keel.tenant_id`，且
-  **不**注册进 keel 的 `rlsTenantTables`。两套 policy 不互相覆盖；board 查询由 board 自己的
-  连接设置 tenant，未设置时匹配零行（fail closed）。keel 侧的 sync entry 配置表
-  `board_tenant_sync_entries` 与附件映射 `board_tenant_blob_keys` 属于 board storage
-  namespace（独立 schema/文件），使用 keel 的 `app.tenant_id` policy + operator bypass；
-  它们不再属于 core catalog，也不在 core 的 `rlsTenantTables` 中。PostgreSQL 下
-  `namespaces.board` 不能指向 `public`/`pg_catalog`/`information_schema`/`pg_toast`
-  （<=63 字节）；board 备份/授权必须包含该 schema
-  （`pg_dump -n keel_board`，并授予 board 角色该 schema 的 USAGE/CREATE 与
-  DML；namespace 会为 `keel_app` 安装同一套 SELECT/INSERT/UPDATE/DELETE + RLS 策略）。
-  `disable_rls = true` 时 board 配置 namespace 跳过策略安装并报告 `RowLevelSecurity=false`。
-- board 的 DSN 建议使用**非超级用户**角色（拥有 board 表即可；`FORCE RLS` 对 owner 生效，
-  超级用户/`BYPASSRLS` 总是绕过 RLS）。`keel serve` 启动时会检查该角色并 warn（不阻断）。
-- **SQLite（单进程）**：SQLite mount 内 board 使用 `<control>.board.db`，文件 0600、
-  WAL/`synchronous=FULL`、`BEGIN IMMEDIATE`，每条语句显式带 `tenant_id`（SQLite 无 RLS）。
-  单进程模型的跨进程 lease 由 mount profile 约束；多副本/跨进程租约使用 `postgres` mount。
+- 启动幂等执行 board 的 `board_*` 迁移（SQLite 文件边界）。
+- **租户隔离**：SQLite 没有 RLS；board 使用 `<control>.board.db`，文件 0600、
+  WAL/`synchronous=FULL`、`BEGIN IMMEDIATE`，每条语句显式带 `tenant_id`，租户守卫触发器
+  拒绝标着其他 tenant 的行。keel 侧的 sync entry 配置表 `board_tenant_sync_entries` 与
+  附件映射 `board_tenant_blob_keys` 属于 board storage namespace（独立文件）。
+  PostgreSQL 的 `tenant_isolation` 策略、角色与 `rlsTenantTables` 已随 #749 删除。
+- 单进程模型：每个 SQLite 文件一个进程持有；没有跨进程 lease 的 `postgres` mount 备选。
   单一 `keel` 二进制无条件链接 SQLite store 与 board adapter，没有存储构建 tag，也不存在
   单独的 board/lite 分发。
 - **SQLite 数据边界**：SQLite 承载 board 域数据（event log、sync 队列、audit、
@@ -655,12 +632,10 @@ export KEEL_SECRET_KEY='…'     # 必填；缺失时 board 投影 fail closed�
 ```
 
 - superagent storage namespace：默认跟随 core mount。SQLite mount 内使用
-  `<control>.superagent.db`，PostgreSQL mount 内默认 schema `keel_superagent`；接管旧
-  schema/文件时用 `[storage.mounts.namespaces] superagent = "..."`，需要独立 mount 时用
-  `keel storage bind superagent <mount>` 改绑。同一 mount 内
-  superagent 不能与 core/board 指向同一文件/schema；PostgreSQL schema 不能是
-  public/pg_catalog/information_schema/pg_toast（<=63 字节）。备份/授权同样要覆盖该
-  schema；`disable_rls = true` 时跳过策略安装。`[modules.superagent] schema/sqlite_path`
+  `<control>.superagent.db`；接管旧文件时用 `[storage.mounts.namespaces] superagent = "..."`，
+  需要独立 mount 时用 `keel storage bind superagent <mount>` 改绑。同一 mount 内
+  superagent 不能与 core/board 指向同一文件。PostgreSQL 的 `keel_superagent` schema、
+  `disable_rls` 与 RLS 策略已随 #749 删除。`[modules.superagent] schema/sqlite_path`
   是破坏性删除的旧键，不再读取。
 - 插件边界：`keel.board` 拥有 task/channel/thread 与 board 存储，暴露
   `boardplugin.Service`；`keel.superagent` 声明 `requires: [board]`，自有 storage
@@ -685,31 +660,29 @@ export KEEL_SECRET_KEY='…'     # 必填；缺失时 board 投影 fail closed�
   `bot-operator` 预设同时带 `board.read`/`board.write`（team scope），因此默认运营组成员
   可以 claim/complete/block；没有该频道关系的 board.write 用户仍 404。`board.manage`
   （sync entries 等）不在 `bot-operator` 预设内。
-- 验收：`KEEL_TEST_DSN='postgres://…' go test ./internal/superagentplugin/ ./internal/superagentstore/ ./internal/boardplugin/ -v` 与
-  `go test ./internal/pluginruntime/ ./internal/pluginstore/...`。
+- 验收：`go test ./internal/superagentplugin/ ./internal/superagentstore/ ./internal/boardplugin/ ./internal/pluginruntime/ ./internal/pluginstore/... -v`（全部跑在临时 SQLite 文件上，无 DSN 门）。
 
 **验收 / 排障**
 
 ```bash
-# board 适配 + sync/secret 管理（真实 PG；KEEL_TEST_DSN 指向专用库）
-KEEL_TEST_DSN='postgres://…' go test ./internal/boardintegration/ -v
-KEEL_TEST_DSN='postgres://…' go test -race ./internal/boardintegration/
-KEEL_TEST_DSN='postgres://…' go test ./internal/boardintegration/ -run TestBoardStoreRLSUsesTenantSetting -v
+# board 适配 + sync/secret 管理（SQLite，临时文件；无 DSN 门）
+go test ./internal/boardintegration/ -v
+go test -race ./internal/boardintegration/
 # Phase 2 契约：/me、moves 矩阵、归档导入、sync 凭据合并
-KEEL_TEST_DSN='postgres://…' go test ./internal/boardintegration/ -run 'TestBoardMe|TestTaskMoves|TestBoardJSON|TestSyncEntriesMerge' -v
-KEEL_TEST_DSN='postgres://…' go test ./internal/superagentplugin/ -run TestBoardTaskToTicketToBoardWriteback -v
+go test ./internal/boardintegration/ -run 'TestBoardMe|TestTaskMoves|TestBoardJSON|TestSyncEntriesMerge' -v
+go test ./internal/superagentplugin/ -run TestBoardTaskToTicketToBoardWriteback -v
 go test ./internal/access/ ./internal/accessgate/ ./cmd/keel/
 scripts/binary-size.sh --base 6ee7fe3
 
 # 全量 + E2E（fake Slack/GitHub/Linear/Chat SDK bridge + superagent 命令桥；
 # 生成 HTML 报告；含 fresh-channel 400/201/导入、board_disabled、supervisor
 # timeout/5xx/retry、频道级授权拒绝等步骤）
-# 插件 E2E 是 internal/superagentplugin 的 PG 测试（两轮 Writer SyncOnce + Import）。
-KEEL_TEST_DSN='postgres://…' go test ./internal/superagentplugin/ -run TestBoardTaskToTicketToBoardWriteback -v
+# 插件 E2E 是 internal/superagentplugin 的 SQLite 测试（两轮 Writer SyncOnce + Import）。
+go test ./internal/superagentplugin/ -run TestBoardTaskToTicketToBoardWriteback -v
 
 # Phase 2 最终门禁：独占全量 TUI、全量 Go、UI 截图/五态 HTML、文件覆盖表；
 # 需要干净 tracked worktree，输出 evidence/phase-2-gates.md + phase-2-pin.txt。
-KEEL_TEST_DSN='postgres://…' scripts/board-phase2-gates.sh
+scripts/board-phase2-gates.sh
 ```
 
 - **Phase 2 任务面 UI**：nsh `/board`（web/TUI 同源）是唯一任务面；旧 `/superagent` 页面、
@@ -858,28 +831,27 @@ export KEEL_MCP_OAUTH_ALLOW_LOOPBACK=1                    # 仅本地 CLI helper
 
 安全约束：凭据 AES-256-GCM（AAD=tenant+server，信封含版本与 key id），日志/错误对
 token/verifier/client_secret 脱敏；OAuth 模式要求 MCP URL 为 https（仅 loopback 允许
-http）；发现/注册/令牌请求走拒绝私网/回环的 SSRF 客户端；刷新锁使用独立连接池上的
-PostgreSQL advisory lock（主池再小也不会死锁）。
+http）；发现/注册/令牌请求走拒绝私网/回环的 SSRF 客户端；刷新锁使用进程内按
+`(tenant, server)` 键控的互斥锁（SQLite 单进程模型；没有 PostgreSQL advisory lock）。
 
 运维口径：
 
 - **pending 清理**：runtime 启动时立即清理一次 `mcp_oauth_pending`，之后每 10 分钟
   清理「已消费（终态）」与「已过期」且超过 1 小时保留窗口的行；未过期且未消费的浏览器
   步骤保留（回调仍需 `state` capability）。
-- **锁池预算**：刷新锁池与主池物理隔离、按需建连（`MinConns=0`）、上限
-  `store.Config.MCPOAuthLockConns`（默认 4）；锁连接 `statement_timeout=0`，等待由
-  `lock_timeout`（默认 30s）约束。主池默认 24，连接总预算 = 主池 + 锁池。
+- **刷新锁**：`internal/mcp/oauth` 在进程内按 `(tenant, server)` 串行刷新（SQLite 单进程
+  模型），没有独立锁池或 PostgreSQL advisory lock。
 - **challenge 可见性**：MCP server 返回 401 challenge 时 runtime 记录
   `mcp oauth challenge` 日志（server/error/scope/resource metadata URL），不记录 token。
 
 ## 测试
 
 ```bash
-export KEEL_TEST_DSN='postgres://postgres:runtime@127.0.0.1:13741/runtime?sslmode=disable'
 go test ./...
 ```
 
-集成测试（blob/HTTP）在 `KEEL_TEST_DSN` 未设置时自动 skip。
+SQLite 是唯一引擎（issue #749）：每个测试打开自己的临时 SQLite 文件，`KEEL_TEST_DSN`
+已删除；没有需要跳过的集成测试。
 
 ## 无状态 E2E（真 SIGKILL）
 
@@ -970,12 +942,10 @@ chaos kill/handoff、2GB/1000 与双进程内存门），每个门的工件先�
 全部证据落在 `$KEEL_EVIDENCE_DIR`：
 
 ```bash
-KEEL_TEST_DSN='postgres://…' KEEL_EVIDENCE_DIR=/tmp/keel-evidence \
-  scripts/acceptance-all.sh
+KEEL_EVIDENCE_DIR=/tmp/keel-evidence scripts/acceptance-all.sh
 
 # 加上 VmRSS 进程树门（默认 SKIP；=1 跑 1000 会话 profile，=attach 只采已有进程）
-KEEL_TEST_DSN='postgres://…' KEEL_EVIDENCE_DIR=/tmp/keel-evidence \
-  KEEL_ACCEPTANCE_RSS=1 scripts/acceptance-all.sh
+KEEL_EVIDENCE_DIR=/tmp/keel-evidence KEEL_ACCEPTANCE_RSS=1 scripts/acceptance-all.sh
 ```
 
 改内核/装配/handoff 之后，也可以按下面顺序手工复跑；这些脚本都自己建/删**隔离库**
@@ -984,11 +954,11 @@ SQLite DSN（`sqlite:<path>`；内核只绑定 liustack/sqlite，`postgres://` �
 
 ```bash
 # 1) 重构平价：基线二进制 vs 候选二进制，同剧本规范化逐字比对
-#    固定基线 e7361f8 早于 SQLite 适配器，只跑 PostgreSQL（-old-dsn）；候选侧走 SQLite（-new-dsn）
+#    r1diff 两侧都只接受 sqlite:<path>（PostgreSQL 已删除）；早于 SQLite 适配器的基线
+#    只能通过 -old-dump 的既有 dump 比对。
 go build -o /tmp/keel-r1-cand ./cmd/runtime
 go run ./cmd/r1diff -old-bin /tmp/keel-r1-base -new-bin /tmp/keel-r1-cand \
-  -old-dsn 'postgres://...@127.0.0.1:13741/keel_r1diff?sslmode=disable' \
-  -new-dsn 'sqlite:/tmp/keel_r1diff/runtime.db' \
+  -dsn 'sqlite:/tmp/keel_r1diff/runtime.db' \
   -out /tmp/r1 -port-old 13782 -port-new 13783 \
   -allow openspec/changes/archive/keel-service-graph/r1-allow.json
 # 2) SIGTERM 排水：健康探针可达 → 新写 503 → SSE drain 帧 → 进程退出 → 重启恰好一条回复
@@ -1115,7 +1085,6 @@ curl -s http://127.0.0.1:13740/metrics | head
 | `keel_streams_active` | gauge | 当前 SSE/文件流数 |
 | `keel_draining` | gauge | SIGTERM 排水期为 1 |
 | `go_goroutines` / `go_memstats_heap_alloc_bytes` / `go_memstats_heap_sys_bytes` | gauge | Go 运行时 |
-| `pgxpool_*` | gauge/counter | 连接池占用与累计统计（可选） |
 | `sqlite_wal_bytes{db_kind}` | gauge | 最近一次 PASSIVE 实测的 SQLite WAL 活跃字节数（非文件大小估算；未超过 `wal_limit` 的文件不采样）；`db_kind` 固定为 `control`/`tenant`/`board`/`plugin` |
 | `sqlite_checkpoint_total{db_kind,result}` | counter | SQLite checkpoint 尝试；`result` 固定为 `ok`/`busy`/`error`/`timeout` |
 | `sqlite_sync_failures_total` | counter | 检测到的 SQLite sync/I-O 失败次数 |
@@ -1244,15 +1213,15 @@ scrape_configs:
   （表与迁移列），未就绪返回
   **503 + Retry-After**；排水期间也返回 503（`"draining": true`）且 `ready_state="draining"`，
   让 LB 摘实例。
-  检查覆盖 store 基础表、kernel 0001/0003/0004/0005 列（lease/fencing、loadout pin、
+  检查覆盖 store 基础表、fencing/loadout 列（lease、loadout pin、
   pending_input/read_watermark、loadout_generation/loadout_owner_epoch）、sessions 的
   external 标记列，以及 handoff 的 `runtime_instances`/`handoffs` 表；旧库缺任一列/表即
   503，不会误报 ready。
   响应体不包含内部主机/表名，细节只进日志。
 - 就绪结果缓存：成功 1.5s、失败最多 0.2s；同一时刻至多一个真实探针在飞，并发请求共享它。
   响应体固定含 `ready_state`（`ping`|`schema`|`migration`|`ok`|`starting`|`draining`|
-  `internal`）与 `durations_ms`（`ping`/`schema`/`migration`/`total`，单位 ms）。PostgreSQL
-  的合并目录查询不单独计时 migration，因此该字段为 `null`；SQLite 的版本 PRAGMA 独立计时。
+  `internal`）与 `durations_ms`（`ping`/`schema`/`migration`/`total`，单位 ms）。SQLite 的
+  版本 PRAGMA 独立计时。
 - 探针自身 panic 时 `ready_state="internal"`：这是检查器缺陷（不是库故障），进程继续服务，
   下一次请求（失败窗口过后）重新探测。
 
@@ -1326,10 +1295,9 @@ docker stop keel-keel-1   # SIGTERM -> drain -> 关闭
 
 `.github/workflows/ci.yml`：
 
-- `gofmt -l .` 零输出、`go vet ./...`、`go test -race ./...`（GitHub Actions
-  由显式步骤启动 `postgres:18` 容器（缓存 tar 或带重试的多镜像回退，见 #596），注入 `KEEL_TEST_DSN`）、
-  `go build ./...`、`scripts/acceptance-rss.sh --self-test`（VmRSS 解析/求和/阈值
-  夹具，不启动进程）；
+- `gofmt -l .` 零输出、`go vet ./...`、`go test -race ./...`（无外部数据库服务、无
+  `KEEL_TEST_DSN`；三组 race shard 各自跑临时 SQLite 文件）、`go build ./...`、
+  `scripts/acceptance-rss.sh --self-test`（VmRSS 解析/求和/阈值夹具，不启动进程）；
 - `gates` 内的 `docker build -t keel:ci .`（#434 把原 `image` job 折入 `gates`）；
 - `chaos-nightly`：在 `.github/workflows/chaos.yml` 的 schedule/workflow_dispatch
   触发，`scripts/acceptance-g5-chaos.sh` 跑 600s、每 30s SIGKILL 一次并审计 ledger
@@ -1340,7 +1308,7 @@ docker stop keel-keel-1   # SIGTERM -> drain -> 关闭
 ```bash
 gofmt -l .
 go vet ./...
-KEEL_TEST_DSN="$KEEL_TEST_DSN" go test -race ./...
+go test -race ./...
 go build ./...
 ```
 
@@ -1462,5 +1430,5 @@ payload」的开销已去除）。`convergeWaitMs` 永远写入结果 JSON（含
 **已知限制**：若两个进程共享同一个 SQLite 文件（非受支持 profile），而其中一个在另一个
 长存活 `Store` 已打开、且该租户没有活跃订阅者时崩溃，幸存进程不会再跑清理，该租户的
 cdc 触发器与 `_liustack_queue` 行会留到某个新进程打开该文件时才清掉。此窗口不修代码，
-仅在文档记录；多进程共享一套数据请用外部 `postgres` mount（仅非 core），不要把同一
-SQLite mount 交给多个进程。
+仅在文档记录；受支持的部署是每个 SQLite 文件一个进程，不要把同一 SQLite mount 交给多个
+进程（PostgreSQL 已删除，不存在多进程共享的 mount 备选）。

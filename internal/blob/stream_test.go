@@ -5,22 +5,20 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
-	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/store"
 )
 
-// testStore opens the store named by KEEL_TEST_DSN, skipping when unset so a
-// plain `go test ./...` works without a database.
+// testStore opens a fresh SQLite store (the only backend, issue #749).
 func testStore(t *testing.T) *store.Store {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	s, err := store.Open(context.Background(), store.Config{DSN: dsn})
+	s, err := store.Open(context.Background(), store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "blob.db"),
+	})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}

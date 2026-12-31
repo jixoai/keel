@@ -107,12 +107,11 @@ var hard = [3]int{900, 400, 80}
 
 ## 4. 每流内存预算（1000 流）
 
-**每流 1 个 goroutine**；pgx 查询同 goroutine 同步完成，禁止为预取开第二个 goroutine。
+**每流 1 个 goroutine**；SQLite 查询同 goroutine 同步完成，禁止为预取开第二个 goroutine。
 
 | 项 | 字节 |
 |---|---|
 | 读批缓冲（batch=2×64KiB） | 131,072 |
-| pgx 解码行（瞬时） | 65,536 |
 | base64 输出缓冲 | 87,384 |
 | net/http bufw | 2,048 |
 | goroutine 栈 | 8,192 |
@@ -133,12 +132,13 @@ var hard = [3]int{900, 400, 80}
 - 图片用 `Content-Length + Accept-Ranges`；SSE 只能 chunked（`X-Accel-Buffering: no`）。
 - HTTP/2 有 HOL 阻塞与流控窗掩盖反压；1000 个独立客户端优先 h1。
 
-## 5. PG 侧：短查询 + keyset 分页，绝不长事务流式读
+## 5. 存储侧：短查询 + keyset 分页，绝不长事务流式读
 
-pgx 的 `rows` 在 `Close()` 前独占连接；1000 流各持一个 rows = 1000 连接，PG 每后端
-2–10MB 工作内存 → 2–10GB，且快照钉住 `xmin`。`DECLARE CURSOR` 更糟（结果物化在 PG 侧）。
+每个流持有的是 SQLite 分块查询（同一连接/租户文件池）而不是长事务流式游标；blob 按
+`version` 不可变。PostgreSQL 已随 issue #749 删除，下面的查询形状与连接预算仍适用于
+唯一引擎 SQLite（每租户文件 1–2 连接、LRU 16）。
 
-1Gbps 需 1430 块/s，实测单块查询 c16=1603 TPS（余量 12%）、c32=1122（不够）。
+1Gbps 需 1430 块/s，分块查询基准为 c16=1603 TPS（余量 12%）、c32=1122（不够）。
 **batch 不是优化项而是 1Gbps 档的准入条件**：batch=2 → 715 QPS，batch=4 → 358 QPS。
 
 ```go
@@ -151,12 +151,12 @@ const qBatch = `SELECT chunk_idx, bytes FROM blob_chunks
 - **keyset（`seq >= $3` + `ORDER BY` + `LIMIT`）优于 OFFSET**：PK 范围扫描、O(log n)、
   并发稳定；OFFSET 深翻页要扫过前 N 行。
 - **不走 cursor**：无事务、无连接占用、无快照膨胀；blob 按 `version` 不可变。
-- pgxpool：`MaxConns=24`（默认 `max(4,GOMAXPROCS)` 太小；c32 反而掉 30%）、`MinConns=8`、
-  `MaxConnLifetime=30m`、`MaxConnIdleTime=5m`、`HealthCheckPeriod=30s`；
-  `AfterConnect` 设 `statement_timeout=5s`、`idle_in_transaction_session_timeout=3s`。
-- `Acquire` 带 300ms ctx 超时 → 503 + `Retry-After`，不让网络反压漏成慢查询雪崩。
-- 图片块不可变 → 只读副本是 1Gbps 档最省事的扩容杆（推断，需评估复制延迟）。
-- `ALTER TABLE blob_chunks ALTER COLUMN bytes SET STORAGE EXTERNAL`（图片已压缩，禁 pglz）。
+- SQLite 池：每租户文件 1–2 连接（引用计数 LRU 默认 16）、`busy_timeout=5s`、
+  `synchronous=NORMAL`、`wal_limit=64MiB`，单进程写协调 FIFO + `BEGIN IMMEDIATE`
+  （`docs/SQLITE.md`；PostgreSQL 的 `pgxpool` 与 `statement_timeout` 已删除）。
+- `Acquire` 带 300ms ctx 超时 → 503 + `Retry-After`，不让本地争用漏成慢查询雪崩。
+- 图片块不可变 → 只读副本属于多进程共享 SQLite 文件，不在支持范围（每文件一个写者）。
+- 图片已压缩，分块行按普通 BLOB 列存储（不再需要 `SET STORAGE EXTERNAL`）。
 
 ## 6. 重连风暴
 
@@ -178,7 +178,7 @@ const qBatch = `SELECT chunk_idx, bytes FROM blob_chunks
 |---|---|
 | 流 | `bytes_sent_total`、`chunks_sent`、`write_block_seconds`、`slow_kills_total`、`resume_total` |
 | 调度 | `active_streams{class}`、`queue_depth{class}`、`queue_wait_seconds`、`admission_rejects` |
-| PG | `chunk_fetch_seconds`、`chunks_fetched`、`pgxpool.Stat()` |
+| 存储 | `chunk_fetch_seconds`、`chunks_fetched`、`sqlite_wal_bytes` |
 | 运行时 | goroutines、heap、GOMEMLIMIT 距离、GC pause、freelist 占用 |
 
 - **绝不**按 stream ID 打标签（6000 series 会炸）；流维度只保留全局聚合。

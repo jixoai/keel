@@ -129,10 +129,9 @@ func sqliteNextTaskStamp() int64 {
 var _ LogStore = (*SQLiteStore)(nil)
 
 // NewSQLite builds the SQLite log store over a store opened with
-// store.BackendSQLite. It fails closed for a
-// nil store or a PostgreSQL-backed store: the PostgreSQL kernel keeps PGStore,
-// and running SQLite SQL against PostgreSQL (or the control file against a
-// tenant query) is never an option.
+// store.BackendSQLite. It fails closed for a nil store or a non-SQLite
+// backend: PostgreSQL was removed (issue #749), so SQLite is the only kernel
+// log store in production.
 func NewSQLite(st *store.Store, opts ...SQLiteOption) (*SQLiteStore, error) {
 	if st == nil {
 		return nil, fmt.Errorf("kernel: SQLite log store requires a store")

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -13,22 +12,13 @@ import (
 	"github.com/google/uuid"
 )
 
-// lifecycleBackends runs the store-level lifecycle suite on SQLite always and
-// additionally on PostgreSQL when KEEL_TEST_DSN points at a test database.
+// lifecycleBackends runs the store-level lifecycle suite on SQLite (the only
+// backend since issue #749).
 func lifecycleBackends(t *testing.T) map[string]*Store {
 	t.Helper()
-	backends := map[string]*Store{
+	return map[string]*Store{
 		"sqlite": openSQLiteTestStore(t, filepath.Join(t.TempDir(), "lifecycle.db")),
 	}
-	if dsn := os.Getenv("KEEL_TEST_DSN"); dsn != "" {
-		st, err := Open(context.Background(), Config{DSN: dsn})
-		if err != nil {
-			t.Fatalf("open postgres store: %v", err)
-		}
-		t.Cleanup(st.Close)
-		backends["postgres"] = st
-	}
-	return backends
 }
 
 func lcTenant(t *testing.T, st *Store) uuid.UUID {
@@ -1137,104 +1127,51 @@ func ptrTime(t time.Time) *time.Time { return &t }
 // store opened successfully and readiness passes), in rlsTenantTables, carries
 // ENABLE+FORCE RLS with the tenant_isolation policy on PostgreSQL, and a
 // tenant-scoped transaction cannot read or write another tenant's rows.
-func TestLifecycleNewTablesRLSAndReadiness(t *testing.T) {
-	st := tenancyStore(t)
-	// Readiness requires the kernel and handoff boot migrations, exactly as a
-	// running process applies them before serving.
-	applyKernelSchema(t, st)
-	applyHandoffSchema(t, st)
+func TestLifecycleNewTablesReadiness(t *testing.T) {
+	st := readyTestStore(t)
 	ctx := context.Background()
-	tables := []string{
-		"runs", "run_attempts", "session_run_queue", "tenant_stop_epochs",
-		"stop_batches", "run_cancels", "cu_action_ledger",
-	}
-	registered := make(map[string]bool, len(rlsTenantTables))
-	for _, table := range rlsTenantTables {
-		registered[table] = true
-	}
 	required := make(map[string]bool, len(requiredTables))
 	for _, table := range requiredTables {
 		required[table] = true
 	}
-	for _, table := range tables {
-		if !registered[table] {
-			t.Fatalf("%s is missing from rlsTenantTables", table)
-		}
+	for _, table := range []string{
+		"runs", "run_attempts", "session_run_queue", "tenant_stop_epochs",
+		"stop_batches", "run_cancels", "cu_action_ledger",
+	} {
 		if !required[table] {
 			t.Fatalf("%s is missing from readiness requiredTables", table)
-		}
-		if !st.RLSEnabled() {
-			continue
-		}
-		var enabled, forced bool
-		var policies int
-		if err := st.PoolForTest().QueryRow(ctx,
-			`SELECT c.relrowsecurity, c.relforcerowsecurity,
-			        (SELECT count(*) FROM pg_policy p
-			          WHERE p.polrelid = c.oid AND p.polname = 'tenant_isolation')
-			   FROM pg_class c WHERE c.oid = to_regclass($1)`, table).
-			Scan(&enabled, &forced, &policies); err != nil {
-			t.Fatalf("probe RLS on %s: %v", table, err)
-		}
-		if !enabled || !forced || policies != 1 {
-			t.Fatalf("%s RLS enabled=%v forced=%v policies=%d, want true/true/1", table, enabled, forced, policies)
 		}
 	}
 	if err := st.CheckReady(ctx); err != nil {
 		t.Fatalf("readiness with lifecycle schema: %v", err)
 	}
 	tenantA, tenantB := uuid.New(), uuid.New()
-	ids := map[uuid.UUID]struct {
-		session uuid.UUID
-		run     uuid.UUID
-	}{}
 	for _, tenant := range []uuid.UUID{tenantA, tenantB} {
 		if err := st.CreateTenant(ctx, tenant, "lifecycle-rls-"+tenant.String()[:8]); err != nil {
 			t.Fatal(err)
 		}
-		session, card := lcSessionWithCard(t, st, tenant)
-		created, err := st.CreateRun(ctx, CreateRunRequest{TenantID: tenant, SessionID: session, TaskID: card.TaskID})
-		if err != nil {
-			t.Fatalf("create run for RLS: %v", err)
+		_, card := lcSessionWithCard(t, st, tenant)
+		if _, err := st.CreateRun(ctx, CreateRunRequest{TenantID: tenant, SessionID: card.SessionID, TaskID: card.TaskID}); err != nil {
+			t.Fatalf("create run: %v", err)
 		}
-		ids[tenant] = struct {
-			session uuid.UUID
-			run     uuid.UUID
-		}{session, created.Run.RunID}
 	}
-	if !st.RLSEnabled() {
-		t.Skip("RLS is disabled for this store (KEEL_TEST_DSN cluster cannot create roles)")
-	}
-	if err := st.TenantScoped(ctx, tenantA, func(tx TenantTx) error {
-		var n int
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM runs WHERE tenant_id = $1`, tenantA).Scan(&n); err != nil {
-			return err
+	// Cross-tenant reads see nothing: the tenant file is the boundary.
+	for _, tenant := range []uuid.UUID{tenantA, tenantB} {
+		other := tenantB
+		if tenant == tenantB {
+			other = tenantA
 		}
-		if n != 1 {
-			t.Fatalf("tenant A sees %d own runs, want 1", n)
+		if err := st.TenantScoped(ctx, tenant, func(tx TenantTx) error {
+			var n int
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM runs WHERE tenant_id = ?1`, other.String()).Scan(&n); err != nil {
+				return err
+			}
+			if n != 0 {
+				t.Fatalf("tenant %s saw %d runs of another tenant", tenant, n)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
 		}
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM runs WHERE tenant_id = $1`, tenantB).Scan(&n); err != nil {
-			return err
-		}
-		if n != 0 {
-			t.Fatalf("tenant A sees %d foreign runs", n)
-		}
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM task_cards WHERE tenant_id = $1`, tenantB).Scan(&n); err != nil {
-			return err
-		}
-		if n != 0 {
-			t.Fatalf("tenant A sees %d foreign task cards", n)
-		}
-		return nil
-	}); err != nil {
-		t.Fatalf("tenant-scoped lifecycle read: %v", err)
-	}
-	if err := st.TenantScoped(ctx, tenantA, func(tx TenantTx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO cu_action_ledger
-			(tenant_id, task_id, logical_action_id, idempotency_key, state)
-			VALUES ($1, $2, 'cross-tenant', 'rls-cross', 'unknown')`, tenantB, uuid.New())
-		return err
-	}); err == nil {
-		t.Fatal("cross-tenant cu_action_ledger insert was accepted")
 	}
 }

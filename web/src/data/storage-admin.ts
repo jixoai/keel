@@ -17,8 +17,10 @@
 //     a configuration file (mounts are infrastructure), it only shows the
 //     shape and links to `docs/STORAGE-MOUNTS.md`.
 //
-// No secrets: the API returns a redacted location (a SQLite path, or a
-// PostgreSQL schema plus the dsn_env VARIABLE name) and never a DSN value.
+// SQLite (github.com/liustack/sqlite, Keel's embedded private SQLite) is the
+// only compiled engine (issue #749); the page renders whatever descriptor the
+// registry reports and never assumes a second engine. No secrets: the API
+// returns a redacted location (a SQLite path) and never a secret value.
 
 /** The scopes a binding may name. `core` is read-only by design. */
 export type StorageScope = "core" | "board" | "superagent";
@@ -455,8 +457,10 @@ export function engineNamed(engines: StorageEngineView[], kind: string): Storage
 }
 
 /** The engine capability badges, in a stable order, from the API's booleans.
- * Nothing here is hardcoded per engine: SQLite and PostgreSQL get whatever
- * their descriptors say. */
+ * Nothing here is hardcoded per engine: the page shows whatever the
+ * descriptor says (SQLite reports embedded + single-process, no RLS and no
+ * SQL LISTEN/NOTIFY; cross-process wakeups and queues come from
+ * liustack/sqlite's cdc/queue APIs). */
 export function engineCapabilityBadges(engine: StorageEngineView): Array<{ label: string; on: boolean }> {
   const caps = engine.capabilities;
   return [
@@ -498,22 +502,10 @@ export function engineIsDefaultCore(engine: StorageEngineView): boolean {
  * through the API, so a copied `core_mount` line is the one harmful thing this
  * sample could do). */
 export function mountTomlSnippet(name: string, engine: StorageEngineKind): string {
-  const mount = name.trim() || "team-pg";
-  if (engine === "postgres") {
-    return [
-      "[[storage.mounts]]",
-      `name = "${mount}"`,
-      'engine = "postgres"',
-      'dsn_env = "KEEL_TEAM_DSN"   # 只写环境变量名，不写值',
-      'schema = "keel"',
-      'profile = "cluster"         # single | cluster',
-      "max_conns = 16",
-      "# 接管旧 board/superagent schema 时才需要：",
-      "[storage.mounts.namespaces]",
-      'board = "keel_board"',
-      'superagent = "keel_superagent"',
-    ].join("\n");
-  }
+  // Only liustack/sqlite is compiled in (issue #749); engine is accepted for
+  // call-site compatibility and there is exactly one valid snippet.
+  void engine;
+  const mount = name.trim() || "team-sqlite";
   return [
     "[[storage.mounts]]",
     `name = "${mount}"`,
@@ -526,8 +518,9 @@ export function mountTomlSnippet(name: string, engine: StorageEngineKind): strin
 }
 
 /** The engine kinds the sample snippet offers. A kind the registry does not
- * compile in must not be offered: the page passes the registry's kinds. */
-export type StorageEngineKind = "sqlite" | "postgres";
+ * compile in must not be offered: the page passes the registry's kinds.
+ * liustack/sqlite is the only engine (issue #749). */
+export type StorageEngineKind = "sqlite";
 
 /** Does the registry compile in `kind`? */
 export function engineKindAvailable(engines: StorageEngineView[], kind: string): boolean {

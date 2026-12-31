@@ -18,7 +18,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
+
 	"strings"
 	"time"
 
@@ -54,32 +54,9 @@ func AccountAPIKeyHash(plaintext string) []byte {
 // The caller generated and returned the plaintext; this method never sees it.
 func (s *Store) CreateAccountAPIKey(ctx context.Context, tenantID, keyID uuid.UUID, hash []byte,
 	prefix string, accountID uuid.UUID, label string) (AccountAPIKey, error) {
-	if s.identity != nil {
-		return s.identity.createAccountAPIKey(ctx, tenantID, keyID, hash, prefix, accountID, label)
-	}
-	if err := validateAccountKeyMaterial(tenantID, keyID, hash, prefix, accountID); err != nil {
-		return AccountAPIKey{}, err
-	}
-	label = strings.TrimSpace(label)
-	created, err := scanAccountAPIKeyRow(s.pool.QueryRow(ctx,
-		`INSERT INTO account_api_keys
-		    (tenant_id, key_id, key_hash, key_prefix, account_id, label)
-		 SELECT $1, $2, $3, $4, $5, $6
-		  WHERE EXISTS (
-		      SELECT 1 FROM accounts
-		       WHERE tenant_id = $1 AND account_id = $5 AND kind = 'service'
-		  )
-		 RETURNING tenant_id, key_id, key_prefix, account_id, label,
-		           created_at, updated_at, revoked_at, last_used_at`,
-		tenantID, keyID, hash, strings.TrimSpace(prefix), accountID, label))
-	if errors.Is(err, ErrNotFound) {
-		return AccountAPIKey{}, invalidIdentity("create account api key",
-			"account %s is not a service account in this tenant", accountID)
-	}
-	if err != nil {
-		return AccountAPIKey{}, identityWriteError("create account api key", err)
-	}
-	return created, nil
+
+	return s.sqlite.createAccountAPIKey(ctx, tenantID, keyID, hash, prefix, accountID, label)
+
 }
 
 // CreateAccountAPIKeyAudited stores the key and its `account_key.issued`
@@ -87,44 +64,9 @@ func (s *Store) CreateAccountAPIKey(ctx context.Context, tenantID, keyID uuid.UU
 // this call can rely on the audit row existing.
 func (s *Store) CreateAccountAPIKeyAudited(ctx context.Context, tenantID, keyID uuid.UUID, hash []byte,
 	prefix string, accountID uuid.UUID, label string, actor uuid.UUID) (AccountAPIKey, error) {
-	if s.identity != nil {
-		return s.identity.createAccountAPIKeyAudited(ctx, tenantID, keyID, hash, prefix, accountID, label, actor)
-	}
-	if err := validateAccountKeyMaterial(tenantID, keyID, hash, prefix, accountID); err != nil {
-		return AccountAPIKey{}, err
-	}
-	prefix = strings.TrimSpace(prefix)
-	label = strings.TrimSpace(label)
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return AccountAPIKey{}, identityWriteError("create account api key", err)
-	}
-	defer tx.Rollback(ctx)
-	created, err := scanAccountAPIKeyRow(tx.QueryRow(ctx,
-		`INSERT INTO account_api_keys
-		    (tenant_id, key_id, key_hash, key_prefix, account_id, label)
-		 SELECT $1, $2, $3, $4, $5, $6
-		  WHERE EXISTS (
-		      SELECT 1 FROM accounts
-		       WHERE tenant_id = $1 AND account_id = $5 AND kind = 'service'
-		  )
-		 RETURNING tenant_id, key_id, key_prefix, account_id, label,
-		           created_at, updated_at, revoked_at, last_used_at`,
-		tenantID, keyID, hash, prefix, accountID, label))
-	if errors.Is(err, ErrNotFound) {
-		return AccountAPIKey{}, invalidIdentity("create account api key",
-			"account %s is not a service account in this tenant", accountID)
-	}
-	if err != nil {
-		return AccountAPIKey{}, identityWriteError("create account api key", err)
-	}
-	if err := insertAccountKeyEvent(ctx, tx, created, actor, "issue"); err != nil {
-		return AccountAPIKey{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return AccountAPIKey{}, identityWriteError("create account api key commit", err)
-	}
-	return created, nil
+
+	return s.sqlite.createAccountAPIKeyAudited(ctx, tenantID, keyID, hash, prefix, accountID, label, actor)
+
 }
 
 // CreateAccountWithAPIKeyAudited creates a service account and its first key
@@ -133,73 +75,9 @@ func (s *Store) CreateAccountAPIKeyAudited(ctx context.Context, tenantID, keyID 
 // carries a usable credential and a failed one leaves nothing to retry around.
 func (s *Store) CreateAccountWithAPIKeyAudited(ctx context.Context, record AccountRecord,
 	keyID uuid.UUID, hash []byte, prefix, label string, actor uuid.UUID, superAdmin bool) (AccountRecord, AccountAPIKey, error) {
-	if s.identity != nil {
-		return s.identity.createAccountWithAPIKeyAudited(ctx, record, keyID, hash, prefix, label, actor, superAdmin)
-	}
-	if err := validateAccountRecord(record); err != nil {
-		return AccountRecord{}, AccountAPIKey{}, err
-	}
-	if record.Kind != "service" {
-		return AccountRecord{}, AccountAPIKey{}, invalidIdentity("create service account",
-			"an account key is only issued to a service account")
-	}
-	if record.PasswordHash != "" {
-		return AccountRecord{}, AccountAPIKey{}, invalidIdentity("create service account",
-			"a service account must not carry a password hash")
-	}
-	if err := validateAccountKeyMaterial(record.TenantID, keyID, hash, prefix, record.ID); err != nil {
-		return AccountRecord{}, AccountAPIKey{}, err
-	}
-	prefix = strings.TrimSpace(prefix)
-	label = strings.TrimSpace(label)
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return AccountRecord{}, AccountAPIKey{}, identityWriteError("create service account", err)
-	}
-	defer tx.Rollback(ctx)
-	created, err := scanAccountRow(tx.QueryRow(ctx,
-		`INSERT INTO accounts
-		    (tenant_id, account_id, username, display_name, kind, password_hash, is_super_admin)
-		 VALUES ($1, $2, $3, $4, $5, NULL, false)
-		 RETURNING tenant_id, account_id, username, display_name, kind,
-		           COALESCE(password_hash, ''), is_super_admin, disabled_at,
-		           created_at, updated_at`,
-		record.TenantID, record.ID, record.Username, record.DisplayName, record.Kind))
-	if err != nil {
-		return AccountRecord{}, AccountAPIKey{}, identityWriteError("create service account", err)
-	}
-	detail, _ := json.Marshal(map[string]any{
-		"username": created.Username, "kind": created.Kind, "is_super_admin": false,
-	})
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail)
-		 VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
-		created.TenantID, created.ID, nullableUUID(actor), AuthEventAccountCreated,
-		AuthResultOK, detail); err != nil {
-		return AccountRecord{}, AccountAPIKey{}, identityWriteError("audit service account create", err)
-	}
-	key, err := scanAccountAPIKeyRow(tx.QueryRow(ctx,
-		`INSERT INTO account_api_keys
-		    (tenant_id, key_id, key_hash, key_prefix, account_id, label)
-		 VALUES ($1, $2, $3, $4, $5, $6)
-		 RETURNING tenant_id, key_id, key_prefix, account_id, label,
-		           created_at, updated_at, revoked_at, last_used_at`,
-		created.TenantID, keyID, hash, prefix, created.ID, label))
-	if err != nil {
-		return AccountRecord{}, AccountAPIKey{}, identityWriteError("create service account key", err)
-	}
-	if err := insertAccountKeyEvent(ctx, tx, key, actor, "issue"); err != nil {
-		return AccountRecord{}, AccountAPIKey{}, err
-	}
-	if superAdmin {
-		if err := insertSuperAdminAccountCreateEvent(ctx, tx, created, actor); err != nil {
-			return AccountRecord{}, AccountAPIKey{}, err
-		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return AccountRecord{}, AccountAPIKey{}, identityWriteError("create service account commit", err)
-	}
-	return created, key, nil
+
+	return s.sqlite.createAccountWithAPIKeyAudited(ctx, record, keyID, hash, prefix, label, actor, superAdmin)
+
 }
 
 // LookupAccountAPIKey resolves a key hash to its live credential. A revoked key
@@ -208,161 +86,50 @@ func (s *Store) CreateAccountWithAPIKeyAudited(ctx context.Context, record Accou
 // checks belong to the auth service; the store only answers "is this a live
 // credential row?".
 func (s *Store) LookupAccountAPIKey(ctx context.Context, hash []byte) (AccountAPIKey, error) {
-	if s.identity != nil {
-		return s.identity.lookupAccountAPIKey(ctx, hash)
-	}
-	if len(hash) != sha256.Size {
-		return AccountAPIKey{}, invalidIdentity("lookup account api key", "key hash must be %d bytes", sha256.Size)
-	}
-	record, err := scanAccountAPIKeyRow(s.pool.QueryRow(ctx,
-		`SELECT tenant_id, key_id, key_prefix, account_id, label,
-		        created_at, updated_at, revoked_at, last_used_at
-		   FROM account_api_keys
-		  WHERE key_hash = $1 AND revoked_at IS NULL`, hash))
-	if err != nil {
-		return AccountAPIKey{}, identityWriteError("lookup account api key", err)
-	}
-	return record, nil
+
+	return s.sqlite.lookupAccountAPIKey(ctx, hash)
+
 }
 
 // GetAccountAPIKey reads one key's metadata without resolving the credential
 // (the management/list path).
 func (s *Store) GetAccountAPIKey(ctx context.Context, tenantID, keyID uuid.UUID) (AccountAPIKey, error) {
-	if s.identity != nil {
-		return s.identity.getAccountAPIKey(ctx, tenantID, keyID)
-	}
-	if tenantID == uuid.Nil || keyID == uuid.Nil {
-		return AccountAPIKey{}, invalidIdentity("get account api key", "tenant and key ids are required")
-	}
-	record, err := scanAccountAPIKeyRow(s.pool.QueryRow(ctx,
-		`SELECT tenant_id, key_id, key_prefix, account_id, label,
-		        created_at, updated_at, revoked_at, last_used_at
-		   FROM account_api_keys WHERE tenant_id = $1 AND key_id = $2`, tenantID, keyID))
-	if err != nil {
-		return AccountAPIKey{}, identityWriteError("get account api key", err)
-	}
-	return record, nil
+
+	return s.sqlite.getAccountAPIKey(ctx, tenantID, keyID)
+
 }
 
 // RevokeAccountAPIKey marks a key revoked. It is idempotent: an already-revoked
 // key keeps its first revocation time and reports success.
 func (s *Store) RevokeAccountAPIKey(ctx context.Context, tenantID, keyID uuid.UUID) error {
-	if s.identity != nil {
-		return s.identity.revokeAccountAPIKey(ctx, tenantID, keyID)
-	}
-	if tenantID == uuid.Nil || keyID == uuid.Nil {
-		return invalidIdentity("revoke account api key", "tenant and key ids are required")
-	}
-	tag, err := s.pool.Exec(ctx,
-		`UPDATE account_api_keys SET revoked_at = COALESCE(revoked_at, now()), updated_at = now()
-		  WHERE tenant_id = $1 AND key_id = $2`, tenantID, keyID)
-	if err != nil {
-		return identityWriteError("revoke account api key", err)
-	}
-	if tag.RowsAffected() > 0 {
-		return nil
-	}
-	if _, err := s.GetAccountAPIKey(ctx, tenantID, keyID); err != nil {
-		return err
-	}
-	return nil
+
+	return s.sqlite.revokeAccountAPIKey(ctx, tenantID, keyID)
+
 }
 
 // RevokeAccountAPIKeyAudited revokes a key and records `account_key.revoked`
 // in one transaction. The first revoke writes the event; a repeated revoke is
 // idempotent and does not duplicate it.
 func (s *Store) RevokeAccountAPIKeyAudited(ctx context.Context, tenantID, keyID, actor uuid.UUID) (AccountAPIKey, error) {
-	if s.identity != nil {
-		return s.identity.revokeAccountAPIKeyAudited(ctx, tenantID, keyID, actor)
-	}
-	if tenantID == uuid.Nil || keyID == uuid.Nil {
-		return AccountAPIKey{}, invalidIdentity("revoke account api key", "tenant and key ids are required")
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return AccountAPIKey{}, identityWriteError("revoke account api key", err)
-	}
-	defer tx.Rollback(ctx)
-	key, err := scanAccountAPIKeyRow(tx.QueryRow(ctx,
-		`SELECT tenant_id, key_id, key_prefix, account_id, label,
-		        created_at, updated_at, revoked_at, last_used_at
-		   FROM account_api_keys WHERE tenant_id = $1 AND key_id = $2
-		   FOR UPDATE`, tenantID, keyID))
-	if err != nil {
-		return AccountAPIKey{}, identityWriteError("revoke account api key", err)
-	}
-	if key.RevokedAt == nil {
-		key, err = scanAccountAPIKeyRow(tx.QueryRow(ctx,
-			`UPDATE account_api_keys SET revoked_at = now(), updated_at = now()
-			  WHERE tenant_id = $1 AND key_id = $2
-			  RETURNING tenant_id, key_id, key_prefix, account_id, label,
-			            created_at, updated_at, revoked_at, last_used_at`,
-			tenantID, keyID))
-		if err != nil {
-			return AccountAPIKey{}, identityWriteError("revoke account api key", err)
-		}
-		if err := insertAccountKeyEvent(ctx, tx, key, actor, "revoke"); err != nil {
-			return AccountAPIKey{}, err
-		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return AccountAPIKey{}, identityWriteError("revoke account api key commit", err)
-	}
-	return key, nil
+
+	return s.sqlite.revokeAccountAPIKeyAudited(ctx, tenantID, keyID, actor)
+
 }
 
 // TouchAccountAPIKey records the last successful use. The write never moves the
 // timestamp backwards: a delayed call with an older timestamp is ignored.
 func (s *Store) TouchAccountAPIKey(ctx context.Context, tenantID, keyID uuid.UUID, at time.Time) error {
-	if s.identity != nil {
-		return s.identity.touchAccountAPIKey(ctx, tenantID, keyID, at)
-	}
-	if tenantID == uuid.Nil || keyID == uuid.Nil || at.IsZero() {
-		return invalidIdentity("touch account api key", "tenant, key id and timestamp are required")
-	}
-	tag, err := s.pool.Exec(ctx,
-		`UPDATE account_api_keys
-		    SET last_used_at = GREATEST(COALESCE(last_used_at, $3), $3),
-		        updated_at = now()
-		  WHERE tenant_id = $1 AND key_id = $2`, tenantID, keyID, at)
-	if err != nil {
-		return identityWriteError("touch account api key", err)
-	}
-	return identityRowsResult("touch account api key", tag.RowsAffected())
+
+	return s.sqlite.touchAccountAPIKey(ctx, tenantID, keyID, at)
+
 }
 
 // ListAccountAPIKeys returns up to limit key metadata rows for one account.
 // Revoked keys are included so management can see them.
 func (s *Store) ListAccountAPIKeys(ctx context.Context, tenantID, accountID uuid.UUID, limit int) ([]AccountAPIKey, error) {
-	if s.identity != nil {
-		return s.identity.listAccountAPIKeys(ctx, tenantID, accountID, limit)
-	}
-	if tenantID == uuid.Nil || accountID == uuid.Nil {
-		return nil, invalidIdentity("list account api keys", "tenant and account ids are required")
-	}
-	rows, err := s.pool.Query(ctx,
-		`SELECT tenant_id, key_id, key_prefix, account_id, label,
-		        created_at, updated_at, revoked_at, last_used_at
-		   FROM account_api_keys
-		  WHERE tenant_id = $1 AND account_id = $2
-		  ORDER BY created_at DESC, key_id
-		  LIMIT $3`, tenantID, accountID, identityListLimit(limit))
-	if err != nil {
-		return nil, identityWriteError("list account api keys", err)
-	}
-	defer rows.Close()
-	out := make([]AccountAPIKey, 0, 8)
-	for rows.Next() {
-		record, err := scanAccountAPIKeyRow(rows)
-		if err != nil {
-			return nil, identityWriteError("scan account api key", err)
-		}
-		out = append(out, record)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, identityWriteError("list account api keys", err)
-	}
-	return out, nil
+
+	return s.sqlite.listAccountAPIKeys(ctx, tenantID, accountID, limit)
+
 }
 
 func validateAccountKeyMaterial(tenantID, keyID uuid.UUID, hash []byte, prefix string, accountID uuid.UUID) error {

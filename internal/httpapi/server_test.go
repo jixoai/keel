@@ -12,7 +12,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -26,18 +26,18 @@ import (
 
 func newTestServer(t *testing.T, opts ...func(*Config)) (*httptest.Server, *store.Store) {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "httpapi.db"),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	// The production edge commits through the contract kernel; the tests wire
-	// the same seam so the endpoint behavior under test is the shipped one.
-	kernelLog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	// the same seam so the endpoint behavior under test is the shipped one
+	// (SQLite is the only backend, issue #749).
+	kernelLog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatal(err)
 	}

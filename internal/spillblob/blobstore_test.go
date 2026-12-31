@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -15,16 +15,14 @@ import (
 	"github.com/jixoai/keel/internal/store"
 )
 
-// testStore opens the store named by KEEL_TEST_DSN, skipping when unset so a
-// plain `go test ./...` works without a database (the same convention the blob
-// and store integration tests use).
+// testStore opens a dedicated SQLite control file per test (issue #749:
+// SQLite is the only engine, so the former KEEL_TEST_DSN gate is gone).
 func testStore(t *testing.T) *store.Store {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	st, err := store.Open(context.Background(), store.Config{DSN: dsn})
+	st, err := store.Open(context.Background(), store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "spillblob.db"),
+	})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}

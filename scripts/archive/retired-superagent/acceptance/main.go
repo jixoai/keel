@@ -1,5 +1,6 @@
-// Command superagent-acceptance serves a local, real-PostgreSQL super-agent
-// board for the web/TUI acceptance pass.
+// Command superagent-acceptance serves a local SQLite super-agent board for
+// the web/TUI acceptance pass (the PostgreSQL path was removed with issue #749;
+// this archived harness runs on SQLite like the product).
 //
 // It is not a product deployment: the Source and Channel are the in-repo
 // FixtureSource, the worker launcher is a fake, and the access seam grants
@@ -9,7 +10,7 @@
 // Assignment -> Worker report -> Attention), so the board and inbox payloads
 // are real projections of the durable collab_* rows.
 //
-// It skips (fails loudly) without KEEL_TEST_DSN and never contacts GitHub.
+// It opens a temporary SQLite control database and never contacts GitHub.
 package main
 
 import (
@@ -23,6 +24,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
@@ -64,10 +66,12 @@ type seedCard struct {
 
 func main() {
 	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
-	dsn := strings.TrimSpace(os.Getenv("KEEL_TEST_DSN"))
-	if dsn == "" {
-		log.Fatal("KEEL_TEST_DSN is required: this harness seeds a local temporary PostgreSQL database and never contacts a live Source")
+	dir, err := os.MkdirTemp("", "keel-superagent-acceptance-*")
+	if err != nil {
+		log.Fatalf("create temp dir: %v", err)
 	}
+	defer os.RemoveAll(dir)
+	dsn := "sqlite:" + filepath.Join(dir, "control.db")
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -124,6 +128,9 @@ func main() {
 }
 
 func seed(ctx context.Context, dsn string) (*store.Store, *superagent.Orchestrator, seedInfo, error) {
+	if strings.HasPrefix(dsn, "postgres://") || strings.HasPrefix(dsn, "postgresql://") {
+		return nil, nil, seedInfo{}, fmt.Errorf("postgres DSN was removed: use sqlite:<path>")
+	}
 	st, err := store.Open(ctx, store.Config{DSN: dsn})
 	if err != nil {
 		return nil, nil, seedInfo{}, fmt.Errorf("open store: %w", err)
@@ -143,8 +150,11 @@ func seed(ctx context.Context, dsn string) (*store.Store, *superagent.Orchestrat
 		TenantID: info.SeededTenant, SessionID: uuid.New(), BotID: orchestratorBot,
 		State: collab.SessionActive, CreatedAt: time.Now().UTC(),
 	}
-	provider, err := pluginstorage.NewPostgres(pluginstorage.PostgresConfig{DSN: dsn},
-		[]pluginstorage.Definition{superagentstore.Definition()})
+	provider, err := pluginstorage.NewSQLite(pluginstorage.SQLiteConfig{
+		Paths: map[pluginstorage.NamespaceName]string{
+			pluginstorage.NamespaceSuperagent: filepath.Join(filepath.Dir(strings.TrimPrefix(dsn, "sqlite:")), "superagent.db"),
+		},
+	}, []pluginstorage.Definition{superagentstore.Definition()})
 	if err != nil {
 		st.Close()
 		return nil, nil, seedInfo{}, fmt.Errorf("super-agent storage provider: %w", err)

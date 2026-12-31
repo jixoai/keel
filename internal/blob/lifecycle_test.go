@@ -37,9 +37,11 @@ func newTenant(t *testing.T, st *store.Store) uuid.UUID {
 func countChunks(t *testing.T, st *store.Store, tenant, blobID uuid.UUID) int {
 	t.Helper()
 	var n int
-	if err := st.PoolForTest().QueryRow(context.Background(),
-		`SELECT count(*) FROM blob_chunks WHERE tenant_id = $1 AND blob_id = $2`,
-		tenant, blobID).Scan(&n); err != nil {
+	if err := st.TenantRead(context.Background(), tenant, func(q store.TenantQuerier) error {
+		return q.QueryRow(context.Background(),
+			`SELECT count(*) FROM blob_chunks WHERE tenant_id = ?1 AND blob_id = ?2`,
+			tenant.String(), blobID.String()).Scan(&n)
+	}); err != nil {
 		t.Fatalf("count chunks: %v", err)
 	}
 	return n

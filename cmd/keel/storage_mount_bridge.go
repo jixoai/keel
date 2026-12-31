@@ -16,9 +16,9 @@ import (
 
 	"time"
 
-	"github.com/google/uuid"
-
 	"path/filepath"
+
+	"github.com/google/uuid"
 
 	"github.com/jixoai/keel/internal/deploymentconfig"
 	"github.com/jixoai/keel/internal/storageengine"
@@ -34,13 +34,9 @@ type coreMountSelection struct {
 	Mount   storageengine.MountSpec
 	Layout  storagemount.Layout
 	Backend store.Backend
-	// DSN is a SQLite file URI ("sqlite:/abs/path") or the PostgreSQL DSN with
-	// the mount schema pinned. It is empty for a postgres mount whose DSN was
-	// not resolved, which is a caller-visible misconfiguration, not a silent
-	// default.
+	// DSN is a SQLite file URI ("sqlite:/abs/path").
 	DSN             string
 	SQLiteTenantDir string
-	DisableRLS      bool
 	BusyTimeout     time.Duration
 	WALLimit        *int64
 	FailClosed      *bool
@@ -95,6 +91,7 @@ func storageIdentityFile(project *deploymentconfig.Project) string {
 // returns a typed error when the project declares no mounts or the core mount
 // is not among them; it never invents a mount.
 func resolveCoreMount(config deploymentconfig.Config, secrets deploymentconfig.Secrets) (coreMountSelection, error) {
+	_ = secrets
 	mounts := config.Storage.Mounts
 	if len(mounts) == 0 {
 		return coreMountSelection{}, fmt.Errorf("project has no [[storage.mounts]] entry: declare a mount and set storage.core_mount")
@@ -113,18 +110,7 @@ func resolveCoreMount(config deploymentconfig.Config, secrets deploymentconfig.S
 	if err != nil {
 		return coreMountSelection{}, err
 	}
-	dsns := secrets.MountDSNs
-	if dsns == nil {
-		dsns = map[string]string{}
-	}
-	// The legacy mirror makes a resolved core DSN visible even if the caller
-	// never populated MountDSNs (a hand-built Config in a test).
-	if dsn, ok := secrets.DSNFor(core.Name); ok {
-		dsns[core.Name] = dsn
-	} else if strings.TrimSpace(secrets.DSN) != "" {
-		dsns[core.Name] = secrets.DSN
-	}
-	storeCfg, err := storagemount.StoreConfig(*core, layout, dsns)
+	storeCfg, err := storagemount.StoreConfig(*core, layout)
 	if err != nil {
 		return coreMountSelection{}, err
 	}
@@ -134,7 +120,6 @@ func resolveCoreMount(config deploymentconfig.Config, secrets deploymentconfig.S
 		Backend:         storeCfg.Backend,
 		DSN:             storeCfg.DSN,
 		SQLiteTenantDir: storeCfg.SQLiteTenantDir,
-		DisableRLS:      storeCfg.DisableRLS,
 		BusyTimeout:     storeCfg.SQLiteBusyTimeout,
 		WALLimit:        storeCfg.SQLiteWALLimit,
 		FailClosed:      storeCfg.SQLiteFailClosedOnSyncError,
@@ -143,8 +128,8 @@ func resolveCoreMount(config deploymentconfig.Config, secrets deploymentconfig.S
 	return selection, nil
 }
 
-// storeConfig renders the legacy store.Config. Tenant and engine metrics are
-// not storage topology, so the caller supplies them.
+// storeConfig renders the legacy store.Config. Engine metrics are not storage
+// topology, so the caller supplies them.
 func (s coreMountSelection) storeConfig(tenant uuid.UUID, observer storage.SQLiteObserver) store.Config {
 	return store.Config{
 		DSN:                         s.DSN,
@@ -155,8 +140,6 @@ func (s coreMountSelection) storeConfig(tenant uuid.UUID, observer storage.SQLit
 		SQLiteWALLimit:              s.WALLimit,
 		SQLiteFailClosedOnSyncError: s.FailClosed,
 		SQLiteSynchronous:           s.Synchronous,
-		DisableRLS:                  s.DisableRLS,
-		PluginTenant:                tenant,
 		SQLiteObserver:              observer,
 	}
 }

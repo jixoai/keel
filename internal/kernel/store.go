@@ -10,10 +10,10 @@ import (
 
 // LogStore is the narrow persistence seam of the contract kernel.
 //
-// Three implementations exist: MemStore (in-memory fake used by tests and by
-// nothing else), PGStore (PostgreSQL, built on the same pool as internal/store)
-// and SQLiteStore (one file per tenant, whose cross-file claim
-// is an explicit catalog fan-out). The seam deliberately exposes no raw table
+// Two implementations exist: MemStore (in-memory fake used by tests and by
+// nothing else) and SQLiteStore (one file per tenant, whose cross-file claim
+// is an explicit catalog fan-out). Issue #749 removed the PostgreSQL PGStore
+// implementation completely. The seam deliberately exposes no raw table
 // handle: the only way to append an event is Append on a SessionTxn, and the
 // only way to obtain one is BeginSession, which takes the session's
 // linearization lock.
@@ -232,11 +232,9 @@ type SessionTxn interface {
 	// FindToolCall locates the committed assistant tool call with this id,
 	// searching the whole session; the newest match wins. It is the pairing
 	// check of a tool.result commit and it runs while the session write lock is
-	// held, so implementations must keep it cheap: PGStore answers it with one
-	// indexed lookup (schema/0002: the assistant-message scan index makes the
-	// walk step only over assistant messages, the GIN index is the id-selective
-	// alternative on large tables), MemStore with a reverse scan of the
-	// in-memory log. See README.md for the recorded cost trade-off.
+	// held, so implementations must keep it cheap: SQLiteStore answers it with
+	// one indexed lookup, MemStore with a reverse scan of the in-memory log.
+	// See README.md for the recorded cost trade-off.
 	FindToolCall(ctx context.Context, callID string) (ToolCallRef, bool, error)
 
 	// InputFacts returns the ledger rows that decide pending-input state, in

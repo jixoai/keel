@@ -94,7 +94,7 @@ sidecar 各行的机制已被 `scripts/external-gateway-smoke.sh`（15 步，含
 ## 4. 运行套件
 
 ```bash
-# 单测 + 集成（-race 集成包需要真实 PostgreSQL）
+# 单测 + 集成（每个测试打开自己的临时 SQLite store）
 go test ./internal/pluginpkg/… ./internal/harnessext/… ./internal/harnessapi/…
 
 # 插件 catalog 门禁（schema、引用、COVERAGE §H 新鲜度）

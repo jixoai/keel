@@ -10,24 +10,24 @@ import (
 )
 
 // MountSpec is one named engine instance as declared in `[[storage.mounts]]`.
-// Exactly one of SQLite or Postgres is set, matching Engine; the other must be
-// nil. Namespaces overrides the derived board/superagent location. The core
-// namespace is never overridable here: it is derived from the control path or
-// schema, so a mount cannot silently move its own core.
+// The only compiled-in engine is sqlite (github.com/liustack/sqlite), so every
+// valid mount carries SQLite settings. Namespaces overrides the derived
+// board/superagent file locations. The core namespace is never overridable
+// here: it is derived from the control path, so a mount cannot silently move
+// its own core.
 type MountSpec struct {
 	// Name is the mount name, unique in the effective config and stable across
 	// restarts: `^[a-z][a-z0-9-]{0,31}$`.
 	Name string `json:"name"`
-	// Engine selects the compiled-in engine.
+	// Engine selects the compiled-in engine: "sqlite" is the only accepted
+	// value. Any other value (including the removed "postgres") fails
+	// validation with ErrUnknownEngine.
 	Engine Kind `json:"engine"`
-	// SQLite holds the engine settings for KindSQLite; nil for postgres.
+	// SQLite holds the engine settings for KindSQLite.
 	SQLite *SQLiteSettings `json:"sqlite,omitempty"`
-	// Postgres holds the engine settings for KindPostgres; nil for sqlite.
-	Postgres *PostgresSettings `json:"postgres,omitempty"`
 	// Namespaces overrides the derived board/superagent location. The allowed
 	// keys are `board` and `superagent`; `core` is not overridable and is
-	// rejected. A value is a file path (SQLite) or a schema (PostgreSQL) and
-	// must be non-empty.
+	// rejected. A value is a file path and must be non-empty.
 	Namespaces map[string]string `json:"namespaces,omitempty"`
 }
 
@@ -54,29 +54,6 @@ type SQLiteSettings struct {
 	// uses true.
 	FailClosedOnSyncError *bool `json:"failClosedOnSyncError,omitempty"`
 }
-
-// PostgresSettings are the settings of a postgres mount. The DSN value is only
-// read from the environment at open time; a mount spec carries its variable
-// name, so config and errors never contain a secret.
-type PostgresSettings struct {
-	// DSNEnv names the environment variable holding the DSN, required and
-	// matching `[A-Za-z_][A-Za-z0-9_]*`.
-	DSNEnv string `json:"dsnEnv"`
-	// Schema is the core schema. Empty uses `public`; an explicit value must
-	// match `[a-z_][a-z0-9_]*`.
-	Schema string `json:"schema,omitempty"`
-	// Profile is single|cluster. Empty means single. SQLite is always
-	// single-process; a cluster sqlite mount is a config error.
-	Profile string `json:"profile,omitempty"`
-	// MaxConns bounds the mount's pool. Zero uses the adapter default.
-	MaxConns int `json:"maxConns,omitempty"`
-	// DisableRLS skips the RLS migration for a cluster whose role provisioning
-	// forbids CREATE ROLE. It applies to this mount only.
-	DisableRLS bool `json:"disableRls,omitempty"`
-}
-
-// SupportedProfiles lists the PostgreSQL profile values a mount may declare.
-var SupportedProfiles = []string{"single", "cluster"}
 
 // SupportedSynchronous lists the accepted SQLite synchronous policies. OFF is
 // deliberately absent: it is not durable.
@@ -119,24 +96,11 @@ var (
 	ErrMountsInvalid = errors.New("storageengine: invalid mount set")
 	// ErrUnknownCoreMount reports a core_mount that names no declared mount.
 	ErrUnknownCoreMount = errors.New("storageengine: unknown core mount")
-	// ErrPostgresCoreMount reports a core_mount that names a postgres mount.
-	// The contract kernel binds only github.com/liustack/sqlite; PostgreSQL is
-	// allowed solely as an external mount provider for non-core namespaces
-	// (board/superagent/plugins), never as the core engine.
-	ErrPostgresCoreMount = errors.New("storageengine: postgres cannot be the core mount")
 )
 
 // mountNamePattern is the mount-name grammar from D1. Lowercase only: the
 // name is an identifier in error messages, SQL values and UI selectors.
 var mountNamePattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
-
-// envNamePattern is the strict grammar for a DSN environment variable
-// reference, identical to deploymentconfig's secret-reference grammar.
-var envNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-
-// schemaNamePattern is the PostgreSQL schema grammar. Anything else could
-// escape the intended namespace through quoting or path characters.
-var schemaNamePattern = regexp.MustCompile(`^[a-z_][a-z0-9_]*$`)
 
 // ValidateMounts validates the whole mount set: at least one mount, names
 // unique and well-formed, coreMount non-empty and declared, and every mount
@@ -152,20 +116,15 @@ func ValidateMounts(registry *Registry, coreMount string, mounts []MountSpec) er
 		return fmt.Errorf("%w: storage.core_mount is required", ErrMountsInvalid)
 	}
 	seen := make(map[string]int, len(mounts))
-	coreEngine := Kind("")
-	coreName := ""
 	for index, mount := range mounts {
 		if previous, ok := seen[mount.Name]; ok {
 			return fmt.Errorf("%w: mount %q is declared twice (entries %d and %d)", ErrMountsInvalid, mount.Name, previous, index)
 		}
 		seen[mount.Name] = index
 	}
-	coreIndex, ok := seen[core]
-	if !ok {
+	if _, ok := seen[core]; !ok {
 		return fmt.Errorf("%w: core_mount %q is not a declared mount", ErrUnknownCoreMount, core)
 	}
-	coreEngine = mounts[coreIndex].Engine
-	coreName = mounts[coreIndex].Name
 	for index, mount := range mounts {
 		engine, ok := registry.Lookup(mount.Engine)
 		if !ok {
@@ -175,10 +134,6 @@ func ValidateMounts(registry *Registry, coreMount string, mounts []MountSpec) er
 		if err := engine.Validate(mount); err != nil {
 			return fmt.Errorf("mount entry %d: %w", index, err)
 		}
-	}
-	if coreEngine == KindPostgres {
-		return fmt.Errorf("%w: core_mount %q selects engine %q; the kernel binds only %q (postgres mounts may serve board/superagent/plugins namespaces only)",
-			ErrPostgresCoreMount, coreName, KindPostgres, KindSQLite)
 	}
 	return nil
 }
@@ -235,16 +190,6 @@ func validateNamespaces(spec MountSpec) error {
 		if strings.TrimSpace(value) == "" {
 			return fmt.Errorf("%w: mount %q namespace %q is empty", ErrInvalidNamespace, displayName(spec), key)
 		}
-	}
-	return nil
-}
-
-// validatePostgresSchema is shared by the postgres engine validator and the
-// layout, so an unsafe schema is refused at the config boundary and again at
-// derivation.
-func validatePostgresSchema(schema string) error {
-	if !schemaNamePattern.MatchString(schema) {
-		return fmt.Errorf("%w: PostgreSQL schema %q does not match %s", ErrInvalidSetting, schema, schemaNamePattern)
 	}
 	return nil
 }

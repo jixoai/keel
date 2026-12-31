@@ -4,7 +4,7 @@ name: Release
 # embeds the compressed web client, the platform native client where supported,
 # the icon/README and the SQLite storage engine; `keel start` needs no external
 # database and no environment. There are no keel-full/keel-lite variants and no
-# PostgreSQL runtime asset: PostgreSQL is an optional external mount.
+# PostgreSQL runtime asset: PostgreSQL was removed (issue #749).
 #
 # Nothing is built on a laptop: a tag (or manual dispatch) is the only trigger.
 #
@@ -578,7 +578,7 @@ jobs:
           mkdir -p "$DIR"
 
           # Common embedded assets: one compressed web archive, icon and
-          # release README. There is no PostgreSQL asset directory any more.
+          # release README. There is no PostgreSQL asset directory (removed with the engine).
           rm -rf cmd/keel/assets/web
           rm -f cmd/keel/assets/web.tar.gz cmd/keel/assets/client.zip cmd/keel/assets/pg.txz
           cp "$WEB_TAR" cmd/keel/assets/web.tar.gz
@@ -605,9 +605,10 @@ jobs:
             printf 'native client is macOS/Windows-only; this build uses the web/TUI host\n' > cmd/keel/assets/client.tar.gz
           fi
 
-          # One product build, tag-free: SQLite, the board SQLite adapter and
-          # the kernel/placement SQLite graph are linked into every binary, so
-          # `keel start` never needs PostgreSQL or a DSN. There are no storage
+          # One product build, tag-free: liustack/SQLite, the board SQLite
+          # adapter and the kernel/placement SQLite graph are linked into every
+          # binary, so `keel start` never needs an external database or a DSN.
+          # There are no storage
           # build variants and no variant tags (keel_thin/keel_pg_embedded/
           # keel_lite are gone).
           echo "→ $GOOS_TARGET/$GOARCH_TARGET keel"

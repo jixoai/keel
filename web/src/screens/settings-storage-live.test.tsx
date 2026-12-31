@@ -19,9 +19,9 @@ test("TUI: 存储实时——stream 打开后徽标显示「实时」，快照�
   await app.waitFor("id:settings-storage");
 
   // The snapshot (no second GET for the projections) rendered the topology.
-  await app.waitFor("id:settings-storage-mount-team-pg");
-  expect(joined(app)).toContain("team-pg");
-  expect(joined(app)).toContain("schema keel (dsn_env KEEL_TEAM_DSN)");
+  await app.waitFor("id:settings-storage-mount-team-sqlite");
+  expect(joined(app)).toContain("team-sqlite");
+  expect(joined(app)).toContain("/data/team-sqlite.db");
   expect(app.shows("id:settings-storage-core-name")).toBe(true);
   // The badge says the page is being pushed to, not polled.
   await app.waitFor("id:settings-storage-stream");
@@ -36,7 +36,7 @@ test("TUI: 存储实时——stream 不可用时页面标注不支持实时", as
   // landed and the badge explains the fallback rather than calling it polling.
   expect(joined(app)).toContain("不支持实时");
   expect(app.shows("id:settings-storage-error")).toBe(false);
-  expect(app.shows("id:settings-storage-mount-team-pg")).toBe(true);
+  expect(app.shows("id:settings-storage-mount-team-sqlite")).toBe(true);
 });
 
 test("TUI: 存储实时——403 同样使用兜底读取，不伪装成实时", async () => {

@@ -55,7 +55,6 @@ func TestDeploymentDocumentAnchorIsSharedByTwoOpens(t *testing.T) {
 		manager, err := storagemount.Open(ctx, storagemount.Config{
 			CoreMount:    project.Config.Storage.CoreMount,
 			Mounts:       project.Config.Storage.Mounts,
-			DSNs:         project.Secrets.MountDSNs,
 			IdentityFile: anchor,
 		}, storagemount.Deps{TenantID: tenant})
 		if err != nil {

@@ -80,7 +80,7 @@ func ledgerTaskSeqs(t *testing.T, kern *kernel.Kernel, scope kernel.Scope) []int
 
 // assertProjectionMatchesLedger is the duplication check: the projection holds
 // exactly the ledger's task sequences, once each, and its head is the ledger's.
-func assertProjectionMatchesLedger(t *testing.T, st *store.Store, kern *kernel.Kernel, scope kernel.Scope, projection *tasklog.PgProjection) {
+func assertProjectionMatchesLedger(t *testing.T, st *store.Store, kern *kernel.Kernel, scope kernel.Scope, projection *tasklog.SQLiteProjection) {
 	t.Helper()
 	ctx := context.Background()
 	want := ledgerTaskSeqs(t, kern, scope)
@@ -136,7 +136,7 @@ func TestPanelRepairsAProjectionBehindTheLedger(t *testing.T) {
 	seq := commitUnprojected(t, kern, scope, kernel.KindTaskUpdated, root.TaskID,
 		map[string]any{"title": "committed before the crash", "status": tasklog.StatusInProgress})
 
-	projection := tasklog.NewPGProjection(st)
+	projection := tasklog.NewSQLiteProjection(st)
 	projected, err := projection.ProjectedSeq(ctx, scope.TenantID, scope.SessionID)
 	if err != nil {
 		t.Fatalf("projection head: %v", err)
@@ -193,7 +193,7 @@ func TestWritePathRepairsBeforeValidating(t *testing.T) {
 	if got := ledgerTaskSeqs(t, kern, scope); len(got) != 2 || got[len(got)-1] != closeSeq {
 		t.Fatalf("failed update changed the ledger: task seqs %v", got)
 	}
-	assertProjectionMatchesLedger(t, st, kern, scope, tasklog.NewPGProjection(st))
+	assertProjectionMatchesLedger(t, st, kern, scope, tasklog.NewSQLiteProjection(st))
 }
 
 // TestWritePathRepairsAMiddleGap is the case a head comparison alone cannot
@@ -213,7 +213,7 @@ func TestWritePathRepairsAMiddleGap(t *testing.T) {
 	if _, err := service.Note(ctx, scope, root.TaskID, "after the crash", uuid.NewString()); err != nil {
 		t.Fatalf("note after a projection gap: %v", err)
 	}
-	projection := tasklog.NewPGProjection(st)
+	projection := tasklog.NewSQLiteProjection(st)
 	assertProjectionMatchesLedger(t, st, kern, scope, projection)
 
 	card, err := service.Resolve(ctx, scope, root.TaskID.String())
@@ -257,7 +257,7 @@ func TestEnsureCardRepairsACrashedInitialCreate(t *testing.T) {
 	if card.TaskID != taskID || card.Title != "crashed initial card" {
 		t.Fatalf("card = %+v, want the ledger's initial card", card)
 	}
-	assertProjectionMatchesLedger(t, st, kern, scope, tasklog.NewPGProjection(st))
+	assertProjectionMatchesLedger(t, st, kern, scope, tasklog.NewSQLiteProjection(st))
 }
 
 // TestProjectionRepairIsScopedToOneSession proves the repair is bounded to the
@@ -292,7 +292,7 @@ func TestProjectionRepairIsScopedToOneSession(t *testing.T) {
 		t.Fatalf("repairing session %s rewrote session %s's projection: %d -> %d rows",
 			scope.SessionID, otherSession, beforeOther, afterOther)
 	}
-	if otherCard, err := tasklog.NewPGProjection(st).GetCard(ctx, scope.TenantID, otherSession, otherRoot.TaskID); err != nil || otherCard.Title != otherRoot.Title {
+	if otherCard, err := tasklog.NewSQLiteProjection(st).GetCard(ctx, scope.TenantID, otherSession, otherRoot.TaskID); err != nil || otherCard.Title != otherRoot.Title {
 		t.Fatalf("other session's card = %+v err %v, want it untouched", otherCard, err)
 	}
 }
@@ -381,5 +381,5 @@ func TestDedupedCreateRetryRepairsTheCrashWindow(t *testing.T) {
 	if replayed.UpdatedSeq != seq {
 		t.Fatalf("deduped retry answered UpdatedSeq %d, want the repaired head %d", replayed.UpdatedSeq, seq)
 	}
-	assertProjectionMatchesLedger(t, st, kern, scope, tasklog.NewPGProjection(st))
+	assertProjectionMatchesLedger(t, st, kern, scope, tasklog.NewSQLiteProjection(st))
 }

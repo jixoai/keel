@@ -123,7 +123,7 @@ func TestWorkIACLIEndToEndOnTempSQLite(t *testing.T) {
 	api := harnessapi.New(harnessapi.Config{
 		Identity: st,
 		Access:   workIACLIAccess{tenant: tenant, accountID: account.ID},
-		Sessions: harnessapi.NewPGSessionLister(st),
+		Sessions: harnessapi.NewSessionLister(st),
 	})
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/auth/session", func(w http.ResponseWriter, _ *http.Request) {

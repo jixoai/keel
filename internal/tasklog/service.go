@@ -14,7 +14,7 @@ import (
 	"github.com/jixoai/keel/internal/kernel"
 )
 
-// Projection is the read-model store the service drives. *PgProjection is the
+// Projection is the read-model store the service drives. *SQLiteProjection is the
 // production implementation; tests may substitute another one.
 type Projection interface {
 	GetCard(ctx context.Context, tenantID, sessionID, taskID uuid.UUID) (Card, error)

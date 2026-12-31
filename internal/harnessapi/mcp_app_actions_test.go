@@ -14,7 +14,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -893,12 +893,11 @@ func TestMCPAppAuditRoutes(t *testing.T) {
 // a message body and a URL query string used through the bridge must not appear
 // in any column of any mcp_app_audit row. It runs against the real schema.
 func TestMCPAppAuditNoBodyAgainstStore(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn, MaxConns: 4, MinConns: 1})
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "mcp-audit.db"),
+	})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -939,7 +938,7 @@ func TestMCPAppAuditNoBodyAgainstStore(t *testing.T) {
 
 	// Scan every row and every potentially free-text column.
 	var leaked int
-	if err := st.PoolForTest().QueryRow(ctx,
+	if err := st.ControlDB().QueryRow(ctx,
 		`SELECT count(*) FROM mcp_app_audit
 		  WHERE detail LIKE '%' || $1 || '%'
 		     OR server LIKE '%' || $1 || '%'

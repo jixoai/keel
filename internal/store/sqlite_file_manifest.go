@@ -8,7 +8,7 @@
 // (internal/fileplugin.Manifest).
 //
 // An upsert batch is one tenant transaction with one statement per row: SQLite
-// has no pgx.Batch, and the writer lock makes the batch atomic. DeleteStale
+// has no batch API, and the writer lock makes the batch atomic. DeleteStale
 // chunks the path list the same way PostgreSQL does; every chunk is its own
 // statement and the updated_seq comparison stays strict.
 

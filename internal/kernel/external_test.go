@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
@@ -484,24 +484,23 @@ func TestRunLoadoutPin(t *testing.T) {
 // kernel seam: both write the same columns, enforce the same rules and share
 // the same vocabulary.
 func TestStoreAndKernelExternalAgree(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "external-agree.db"),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(st.Close)
-	kpg, err := NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := NewSQLite(st)
 	if err != nil {
 		t.Fatal(err)
 	}
-	k := New(kpg, Options{})
+	k := New(klog, Options{})
 
 	tenant, session := uuid.New(), uuid.New()
-	if err := st.CreateTenant(ctx, tenant, "external-agree"); err != nil {
+	if _, err := st.CreateTenantReport(ctx, tenant, "external-agree"); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.CreateSession(ctx, tenant, session); err != nil {
@@ -577,18 +576,17 @@ func TestStoreAndKernelExternalAgree(t *testing.T) {
 // TestStoreEnqueueRunStillEnqueuesNativeSessions guards the external-session
 // guard against breaking the native queue.
 func TestStoreEnqueueRunStillEnqueuesNativeSessions(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "native-enqueue.db"),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(st.Close)
 	tenant, session := uuid.New(), uuid.New()
-	if err := st.CreateTenant(ctx, tenant, "native-enqueue"); err != nil {
+	if _, err := st.CreateTenantReport(ctx, tenant, "native-enqueue"); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.CreateSession(ctx, tenant, session); err != nil {
@@ -625,18 +623,13 @@ func TestStoreEnqueueRunStillEnqueuesNativeSessions(t *testing.T) {
 // is empty (legacy/partial data). MemStore cannot represent submissions; its
 // events check covers the normal flow, and the difference is documented there.
 func TestExternalPromotionRefusesSubmissionHistory(t *testing.T) {
-	if os.Getenv("KEEL_TEST_DSN") == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	h := newPGHarness(t)
+	h := newSQLiteHarness(t)
 	ctx := context.Background()
 	scope := h.bareSession()
-	if _, err := h.st.PoolForTest().Exec(ctx,
+	kernelTenantExec(t, h.st, scope.TenantID,
 		`INSERT INTO submissions (tenant_id, request_id, session_id, submission_id)
-		 VALUES ($1, 'legacy-1', $2, $3)`,
-		scope.TenantID, scope.SessionID, uuid.New()); err != nil {
-		t.Fatal(err)
-	}
+		 VALUES (?1, 'legacy-1', ?2, ?3)`,
+		scope.TenantID.String(), scope.SessionID.String(), uuid.NewString())
 	if _, err := h.k.OpenExternalSession(ctx, scope, externalMarks("dsh", "legacy-sub")); !iso(err, ErrExternalConflict) {
 		t.Fatalf("promotion with a submission-only history = %v, want external-conflict", err)
 	}
@@ -660,23 +653,21 @@ func TestExternalSessionNeverClaimedEvenWithDirtyRun(t *testing.T) {
 				h.mem.mu.Unlock()
 			} else {
 				runID, taskID := uuid.New(), uuid.New()
-				if _, err := h.st.PoolForTest().Exec(ctx,
+				kernelTenantExec(t, h.st, scope.TenantID,
 					`INSERT INTO runs (tenant_id, run_id, session_id, task_id, kind, status,
 					        queue_reason, queue_block_reason, parent_run_id, root_run_id, created_epoch,
 					        start_seq, cursor_seq, read_watermark, pending_input, attempt_count, group_id,
 					        queue_seq, memory_bytes, last_error, created_at, updated_at)
-					 VALUES ($1, $2, $3, $4, 'user_turn', 'pending',
-					        NULL, NULL, NULL, $2, 0, 0, 0, 0, false, 0, NULL,
-					        NULL, 0, NULL, now(), now())`,
-					scope.TenantID, runID, scope.SessionID, taskID); err != nil {
-					t.Fatal(err)
-				}
-				if _, err := h.st.PoolForTest().Exec(ctx,
-					`UPDATE sessions SET head_run_id = $3, last_run_id = $3
-					 WHERE tenant_id = $1 AND session_id = $2`,
-					scope.TenantID, scope.SessionID, runID); err != nil {
-					t.Fatal(err)
-				}
+					 VALUES (?1, ?2, ?3, ?4, 'user_turn', 'pending',
+					        NULL, NULL, NULL, ?2, 0, 0, 0, 0, 0, 0, NULL,
+					        NULL, 0, NULL,
+					        CAST(unixepoch('subsec') * 1000000 AS INTEGER),
+					        CAST(unixepoch('subsec') * 1000000 AS INTEGER))`,
+					scope.TenantID.String(), runID.String(), scope.SessionID.String(), taskID.String())
+				kernelTenantExec(t, h.st, scope.TenantID,
+					`UPDATE sessions SET head_run_id = ?3, last_run_id = ?3
+					 WHERE tenant_id = ?1 AND session_id = ?2`,
+					scope.TenantID.String(), scope.SessionID.String(), runID.String())
 			}
 			if _, err := h.k.ClaimScope(ctx, scope, "runtime-x", h.ttl()); !iso(err, ErrNoRunnable) {
 				t.Fatalf("scoped claim of a dirty external run = %v, want no-runnable", err)

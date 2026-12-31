@@ -1,13 +1,13 @@
 {
   "$comment": "i18n lint baseline (issue #671 / change keel-i18n-lint). Only hardcoded-zh/hardcoded-en findings are baselined; catalog parity and unknown-key findings are never baselined. Ratchet only shrinks: a new fingerprint fails, fix and run --update-baseline to tighten. maxViolations equals entries.length and is the ceiling --max-violations cannot raise.",
-  "generatedAt": "2026-12-30",
-  "scannedFiles": 499,
-  "maxViolations": 2881,
+  "generatedAt": "2026-12-31",
+  "scannedFiles": 500,
+  "maxViolations": 2879,
   "counts": {
-    "total": 2881,
+    "total": 2879,
     "byRule": {
       "hardcoded-en": 16,
-      "hardcoded-zh": 2865
+      "hardcoded-zh": 2863
     }
   },
   "entries": [
@@ -2166,14 +2166,6 @@
     [
       "hardcoded-zh|web/src/data/storage-admin.ts|c5729f997d48",
       "嵌入进程内"
-    ],
-    [
-      "hardcoded-zh|web/src/data/storage-admin.ts|9e5bd5c8deb0",
-      "dsn_env = \"KEEL_TEAM_DSN\" # 只写环境变量名，不写值"
-    ],
-    [
-      "hardcoded-zh|web/src/data/storage-admin.ts|17584a9effce",
-      "# 接管旧 board/superagent schema 时才需要："
     ],
     [
       "hardcoded-zh|web/src/data/storage-admin.ts|98eb2ddd32be",
@@ -5264,8 +5256,8 @@
       "复制片段"
     ],
     [
-      "hardcoded-zh|web/src/weights/settings/storage-panel.tsx|5c11860c6969",
-      "片段只包含可追加的 [[storage.mounts]] 块，不含 [storage] core_mount（core 由部署配置固定，不在这里改）。 规则：SQLite 与 PostgreSQL 的设置不能混用；[[storage.mounts]] 是数组，按分层配置整体替换； 两个 mount 不能解析到同一个 (engine, location, schema)。完整字段与旧配置对照见文档。"
+      "hardcoded-zh|web/src/weights/settings/storage-panel.tsx|5173a7dc76c1",
+      "片段只包含可追加的 [[storage.mounts]] 块，不含 [storage] core_mount（core 由部署配置固定，不在这里改）。 规则：只有 liustack/sqlite 这一个编译引擎；[[storage.mounts]] 是数组，按分层配置整体替换； 两个 mount 不能解析到同一个 (engine, location, schema)。完整字段与旧配置对照见文档。"
     ],
     [
       "hardcoded-zh|web/src/weights/settings/storage-panel.tsx|451cdf056192",

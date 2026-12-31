@@ -386,28 +386,16 @@ func (e *lcEngine) scanNullTime(v any) *time.Time {
 }
 
 // PruneRunHistoryAllTenants runs one bounded retention sweep over every tenant
-// the store knows (tenant catalog on PostgreSQL, initialized tenant files on
-// SQLite). It is the production scheduler's entry point: for each tenant it
+// whose SQLite tenant file is initialized. It is the production scheduler's
+// entry point: for each tenant it
 // repeats PruneRunHistory pages with an advancing cursor until HasMore is false
 // or PruneRunHistoryMaxPages pages were processed, so a backlog drains in one
 // sweep while a huge or guarded-heavy history stays bounded. A failure on one
 // tenant does not stop the others, and the returned error joins them.
 func (s *Store) PruneRunHistoryAllTenants(ctx context.Context, opts PruneRunHistoryOptions) (PruneRunHistoryResult, error) {
-	var tenants []uuid.UUID
-	if s.sqlite != nil {
-		ids, err := s.ListInitializedTenantIDs(ctx)
-		if err != nil {
-			return PruneRunHistoryResult{}, err
-		}
-		tenants = ids
-	} else {
-		records, err := s.ListTenants(ctx)
-		if err != nil {
-			return PruneRunHistoryResult{}, err
-		}
-		for _, record := range records {
-			tenants = append(tenants, record.TenantID)
-		}
+	tenants, err := s.ListInitializedTenantIDs(ctx)
+	if err != nil {
+		return PruneRunHistoryResult{}, err
 	}
 	base := normalizePruneOptions(opts)
 	var (

@@ -60,7 +60,7 @@ func newSQLiteServerForTest(t *testing.T, st *store.Store) *httptest.Server {
 // strict wakeup proof: by the time the handler has streamed the first event it
 // is blocked in its select (it only re-reads after a wakeup, a 15s heartbeat or
 // the 30s fallback), so a second event appearing within 2s can only have come
-// from the cross-process data_version wakeup.
+// from the cross-process liustack cdc/queue wakeup.
 func TestSQLiteSSECrossStoreWakeup(t *testing.T) {
 	ctx := context.Background()
 	control := filepath.Join(t.TempDir(), "control.db")
