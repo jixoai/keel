@@ -1,0 +1,10 @@
+{
+  "models": 700,
+  "supported": 118,
+  "counts": {
+    "csv.webSearch": 113,
+    "model.perplexity.search": 12,
+    "protocol.anthropic.claude": 25,
+    "protocol.openai.responses": 60
+  }
+}

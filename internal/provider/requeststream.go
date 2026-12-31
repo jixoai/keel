@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"io"
 	"sort"
+	"strings"
 
 	"github.com/jixoai/keel/internal/agentcore"
 )
@@ -45,10 +46,55 @@ func openAIRequestMeta(req CompletionRequest) map[string]any {
 	if tools := encodeOpenAITools(req.Context.Tools); len(tools) > 0 {
 		body["tools"] = tools
 	}
+	applyOpenAINativeWebSearch(body, req)
 	// The caller's overlay (a resolved model's request patch) joins the same
 	// body after the envelope is complete.
 	applyRequestExtra(body, req.Config.Extra, openAIChatManagedKeys...)
 	return body
+}
+
+// applyOpenAINativeWebSearch adds the Chat Completions native search construct
+// when the request enables it (issue #761). The body shape depends on the
+// provider: OpenAI's own Chat Completions takes web_search_options on its
+// dedicated search models; OpenRouter takes its server tool
+// openrouter:web_search on any model (the current mechanism, replacing the
+// deprecated web plugin). web_search_options is the managed key the overlay
+// cannot rewrite.
+func applyOpenAINativeWebSearch(body map[string]any, req CompletionRequest) {
+	if !req.Config.NativeWebSearch {
+		return
+	}
+	if isOpenRouterProvider(req.Config.ProviderID) {
+		body["tools"] = appendOpenRouterWebSearchTool(body["tools"])
+		return
+	}
+	body["web_search_options"] = nativeWebSearchOptionsChat()
+}
+
+// appendOpenRouterWebSearchTool appends the OpenRouter web search server tool
+// to an existing tools array (creating one when absent).
+func appendOpenRouterWebSearchTool(existing any) []map[string]any {
+	tool := map[string]any{"type": "openrouter:web_search"}
+	switch tools := existing.(type) {
+	case []map[string]any:
+		out := make([]map[string]any, 0, len(tools)+1)
+		out = append(out, tools...)
+		return append(out, tool)
+	case []any:
+		out := make([]map[string]any, 0, len(tools)+1)
+		for _, item := range tools {
+			if m, ok := item.(map[string]any); ok {
+				out = append(out, m)
+			}
+		}
+		return append(out, tool)
+	default:
+		return []map[string]any{tool}
+	}
+}
+
+func isOpenRouterProvider(providerID string) bool {
+	return strings.EqualFold(strings.TrimSpace(providerID), "openrouter")
 }
 
 // anthropicRequestMeta builds the Anthropic body fields other than "messages".
@@ -67,9 +113,14 @@ func anthropicRequestMeta(req CompletionRequest, models []Model) map[string]any 
 	// before any transcript message (the stable boundary documented in
 	// internal/promptcache). Anthropic accepts cache_control on the last tool
 	// definition, so the system prompt can stay a plain string; a request with
-	// no tools falls back to a system content block.
+	// no tools falls back to a system content block. It is placed before the
+	// server-side web_search tool is appended (that tool is not a cacheable
+	// client tool definition).
 	if req.Config.PromptCache {
 		applyAnthropicPromptCacheBoundary(body, req.Context.SystemPrompt)
+	}
+	if req.Config.NativeWebSearch {
+		body["tools"] = appendAnthropicWebSearchTool(body["tools"])
 	}
 	applyRequestExtra(body, req.Config.Extra, anthropicManagedKeys...)
 

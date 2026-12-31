@@ -14,10 +14,10 @@ enforced at three points.
 
 ## 1. The tenant row
 
-`tenants` holds the identity and the edge limits (`internal/store/sqliteadapter/schema.go:320`), plus the
+`tenants` holds the identity and the edge limits (`internal/store/sqliteadapter/schema.go:321`), plus the
 configuration document and the revision that changes on every accepted write
-(`internal/store/sqliteadapter/schema.go:425`). `quota_storage_bytes` is a control-schema column so an
-existing database converges instead of being recreated (`internal/store/sqliteadapter/schema.go:325`).
+(`internal/store/sqliteadapter/schema.go:426`). `quota_storage_bytes` is a control-schema column so an
+existing database converges instead of being recreated (`internal/store/sqliteadapter/schema.go:326`).
 
 ## 2. Isolation without RLS
 
@@ -53,17 +53,17 @@ a blob really releases quota (`internal/quota/edge.go:24`). Placement details ar
 Tenant-wide operations are operator operations, and there is no tenant-wide API credential: human
 accounts log in with passwords and Bots use bot-bound `keel_bot_…` keys
 (`internal/harnessapi/tenancy.go:7`). Provisioning requires the deployment's operator key as a
-Bearer header (`internal/harnessapi/tenancy.go:159`, `docs/HOST.md:184`).
+Bearer header (`internal/harnessapi/tenancy.go:159`, `docs/HOST.md:185`).
 
 | Method / path | Purpose | Notes |
 |---|---|---|
 | `POST /v1/admin/tenants` | create a tenant and seed its built-in permission groups | `201`; idempotent by id (`internal/harnessapi/tenancy.go:58`) |
 | `GET /v1/quota` | the tenant's own limits and current usage | `streams`, `bytesPerSec`, `storageBytes`; counts only, no price (`internal/harnessapi/tenancy.go:142`) |
 | `GET /v1/auth/whoami` | resolved tenant, account, Bot and permission set | what the presented credential actually is (`internal/harnessapi/tenancy.go:56`) |
-| `PUT /v1/tenants/{id}/config` | replace the tenant configuration document | body is the document; `400` invalid, `413` too large, `404` unknown tenant (`docs/HOST.md:190`) |
+| `PUT /v1/tenants/{id}/config` | replace the tenant configuration document | body is the document; `400` invalid, `413` too large, `404` unknown tenant (`docs/HOST.md:191`) |
 | `GET /v1/tenants/{id}/config` | `{tenantId, revision, config}` | `config_revision` is the change identity |
 | `GET /v1/tenants/{id}/usage` | token counts grouped by session/provider/model | counts only, `unaccountedEntries` included |
-| `POST /v1/tenants` | create a tenant with an explicit id | `X-Tenant-ID` is the row id, not a credential (`docs/HOST.md:189`) |
+| `POST /v1/tenants` | create a tenant with an explicit id | `X-Tenant-ID` is the row id, not a credential (`docs/HOST.md:190`) |
 
 ```bash
 # create a tenant; the operator credential is the deployment's KEEL_ADMIN_KEY
@@ -87,10 +87,10 @@ the access matrix, so an ordinary tenant credential cannot provision
 (plugins, triggers) reports that process's global assembly state, and multi-tenant reuse of that
 surface needs a separate change (`docs/HARNESS.md:69`). Process-level resources cannot pretend to
 be tenant-scoped inside one process — the MCP catalogue is the cited example — so a multi-tenant
-deployment runs **one process per tenant** (`docs/HOST.md:274`).
+deployment runs **one process per tenant** (`docs/HOST.md:275`).
 
 `cmd/runtime` is the bare runtime rather than the product shell: it keeps `X-Tenant-ID` as its
 runtime tenant interface, while everywhere else the auth middleware injects the header and deletes
-a client-supplied one (`docs/HOST.md:282`). Multi-tenancy is therefore a deployment shape (one
+a client-supplied one (`docs/HOST.md:283`). Multi-tenancy is therefore a deployment shape (one
 database, many tenants, one product process each) and not a per-request mode switch in one
 `keel serve`.

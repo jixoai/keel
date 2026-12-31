@@ -160,6 +160,8 @@ type ModelConfig struct {
 	// PromptCache opts into the stable system/tool prefix (keel.prompt-cache).
 	// Default false keeps the pre-feature request bytes.
 	PromptCache bool
+	// NativeWebSearch forwards provider-native web search enablement.
+	NativeWebSearch bool
 	// Extra is forwarded to the provider request (provider-specific options).
 	Extra map[string]any
 }

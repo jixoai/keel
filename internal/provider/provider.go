@@ -128,6 +128,16 @@ type StreamConfig struct {
 	// request-level span is installed by wrapping the StreamFn
 	// (internal/agent.NewObservedStream), not by every provider.
 	Telemetry telemetry.Context
+	// ProviderID is the configured provider identity (for example "openrouter"
+	// or "anthropic"). The servicehost chooses one generic driver per wire, so
+	// the driver learns the provider's identity from here; gateway-specific wire
+	// shapes (OpenRouter's openrouter:web_search server tool) route on it.
+	ProviderID string
+	// NativeWebSearch asks the driver to enable the wire's provider-native web
+	// search when the model supports it (issue #761). When true and the driver
+	// has no native search encoding for the model, the driver fails early with
+	// a typed ErrNativeWebSearchUnsupported instead of silently dropping it.
+	NativeWebSearch bool
 }
 
 // StreamFn produces a provider stream for a model + shaped context. Per the

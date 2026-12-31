@@ -124,6 +124,7 @@ func (d *responsesDriver) pump(ctx context.Context, stream *AssistantMessageEven
 	var text strings.Builder
 	var thinking strings.Builder
 	var toolCalls []agentcore.ToolCallContent
+	var searchCalls []agentcore.WebSearchContent
 	var completed *responses.Response
 	for sse.Next() {
 		if ctx.Err() != nil {
@@ -153,6 +154,16 @@ func (d *responsesDriver) pump(ctx context.Context, stream *AssistantMessageEven
 			if fc := variant.Item.AsFunctionCall(); fc.Type == "function_call" {
 				toolCalls = append(toolCalls, toolCallContent(fc))
 				partial := d.buildPartial(thinking.String(), text.String(), toolCalls)
+				if err := stream.Emit(ctx, StreamToolCallEvent{Partial: partial}); err != nil {
+					return
+				}
+			}
+			// A finalized web_search_call item is a provider-executed search: keep
+			// it out of the client tool-call list and surface a partial update.
+			if ws := variant.Item.AsWebSearchCall(); ws.Type == "web_search_call" {
+				searchCalls = append(searchCalls, searchCallFromItem(ws))
+				partial := d.buildPartial(thinking.String(), text.String(), toolCalls)
+				partial.Content = appendNativeSearchContent(partial.Content, webSearchFromResponses(searchCalls, nil))
 				if err := stream.Emit(ctx, StreamToolCallEvent{Partial: partial}); err != nil {
 					return
 				}
@@ -240,15 +251,35 @@ func (d *responsesDriver) mapResponse(resp *responses.Response) agentcore.Assist
 	if thinking := reasoningText(resp); thinking != "" {
 		msg.Content = append(msg.Content, agentcore.NewThinkingContent(thinking))
 	}
-	if text := resp.OutputText(); text != "" {
-		msg.Content = append(msg.Content, agentcore.NewTextContent(text))
+	// Output text and its url_citation annotations travel per message item
+	// (Resp���ns API output_text parts carry annotations). Annotations are the
+	// citations of web search results.
+	text, citations := responsesTextAndCitations(resp)
+	if text != "" {
+		block := agentcore.NewTextContent(text)
+		block.Citations = citations
+		msg.Content = append(msg.Content, block)
 	}
 	var sawToolCall bool
+	var searchItems []responses.ResponseFunctionWebSearch
 	for _, item := range resp.Output {
 		if fc := item.AsFunctionCall(); fc.Type == "function_call" {
 			msg.Content = append(msg.Content, toolCallContent(fc))
 			sawToolCall = true
 		}
+		if ws := item.AsWebSearchCall(); ws.Type == "web_search_call" {
+			searchItems = append(searchItems, ws)
+		}
+	}
+	if len(searchItems) > 0 || len(citations) > 0 {
+		block := agentcore.WebSearchContent{Type: agentcore.ContentTypeWebSearch, Provider: "openai"}
+		for _, ws := range searchItems {
+			if query := responsesSearchQuery(ws); query != "" {
+				block.Queries = append(block.Queries, query)
+			}
+		}
+		block.Results = citationsToResults(citations)
+		msg.Content = appendNativeSearchContent(msg.Content, block)
 	}
 	if sawToolCall {
 		msg.StopReason = agentcore.StopReasonToolUse
@@ -262,13 +293,15 @@ func (d *responsesDriver) mapResponse(resp *responses.Response) agentcore.Assist
 		inputTokens = 0
 	}
 	reasoning := int(resp.Usage.OutputTokensDetails.ReasoningTokens)
-	if resp.Usage.InputTokens != 0 || resp.Usage.OutputTokens != 0 || cacheRead != 0 || cacheWrite != 0 || reasoning != 0 {
+	webSearchRequests := responsesWebSearchRequests(resp.Usage)
+	if resp.Usage.InputTokens != 0 || resp.Usage.OutputTokens != 0 || cacheRead != 0 || cacheWrite != 0 || reasoning != 0 || webSearchRequests != 0 {
 		msg.Usage = &agentcore.Usage{
-			InputTokens:      inputTokens,
-			OutputTokens:     int(resp.Usage.OutputTokens),
-			CacheReadTokens:  cacheRead,
-			CacheWriteTokens: cacheWrite,
-			ReasoningTokens:  reasoning,
+			InputTokens:       inputTokens,
+			OutputTokens:      int(resp.Usage.OutputTokens),
+			CacheReadTokens:   cacheRead,
+			CacheWriteTokens:  cacheWrite,
+			ReasoningTokens:   reasoning,
+			WebSearchRequests: webSearchRequests,
 		}
 	}
 	return msg
@@ -331,12 +364,13 @@ var responsesManagedKeys = []string{"model", "instructions", "input", "stream", 
 
 // buildResponsesParams maps a CompletionRequest onto Responses API params and
 // applies the caller's request overlay (a resolved model's request patch).
-// The SDK params type cannot carry arbitrary keys, so when an overlay is
-// present the body travels as raw JSON through param.Override; the managed
-// envelope keys are still the driver's (see responsesManagedKeys).
+// The SDK params type cannot carry arbitrary keys, so when an overlay or the
+// native web search tool is requested the body travels as raw JSON through
+// param.Override; the managed envelope keys are still the driver's (see
+// responsesManagedKeys).
 func buildResponsesParams(req CompletionRequest) (responses.ResponseNewParams, error) {
 	params := responsesParams(req)
-	if len(req.Config.Extra) == 0 {
+	if len(req.Config.Extra) == 0 && !req.Config.NativeWebSearch {
 		return params, nil
 	}
 	raw, err := params.MarshalJSON()
@@ -347,8 +381,31 @@ func buildResponsesParams(req CompletionRequest) (responses.ResponseNewParams, e
 	if err := json.Unmarshal(raw, &body); err != nil {
 		return responses.ResponseNewParams{}, fmt.Errorf("encode responses body: %w", err)
 	}
+	if req.Config.NativeWebSearch {
+		body["tools"] = appendResponsesWebSearchTool(body["tools"])
+	}
 	applyRequestExtra(body, req.Config.Extra, responsesManagedKeys...)
 	return param.Override[responses.ResponseNewParams](body), nil
+}
+
+// appendResponsesWebSearchTool appends the Responses API web_search tool to
+// the encoded function-tool list (issue #761).
+func appendResponsesWebSearchTool(existing any) []any {
+	tool := nativeWebSearchToolResponses()
+	switch tools := existing.(type) {
+	case []any:
+		out := make([]any, 0, len(tools)+1)
+		out = append(out, tools...)
+		return append(out, tool)
+	case []map[string]any:
+		out := make([]any, 0, len(tools)+1)
+		for _, item := range tools {
+			out = append(out, item)
+		}
+		return append(out, tool)
+	default:
+		return []any{tool}
+	}
 }
 
 // responsesParams maps a CompletionRequest onto Responses API params. The

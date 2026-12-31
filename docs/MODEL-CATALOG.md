@@ -35,7 +35,7 @@
 | `properties.outputFormat.{text,image,video,audio}` | bool | 产出模态（无 `pdf`） | 全 `false`（llm/realtime 必须 `text`） | 逐键布尔 |
 | `properties.supportsToolCall` | bool | 工具调用（运行时工具门已强制） | `false` | — |
 | `properties.supportsJsonSchemaOutput` | bool | JSON Schema 输出 | `false` | — |
-| `properties.supportsNativeWebSearch` | bool | 原生联网搜索 | `false` | — |
+| `properties.supportsNativeWebSearch` | bool | 原生联网搜索（证据推断 + 手动覆盖，见 §1.3） | `false` | — |
 | `options.reasoningLevel` | `{values[], map}` | 思考档位与请求补丁 | 无 → 不完整 | — |
 | `options.maxOutputTokens` | `{max, map}` | 单次输出上限 | 无 → 不完整 | — |
 | `pricing.currency` | ISO-4217（3 位大写） | 币种 | 无 → 界面只显示数字 | 不发明符号 |
@@ -97,6 +97,46 @@ schema 不新增 `wire`/`model` 参数（wire 是部署配置，不是模型选�
 - 4.1 不含 Desk 帧/layerfs 引用解析，也不提供有界流式图像读取：这些由 4.2a
   的 `vision_ground` 工具提供，见 `docs/VISION-GROUNDING.md`。本节只描述
   `decision_ask` 当前的引用/内存边界。
+
+### 1.3 原生联网搜索能力判定与运行时开关（change `keel-native-web-search`，issue #761）
+
+`properties.supportsNativeWebSearch` 不只是 models-json 的单个 `capabilities.webSearch`
+单元格。判定按证据规则进行（`internal/modelcfg/nativesearch.go`），**手动覆盖（模型编辑器
+「原生联网搜索」勾选 / `providerModelRules`）始终最强**：
+
+| 规则 | 证据 | 条件 |
+|---|---|---|
+| `csv.webSearch` | models-json `capabilities.webSearch` | 显式 `true`；显式 `false` 为权威否定 |
+| `csv.supportedParameters` | `supportedParameters` 含 `web_search_options` 等 | Chat Completions 协议 |
+| `csv.pricing.raw.openrouter.web_search` | OpenRouter 按次搜索计价 > 0 | Chat Completions 协议 |
+| `protocol.anthropic.claude` | `claude-*` 模型 | `anthropic-messages` 线（含网关） |
+| `protocol.openai.responses` | `gpt-4o/4.1/5/6/o1/o3/o4` 家族（排除 `gpt-oss` 及音/图/实时变体） | `openai-responses` 线 |
+| `protocol.openai.chat.search` | 专用 `gpt-*search*` 搜索模型 | `openai-chat-completions` 线 |
+| `provider.openrouter` | OpenRouter provider + 家族证据 | `openai-chat-completions` 线，走 `openrouter:web_search` 服务端工具 |
+| `model.perplexity.search` | `sonar*` / `*online*` 模型 | 搜索内建于模型 |
+
+一条**线事实**优先于推断：OpenAI 一方 Chat Completions 非搜索模型（如 `gpt-4o`）即使
+CSV 行写了 `webSearch=true` 也不宣称能力（该端点会 400 拒绝 `web_search_options`）；非文本
+类别（image/audio/video…）永不宣称。`NativeWebSearchCatalogReport()` 输出各规则计数
+（固定快照：700 模型、118 支持；`csv.webSearch`=113，`protocol.openai.responses`=60，
+`protocol.anthropic.claude`=25，`model.perplexity.search`=12）。
+
+运行时开关：租户 `agent.nativeWebSearch`（`config.toml`/租户文档）与选择事实
+`selection.nativeWebSearch` 逐级收窄；默认「模型声明支持即启用」，显式 `false` 关闭；
+显式 `true` 落在不支持模型上 fail closed（`nativeWebSearch: model does not support
+provider-native web search`）。启用时各线发出原生搜索构造（Chat Completions
+`web_search_options`；OpenRouter `tools:[{type:"openrouter:web_search"}]`；Responses
+`tools:[{type:"web_search"}]`；Anthropic `tools:[{type:"web_search_20250305",
+name:"web_search",max_uses:8}]`），解码器把结果/引用写入 assistant 消息（`webSearch`
+内容块 + text `citations`）并把 `web_search_requests` 写入 `Usage` 与 usage 台账（SQLite
+tenant schema v36 的 `usage_ledger.web_search_requests`；v35 归 #745 的
+`sessions.access_mode`）。Anthropic 的
+`server_tool_use` / `web_search_tool_result` 与 `encrypted_content` / `encrypted_index`
+在后续回合原样回放。
+
+边界：原生搜索由 provider 执行且自动生效；`keel.web-search` sidecar 保持显式模型工具
+`keel_web-search_search` 的回退角色。原生搜索启用时 Keel 不会自动再调 sidecar，单次请求
+不会双发。
 
 ## 2. 默认值与"未声明"
 

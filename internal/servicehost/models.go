@@ -72,6 +72,10 @@ type modelsService struct {
 	// environment instead.
 	lookupSecret func(string) (string, bool)
 	wrapStream   func(provider.StreamFn) provider.StreamFn
+	// nativeWebSearch is the tenant agent.nativeWebSearch switch (issue #761).
+	// Nil/true leaves native search on for any model that declares support; an
+	// explicit false disables it for every selection in the generation.
+	nativeWebSearch *bool
 }
 
 var _ agent.ModelResolver = (*modelsService)(nil)
@@ -134,14 +138,15 @@ func buildModelsService(tenant host.TenantConfig, llm LLMOptions, wrap func(prov
 		return nil, fmt.Errorf("model configuration: %w", err)
 	}
 	return &modelsService{
-		factory:      factory,
-		resolution:   resolution,
-		document:     append(json.RawMessage(nil), tenant.Models...),
-		selection:    overlay.Selection(),
-		legacyKey:    llm.APIKey,
-		lookup:       llm.LookupEnv,
-		lookupSecret: llm.LookupSecret,
-		wrapStream:   wrap,
+		factory:         factory,
+		resolution:      resolution,
+		document:        append(json.RawMessage(nil), tenant.Models...),
+		selection:       overlay.Selection(),
+		legacyKey:       llm.APIKey,
+		lookup:          llm.LookupEnv,
+		lookupSecret:    llm.LookupSecret,
+		wrapStream:      wrap,
+		nativeWebSearch: tenant.Agent.NativeWebSearch,
 	}, nil
 }
 
@@ -414,8 +419,21 @@ func (m *modelsService) resolveActive(raw json.RawMessage) (modelcfg.ActiveModel
 	case fact.ProviderID != "":
 		return modelcfg.ActiveModel{}, fmt.Errorf(
 			"selection: providerId %q is not enough to choose a model: modelId is required", fact.ProviderID)
-	case fact.ReasoningLevel != "":
-		selection.ReasoningLevel = fact.ReasoningLevel
+	default:
+		if fact.ReasoningLevel != "" {
+			selection.ReasoningLevel = fact.ReasoningLevel
+		}
+		if fact.NativeWebSearch != nil {
+			selection.NativeWebSearch = fact.NativeWebSearch
+		}
+	}
+	// The tenant agent.nativeWebSearch switch (issue #761) narrows every
+	// selection: an explicit false disables native search globally; nil/true
+	// leaves the model capability as the default. A per-selection switch still
+	// wins over the tenant.
+	if selection.NativeWebSearch == nil && m.nativeWebSearch != nil && !*m.nativeWebSearch {
+		disabled := false
+		selection.NativeWebSearch = &disabled
 	}
 	return m.factory.Resolve(selection)
 }
@@ -473,13 +491,14 @@ func (m *modelsService) attemptModel(active modelcfg.ActiveModel) (agent.ActiveM
 	// the general one must not be able to disagree.
 	mediaCaps := provider.MediaCapsForAPI(active.API.Type)
 	return agent.ActiveModel{
-		ProviderID:    active.ProviderID,
-		Model:         active.ModelID,
-		APIKey:        key,
-		Stream:        stream,
-		ThinkingLevel: level,
-		ContextWindow: m.contextWindow(active),
-		RequestPatch:  active.RequestPatch,
+		ProviderID:      active.ProviderID,
+		NativeWebSearch: active.NativeWebSearchEnabled,
+		Model:           active.ModelID,
+		APIKey:          key,
+		Stream:          stream,
+		ThinkingLevel:   level,
+		ContextWindow:   m.contextWindow(active),
+		RequestPatch:    active.RequestPatch,
 		// The capability facts travel with the identity: the runtime enforces what
 		// the configuration declares (the tool gate and the input-modality gate),
 		// and it must not have to re-derive them.
@@ -487,6 +506,7 @@ func (m *modelsService) attemptModel(active modelcfg.ActiveModel) (agent.ActiveM
 			SupportsToolCall:         active.Properties.SupportsToolCall,
 			SupportsJSONSchemaOutput: active.Properties.SupportsJSONSchemaOutput,
 			SupportsNativeWebSearch:  active.Properties.SupportsNativeWebSearch,
+			NativeWebSearchEnabled:   active.NativeWebSearchEnabled,
 			TextInput:                active.Properties.InputFormat.Text,
 			ImageInput:               active.Properties.InputFormat.Image,
 			VideoInput:               active.Properties.InputFormat.Video,

@@ -50,7 +50,7 @@ if strings.TrimSpace(agentCfg.Model) != "" {
   `openai/chat` 折叠为 Chat Completions，`openai/resp_api` 走 Responses，`anthropic` 走 Messages。
   启动横幅打印的是标签，因此显示的线格式与实际所说一致。
 - **凭据只是引用**。`agent.apiKeyRef` 与 provider 的 `env`/`headers` 值只接受 `${NAME}`/`env:NAME`/
-  `secret:NAME`；字面密钥（包括 `Bearer <token>`）被拒绝且永不入库（`docs/HOST.md:61`）。`llm` 服务
+  `secret:NAME`；字面密钥（包括 `Bearer <token>`）被拒绝且永不入库（`docs/HOST.md:62`）。`llm` 服务
   通过 `LLMOptions.LookupEnv` / `LookupSecret` 解析引用；部署没有密钥存储时 `secret:` 引用
   fail-closed 并指名该密钥，而不是回退到环境变量（`internal/servicehost/host.go:109`）。
 
@@ -139,9 +139,9 @@ func (p *myProvider) StreamCompletion(ctx context.Context, req CompletionRequest
 
 - **账本只存引用**：`ImageRefContent{blobId, mimeType, size…}`（非图片是 `MediaRefContent`）。
   base64 永不进事件表，因此被多轮引用的同一张图只有一条 blob 行、一份字节
-  （`internal/agentcore/content.go:190`、`openspec/specs/provider-files/spec.md:5`）。
+  （`internal/agentcore/content.go:237`、`openspec/specs/provider-files/spec.md:5`）。
 - **provider 线上携带的是传输形态**：`ImageContent`，`fileId`/`url`/`data` 恰好只填一个
-  （`internal/agentcore/content.go:156`）。
+  （`internal/agentcore/content.go:203`）。
 
 解析发生在 worker 里、出站请求之前，按目标声明的能力选择：
 

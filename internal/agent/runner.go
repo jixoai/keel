@@ -1209,11 +1209,12 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 	}
 	cfg := loop.RunConfig{
 		LoopConfig: loop.LoopConfig{
-			Model:         model.Model,
-			Provider:      model.ProviderID,
-			APIKey:        model.APIKey,
-			Stream:        model.Stream,
-			ThinkingLevel: model.ThinkingLevel,
+			Model:           model.Model,
+			Provider:        model.ProviderID,
+			APIKey:          model.APIKey,
+			Stream:          model.Stream,
+			ThinkingLevel:   model.ThinkingLevel,
+			NativeWebSearch: model.NativeWebSearch,
 			// Transcript tool-loadout declarations (system messages) are not part
 			// of the provider wire in Keel: tools travel in LlmContext.Tools, and
 			// the OpenAI/Anthropic encoders would drop the system entries anyway.

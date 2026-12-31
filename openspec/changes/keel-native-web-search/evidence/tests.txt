@@ -1,0 +1,88 @@
+# Evidence: keel-native-web-search (#761)
+
+## Capability inference report (embedded snapshot)
+{
+  "models": 700,
+  "supported": 118,
+  "counts": {
+    "csv.webSearch": 113,
+    "model.perplexity.search": 12,
+    "protocol.anthropic.claude": 25,
+    "protocol.openai.responses": 60
+  }
+}
+
+## Focused test run
+=== RUN   TestNativeWebSearchEvidenceRules
+=== RUN   TestNativeWebSearchEvidenceRules/csv_webSearch_cell_true
+=== RUN   TestNativeWebSearchEvidenceRules/csv_webSearch_cell_false_is_authoritative
+=== RUN   TestNativeWebSearchEvidenceRules/csv_supportedParameters_web_search_options
+=== RUN   TestNativeWebSearchEvidenceRules/csv_openrouter_web_search_price
+=== RUN   TestNativeWebSearchEvidenceRules/anthropic_family_on_anthropic-messages
+=== RUN   TestNativeWebSearchEvidenceRules/anthropic_family_through_a_gateway_provider
+=== RUN   TestNativeWebSearchEvidenceRules/claude_on_chat_completions_is_not_claimed
+=== RUN   TestNativeWebSearchEvidenceRules/openai_responses_family
+=== RUN   TestNativeWebSearchEvidenceRules/openai_gpt-oss_is_not_search_capable
+=== RUN   TestNativeWebSearchEvidenceRules/openai_chat_dedicated_search_model
+=== RUN   TestNativeWebSearchEvidenceRules/first-party_openai_chat_non-search_model_is_not_claimed
+=== RUN   TestNativeWebSearchEvidenceRules/openrouter_chat_carries_its_server_tool_on_any_model
+=== RUN   TestNativeWebSearchEvidenceRules/openrouter_chat_family_with_empty_csv_cell
+=== RUN   TestNativeWebSearchEvidenceRules/perplexity_sonar
+=== RUN   TestNativeWebSearchEvidenceRules/non-llm_kind_never_claims_search
+--- PASS: TestNativeWebSearchEvidenceRules (0.00s)
+=== RUN   TestNativeWebSearchCatalogReport
+--- PASS: TestNativeWebSearchCatalogReport (0.01s)
+=== RUN   TestNativeWebSearchResolutionAppliesInferenceAndOverride
+--- PASS: TestNativeWebSearchResolutionAppliesInferenceAndOverride (0.00s)
+PASS
+ok  	github.com/jixoai/keel/internal/modelcfg	0.453s
+=== RUN   TestChatCompletionsNativeWebSearchRequest
+--- PASS: TestChatCompletionsNativeWebSearchRequest (0.00s)
+=== RUN   TestChatCompletionsNativeWebSearchFailClosed
+--- PASS: TestChatCompletionsNativeWebSearchFailClosed (0.00s)
+=== RUN   TestOpenAIDecoderNativeWebSearchCitationsAndUsage
+--- PASS: TestOpenAIDecoderNativeWebSearchCitationsAndUsage (0.00s)
+=== RUN   TestAnthropicNativeWebSearchRequest
+--- PASS: TestAnthropicNativeWebSearchRequest (0.01s)
+=== RUN   TestAnthropicDecoderNativeWebSearch
+--- PASS: TestAnthropicDecoderNativeWebSearch (0.00s)
+=== RUN   TestAnthropicDecoderNativeWebSearchError
+--- PASS: TestAnthropicDecoderNativeWebSearchError (0.00s)
+=== RUN   TestAnthropicReplayEncodesSearchBlocksVerbatim
+--- PASS: TestAnthropicReplayEncodesSearchBlocksVerbatim (0.00s)
+=== RUN   TestResponsesNativeWebSearchRequest
+--- PASS: TestResponsesNativeWebSearchRequest (0.00s)
+=== RUN   TestResponsesNativeWebSearchDecode
+--- PASS: TestResponsesNativeWebSearchDecode (0.00s)
+=== RUN   TestFixtureSSEChatCompletionsNativeWebSearch
+--- PASS: TestFixtureSSEChatCompletionsNativeWebSearch (0.00s)
+=== RUN   TestFixtureSSEAnthropicNativeWebSearch
+--- PASS: TestFixtureSSEAnthropicNativeWebSearch (0.00s)
+=== RUN   TestFixtureSSEResponsesNativeWebSearch
+--- PASS: TestFixtureSSEResponsesNativeWebSearch (0.00s)
+PASS
+ok  	github.com/jixoai/keel/internal/provider	0.439s
+=== RUN   TestNativeWebSearchUnsupportedWireIsNotCapable
+--- PASS: TestNativeWebSearchUnsupportedWireIsNotCapable (0.01s)
+PASS
+ok  	github.com/jixoai/keel/internal/servicehost	0.443s
+PASS
+ok  	github.com/jixoai/keel/internal/agentcore	0.341s [no tests to run]
+PASS
+ok  	github.com/jixoai/keel/internal/compaction	0.359s [no tests to run]
+PASS
+ok  	github.com/jixoai/keel/internal/host	0.464s [no tests to run]
+PASS
+ok  	github.com/jixoai/keel/internal/loop	0.365s [no tests to run]
+PASS
+ok  	github.com/jixoai/keel/internal/agentloop	0.427s [no tests to run]
+=== RUN   TestModelServiceNativeWebSearchDefaultOnAndSelectionOff
+--- PASS: TestModelServiceNativeWebSearchDefaultOnAndSelectionOff (0.01s)
+=== RUN   TestModelServiceNativeWebSearchTenantSwitchDisables
+--- PASS: TestModelServiceNativeWebSearchTenantSwitchDisables (0.00s)
+PASS
+ok  	github.com/jixoai/keel/internal/servicehost	0.254s
+=== RUN   TestTenantSchemaUpgradesFromV34ToV35
+--- PASS: TestTenantSchemaUpgradesFromV34ToV35 (0.10s)
+PASS
+ok  	github.com/jixoai/keel/internal/store/sqliteadapter	0.502s

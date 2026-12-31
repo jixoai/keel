@@ -64,6 +64,9 @@ type LoopConfig struct {
 	// Extra is forwarded to StreamConfig.Extra.
 	Extra map[string]any
 
+	// NativeWebSearch forwards provider-native web search enablement to the
+	// provider driver (issue #761).
+	NativeWebSearch bool
 	// PromptCache enables the stable-prefix policy (keel.prompt-cache): the
 	// request's tool list is canonicalized (sorted by name, schemas re-encoded
 	// with sorted keys) and the provider is asked to place its cache breakpoint
@@ -131,10 +134,12 @@ func streamAssistantResponse(ctx context.Context, agentCtx *agentcore.AgentConte
 	}
 	// 5. build the provider stream.
 	stream, err := cfg.Stream(ctx, cfg.Model, llm, provider.StreamConfig{
-		APIKey:        key,
-		ThinkingLevel: cfg.ThinkingLevel,
-		Extra:         cfg.Extra,
-		PromptCache:   cfg.PromptCache,
+		APIKey:          key,
+		ThinkingLevel:   cfg.ThinkingLevel,
+		Extra:           cfg.Extra,
+		PromptCache:     cfg.PromptCache,
+		ProviderID:      cfg.Provider,
+		NativeWebSearch: cfg.NativeWebSearch,
 	})
 	if err != nil {
 		// Early "cannot build stream" failure: synthesize a terminal message so

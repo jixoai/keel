@@ -57,7 +57,7 @@ Consequences worth knowing before you write an adapter:
   actually spoken.
 - **Credentials are references.** `agent.apiKeyRef` and provider `env`/`headers` values accept
   `${NAME}` / `env:NAME` / `secret:NAME` only; a literal secret (including `Bearer <token>`) is
-  rejected and never stored (`docs/HOST.md:61`). The `llm` service resolves references through
+  rejected and never stored (`docs/HOST.md:62`). The `llm` service resolves references through
   `LLMOptions.LookupEnv` / `LookupSecret`; a `secret:` reference fails closed when the deployment
   has no secret storage, naming the secret instead of falling back to the environment
   (`internal/servicehost/host.go:109`).
@@ -154,9 +154,9 @@ The file/image protocol is implemented, and the order is fixed. Two shapes matte
 - **What the ledger stores** is a reference only: `ImageRefContent{blobId, mimeType, size…}` (and
   `MediaRefContent` for non-images). Base64 never enters the events table, so the same image
   referenced by many turns is one blob row and one copy of the bytes
-  (`internal/agentcore/content.go:190`, `openspec/specs/provider-files/spec.md:5`).
+  (`internal/agentcore/content.go:237`, `openspec/specs/provider-files/spec.md:5`).
 - **What the provider wire carries** is a transport form: `ImageContent` with exactly one of
-  `fileId` / `url` / `data` populated (`internal/agentcore/content.go:156`).
+  `fileId` / `url` / `data` populated (`internal/agentcore/content.go:203`).
 
 Resolution happens in the worker, before the outbound request, against the target's declared
 capabilities:

@@ -35,8 +35,8 @@ func (b *sqliteBackend) appendUsage(ctx context.Context, record UsageRecord) (bo
 			`INSERT INTO usage_ledger (
 			     tenant_id, session_id, request_id, seq, provider, model,
 			     input_tokens, output_tokens, cache_read_tokens,
-			     cache_write_tokens, reasoning_tokens, status, created_at)
-			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+			     cache_write_tokens, reasoning_tokens, web_search_requests, status, created_at)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
 			 ON CONFLICT (tenant_id, session_id, request_id) DO UPDATE
 			 SET seq = EXCLUDED.seq,
 			     provider = EXCLUDED.provider,
@@ -46,13 +46,14 @@ func (b *sqliteBackend) appendUsage(ctx context.Context, record UsageRecord) (bo
 			     cache_read_tokens = EXCLUDED.cache_read_tokens,
 			     cache_write_tokens = EXCLUDED.cache_write_tokens,
 			     reasoning_tokens = EXCLUDED.reasoning_tokens,
+			     web_search_requests = EXCLUDED.web_search_requests,
 			     status = EXCLUDED.status,
 			     created_at = EXCLUDED.created_at
 			 WHERE usage_ledger.status = 'unaccounted' AND EXCLUDED.status = 'settled'`,
 			record.TenantID.String(), record.SessionID.String(), record.RequestID,
 			record.Seq, record.Provider, record.Model,
 			record.InputTokens, record.OutputTokens, record.CacheReadTokens,
-			record.CacheWriteTokens, record.ReasoningTokens, record.Status, now)
+			record.CacheWriteTokens, record.ReasoningTokens, record.WebSearchRequests, record.Status, now)
 		if err != nil {
 			return fmt.Errorf("store: append usage: %w", err)
 		}
@@ -95,7 +96,8 @@ func (b *sqliteBackend) sumUsage(ctx context.Context, query UsageQuery) ([]Usage
 			        COALESCE(SUM(output_tokens), 0),
 			        COALESCE(SUM(cache_read_tokens), 0),
 			        COALESCE(SUM(cache_write_tokens), 0),
-			        COALESCE(SUM(reasoning_tokens), 0)
+			        COALESCE(SUM(reasoning_tokens), 0),
+			        COALESCE(SUM(web_search_requests), 0)
 			 FROM usage_ledger
 			 WHERE `+strings.Join(conditions, " AND ")+`
 			 GROUP BY tenant_id, session_id, provider, model
@@ -111,7 +113,7 @@ func (b *sqliteBackend) sumUsage(ctx context.Context, query UsageQuery) ([]Usage
 				&rawTenant, &rawSession, &totals.Provider, &totals.Model,
 				&totals.Entries, &totals.UnaccountedEntries, &totals.InputTokens,
 				&totals.OutputTokens, &totals.CacheReadTokens,
-				&totals.CacheWriteTokens, &totals.ReasoningTokens,
+				&totals.CacheWriteTokens, &totals.ReasoningTokens, &totals.WebSearchRequests,
 			); err != nil {
 				return fmt.Errorf("store: scan usage: %w", err)
 			}

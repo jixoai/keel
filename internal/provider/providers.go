@@ -89,6 +89,9 @@ func (d *openAICompatDriver) StreamCompletion(ctx context.Context, req Completio
 	if err := checkImageSupport(d.name, req.Model, d.models, req.Context.Messages); err != nil {
 		return nil, err
 	}
+	if req.Config.NativeWebSearch && !openAIChatNativeSearchSupported(req.Config.ProviderID, req.Model) {
+		return nil, unsupportedNativeWebSearch(d.name, req.Model, "OpenAI Chat Completions supports web search only on dedicated *-search-* models")
+	}
 	// Preflight the envelope fields once (model/stream/tools/overlay) so a
 	// structurally invalid request fails before any connection is attempted;
 	// the transcript itself streams message-by-message into the request body
@@ -554,13 +557,26 @@ func encodeAnthropicMessage(m agentcore.Message) map[string]any {
 				blocks = append(blocks, block)
 			}
 		}
+		// Provider-native web search blocks replay verbatim: Anthropic requires
+		// the server_tool_use and web_search_tool_result blocks (with their
+		// encrypted content) echoed exactly as received on later turns (issue
+		// #761). They precede the answer text, which cited their results.
+		for _, c := range msg.Content {
+			if ws, ok := c.(agentcore.WebSearchContent); ok {
+				blocks = append(blocks, replayAnthropicWebSearch(ws)...)
+			}
+		}
 		for _, c := range msg.Content {
 			switch b := c.(type) {
 			case agentcore.TextContent:
 				if b.Text == "" {
 					continue
 				}
-				blocks = append(blocks, map[string]any{"type": "text", "text": b.Text})
+				block := map[string]any{"type": "text", "text": b.Text}
+				if citations := anthropicCitationsParam(b.Citations); len(citations) > 0 {
+					block["citations"] = citations
+				}
+				blocks = append(blocks, block)
 			case agentcore.ToolCallContent:
 				var input any
 				_ = json.Unmarshal(b.Arguments, &input)

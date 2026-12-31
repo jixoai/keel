@@ -36,7 +36,7 @@
 
 会话状态就是严格有序的事件序列。`sessions.next_seq` 在追加事件的同一事务里分配下一个 `seq`，因此
 `(tenant_id, session_id, seq)` 是主键，顺序属于日志本身，而不是时间戳
-（`internal/store/sqliteadapter/schema.go:517`）。
+（`internal/store/sqliteadapter/schema.go:518`）。
 
 两个推论贯穿整个设计：
 
@@ -180,7 +180,7 @@ id 命中、last write wins，命中即**整行**替换（`impl` + `params`，pa
 **运行期 pin**。每个被 claim 的 run 调 `Engine.Acquire()`，得到带 generation/revision 的 lease；
 `pi-loop` 从该 lease 解析（不是全局 Lookup），`FinishRequest.Loadout` 把
 `loadout_id`/`revision`/`generation`/`owner_epoch` 写进 run 行
-（`internal/store/sqliteadapter/schema.go:1075`、`docs/LOADOUT.md:134`）。只读查询
+（`internal/store/sqliteadapter/schema.go:1076`、`docs/LOADOUT.md:134`）。只读查询
 `GET /v1/sessions/{id}/run/loadout` 返回该 pin。
 
 **Reload**。`Runtime.Reload` 应用新文档：新 run 用新 generation；在途 run 继续用旧实例；旧代进入

@@ -148,16 +148,31 @@ func (f *Factory) Resolve(selection Selection) (ActiveModel, error) {
 		}})
 	}
 
+	// Provider-native web search (issue #761): the model capability is the
+	// default; an explicit selection true on an unsupported model fails closed
+	// (a silent drop would present a search-less answer as if the switch worked),
+	// and an explicit false narrows it off.
+	nativeWebSearch := model.Properties.SupportsNativeWebSearch
+	if selection.NativeWebSearch != nil {
+		if *selection.NativeWebSearch && !model.Properties.SupportsNativeWebSearch {
+			return ActiveModel{}, notExecutableError(provider.ProviderID, model.ModelID, []Issue{{
+				Field:   "nativeWebSearch",
+				Message: "model does not support provider-native web search",
+			}})
+		}
+		nativeWebSearch = *selection.NativeWebSearch
+	}
 	return ActiveModel{
-		ProviderID:      provider.ProviderID,
-		ModelID:         model.ModelID,
-		API:             cloneAPI(model.API),
-		Access:          provider.Access,
-		Properties:      model.Properties,
-		Options:         cloneOptions(model.Options),
-		ReasoningLevel:  level,
-		MaxOutputTokens: maxOutputTokens,
-		RequestPatch:    requestPatch,
+		ProviderID:             provider.ProviderID,
+		ModelID:                model.ModelID,
+		API:                    cloneAPI(model.API),
+		Access:                 provider.Access,
+		Properties:             model.Properties,
+		Options:                cloneOptions(model.Options),
+		ReasoningLevel:         level,
+		MaxOutputTokens:        maxOutputTokens,
+		RequestPatch:           requestPatch,
+		NativeWebSearchEnabled: nativeWebSearch,
 	}, nil
 }
 

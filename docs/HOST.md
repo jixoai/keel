@@ -28,6 +28,7 @@ agent:
   name: "tenant-agent"
   provider: "openai"        # 空 = fake provider
   model: "gpt-5"
+  nativeWebSearch: true     # 原生联网搜索开关：省略=true（模型声明支持才生效）；false 全局关闭；选择事实可覆盖
   systemPrompt: "You are ..."
 skills:
   enabled: true

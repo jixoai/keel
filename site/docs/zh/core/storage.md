@@ -33,31 +33,33 @@ SQLite 没有 RLS；租户文件就是边界，每条语句仍带 `tenant_id`，
 board 与插件命名空间存储现在都是 SQLite 文件。
 
 schema 在 `internal/store/sqliteadapter` / `internal/kernel/sqlite.go` 的迁移中维护，并带自己的
-ledger；外来或更新的 ledger 一律 fail closed。租户 schema 当前为 v34
+ledger；外来或更新的 ledger 一律 fail closed。租户 schema 当前为 v36
 （`internal/store/sqliteadapter/schema.go:94`）：v33 新增 `assistant_drafts` 与四个事件部分索引
 （`internal/store/sqliteadapter/schema_v33.go:17`），v34 新增 `usage_ledger`
-（`internal/store/sqliteadapter/schema_v34.go:13`）；控制 schema 当前为 v5，新增 `mcp_app_audit`
+（`internal/store/sqliteadapter/schema_v34.go:13`），v35 新增 `sessions.access_mode`
+（`internal/store/sqliteadapter/schema_v35.go:9`），v36 新增 `usage_ledger.web_search_requests`
+（`internal/store/sqliteadapter/schema_v36.go:10`）；控制 schema 当前为 v5，新增 `mcp_app_audit`
 
 | 表 | 用途 | 关键细节 |
 |---|---|---|
-| `tenants` | 租户行 + `config` + `config_revision` | revision 是变更身份；不叠加 ETag/mtime 语义（`internal/store/sqliteadapter/schema.go:320`、`internal/store/sqliteadapter/schema.go:425`） |
-| `sessions` | 每会话一行；`next_seq` 分配事件序号 | 同时承载外部标记：`state_owner`、`external_backend`、`external_ref`、`external_status`、`metering`（`internal/store/sqliteadapter/schema.go:488`、`internal/store/sqliteadapter/schema.go:642`） |
-| `events` | **账本**：`(tenant_id, session_id, seq)` 主键，`kind`、`payload`、`dedupe_key` | 部分唯一索引 `events_dedupe`（`(tenant_id, session_id, dedupe_key)`，非空时生效，`internal/store/sqliteadapter/schema.go:520`）；`events` 上对 `user.message`/`compaction`/`config.rotated`/`skill.loaded` 的部分索引让有界事实查询走索引（`internal/store/sqliteadapter/schema_v33.go:31`） |
+| `tenants` | 租户行 + `config` + `config_revision` | revision 是变更身份；不叠加 ETag/mtime 语义（`internal/store/sqliteadapter/schema.go:321`、`internal/store/sqliteadapter/schema.go:426`） |
+| `sessions` | 每会话一行；`next_seq` 分配事件序号 | 同时承载外部标记：`state_owner`、`external_backend`、`external_ref`、`external_status`、`metering`（`internal/store/sqliteadapter/schema.go:489`、`internal/store/sqliteadapter/schema.go:643`） |
+| `events` | **账本**：`(tenant_id, session_id, seq)` 主键，`kind`、`payload`、`dedupe_key` | 部分唯一索引 `events_dedupe`（`(tenant_id, session_id, dedupe_key)`，非空时生效，`internal/store/sqliteadapter/schema.go:521`）；`events` 上对 `user.message`/`compaction`/`config.rotated`/`skill.loaded` 的部分索引让有界事实查询走索引（`internal/store/sqliteadapter/schema_v33.go:31`） |
 | `assistant_drafts` | 有界流式输出分片（text/thinking/tool），按 `(tenant_id, session_id, attempt_id, seq)` 键控 | 每片 ≤64KiB、每会话 4MiB 上限；仅作恢复证据——永不读入模型上下文、转录、checkpoint 或 SSE 回放（`internal/kernel/drafts.go:54`） |
 | `checkpoints` | 压缩摘要，落到 `upto_seq` | 投影，永不是真值源 |
 | `submissions` | 请求幂等 `(tenant_id, session_id, request_id)` | 重试的请求只有一条 submission |
-| `tasks` | durable 任务行（submission/生成/嵌套工具/结构化输出） | durable 项目状态（`internal/store/sqliteadapter/schema.go:788`） |
+| `tasks` | durable 任务行（submission/生成/嵌套工具/结构化输出） | durable 项目状态（`internal/store/sqliteadapter/schema.go:789`） |
 | `runs` | 每会话一行：`status`、`attempts`、`cursor_seq`、`last_error`、`pending_input`、`read_watermark`、`loadout_*` | SQLite 在每个文件的单个 `BEGIN IMMEDIATE` 事务内领取（没有 `FOR UPDATE SKIP LOCKED`）；attempt 租约在 `run_attempts`（`internal/store/sqliteadapter/schema_v31.go:53`） |
 | `blobs` / `blob_chunks` / `blob_refs` | blob 元数据 + 64KiB 分块行 + 以事件为键的引用计数 | `UNIQUE (tenant_id, sha256)` 去重上传；分块行是普通 SQLite BLOB 列 |
 | `resource_blobs` | 身份文档 blob 引用（`bots.avatar`、`projects.logo`） | 每个 `(tenant_id, resource_type, resource_id)` 一行；即使 `expires_at` 已过期，sweeper 也排除被它命名的 blob |
 | `usage_ledger` | 每次 provider 请求一行，以 runner 生成的 `request_id` 为键 | 刻意**没有价格列**；usage 恢复后把 `unaccounted` 行原地升级（`internal/store/sqliteadapter/schema_v34.go:13`） |
-| `mcp_oauth_pending` / `mcp_oauth_credentials` | MCP OAuth 状态机与加密凭据 | AES-256-GCM，AAD = tenant+server（`internal/store/sqliteadapter/schema.go:1599`） |
+| `mcp_oauth_pending` / `mcp_oauth_credentials` | MCP OAuth 状态机与加密凭据 | AES-256-GCM，AAD = tenant+server（`internal/store/sqliteadapter/schema.go:1600`） |
 | `model_settings` / `model_settings_history` / `tenant_secrets` | 租户模型文档 + 密钥存储 | 密钥加密存储；配置里只出现引用 |
-| `groups` / `session_placement` | 放置容器与每个会话的租约（`epoch` + `lease_until`） | run 槽位按组从 `runs` 计数、租户配额跨组计数，两个 worker 无法超卖同一组（`internal/store/sqliteadapter/schema.go:1132`、`internal/store/sqliteadapter/schema.go:1153`） |
-| `file_manifest` / `session_snapshot` | 文件插件的 path → hash 投影，以及按事件 seq 记录 tree hash | 两者都是投影：`fs.write` 先落账再改 manifest，fork/快照按 tree 物化前缀（`internal/store/sqliteadapter/schema.go:897`、`internal/store/sqliteadapter/schema.go:913`） |
-| `task_cards` / `task_events` | 任务面板的卡片行与其事件流 | 卡片是 UI 记忆；durable 的 `tasks` 行才是调度记账（`internal/store/sqliteadapter/schema.go:583`、`internal/store/sqliteadapter/schema.go:815`） |
-| `plugins` / `plugin_audit` | 已安装插件清单与 append-only 审计 | 刻意是进程级：插件启用不是租户事实；表在控制库，每行仍带 `tenant_id`（`internal/store/sqliteadapter/schema.go:436`、`internal/store/sqliteadapter/schema.go:455`） |
-| `notifications` | 按租户的通知行 | `push_attempted_at` 是让「只推一次」跨重启成立的 compare-and-set（`internal/store/sqliteadapter/schema.go:974`） |
+| `groups` / `session_placement` | 放置容器与每个会话的租约（`epoch` + `lease_until`） | run 槽位按组从 `runs` 计数、租户配额跨组计数，两个 worker 无法超卖同一组（`internal/store/sqliteadapter/schema.go:1133`、`internal/store/sqliteadapter/schema.go:1154`） |
+| `file_manifest` / `session_snapshot` | 文件插件的 path → hash 投影，以及按事件 seq 记录 tree hash | 两者都是投影：`fs.write` 先落账再改 manifest，fork/快照按 tree 物化前缀（`internal/store/sqliteadapter/schema.go:898`、`internal/store/sqliteadapter/schema.go:914`） |
+| `task_cards` / `task_events` | 任务面板的卡片行与其事件流 | 卡片是 UI 记忆；durable 的 `tasks` 行才是调度记账（`internal/store/sqliteadapter/schema.go:584`、`internal/store/sqliteadapter/schema.go:816`） |
+| `plugins` / `plugin_audit` | 已安装插件清单与 append-only 审计 | 刻意是进程级：插件启用不是租户事实；表在控制库，每行仍带 `tenant_id`（`internal/store/sqliteadapter/schema.go:437`、`internal/store/sqliteadapter/schema.go:456`） |
+| `notifications` | 按租户的通知行 | `push_attempted_at` 是让「只推一次」跨重启成立的 compare-and-set（`internal/store/sqliteadapter/schema.go:975`） |
 
 两处存储侧行为对运行时很重要：
 
@@ -96,7 +98,7 @@ checkpoint 摘要与 `kept_from_seq..` 尾部并按页流式解码（`internal/a
 |---|---|---|
 | `streamModelView` 运行路径 | 加载最新 anchored checkpoint，经索引探针校验，只按页解码 `kept_from_seq..` 尾部；原始页释放，不为全量日志构造 `[]store.Event`（`TestRunPathDoesNotLoadFullLog`）。无可用 checkpoint 时从 seq 1 按页流式读取，解码后的消息作为模型上下文累积 | `internal/agent/stream.go:379`、`internal/agent/streaming_memory_test.go:307` |
 | `kernel.BoundedReader` | 单行查询、索引存在/计数探针与窄事实查询（`LatestEventSeq`、`EventAt`、`LastEventOfKind`、`CountEventsOfKindAfter`、`EventsOfKindAfter`、`ExistsEventKindBetween`、`LatestAssistantAnswerSeq`、`CompactionForRequest`）走 `(tenant, session, seq)` 或部分 kind 索引，而非全量日志切片（`internal/kernel/bounded.go:47`）。`UnreadInputs` 与 `LatestSelection` 是窄查询但并非严格有界内存：`UnreadInputs` 把所有 `user.message` 行扫进 slice，assistant 事实最多翻 200 页后 fail closed（`ErrUnreadInputScanTruncated`）；`LatestSelection` 每次向后翻 100 个候选页 | `internal/kernel/bounded.go:47`、`internal/kernel/sqlite_bounded.go:264` |
-| Provider 请求体流式 | 增量 JSON 编码器写入 `io.Pipe` 分块 body（OpenAI/Anthropic），同一时刻只驻留一条消息 | `internal/provider/requeststream.go:295` |
+| Provider 请求体流式 | 增量 JSON 编码器写入 `io.Pipe` 分块 body（OpenAI/Anthropic），同一时刻只驻留一条消息 | `internal/provider/requeststream.go:346` |
 | HTTP 事件列表流式 | `streamingEventList` 一次写一页地写出会话事件列表（首页 ≤200 事件在写响应头前加载以便 404/400 仍能映射；随后每页加载、写出并释放）；`writeJSONStream` 逐节点编码 map/slice | `internal/httpapi/streamjson.go:226`、`internal/httpapi/streamjson.go:52` |
 | 流式草案持久化 | `assistant_drafts`：≤64KiB 分片（`draftChunkCut`，按 UTF-8 rune 边界切分）、每会话 4MiB 上限（`PruneDrafts`）；提交/新 attempt 时清除，永不读回上下文/转录/checkpoint/SSE | `internal/agent/drafts.go:31`、`internal/kernel/drafts.go:54` |
 | 内存门禁 | `TestRunAttemptHeapBoundedByCheckpointTail`：2,200 轮 / ~190MiB 日志且有 anchored checkpoint；retained growth ~1.2–1.4 MiB，peak growth ~1.9 MiB（上限 32 MiB） | `internal/agent/streaming_memory_test.go:169` |

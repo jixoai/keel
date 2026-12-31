@@ -79,7 +79,7 @@ var SupportedProtocolVersions = []string{ProtocolVersion}
 - `external.backends` 非空 ⇒ `external-agent` 服务激活；`external.tools` 非空 ⇒ `external-tools` 激活，
   其工具进入同一个 prompt registry（`docs/LOADOUT.md:66`）。
 - **只接受密钥引用**。`env`/`headers` 的值只接受 `${NAME}`、`env:NAME`、`secret:NAME` 三种形态；
-  字面密钥（包括 `Bearer <token>`）被拒绝，且永不落 schema（`docs/HOST.md:61`）。
+  字面密钥（包括 `Bearer <token>`）被拒绝，且永不落 schema（`docs/HOST.md:62`）。
 - **环境是最小集**。stdio provider 只拿到 `MinimalEnv`（白名单：PATH、HOME 等）加它自己声明的变量
   （`internal/gateway/process.go:103`）；`RedactEnv` 擦除审计副本。参考 sidecar 带
   `-forbid-env=A,B` / `-require-env=C` 开关，可在测试里证明这一点。
@@ -90,7 +90,7 @@ var SupportedProtocolVersions = []string{ProtocolVersion}
 ## 4. 状态所有权：打标记，绝不伪造
 
 外部会话存在同一张 `sessions` 表里，但带着把她们排除在原生机制之外的标记
-（`internal/store/sqliteadapter/schema.go:642`）：
+（`internal/store/sqliteadapter/schema.go:643`）：
 
 | 标记 | 含义 |
 |---|---|

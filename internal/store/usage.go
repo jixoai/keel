@@ -36,6 +36,8 @@ type UsageRecord struct {
 	CacheReadTokens  int64
 	CacheWriteTokens int64
 	ReasoningTokens  int64
+	// WebSearchRequests counts provider-native web search calls (issue #761).
+	WebSearchRequests int64
 	// Status defaults to UsageSettled when empty.
 	Status string
 }
@@ -57,7 +59,7 @@ func (s *Store) AppendUsage(ctx context.Context, record UsageRecord) (bool, erro
 		return false, fmt.Errorf("store: unknown usage status %q", status)
 	}
 	if record.InputTokens < 0 || record.OutputTokens < 0 || record.CacheReadTokens < 0 ||
-		record.CacheWriteTokens < 0 || record.ReasoningTokens < 0 {
+		record.CacheWriteTokens < 0 || record.ReasoningTokens < 0 || record.WebSearchRequests < 0 {
 		return false, errors.New("store: usage token counts must be >= 0")
 	}
 
@@ -90,6 +92,7 @@ type UsageTotals struct {
 	CacheReadTokens    int64
 	CacheWriteTokens   int64
 	ReasoningTokens    int64
+	WebSearchRequests  int64
 }
 
 // SumUsage aggregates the ledger by session, provider, and model. The tenant

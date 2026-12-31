@@ -87,7 +87,7 @@ claim is gone, so a superseded run cannot keep writing
 7. **present unread input last**: input that arrived while the previous attempt
    was running sits *before* that attempt's answer in the log; the runner moves
    the unread inputs to the end of the transcript so the model treats them as
-   its prompt instead of "already answered" (`internal/agent/runner.go:2126`,
+   its prompt instead of "already answered" (`internal/agent/runner.go:2127`,
    `internal/agent/runner.go:1049`).
 
 ## 5. ⑤ The loop runs
@@ -97,25 +97,25 @@ batch per assistant message, stop reasons settling the turn
 (`internal/loop/loop.go`). The Harness wraps it with three things:
 
 - **compaction**, when the loadout's compaction service supplies settings
-  (`internal/agent/runner.go:1322`, `internal/agent/runner.go:1334`);
+  (`internal/agent/runner.go:1323`, `internal/agent/runner.go:1335`);
 - **guide injection**: the loop polls the steering feed before the first
   request, after every completed turn (all sibling tool results committed) and
-  again after `PrepareNextTurn` (`internal/agent/runner.go:1267`);
+  again after `PrepareNextTurn` (`internal/agent/runner.go:1268`);
 - **request-boundary snapshots**: `PrepareRequest` pins what each request
   actually presents, so the consumption fact is derived by request order, never
   by reading live state while the loop runs ahead through its event buffer
-  (`internal/agent/runner.go:1273`).
+  (`internal/agent/runner.go:1274`).
 
 ## 6. ⑥ Commit: what lands in the ledger
 
 Every event the loop produces is committed through `Committer.Commit` with the
-run's fencing token (`internal/agent/runner.go:1635`):
+run's fencing token (`internal/agent/runner.go:1636`):
 
 | Event | Key | Payload highlights | Citation |
 | --- | --- | --- | --- |
-| `assistant.message` | `generationId` (`u<promptSeq>-a<ordinal>`) | pi `AssistantMessage` + **`inputSeqs`** + usage/stopReason | `internal/agent/runner.go:1635`, `internal/agent/runner.go:1637` |
-| `tool.result` | `toolCallId` | result content/details, `isError` | `internal/agent/runner.go:2705` |
-| `compaction` | — | `summary`, `firstKept`, `summarized`, `timestamp` | `internal/agent/runner.go:1492` |
+| `assistant.message` | `generationId` (`u<promptSeq>-a<ordinal>`) | pi `AssistantMessage` + **`inputSeqs`** + usage/stopReason | `internal/agent/runner.go:1636`, `internal/agent/runner.go:1638` |
+| `tool.result` | `toolCallId` | result content/details, `isError` | `internal/agent/runner.go:2706` |
+| `compaction` | — | `summary`, `firstKept`, `summarized`, `timestamp` | `internal/agent/runner.go:1493` |
 | `run.finished` | — | the attempt summary (below) | `internal/agent/worker.go:419` |
 
 `inputSeqs` is the load-bearing fact of the whole design:
@@ -124,12 +124,12 @@ sequences that request presented to the model. "Unanswered input" therefore
 becomes a fact in the log rather than a watermark heuristic — a successor can
 tell a queue input from a consumed guide input, and a crash between the
 assistant commit and the settle cannot duplicate an answer
-(`internal/agent/runner.go:1630`, `docs/KERNEL.md` §2).
+(`internal/agent/runner.go:1631`, `docs/KERNEL.md` §2).
 
 `generationId` is derived from the committed log, so a retried attempt derives
 the same id and the kernel's dedupe returns the already-committed answer
 instead of appending a second one (`internal/agent/runner.go:1147`,
-`internal/agent/runner.go:1637`, `internal/kernel/validate.go:36`).
+`internal/agent/runner.go:1638`, `internal/kernel/validate.go:36`).
 
 ### An event sequence for one tool-using turn
 

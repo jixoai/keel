@@ -274,7 +274,7 @@ lease, the five evidence SHA-256 digests and created/purge/reconciled timestamps
 stores **no** page body, form value, blob ref, cookie or credential — there is no column
 for them.
 
-The table is `browser_port_journal` (`internal/store/sqliteadapter/schema.go:1744`); SQLite is the
+The table is `browser_port_journal` (`internal/store/sqliteadapter/schema.go:1745`); SQLite is the
 only engine. A database CHECK repeats the unknown-only rule. The
 host stamps `purge_at = created_at + retention`; retention defaults to 30 days and is
 bounded to 7–90 (`internal/browserport/journal.go:39`). Purge is tenant- and time-scoped.

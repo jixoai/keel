@@ -38,7 +38,7 @@ client / SSE
 
 A session's state is a strictly ordered sequence of events. `sessions.next_seq` allocates the next
 `seq` inside the same transaction that appends the row, so `(tenant_id, session_id, seq)` is the
-primary key and the order is the log's, not a timestamp's (`internal/store/sqliteadapter/schema.go:517`).
+primary key and the order is the log's, not a timestamp's (`internal/store/sqliteadapter/schema.go:518`).
 
 Two consequences show up everywhere else in the design:
 
@@ -206,7 +206,7 @@ Two deliberate structures (`docs/LOADOUT.md:42`):
 **Pinning.** Every claimed run calls `Engine.Acquire()` and gets a lease carrying
 generation/revision; `pi-loop` is resolved from that lease (not from a global lookup), and
 `FinishRequest.Loadout` records `loadout_id`/`revision`/`generation`/`owner_epoch` in the run row
-(`internal/store/sqliteadapter/schema.go:1075`, `docs/LOADOUT.md:134`). The read-only query
+(`internal/store/sqliteadapter/schema.go:1076`, `docs/LOADOUT.md:134`). The read-only query
 `GET /v1/sessions/{id}/run/loadout` returns the pin.
 
 **Reload.** `Runtime.Reload` applies a new document: new runs use the new generation; in-flight

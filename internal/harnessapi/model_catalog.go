@@ -231,7 +231,7 @@ func (s *Server) modelCatalogResult(catalog *modelcfg.CSVCatalog, match modelcfg
 		Reasoning:                     model.Capabilities.Reasoning,
 		ToolCall:                      model.Capabilities.ToolCall,
 		StructuredOutput:              model.Capabilities.StructuredOutput,
-		WebSearch:                     model.Capabilities.WebSearch,
+		WebSearch:                     catalogWebSearchFacts(model),
 		SystemMessages:                model.Capabilities.SystemMessages,
 		MidConversationSystemMessages: model.Capabilities.MidConversationSystemMessages,
 		ReasoningModes:                append([]string(nil), model.Capabilities.ReasoningModes...),
@@ -244,6 +244,21 @@ func (s *Server) modelCatalogResult(catalog *modelcfg.CSVCatalog, match modelcfg
 	}
 	result.Config = catalog.CSVModelConfig(model)
 	return result
+}
+
+// catalogWebSearchFacts reports the CSV webSearch cell when present, falling
+// back to the native search evidence rules (issue #761) so a catalog lookup
+// for a model the snapshot omits the cell for still answers the capability.
+func catalogWebSearchFacts(model modelcfg.CSVModel) *bool {
+	if model.Capabilities.WebSearch != nil {
+		return model.Capabilities.WebSearch
+	}
+	evidence := modelcfg.NativeWebSearchEvidenceForID(model.Provider, model.ID, "", model, true)
+	if !evidence.Supported {
+		return nil
+	}
+	value := true
+	return &value
 }
 
 func subcategoryStrings(values []modelcfg.Subcategory) []string {

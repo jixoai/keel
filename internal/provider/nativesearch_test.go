@@ -1,0 +1,658 @@
+package provider
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/openai/openai-go/responses"
+
+	"github.com/jixoai/keel/internal/agentcore"
+)
+
+// --- Chat Completions: request encoding + citation/usage decoding ---
+
+func TestChatCompletionsNativeWebSearchRequest(t *testing.T) {
+	req := userPromptRequest("gpt-4o-search-preview", nil)
+	req.Config.NativeWebSearch = true
+	req.Config.ProviderID = "openai"
+	raw, err := encodeOpenAIRequest(req)
+	if err != nil {
+		t.Fatalf("encodeOpenAIRequest: %v", err)
+	}
+	body := decodeBody(t, raw)
+	options, ok := body["web_search_options"].(map[string]any)
+	if !ok || options["search_context_size"] != "medium" {
+		t.Fatalf("web_search_options = %#v, want search_context_size medium", body["web_search_options"])
+	}
+	// Disabled request carries no construct.
+	off := userPromptRequest("gpt-4o-search-preview", nil)
+	off.Config.ProviderID = "openai"
+	rawOff, err := encodeOpenAIRequest(off)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, present := decodeBody(t, rawOff)["web_search_options"]; present {
+		t.Fatal("web_search_options sent with native search disabled")
+	}
+}
+
+func TestChatCompletionsOpenRouterNativeWebSearchTool(t *testing.T) {
+	req := userPromptRequest("openai/gpt-4o", nil)
+	req.Config.NativeWebSearch = true
+	req.Config.ProviderID = "openrouter"
+	raw, err := encodeOpenAIRequest(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := decodeBody(t, raw)
+	tools, ok := body["tools"].([]any)
+	if !ok || len(tools) != 1 {
+		t.Fatalf("tools = %#v, want the openrouter:web_search server tool", body["tools"])
+	}
+	tool, _ := tools[0].(map[string]any)
+	if tool["type"] != "openrouter:web_search" {
+		t.Fatalf("tool = %#v, want type openrouter:web_search", tool)
+	}
+	if _, present := body["web_search_options"]; present {
+		t.Fatal("OpenRouter sent web_search_options alongside its server tool")
+	}
+}
+
+func TestChatCompletionsNativeWebSearchFailClosed(t *testing.T) {
+	driver := &openAICompatDriver{name: "openai", baseURL: "https://api.openai.com/v1", requiresAuth: true}
+	req := userPromptRequest("gpt-4o", nil)
+	req.Config.NativeWebSearch = true
+	req.Config.ProviderID = "openai"
+	req.Config.APIKey = "test-key"
+	_, err := driver.StreamCompletion(t.Context(), req)
+	if err == nil || !errors.Is(err, ErrNativeWebSearchUnsupported) {
+		t.Fatalf("err = %v, want ErrNativeWebSearchUnsupported", err)
+	}
+	if !strings.Contains(err.Error(), "gpt-4o") {
+		t.Fatalf("err = %q, want the model id named", err)
+	}
+}
+
+func TestOpenAIDecoderNativeWebSearchCitationsAndUsage(t *testing.T) {
+	d := NewOpenAIDecoder()
+	chunks := []string{
+		`{"id":"chatcmpl-search","model":"gpt-5-search-api","choices":[{"delta":{"role":"assistant"}}]}`,
+		`{"id":"chatcmpl-search","choices":[{"delta":{"content":"Keel is a runtime. "}}]}`,
+		`{"id":"chatcmpl-search","choices":[{"delta":{"annotations":[{"type":"url_citation","url_citation":{"url":"https://example.test/keel","title":"Keel","start_index":0,"end_index":4}}]}}]}`,
+		`{"id":"chatcmpl-search","choices":[{"delta":{"content":"Source here."}}]}`,
+		`{"id":"chatcmpl-search","choices":[{"delta":{},"finish_reason":"stop"}]}`,
+		`{"id":"chatcmpl-search","choices":[],"usage":{"prompt_tokens":25,"completion_tokens":12,"web_search_requests":3}}`,
+	}
+	for _, chunk := range chunks {
+		if _, err := d.Decode([]byte(chunk)); err != nil {
+			t.Fatalf("Decode(%s): %v", chunk, err)
+		}
+	}
+	terminal, err := d.Finish()
+	if err != nil {
+		t.Fatal(err)
+	}
+	done, ok := terminal[0].(StreamDoneEvent)
+	if !ok {
+		t.Fatalf("terminal = %#v", terminal[0])
+	}
+	msg := done.Message
+	if msg.Usage == nil || msg.Usage.WebSearchRequests != 3 {
+		t.Fatalf("usage = %+v, want webSearchRequests 3", msg.Usage)
+	}
+	var text *agentcore.TextContent
+	var search *agentcore.WebSearchContent
+	for _, c := range msg.Content {
+		switch block := c.(type) {
+		case agentcore.TextContent:
+			text = &block
+		case agentcore.WebSearchContent:
+			search = &block
+		}
+	}
+	if text == nil || text.Text != "Keel is a runtime. Source here." {
+		t.Fatalf("text block = %+v", text)
+	}
+	if len(text.Citations) != 1 || text.Citations[0].URL != "https://example.test/keel" || text.Citations[0].Title != "Keel" {
+		t.Fatalf("citations = %+v", text.Citations)
+	}
+	if search == nil || len(search.Results) != 1 || search.Results[0].URL != "https://example.test/keel" {
+		t.Fatalf("webSearch block = %+v", search)
+	}
+}
+
+// --- Anthropic: request encoding, decode, replay, usage ---
+
+func TestAnthropicNativeWebSearchRequest(t *testing.T) {
+	req := anthropicWireRequest(anthropicActiveModel(t, `{"providers": []}`, "off"))
+	req.Model = "claude-sonnet-4-5"
+	req.Config.ProviderID = "anthropic"
+	req.Config.NativeWebSearch = true
+	body := anthropicWireBody(t, req)
+	tools, ok := body["tools"].([]any)
+	if !ok || len(tools) != 1 {
+		t.Fatalf("tools = %#v, want the web_search server tool", body["tools"])
+	}
+	tool, _ := tools[0].(map[string]any)
+	if tool["type"] != "web_search_20250305" || tool["name"] != "web_search" {
+		t.Fatalf("tool = %#v", tool)
+	}
+	if maxUses, ok := tool["max_uses"].(float64); !ok || maxUses != 8 {
+		t.Fatalf("max_uses = %#v, want 8", tool["max_uses"])
+	}
+}
+
+func TestAnthropicDecoderNativeWebSearch(t *testing.T) {
+	d := NewAnthropicDecoder()
+	events := []string{
+		`{"type":"message_start","message":{"id":"msg_search","model":"claude-sonnet-4-5","usage":{"input_tokens":50,"output_tokens":1}}}`,
+		`{"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","id":"srvtoolu_1","name":"web_search","input":{}}}`,
+		`{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"query\":\"keel runtime\"}"}}`,
+		`{"type":"content_block_stop","index":0}`,
+		`{"type":"content_block_start","index":1,"content_block":{"type":"web_search_tool_result","tool_use_id":"srvtoolu_1","content":[{"type":"web_search_result","url":"https://example.test/keel","title":"Keel Runtime","page_age":"2 days","encrypted_content":"enc-1"}]}}`,
+		`{"type":"content_block_stop","index":1}`,
+		`{"type":"content_block_start","index":2,"content_block":{"type":"text","text":""}}`,
+		`{"type":"content_block_delta","index":2,"delta":{"type":"text_delta","text":"Keel is a stateless runtime."}}`,
+		`{"type":"content_block_delta","index":2,"delta":{"type":"citations_delta","citation":{"type":"web_search_result_location","url":"https://example.test/keel","title":"Keel Runtime","cited_text":"stateless runtime","encrypted_index":"eidx-1"}}}`,
+		`{"type":"content_block_stop","index":2}`,
+		`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":20,"server_tool_use":{"web_search_requests":2}}}`,
+		`{"type":"message_stop"}`,
+	}
+	var terminal *StreamDoneEvent
+	for _, ev := range events {
+		decoded, err := d.Decode([]byte(ev))
+		if err != nil {
+			t.Fatalf("Decode(%s): %v", ev, err)
+		}
+		for _, event := range decoded {
+			if done, ok := event.(StreamDoneEvent); ok {
+				copy := done
+				terminal = &copy
+			}
+		}
+	}
+	if terminal == nil {
+		t.Fatal("no terminal done event")
+	}
+	msg := terminal.Message
+	if msg.Usage == nil || msg.Usage.WebSearchRequests != 2 {
+		t.Fatalf("usage = %+v, want webSearchRequests 2", msg.Usage)
+	}
+	var text *agentcore.TextContent
+	var search *agentcore.WebSearchContent
+	for _, c := range msg.Content {
+		switch block := c.(type) {
+		case agentcore.TextContent:
+			text = &block
+		case agentcore.WebSearchContent:
+			search = &block
+		}
+	}
+	if text == nil || len(text.Citations) != 1 || text.Citations[0].EncryptedIndex != "eidx-1" || text.Citations[0].URL != "https://example.test/keel" {
+		t.Fatalf("text/citations = %+v", text)
+	}
+	if search == nil {
+		t.Fatal("webSearch content block missing")
+	}
+	if len(search.Queries) != 1 || search.Queries[0] != "keel runtime" {
+		t.Fatalf("queries = %v", search.Queries)
+	}
+	if len(search.Results) != 1 || search.Results[0].URL != "https://example.test/keel" || search.Results[0].EncryptedContent != "enc-1" || search.Results[0].PageAge != "2 days" {
+		t.Fatalf("results = %+v", search.Results)
+	}
+	if len(search.Replay) != 2 {
+		t.Fatalf("replay blocks = %d, want server_tool_use + web_search_tool_result: %s", len(search.Replay), search.Replay)
+	}
+}
+
+func TestAnthropicDecoderNativeWebSearchError(t *testing.T) {
+	d := NewAnthropicDecoder()
+	events := []string{
+		`{"type":"message_start","message":{"id":"msg_err","model":"claude-sonnet-4-5","usage":{"input_tokens":5,"output_tokens":1}}}`,
+		`{"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","id":"srvtoolu_2","name":"web_search","input":{}}}`,
+		`{"type":"content_block_start","index":1,"content_block":{"type":"web_search_tool_result","tool_use_id":"srvtoolu_2","content":{"type":"web_search_tool_result_error","error_code":"max_uses_exceeded"}}}`,
+		`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":3,"server_tool_use":{"web_search_requests":1}}}`,
+		`{"type":"message_stop"}`,
+	}
+	var last *StreamDoneEvent
+	for _, ev := range events {
+		decoded, err := d.Decode([]byte(ev))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, event := range decoded {
+			if done, ok := event.(StreamDoneEvent); ok {
+				copy := done
+				last = &copy
+			}
+		}
+	}
+	if last == nil {
+		t.Fatal("no done event")
+	}
+	var search *agentcore.WebSearchContent
+	for _, c := range last.Message.Content {
+		if block, ok := c.(agentcore.WebSearchContent); ok {
+			search = &block
+		}
+	}
+	if search == nil || search.Error != "max_uses_exceeded" {
+		t.Fatalf("webSearch error = %+v, want max_uses_exceeded", search)
+	}
+}
+
+// TestAnthropicReplayEncodesSearchBlocksVerbatim pins the multi-turn replay:
+// the assistant message with the webSearch block encodes its server_tool_use
+// and web_search_tool_result blocks (with encrypted content) exactly as
+// received, and text citations with encrypted_index are replayed.
+func TestAnthropicReplayEncodesSearchBlocksVerbatim(t *testing.T) {
+	replayTool, _ := json.Marshal(map[string]any{"type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search"})
+	replayResult, _ := json.Marshal(map[string]any{
+		"type":        "web_search_tool_result",
+		"tool_use_id": "srvtoolu_1",
+		"content": []any{map[string]any{
+			"type": "web_search_result", "url": "https://example.test/a", "title": "A",
+			"encrypted_content": "enc-verbatim",
+		}},
+	})
+	text := agentcore.NewTextContent("answer")
+	text.Citations = []agentcore.TextCitation{{
+		Type: "web_search_result_location", URL: "https://example.test/a", Title: "A",
+		CitedText: "cited", EncryptedIndex: "eidx-9",
+	}}
+	assistant := agentcore.AssistantMessage{
+		RoleField: agentcore.RoleAssistant,
+		Content: agentcore.ContentList{
+			agentcore.WebSearchContent{
+				Type: agentcore.ContentTypeWebSearch, Provider: "anthropic",
+				Queries: []string{"query"},
+				Results: []agentcore.WebSearchResult{{URL: "https://example.test/a", Title: "A", EncryptedContent: "enc-verbatim"}},
+				Replay:  []json.RawMessage{replayTool, replayResult},
+			},
+			text,
+		},
+		StopReason: agentcore.StopReasonEndTurn,
+	}
+	req := CompletionRequest{
+		Model: "claude-sonnet-4-5",
+		Context: LlmContext{
+			Messages: agentcore.MessageList{
+				agentcore.UserMessage{RoleField: agentcore.RoleUser, Content: agentcore.ContentList{agentcore.NewTextContent("q")}},
+				assistant,
+				agentcore.UserMessage{RoleField: agentcore.RoleUser, Content: agentcore.ContentList{agentcore.NewTextContent("follow up")}},
+			},
+		},
+	}
+	body := anthropicWireBody(t, req)
+	messages, ok := body["messages"].([]any)
+	if !ok || len(messages) != 3 {
+		t.Fatalf("messages = %#v", body["messages"])
+	}
+	encodedAssistant := messages[1].(map[string]any)
+	blocks := encodedAssistant["content"].([]any)
+	if len(blocks) != 3 {
+		t.Fatalf("assistant blocks = %d, want server_tool_use + web_search_tool_result + text: %s", len(blocks), blocks)
+	}
+	first := blocks[0].(map[string]any)
+	if first["type"] != "server_tool_use" || first["id"] != "srvtoolu_1" || first["name"] != "web_search" {
+		t.Fatalf("replayed server_tool_use = %#v", first)
+	}
+	second := blocks[1].(map[string]any)
+	if second["type"] != "web_search_tool_result" || second["tool_use_id"] != "srvtoolu_1" {
+		t.Fatalf("replayed web_search_tool_result = %#v", second)
+	}
+	content := second["content"].([]any)
+	result := content[0].(map[string]any)
+	if result["encrypted_content"] != "enc-verbatim" || result["url"] != "https://example.test/a" {
+		t.Fatalf("replayed result = %#v", result)
+	}
+	textBlock := blocks[2].(map[string]any)
+	citations, ok := textBlock["citations"].([]any)
+	if !ok || len(citations) != 1 {
+		t.Fatalf("text citations = %#v", textBlock["citations"])
+	}
+	citation := citations[0].(map[string]any)
+	if citation["encrypted_index"] != "eidx-9" || citation["type"] != "web_search_result_location" {
+		t.Fatalf("replayed citation = %#v", citation)
+	}
+}
+
+// --- Responses API: request encoding + decode ---
+
+func TestResponsesNativeWebSearchRequest(t *testing.T) {
+	req := userPromptRequest("gpt-5", nil)
+	req.Config.NativeWebSearch = true
+	params, err := buildResponsesParams(req)
+	if err != nil {
+		t.Fatalf("buildResponsesParams: %v", err)
+	}
+	raw, err := params.MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := decodeBody(t, raw)
+	tools, ok := body["tools"].([]any)
+	if !ok || len(tools) != 1 {
+		t.Fatalf("tools = %#v, want the web_search tool", body["tools"])
+	}
+	tool := tools[0].(map[string]any)
+	if tool["type"] != "web_search" {
+		t.Fatalf("tool = %#v, want type web_search", tool)
+	}
+	// Disabled request carries no web_search tool.
+	off, err := buildResponsesParams(userPromptRequest("gpt-5", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawOff, err := off.MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, present := decodeBody(t, rawOff)["tools"]; present {
+		t.Fatal("tools present with native search disabled")
+	}
+}
+
+func TestResponsesNativeWebSearchDecode(t *testing.T) {
+	driver := &responsesDriver{name: "openai"}
+	raw := []byte(`{
+	  "id": "resp_search",
+	  "model": "gpt-6.3-astra",
+	  "output": [
+	    {"type": "web_search_call", "id": "ws_1", "status": "completed", "action": {"type": "search", "query": "keel runtime"}},
+	    {"type": "message", "id": "msg_1", "role": "assistant", "status": "completed", "content": [
+	      {"type": "output_text", "text": "Keel is a runtime.", "annotations": [
+	        {"type": "url_citation", "start_index": 0, "end_index": 4, "url": "https://example.test/keel", "title": "Keel Runtime"}
+	      ]}
+	    ]}
+	  ],
+	  "usage": {
+	    "input_tokens": 100,
+	    "output_tokens": 20,
+	    "input_tokens_details": {"cached_tokens": 10},
+	    "output_tokens_details": {"reasoning_tokens": 5},
+	    "server_tool_use_details": {"web_search_requests": 2},
+	    "total_tokens": 120
+	  }
+	}`)
+	var resp responses.Response
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		t.Fatal(err)
+	}
+	msg := driver.mapResponse(&resp)
+	if msg.Usage == nil || msg.Usage.WebSearchRequests != 2 {
+		t.Fatalf("usage = %+v, want webSearchRequests 2", msg.Usage)
+	}
+	var text *agentcore.TextContent
+	var search *agentcore.WebSearchContent
+	for _, c := range msg.Content {
+		switch block := c.(type) {
+		case agentcore.TextContent:
+			text = &block
+		case agentcore.WebSearchContent:
+			search = &block
+		}
+	}
+	if text == nil || text.Text != "Keel is a runtime." {
+		t.Fatalf("text = %+v", text)
+	}
+	if len(text.Citations) != 1 || text.Citations[0].URL != "https://example.test/keel" || text.Citations[0].Title != "Keel Runtime" {
+		t.Fatalf("citations = %+v", text.Citations)
+	}
+	if search == nil || len(search.Queries) != 1 || search.Queries[0] != "keel runtime" {
+		t.Fatalf("search = %+v", search)
+	}
+	if len(search.Results) != 1 || search.Results[0].URL != "https://example.test/keel" {
+		t.Fatalf("search results = %+v", search.Results)
+	}
+}
+
+// --- Fixture SSE end-to-end: the real driver, transport, decoder and request
+// encoder; the mock server asserts what each wire actually sent and returns a
+// recorded SSE stream with native search results/citations/usage. ---
+
+// openAINativeSearchSSE is the recorded chunk stream of a web-search Chat
+// Completions turn (gpt-5-search-api): a citation-only chunk, a text delta, a
+// finish chunk and a usage chunk carrying web_search_requests.
+func openAINativeSearchSSE() string {
+	return strings.Join([]string{
+		`data: {"id":"chatcmpl-search","model":"gpt-5-search-api","choices":[{"delta":{"role":"assistant"}}]}`,
+		``,
+		`data: {"id":"chatcmpl-search","choices":[{"delta":{"content":"Keel runs stateless. "}}]}`,
+		``,
+		`data: {"id":"chatcmpl-search","choices":[{"delta":{"annotations":[{"type":"url_citation","url_citation":{"url":"https://example.test/keel","title":"Keel Runtime","start_index":0,"end_index":4}}]}}]}`,
+		``,
+		`data: {"id":"chatcmpl-search","choices":[{"delta":{"content":"See the source."}}]}`,
+		``,
+		`data: {"id":"chatcmpl-search","choices":[{"delta":{},"finish_reason":"stop"}]}`,
+		``,
+		`data: {"id":"chatcmpl-search","choices":[],"usage":{"prompt_tokens":40,"completion_tokens":12,"web_search_requests":2}}`,
+		``,
+		`data: [DONE]`,
+		``,
+	}, "\n")
+}
+
+// anthropicNativeSearchSSE is the recorded stream of an Anthropic turn with the
+// web_search server tool: server_tool_use, web_search_tool_result, text with a
+// citations_delta, and usage.server_tool_use.web_search_requests.
+func anthropicNativeSearchSSE() string {
+	return strings.Join([]string{
+		`event: message_start`,
+		`data: {"type":"message_start","message":{"id":"msg_search","model":"claude-sonnet-4-5","usage":{"input_tokens":60,"output_tokens":1}}}`,
+		``,
+		`event: content_block_start`,
+		`data: {"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","id":"srvtoolu_1","name":"web_search","input":{}}}`,
+		``,
+		`event: content_block_delta`,
+		`data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"query\":\"keel runtime\"}"}}`,
+		``,
+		`event: content_block_stop`,
+		`data: {"type":"content_block_stop","index":0}`,
+		``,
+		`event: content_block_start`,
+		`data: {"type":"content_block_start","index":1,"content_block":{"type":"web_search_tool_result","tool_use_id":"srvtoolu_1","content":[{"type":"web_search_result","url":"https://example.test/keel","title":"Keel Runtime","page_age":"2 days","encrypted_content":"enc-1"}]}}`,
+		``,
+		`event: content_block_stop`,
+		`data: {"type":"content_block_stop","index":1}`,
+		``,
+		`event: content_block_start`,
+		`data: {"type":"content_block_start","index":2,"content_block":{"type":"text","text":""}}`,
+		``,
+		`event: content_block_delta`,
+		`data: {"type":"content_block_delta","index":2,"delta":{"type":"text_delta","text":"Keel runs stateless."}}`,
+		``,
+		`event: content_block_delta`,
+		`data: {"type":"content_block_delta","index":2,"delta":{"type":"citations_delta","citation":{"type":"web_search_result_location","url":"https://example.test/keel","title":"Keel Runtime","cited_text":"stateless","encrypted_index":"eidx-1"}}}`,
+		``,
+		`event: content_block_stop`,
+		`data: {"type":"content_block_stop","index":2}`,
+		``,
+		`event: message_delta`,
+		`data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":18,"server_tool_use":{"web_search_requests":1}}}`,
+		``,
+		`event: message_stop`,
+		`data: {"type":"message_stop"}`,
+		``,
+	}, "\n")
+}
+
+func TestFixtureSSEChatCompletionsNativeWebSearch(t *testing.T) {
+	var seen map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &seen)
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, openAINativeSearchSSE())
+	}))
+	defer server.Close()
+	driver := &openAICompatDriver{name: "openai", baseURL: server.URL, requiresAuth: true}
+	req := userPromptRequest("gpt-5-search-api", nil)
+	req.Config.APIKey = "test-key"
+	req.Config.ProviderID = "openai"
+	req.Config.NativeWebSearch = true
+	stream, err := driver.StreamCompletion(context.Background(), req)
+	if err != nil {
+		t.Fatalf("StreamCompletion: %v", err)
+	}
+	for range stream.Events() {
+	}
+	result, err := stream.Result(context.Background())
+	if err != nil {
+		t.Fatalf("stream result: %v", err)
+	}
+	if seen == nil {
+		t.Fatal("mock server saw no body")
+	}
+	options, ok := seen["web_search_options"].(map[string]any)
+	if !ok {
+		t.Fatalf("request body = %v, want web_search_options", seen)
+	}
+	if options["search_context_size"] != "medium" {
+		t.Fatalf("web_search_options = %v", options)
+	}
+	if result.Usage == nil || result.Usage.WebSearchRequests != 2 {
+		t.Fatalf("usage = %+v, want webSearchRequests 2", result.Usage)
+	}
+	text, search := findSearchContent(result)
+	if text == nil || len(text.Citations) != 1 || text.Citations[0].URL != "https://example.test/keel" {
+		t.Fatalf("text citations = %+v", text)
+	}
+	if search == nil || len(search.Results) != 1 || search.Results[0].URL != "https://example.test/keel" {
+		t.Fatalf("webSearch block = %+v", search)
+	}
+}
+
+func TestFixtureSSEAnthropicNativeWebSearch(t *testing.T) {
+	var seen map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &seen)
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, anthropicNativeSearchSSE())
+	}))
+	defer server.Close()
+	driver := NewAnthropicProvider(server.URL, nil)
+	req := userPromptRequest("claude-sonnet-4-5", nil)
+	req.Config.APIKey = "test-key"
+	req.Config.ProviderID = "anthropic"
+	req.Config.NativeWebSearch = true
+	stream, err := driver.StreamCompletion(context.Background(), req)
+	if err != nil {
+		t.Fatalf("StreamCompletion: %v", err)
+	}
+	for range stream.Events() {
+	}
+	result, err := stream.Result(context.Background())
+	if err != nil {
+		t.Fatalf("stream result: %v", err)
+	}
+	if seen == nil {
+		t.Fatal("mock server saw no body")
+	}
+	tools, ok := seen["tools"].([]any)
+	if !ok || len(tools) != 1 {
+		t.Fatalf("request tools = %#v, want the web_search server tool", seen["tools"])
+	}
+	tool := tools[0].(map[string]any)
+	if tool["type"] != "web_search_20250305" || tool["name"] != "web_search" {
+		t.Fatalf("tool = %#v", tool)
+	}
+	if result.Usage == nil || result.Usage.WebSearchRequests != 1 {
+		t.Fatalf("usage = %+v, want webSearchRequests 1", result.Usage)
+	}
+	text, search := findSearchContent(result)
+	if text == nil || len(text.Citations) != 1 || text.Citations[0].EncryptedIndex != "eidx-1" {
+		t.Fatalf("text citations = %+v", text)
+	}
+	if search == nil || len(search.Results) != 1 || search.Results[0].URL != "https://example.test/keel" || search.Results[0].EncryptedContent != "enc-1" {
+		t.Fatalf("webSearch block = %+v", search)
+	}
+	if len(search.Replay) != 2 {
+		t.Fatalf("replay blocks = %d, want 2", len(search.Replay))
+	}
+}
+
+func findSearchContent(msg agentcore.AssistantMessage) (*agentcore.TextContent, *agentcore.WebSearchContent) {
+	var text *agentcore.TextContent
+	var search *agentcore.WebSearchContent
+	for _, c := range msg.Content {
+		switch block := c.(type) {
+		case agentcore.TextContent:
+			copy := block
+			text = &copy
+		case agentcore.WebSearchContent:
+			copy := block
+			search = &copy
+		}
+	}
+	return text, search
+}
+
+// responsesNativeSearchSSE is a recorded Responses API stream: one
+// web_search_call output item, one message with annotated output_text, and a
+// completed response carrying usage.server_tool_use_details.
+func responsesNativeSearchSSE() string {
+	return strings.Join([]string{
+		`event: response.created`,
+		`data: {"type":"response.created","sequence_number":0,"response":{"id":"resp_search","object":"response","created_at":0,"status":"in_progress","model":"gpt-6.3-astra","output":[],"parallel_tool_calls":true,"tool_choice":"auto","tools":[],"error":null,"incomplete_details":null,"instructions":null,"metadata":{},"temperature":1,"top_p":1}}`,
+		``,
+		`event: response.completed`,
+		`data: {"type":"response.completed","sequence_number":3,"response":{"id":"resp_search","object":"response","created_at":0,"status":"completed","model":"gpt-6.3-astra","output":[{"id":"ws_1","type":"web_search_call","status":"completed","action":{"type":"search","query":"keel runtime"}},{"id":"msg_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"Keel runs stateless.","annotations":[{"type":"url_citation","start_index":0,"end_index":4,"url":"https://example.test/keel","title":"Keel Runtime"}],"logprobs":[]}]}],"parallel_tool_calls":true,"tool_choice":"auto","tools":[],"error":null,"incomplete_details":null,"instructions":null,"metadata":{},"temperature":1,"top_p":1,"usage":{"input_tokens":100,"output_tokens":20,"input_tokens_details":{"cached_tokens":10},"output_tokens_details":{"reasoning_tokens":5},"server_tool_use_details":{"web_search_requests":2},"total_tokens":120}}}`,
+		``,
+		``,
+	}, "\n")
+}
+
+func TestFixtureSSEResponsesNativeWebSearch(t *testing.T) {
+	var seen map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &seen)
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, responsesNativeSearchSSE())
+	}))
+	defer server.Close()
+	driver := NewOpenAIResponsesProvider("openai", server.URL, nil)
+	req := userPromptRequest("gpt-6.3-astra", nil)
+	req.Config.APIKey = "test-key"
+	req.Config.ProviderID = "openai"
+	req.Config.NativeWebSearch = true
+	stream, err := driver.StreamCompletion(context.Background(), req)
+	if err != nil {
+		t.Fatalf("StreamCompletion: %v", err)
+	}
+	for range stream.Events() {
+	}
+	result, err := stream.Result(context.Background())
+	if err != nil {
+		t.Fatalf("stream result: %v", err)
+	}
+	if seen == nil {
+		t.Fatal("mock server saw no body")
+	}
+	tools, ok := seen["tools"].([]any)
+	if !ok || len(tools) != 1 {
+		t.Fatalf("request tools = %#v, want the web_search tool", seen["tools"])
+	}
+	tool := tools[0].(map[string]any)
+	if tool["type"] != "web_search" {
+		t.Fatalf("tool = %#v, want type web_search", tool)
+	}
+	if result.Usage == nil || result.Usage.WebSearchRequests != 2 {
+		t.Fatalf("usage = %+v, want webSearchRequests 2", result.Usage)
+	}
+	text, search := findSearchContent(result)
+	if text == nil || len(text.Citations) != 1 || text.Citations[0].URL != "https://example.test/keel" {
+		t.Fatalf("text citations = %+v", text)
+	}
+	if search == nil || len(search.Queries) != 1 || search.Queries[0] != "keel runtime" {
+		t.Fatalf("webSearch block = %+v", search)
+	}
+}

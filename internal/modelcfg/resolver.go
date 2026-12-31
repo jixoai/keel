@@ -332,14 +332,33 @@ func evaluateModelConfig(provider ProviderConfig, modelID string, doc document) 
 // baseline heuristic). No snapshot match leaves resolution unchanged.
 func evaluateModelConfigWithSnapshot(provider ProviderConfig, modelID string, doc document, snapshot *CSVCatalog) (map[string]any, bool, bool) {
 	merged := mergeModelRules(provider.ID, provider.API.Type, provider.API.BaseURL, modelID, doc, false)
-	if snapshot == nil {
-		return merged.config, merged.exact, false
+	var model CSVModel
+	ok := false
+	if snapshot != nil {
+		model, ok = snapshot.FindModel(provider.ID, modelID)
 	}
-	model, ok := snapshot.FindModel(provider.ID, modelID)
 	if !ok {
-		return merged.config, merged.exact, false
+		// A model the snapshot does not name still gets the protocol/family
+		// native search evidence (issue #761): it sits above the wildcard and
+		// baseline rules and below any exact user rule.
+		config := merged.config
+		// An exact rule naming the model states the capability itself; the
+		// inference must not override it. Otherwise the protocol/family evidence
+		// sits above the wildcard/baseline rules (issue #761).
+		exactStatesNativeSearch := false
+		if merged.exact {
+			if props, ok := mergeExactModelRules(provider.ID, provider.API.Type, provider.API.BaseURL, modelID, doc)["properties"].(map[string]any); ok {
+				_, exactStatesNativeSearch = props["supportsNativeWebSearch"]
+			}
+		}
+		if !exactStatesNativeSearch {
+			if supported, provided := NativeWebSearchSupportForID(provider.ID, modelID, provider.API.Type, CSVModel{}, false); provided && supported {
+				config = mergeJSONObjects(config, map[string]any{"properties": map[string]any{"supportsNativeWebSearch": true}})
+			}
+		}
+		return config, merged.exact, false
 	}
-	config := mergeJSONObjects(merged.config, csvModelConfig(model))
+	config := mergeJSONObjects(merged.config, csvModelConfigFor(model, provider.ID, provider.API.Type))
 	if merged.exact {
 		exactConfig := mergeExactModelRules(provider.ID, provider.API.Type, provider.API.BaseURL, modelID, doc)
 		config = mergeJSONObjects(config, exactConfig)

@@ -366,6 +366,7 @@ func (r *Runner) CompactNow(ctx context.Context, lease kernel.Lease, requestID s
 		APIKey:        active.APIKey,
 		ThinkingLevel: active.ThinkingLevel,
 		Extra:         active.RequestPatch,
+		ProviderID:    active.ProviderID,
 	}
 	var res *compaction.CompactionResult
 	if resumed {

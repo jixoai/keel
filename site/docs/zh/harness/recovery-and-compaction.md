@@ -39,7 +39,7 @@ checkpoint 时，转录由最新 checkpoint 摘要 + `kept_from_seq..` 尾部按
 | 问题 | 回答机制 | 出处 |
 | --- | --- | --- |
 | 死掉的 attempt 没读到哪些输入？ | 在任何其他工作之前持久化的 **read watermark** | `internal/agent/runner.go:822` |
-| 这条输入是否已被回答？ | **消费事实**：完成态 assistant 消息的 `inputSeqs` | `internal/agent/runner.go:1630` |
+| 这条输入是否已被回答？ | **消费事实**：完成态 assistant 消息的 `inputSeqs` | `internal/agent/runner.go:1631` |
 | 死掉的 attempt 是否只答了一半？ | 最新 assistant 消息之后未解析的工具调用 | `internal/agent/runner.go:1026` |
 | 同一条答案会不会被写两次？ | 不会——**generation id** 从日志推导，重试答案自动去重 | `internal/agent/runner.go:1147` |
 | attempt 运行期间有输入到达吗？ | `FinishRequest.ReadThrough` 让水位之上的一切重新入队 | `internal/agent/worker.go:427` |
@@ -47,7 +47,7 @@ checkpoint 时，转录由最新 checkpoint 摘要 + `kept_from_seq..` 尾部按
 ### 工具是 at-least-once
 
 跨崩溃的工具执行是 **at-least-once**：已提交调用但缺结果时，继任者会再次执行，内核保证每个
-`toolCallId` 恰好一条结果（`internal/agent/runner.go:1026`、`internal/agent/runner.go:2705`）。这是刻意的产品契约——
+`toolCallId` 恰好一条结果（`internal/agent/runner.go:1026`、`internal/agent/runner.go:2706`）。这是刻意的产品契约——
 框架从不假装 exactly-once：
 
 > 幂等效果：工具需自带幂等键（replay-safe ≠ exactly-once，框架不假装保证）。
