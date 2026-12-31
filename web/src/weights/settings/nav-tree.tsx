@@ -1,4 +1,4 @@
-// The settings navigation tree (issue #672).
+// The settings navigation tree (issue #672; visual fixes #748).
 //
 // One two-level menu over the pinned Solid Glass `Tree`: the six groups of
 // `settings-nav.ts` are the folder rows and their sections are the children
@@ -13,12 +13,21 @@
 //   · the keyboard cursor (`selected` in sg `Tree`: Up/Down move it, Enter
 //     opens a section or toggles a group, Left/Right collapse/expand and move,
 //     Space toggles a group);
-//   · the active destination marker (the open section keeps a full-row
-//     selected surface, a leading jade rail and ink even while the cursor is
+//   · the current-destination marker (the open section keeps the one
+//     full-row selected face — sg `Tree`'s own selected pane — plus a fixed
+//     3px leading rail and foreground ink even while the keyboard cursor is
 //     elsewhere; a locked section shows its lock mark but stays pressable so
-//     the page-level permission face can answer);
+//     the page-level permission face can answer; a collapsed group that owns
+//     the open section shows the rail as a group-level hint only);
 //   · a direct-section group (团队与权限) is one destination row, never a
 //     folder with a same-name child (#713).
+//
+// What it deliberately does NOT draw (#528/#748): a second selected surface.
+// The row background is exclusively sg `Tree`'s `selected:bg-glass-state`
+// pane; `renderItem` content carries no fill of its own, fills the 44px row
+// exactly (so the pane, the rail and the label share one center line) and
+// reserves every leading slot (rail, chevron, indent guide) so selecting a
+// row never shifts its icon or label.
 //
 // sg `Tree` supplies the accessibility contract: one tab stop (`role=tree` /
 // `treeitem`), `aria-level`, `aria-expanded`, `aria-selected`, the
@@ -52,11 +61,18 @@ import {
 } from "./nav";
 
 /** The height of one tree row: the 44px touch floor, so a finger and a
- * pointer hit the same band. */
+ * pointer hit the same band. The rendered row content takes the same height,
+ * so its slots sit centered on the sg selected pane rather than at the top. */
 export const SETTINGS_NAV_ROW_HEIGHT_PX = rowHeight.base;
 
 /** The padding sg's panel/list puts around the rows (6 + 6 in `data.tsx`). */
 const TREE_FRAME_PADDING_PX = space.lg;
+
+/** The leading indent column under a group's chevron: child rows reserve it
+ * for the 1px hierarchy guide; `space["2xl"]` (24px) plus the row gap gives
+ * child icons a consistent 12px step right of their group icon. The guide
+ * sits centered under the group's disclosure chevron (`iconSize.xs` wide). */
+const SECTION_INDENT_WIDTH = space["2xl"];
 
 /** The expanded groups (open folders in the tree): one `settings.fold` machine
  * per group through the fold registry, so each folder row's expanded face IS
@@ -92,6 +108,17 @@ let storageToken = 0;
  * on every open, and a remount must not force-reopen a group the reader just
  * collapsed). */
 let revealedDestination = "";
+
+/** The tree id that is the current destination: the home's active group, a
+ * direct group's own row, or the open section. The sg selected face and the
+ * leading rail both follow this row; a pointer press on a folder row returns
+ * the cursor here so expanding/collapsing never leaves the group wearing the
+ * page's selected face (#748). */
+export function settingsDestinationTreeId(section: SettingsSection | null, group: SettingsGroup): string {
+  if (section === null) return settingsTreeGroupId(group);
+  const owner = settingsGroupOf(section);
+  return settingsGroupDirectSection(owner) === section ? settingsTreeGroupId(owner) : settingsTreeSectionId(section);
+}
 
 /** Write the expanded set in memory and (once the initial read settled, or
  * after any user change) to the device's storage. */
@@ -226,19 +253,8 @@ export function SettingsNavTree(props: SettingsNavTreeProps) {
     revealedDestination = key;
     // A direct group's row IS its section's destination (#713): the tree
     // cursor/aria-selected names the group row, never a child that does not
-    // exist.
-    const directGroup =
-      section === null ? null : (() => {
-        const owner = settingsGroupOf(section);
-        return settingsGroupDirectSection(owner) === section ? owner : null;
-      })();
-    settingsNavCursor.set(
-      section === null
-        ? settingsTreeGroupId(group)
-        : directGroup !== null
-          ? settingsTreeGroupId(directGroup)
-          : settingsTreeSectionId(section),
-    );
+    // exist. Otherwise the open section's row is the destination.
+    settingsNavCursor.set(settingsDestinationTreeId(section, group));
     revealGroup(section);
   });
 
@@ -267,45 +283,55 @@ export function SettingsNavTree(props: SettingsNavTreeProps) {
       const expanded = () => !direct && settingsExpandedGroups().includes(target.group);
       const activePath = () => props.activeGroup() === target.group;
       // A direct group is the destination itself (no same-name child): it is
-      // active when its section is open, or on the home when its group is the
-      // remembered last visit. A folder row is marked when the home is active
-      // or its active section is hidden under it.
-      const marked = () =>
-        direct !== null
-          ? activePath() && (props.activeSection() === null || props.activeSection() === direct)
-          : activePath() && (props.activeSection() === null || !expanded());
+      // current when its section is open, or on the home when its group is the
+      // remembered last visit. A folder row carries the current marker on the
+      // home (the last visited group) and as a collapsed hint while its active
+      // section is hidden under it; once a section shows under the expanded
+      // folder, the section row is the one current destination (#748).
+      const current = () =>
+        activePath() &&
+        (direct !== null
+          ? props.activeSection() === null || props.activeSection() === direct
+          : props.activeSection() === null || !expanded());
       return (
         <View
           testID={`settings-nav-group-${target.group}`}
           style={{
             flex: 1,
             minWidth: 0,
+            height: SETTINGS_NAV_ROW_HEIGHT_PX,
             alignSelf: "stretch",
             flexDirection: "row",
             alignItems: "center",
             gap: space.sm,
             paddingRight: space.sm,
             paddingLeft: space.xs,
-            borderRadius: radius.sm,
-            ...corners(),
-            ...(marked() ? { backgroundColor: color.selected } : null),
           }}
         >
-          <If when={direct === null}>
-            <Icon name={expanded() ? "chevron-down" : "chevron-right"} size={iconSize.xs} tint={color.mutedForeground} />
-          </If>
-          <If when={marked()}>
-            <View
-              testID={`settings-nav-current-group-${target.group}`}
-              style={{
-                width: box.selectionRail,
-                height: space.xl,
-                borderRadius: radius.pill,
-                backgroundColor: color.primary,
-                flexShrink: 0,
-              }}
-            />
-          </If>
+          <View
+            testID={current() ? `settings-nav-current-group-${target.group}` : undefined}
+            accessibilityElementsHidden
+            style={{
+              width: box.selectionRail,
+              height: space.xl,
+              borderRadius: radius.pill,
+              backgroundColor: current() ? color.primary : "transparent",
+              flexShrink: 0,
+            }}
+          />
+          <View
+            style={{
+              width: iconSize.xs,
+              height: iconSize.xs,
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+            }}
+          >
+            <If when={direct === null}>
+              <Icon name={expanded() ? "chevron-down" : "chevron-right"} size={iconSize.xs} tint={color.mutedForeground} />
+            </If>
+          </View>
           <Icon name={group.icon} size={iconSize.sm} tint={activePath() ? color.foreground : color.mutedForeground} />
           <Text
             style={{
@@ -335,31 +361,31 @@ export function SettingsNavTree(props: SettingsNavTreeProps) {
         style={{
           flex: 1,
           minWidth: 0,
+          height: SETTINGS_NAV_ROW_HEIGHT_PX,
           alignSelf: "stretch",
           flexDirection: "row",
           alignItems: "center",
           gap: space.sm,
           paddingRight: space.sm,
-          borderRadius: radius.sm,
-          ...corners(),
-          ...(active() ? { backgroundColor: color.selected } : null),
+          paddingLeft: space.xs,
         }}
       >
-        <View style={{ width: space["2xl"], alignSelf: "stretch", flexDirection: "row" }}>
-          <View style={{ width: 1, alignSelf: "stretch", backgroundColor: color.border, marginLeft: space.md }} />
+        <View
+          testID={active() ? `settings-nav-current-section-${section}` : undefined}
+          accessibilityElementsHidden
+          style={{
+            width: box.selectionRail,
+            height: space.xl,
+            borderRadius: radius.pill,
+            backgroundColor: active() ? color.primary : "transparent",
+            flexShrink: 0,
+          }}
+        />
+        <View style={{ width: SECTION_INDENT_WIDTH, height: SETTINGS_NAV_ROW_HEIGHT_PX, flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
+          <View style={{ width: iconSize.xs, height: SETTINGS_NAV_ROW_HEIGHT_PX, alignItems: "center", flexShrink: 0 }}>
+            <View style={{ width: 1, height: SETTINGS_NAV_ROW_HEIGHT_PX, backgroundColor: color.border }} />
+          </View>
         </View>
-        <If when={active()}>
-          <View
-            testID={`settings-nav-current-section-${section}`}
-            style={{
-              width: box.selectionRail,
-              height: space.xl,
-              borderRadius: radius.pill,
-              backgroundColor: color.primary,
-              flexShrink: 0,
-            }}
-          />
-        </If>
         <Icon name={entryInfo.icon} size={iconSize.sm} tint={active() ? color.foreground : color.mutedForeground} />
         <Text
           style={{
@@ -374,7 +400,7 @@ export function SettingsNavTree(props: SettingsNavTreeProps) {
           {t(entryInfo.labelKey as Parameters<typeof t>[0])}
         </Text>
         <If when={locked()}>
-          <View testID={`settings-nav-locked-${section}`} style={{ alignItems: "center", justifyContent: "center" }}>
+          <View testID={`settings-nav-locked-${section}`} style={{ alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
             <Icon name="lock" size={iconSize.xs} tint={color.mutedForeground} />
           </View>
         </If>
@@ -400,7 +426,20 @@ export function SettingsNavTree(props: SettingsNavTreeProps) {
       onItemPress={(event) => {
         const target = parseSettingsTreeId(event.id);
         if (target?.kind === "section") props.onSelectSection(target.section);
-        else if (target?.kind === "group") openDirectGroup(target.group);
+        else if (target?.kind === "group") {
+          const direct = settingsGroupDirectSection(target.group);
+          if (direct !== null) {
+            openDirectGroup(target.group);
+          } else {
+            // The pointer press expanded/collapsed the folder row (sg Tree
+            // already reported the new set above) and also moved the tree's
+            // selected cursor onto that folder. A folder is never the current
+            // page destination (#748): put the cursor back on the destination
+            // row so the one selected face stays on the open section (or on
+            // the home's active group), never on the expanded group row.
+            settingsNavCursor.set(settingsDestinationTreeId(props.activeSection(), props.activeGroup()));
+          }
+        }
       }}
       onAction={(event) => {
         const target = parseSettingsTreeId(event.id);
