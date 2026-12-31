@@ -299,6 +299,7 @@ var allowedNonPermissionDotted = map[string]bool{
 	"registry.json":       true,
 	"document.json":       true,
 	"gateway.example.com": true,
+	"session.access_mode": true,
 	"gw.example":          true,
 	"host.example":        true,
 }

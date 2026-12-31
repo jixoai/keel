@@ -40,12 +40,12 @@ destructive-tool confirmations:
 - `full` — guardian and destructive confirmations are auto-allowed without a human question, still
   subject to hard policy denies.
 
-Read it as `accessMode` on `GET /v1/sessions/{id}` (also `GET /v1/sessions/{id}/inputs`); change it
-with `PATCH /v1/sessions/{id}/access-mode {"accessMode":"ask|auto|full"}`. The write requires
+Read it as `accessMode` on `GET /v1/sessions/{id}`; change it with
+`PATCH /v1/sessions/{id}/access-mode {"accessMode":"ask|auto|full"}`. The write requires
 `session.write` on the session, an authenticated human principal (a bot/machine key is refused
 403 `machine_principal_forbidden`; a bot must never lift its own confirmation gate), and answers
 `{sessionId, accessMode, changed}`; an unchanged write is `changed:false` with no audit row, an
-accepted change is audited as `session.access_mode`. Invalid values answer 400
+accepted change is audited as the `session.access_mode` auth event. Invalid values answer 400
 `invalid_access_mode`. A child/fork session inherits the parent's mode. A frozen session keeps its
 mode (metadata action, not content lock). Auto-allows record approval provenance with
 `actor=access_mode`, `channel=mode`.
