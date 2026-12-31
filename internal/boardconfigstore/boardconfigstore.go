@@ -23,9 +23,6 @@ import (
 	"github.com/jixoai/keel/internal/store/storage"
 )
 
-// NamespaceSchema is the default PostgreSQL schema for the board namespace.
-const NamespaceSchema = "keel_board"
-
 // NamespaceSQLiteFile is the default SQLite file name; the board mount passes
 // the board adapter's own path instead.
 const NamespaceSQLiteFile = "board.db"
@@ -91,16 +88,14 @@ func New(ns pluginstorage.Namespace) (*Store, error) {
 	if err := caps.Require(storage.Capabilities{Durable: true, Migrations: true}); err != nil {
 		return nil, fmt.Errorf("boardconfigstore: %w", err)
 	}
-	switch ns.Kind() {
-	case pluginstorage.KindPostgres, pluginstorage.KindSQLite:
-	default:
+	if ns.Kind() != pluginstorage.KindSQLite {
 		return nil, fmt.Errorf("%w: boardconfigstore: storage kind %q", storage.ErrUnsupported, ns.Kind())
 	}
 	raw := ns.DB()
 	if raw == nil {
 		return nil, errors.New("boardconfigstore: the storage namespace has no database handle")
 	}
-	return &Store{db: newDialectDB(raw, ns.Kind()), kind: ns.Kind()}, nil
+	return &Store{db: newDialectDB(raw), kind: ns.Kind()}, nil
 }
 
 // Definition declares the board namespace. The board namespace shares the
@@ -108,16 +103,14 @@ func New(ns pluginstorage.Namespace) (*Store, error) {
 func Definition() pluginstorage.Definition {
 	return pluginstorage.Definition{
 		Name:             pluginstorage.NamespaceBoard,
-		PostgresSchema:   NamespaceSchema,
 		SQLiteFile:       NamespaceSQLiteFile,
 		SharedSQLiteFile: true,
 		SharedOwner: &pluginstorage.SQLiteOwner{
 			ApplicationID: BoardSQLiteApplicationID,
 			LedgerTable:   BoardSQLiteLedgerTable,
 		},
-		PostgresMigrations: []pluginstorage.Migration{{Version: 1, Statements: boardPostgresV1}},
-		SQLiteMigrations:   []pluginstorage.Migration{{Version: 1, Statements: boardSQLiteV1}},
-		TenantTables:       []string{"board_tenant_sync_entries", "board_tenant_blob_keys"},
+		SQLiteMigrations: []pluginstorage.Migration{{Version: 1, Statements: boardSQLiteV1}},
+		TenantTables:     []string{"board_tenant_sync_entries", "board_tenant_blob_keys"},
 	}
 }
 
@@ -161,7 +154,7 @@ func (s *Store) Get(ctx context.Context, tenantID uuid.UUID, key string) (SyncEn
 // Create inserts a new entry with revision 1. An existing key is
 // ErrSyncEntryExists.
 func (s *Store) Create(ctx context.Context, record SyncEntryRecord) (SyncEntryRecord, error) {
-	secretRef, settings, routes, channels, err := marshalEntry(record, s.kind)
+	secretRef, settings, routes, channels, err := marshalEntry(record)
 	if err != nil {
 		return SyncEntryRecord{}, err
 	}
@@ -183,7 +176,7 @@ func (s *Store) Create(ctx context.Context, record SyncEntryRecord) (SyncEntryRe
 
 // Update replaces the mutable fields when the revision still matches.
 func (s *Store) Update(ctx context.Context, record SyncEntryRecord, expectedRevision int64) (SyncEntryRecord, error) {
-	secretRef, settings, routes, channels, err := marshalEntry(record, s.kind)
+	secretRef, settings, routes, channels, err := marshalEntry(record)
 	if err != nil {
 		return SyncEntryRecord{}, err
 	}
@@ -240,7 +233,7 @@ func (s *Store) SetEnabled(ctx context.Context, tenantID uuid.UUID, key string, 
 	return record, nil
 }
 
-func marshalEntry(record SyncEntryRecord, kind pluginstorage.Kind) ([]byte, []byte, []byte, any, error) {
+func marshalEntry(record SyncEntryRecord) ([]byte, []byte, []byte, any, error) {
 	secretRef, err := json.Marshal(nonNilStringMap(record.SecretRef))
 	if err != nil {
 		return nil, nil, nil, nil, fmt.Errorf("boardconfigstore: encode secret ref: %w", err)
@@ -260,14 +253,11 @@ func marshalEntry(record SyncEntryRecord, kind pluginstorage.Kind) ([]byte, []by
 	if channels == nil {
 		channels = []string{}
 	}
-	if kind == pluginstorage.KindSQLite {
-		encoded, err := json.Marshal(channels)
-		if err != nil {
-			return nil, nil, nil, nil, fmt.Errorf("boardconfigstore: encode start channels: %w", err)
-		}
-		return secretRef, settings, routes, string(encoded), nil
+	encoded, err := json.Marshal(channels)
+	if err != nil {
+		return nil, nil, nil, nil, fmt.Errorf("boardconfigstore: encode start channels: %w", err)
 	}
-	return secretRef, settings, routes, channels, nil
+	return secretRef, settings, routes, string(encoded), nil
 }
 
 func (s *Store) scanEntry(row storage.Row) (SyncEntryRecord, error) {
@@ -277,23 +267,15 @@ func (s *Store) scanEntry(row storage.Row) (SyncEntryRecord, error) {
 		settings  []byte
 		routes    []byte
 	)
-	if s.kind == pluginstorage.KindSQLite {
-		var channels string
-		if err := row.Scan(&record.TenantID, &record.Key, &record.Platform, &secretRef,
-			&settings, &routes, &channels, &record.Enabled, &record.Revision,
-			&record.CreatedAt, &record.UpdatedAt); err != nil {
-			return SyncEntryRecord{}, err
-		}
-		if strings.TrimSpace(channels) != "" {
-			if err := json.Unmarshal([]byte(channels), &record.StartChannels); err != nil {
-				return SyncEntryRecord{}, fmt.Errorf("boardconfigstore: decode start channels: %w", err)
-			}
-		}
-	} else {
-		if err := row.Scan(&record.TenantID, &record.Key, &record.Platform, &secretRef,
-			&settings, &routes, &record.StartChannels, &record.Enabled, &record.Revision,
-			&record.CreatedAt, &record.UpdatedAt); err != nil {
-			return SyncEntryRecord{}, err
+	var channels string
+	if err := row.Scan(&record.TenantID, &record.Key, &record.Platform, &secretRef,
+		&settings, &routes, &channels, &record.Enabled, &record.Revision,
+		&record.CreatedAt, &record.UpdatedAt); err != nil {
+		return SyncEntryRecord{}, err
+	}
+	if strings.TrimSpace(channels) != "" {
+		if err := json.Unmarshal([]byte(channels), &record.StartChannels); err != nil {
+			return SyncEntryRecord{}, fmt.Errorf("boardconfigstore: decode start channels: %w", err)
 		}
 	}
 	if len(secretRef) > 0 {
@@ -397,33 +379,6 @@ func nonNilStringMap(value map[string]string) map[string]string {
 		return map[string]string{}
 	}
 	return value
-}
-
-var boardPostgresV1 = []string{
-	`CREATE TABLE IF NOT EXISTS board_tenant_sync_entries (
-    tenant_id      uuid NOT NULL,
-    key            text NOT NULL,
-    platform       text NOT NULL,
-    secret_ref     jsonb NOT NULL DEFAULT '{}'::jsonb,
-    settings       jsonb NOT NULL DEFAULT '{}'::jsonb,
-    routes         jsonb NOT NULL DEFAULT '{}'::jsonb,
-    start_channels text[] NOT NULL DEFAULT '{}'::text[],
-    enabled        boolean NOT NULL DEFAULT false,
-    revision       bigint NOT NULL DEFAULT 1,
-    created_at     timestamptz NOT NULL DEFAULT now(),
-    updated_at     timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (tenant_id, key)
-)`,
-	`CREATE TABLE IF NOT EXISTS board_tenant_blob_keys (
-    key          text PRIMARY KEY,
-    tenant_id    uuid NOT NULL,
-    blob_id      uuid NOT NULL,
-    content_type text NOT NULL DEFAULT '',
-    size         bigint NOT NULL DEFAULT 0,
-    created_at   timestamptz NOT NULL DEFAULT now()
-)`,
-	`CREATE INDEX IF NOT EXISTS board_tenant_blob_keys_tenant
-    ON board_tenant_blob_keys (tenant_id, blob_id)`,
 }
 
 var boardSQLiteV1 = []string{

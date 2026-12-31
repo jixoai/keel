@@ -3,7 +3,7 @@ package kernel
 import (
 	"context"
 	"errors"
-	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -30,24 +30,23 @@ import (
 // claiming, releases its lease) before the new one takes over, and the kernel's
 // idempotency keys keep a replayed fact from duplicating.
 func TestLegacyWriterCutoverDiscipline(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "cutover.db"),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(st.Close)
-	kpg, err := NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := NewSQLite(st)
 	if err != nil {
 		t.Fatal(err)
 	}
-	k := New(kpg, Options{})
+	k := New(klog, Options{})
 
 	tenant, session := uuid.New(), uuid.New()
-	if err := st.CreateTenant(ctx, tenant, "cutover"); err != nil {
+	if _, err := st.CreateTenantReport(ctx, tenant, "cutover"); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.CreateSession(ctx, tenant, session); err != nil {

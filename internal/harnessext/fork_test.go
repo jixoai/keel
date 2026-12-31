@@ -2,6 +2,7 @@ package harnessext_test
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,6 +22,18 @@ import (
 	"github.com/jixoai/keel/internal/store"
 	"github.com/jixoai/keel/internal/tasklog"
 )
+
+// harnessTenantExec runs one statement in a tenant-scoped transaction (SQLite
+// is the only backend, issue #749).
+func harnessTenantExec(t *testing.T, st *store.Store, tenant uuid.UUID, query string, args ...any) {
+	t.Helper()
+	if err := st.TenantScoped(context.Background(), tenant, func(tx store.TenantTx) error {
+		_, err := tx.Exec(context.Background(), query, args...)
+		return err
+	}); err != nil {
+		t.Fatalf("tenant exec %q: %v", query, err)
+	}
+}
 
 type forkSnapshots struct {
 	tree  string
@@ -121,7 +134,7 @@ func TestForkCreatesAPrefixSessionCardAndInheritedBinding(t *testing.T) {
 	if err := st.CreateSession(ctx, tenant, parent); err != nil {
 		t.Fatal(err)
 	}
-	klog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -342,7 +355,7 @@ func TestForkRefusesAnInexactOrigin(t *testing.T) {
 	if err := st.CreateSession(ctx, tenant, parent); err != nil {
 		t.Fatal(err)
 	}
-	klog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -410,7 +423,7 @@ func TestResumeContinuesTheSameSession(t *testing.T) {
 	if err := st.CreateSession(ctx, tenant, parent); err != nil {
 		t.Fatal(err)
 	}
-	klog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -419,11 +432,13 @@ func TestResumeContinuesTheSameSession(t *testing.T) {
 	childScope := kernel.Scope{TenantID: tenant, SessionID: child}
 	var cardsBefore int
 	var cardIDBeforeText string
-	if err := st.PoolForTest().QueryRow(ctx, `
-		SELECT count(*), COALESCE((SELECT task_id::text FROM task_cards
-		      WHERE tenant_id = $1 AND session_id = $2 ORDER BY task_id LIMIT 1), '')
-		  FROM task_cards WHERE tenant_id = $1 AND session_id = $2`, tenant, child).
-		Scan(&cardsBefore, &cardIDBeforeText); err != nil {
+	if err := st.TenantRead(ctx, tenant, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx, `
+			SELECT count(*), COALESCE((SELECT task_id FROM task_cards
+			      WHERE tenant_id = ?1 AND session_id = ?2 ORDER BY task_id LIMIT 1), '')
+			  FROM task_cards WHERE tenant_id = ?1 AND session_id = ?2`, tenant.String(), child.String()).
+			Scan(&cardsBefore, &cardIDBeforeText)
+	}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -441,15 +456,13 @@ func TestResumeContinuesTheSameSession(t *testing.T) {
 		t.Fatalf("resume pending = %+v err=%v", result, err)
 	}
 	// Simulate an interrupted attempt: failed with a spent budget.
-	if _, err := st.PoolForTest().Exec(ctx, `
-		UPDATE runs SET status = 'failed', attempt_count = 3, pending_input = false,
+	harnessTenantExec(t, st, tenant, `
+		UPDATE runs SET status = 'failed', attempt_count = 3, pending_input = 0,
 		                queue_reason = NULL, queue_block_reason = NULL,
-		                last_error = 'interrupted', updated_at = now()
-		 WHERE tenant_id = $1 AND run_id = (
+		                last_error = 'interrupted', updated_at = CAST(unixepoch('subsec') * 1000000 AS INTEGER)
+		 WHERE tenant_id = ?1 AND run_id = (
 		       SELECT COALESCE(head_run_id, last_run_id) FROM sessions
-		        WHERE tenant_id = $1 AND session_id = $2)`, tenant, child); err != nil {
-		t.Fatal(err)
-	}
+		        WHERE tenant_id = ?1 AND session_id = ?2)`, tenant.String(), child.String())
 	override := json.RawMessage(`{"botId":"agent_override"}`)
 	first, err := runner.Resume(ctx, harnessext.ResumeRequest{
 		TenantID: tenant, ParentSessionID: parent, SessionID: child, RequestID: "resume-1", Reason: "process crash",
@@ -462,15 +475,13 @@ func TestResumeContinuesTheSameSession(t *testing.T) {
 		t.Fatalf("resume result = %+v", first)
 	}
 	// Same requestId + same interrupted state converges on the same fact.
-	if _, err := st.PoolForTest().Exec(ctx, `
-		UPDATE runs SET status = 'failed', attempt_count = 3, pending_input = false,
+	harnessTenantExec(t, st, tenant, `
+		UPDATE runs SET status = 'failed', attempt_count = 3, pending_input = 0,
 		                queue_reason = NULL, queue_block_reason = NULL,
-		                last_error = 'interrupted', updated_at = now()
-		 WHERE tenant_id = $1 AND run_id = (
+		                last_error = 'interrupted', updated_at = CAST(unixepoch('subsec') * 1000000 AS INTEGER)
+		 WHERE tenant_id = ?1 AND run_id = (
 		       SELECT COALESCE(head_run_id, last_run_id) FROM sessions
-		        WHERE tenant_id = $1 AND session_id = $2)`, tenant, child); err != nil {
-		t.Fatal(err)
-	}
+		        WHERE tenant_id = ?1 AND session_id = ?2)`, tenant.String(), child.String())
 	second, err := runner.Resume(ctx, harnessext.ResumeRequest{
 		TenantID: tenant, ParentSessionID: parent, SessionID: child, RequestID: "resume-1", Reason: "process crash",
 		Selection: override,
@@ -506,11 +517,13 @@ func TestResumeContinuesTheSameSession(t *testing.T) {
 	}
 	var cards int
 	var cardIDAfterText string
-	if err := st.PoolForTest().QueryRow(ctx, `
-		SELECT count(*), COALESCE((SELECT task_id::text FROM task_cards
-		      WHERE tenant_id = $1 AND session_id = $2 ORDER BY task_id LIMIT 1), '')
-		  FROM task_cards WHERE tenant_id = $1 AND session_id = $2`, tenant, child).
-		Scan(&cards, &cardIDAfterText); err != nil {
+	if err := st.TenantRead(ctx, tenant, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx, `
+			SELECT count(*), COALESCE((SELECT task_id FROM task_cards
+			      WHERE tenant_id = ?1 AND session_id = ?2 ORDER BY task_id LIMIT 1), '')
+			  FROM task_cards WHERE tenant_id = ?1 AND session_id = ?2`, tenant.String(), child.String()).
+			Scan(&cards, &cardIDAfterText)
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if cards != cardsBefore || cardIDAfterText != cardIDBeforeText {
@@ -598,7 +611,7 @@ func TestCancelStopsTheChildInPlace(t *testing.T) {
 	if err := st.CreateSession(ctx, tenant, parent); err != nil {
 		t.Fatal(err)
 	}
-	klog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -645,7 +658,7 @@ func TestSubagentReturnCarriesArtifactRefsAndParentNote(t *testing.T) {
 	if err := st.CreateSession(ctx, tenant, parent); err != nil {
 		t.Fatal(err)
 	}
-	klog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -825,7 +838,7 @@ func TestForkCapacityRetryConvergesToOneCard(t *testing.T) {
 	if err := st.CreateSession(ctx, tenant, parent); err != nil {
 		t.Fatal(err)
 	}
-	klog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -834,7 +847,7 @@ func TestForkCapacityRetryConvergesToOneCard(t *testing.T) {
 	origin := commitMessage(t, kern, parentScope, "parent-r1", "parent question", nil)
 
 	taskLog := tasklog.New(tasklog.Options{
-		Committer: kern, Reader: kern, Projection: tasklog.NewPGProjection(st),
+		Committer: kern, Reader: kern, Projection: tasklog.NewSQLiteProjection(st),
 	})
 	edge := &flakyEdge{inner: kern, failures: 2}
 	admission := &fakeAdmission{}
@@ -855,29 +868,35 @@ func TestForkCapacityRetryConvergesToOneCard(t *testing.T) {
 		if _, found, err := st.SessionFork(ctx, tenant, child); err != nil || found {
 			t.Fatalf("attempt %d left a fork fact: found=%v err=%v", attempt, found, err)
 		}
-		var archivedAt *time.Time
-		if err := st.PoolForTest().QueryRow(ctx,
-			`SELECT archived_at FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
-			tenant, child).Scan(&archivedAt); err != nil {
+		var archivedAt sql.NullInt64
+		if err := st.TenantRead(ctx, tenant, func(q store.TenantQuerier) error {
+			return q.QueryRow(ctx,
+				`SELECT archived_at FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
+				tenant.String(), child.String()).Scan(&archivedAt)
+		}); err != nil {
 			t.Fatalf("attempt %d read session: %v", attempt, err)
 		}
-		if archivedAt == nil {
+		if !archivedAt.Valid {
 			t.Fatalf("attempt %d left the child session visible", attempt)
 		}
 		var cards, open int
-		if err := st.PoolForTest().QueryRow(ctx,
-			`SELECT count(*), count(*) FILTER (WHERE status <> 'closed')
-			   FROM task_cards WHERE tenant_id = $1 AND session_id = $2`,
-			tenant, child).Scan(&cards, &open); err != nil {
+		if err := st.TenantRead(ctx, tenant, func(q store.TenantQuerier) error {
+			return q.QueryRow(ctx,
+				`SELECT count(*), sum(CASE WHEN status <> 'closed' THEN 1 ELSE 0 END)
+				   FROM task_cards WHERE tenant_id = ?1 AND session_id = ?2`,
+				tenant.String(), child.String()).Scan(&cards, &open)
+		}); err != nil {
 			t.Fatalf("attempt %d read cards: %v", attempt, err)
 		}
 		if cards != 1 || open != 0 {
 			t.Fatalf("attempt %d cards = %d (open %d), want one closed card", attempt, cards, open)
 		}
 		var inputs int
-		if err := st.PoolForTest().QueryRow(ctx,
-			`SELECT count(*) FROM events WHERE tenant_id = $1 AND session_id = $2 AND kind = 'user.message'`,
-			tenant, child).Scan(&inputs); err != nil {
+		if err := st.TenantRead(ctx, tenant, func(q store.TenantQuerier) error {
+			return q.QueryRow(ctx,
+				`SELECT count(*) FROM events WHERE tenant_id = ?1 AND session_id = ?2 AND kind = 'user.message'`,
+				tenant.String(), child.String()).Scan(&inputs)
+		}); err != nil {
 			t.Fatalf("attempt %d read inputs: %v", attempt, err)
 		}
 		if inputs != 0 {
@@ -906,30 +925,37 @@ func TestForkCapacityRetryConvergesToOneCard(t *testing.T) {
 	if err != nil || !found || fact.ParentSessionID != parent || fact.OriginSeq != origin {
 		t.Fatalf("fork fact = %+v found=%v err=%v", fact, found, err)
 	}
-	var archivedAt *time.Time
-	if err := st.PoolForTest().QueryRow(ctx,
-		`SELECT archived_at FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
-		tenant, child).Scan(&archivedAt); err != nil {
+	var archivedAt sql.NullInt64
+	if err := st.TenantRead(ctx, tenant, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT archived_at FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
+			tenant.String(), child.String()).Scan(&archivedAt)
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if archivedAt != nil {
-		t.Fatalf("successful retry left the child archived at %v", archivedAt)
+	if archivedAt.Valid {
+		t.Fatalf("successful retry left the child archived at %d", archivedAt.Int64)
 	}
 	var cards, open int
-	var parentTaskID *uuid.UUID
-	if err := st.PoolForTest().QueryRow(ctx,
-		`SELECT count(*), count(*) FILTER (WHERE status <> 'closed'), (array_agg(parent_task_id))[1]
-		   FROM task_cards WHERE tenant_id = $1 AND session_id = $2`,
-		tenant, child).Scan(&cards, &open, &parentTaskID); err != nil {
+	var parentTaskID sql.NullString
+	if err := st.TenantRead(ctx, tenant, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT count(*), sum(CASE WHEN status <> 'closed' THEN 1 ELSE 0 END),
+			        COALESCE(max(parent_task_id), '')
+			   FROM task_cards WHERE tenant_id = ?1 AND session_id = ?2`,
+			tenant.String(), child.String()).Scan(&cards, &open, &parentTaskID)
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if cards != 1 || open != 1 || parentTaskID == nil || parentTaskID.String() != record.ParentTaskID {
-		t.Fatalf("final cards = %d (open %d) parent=%v, want one open card under %s", cards, open, parentTaskID, record.ParentTaskID)
+	if cards != 1 || open != 1 || !parentTaskID.Valid || parentTaskID.String != record.ParentTaskID {
+		t.Fatalf("final cards = %d (open %d) parent=%v, want one open card under %s", cards, open, parentTaskID.String, record.ParentTaskID)
 	}
 	var inputs int
-	if err := st.PoolForTest().QueryRow(ctx,
-		`SELECT count(*) FROM events WHERE tenant_id = $1 AND session_id = $2 AND kind = 'user.message'`,
-		tenant, child).Scan(&inputs); err != nil {
+	if err := st.TenantRead(ctx, tenant, func(q store.TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT count(*) FROM events WHERE tenant_id = ?1 AND session_id = ?2 AND kind = 'user.message'`,
+			tenant.String(), child.String()).Scan(&inputs)
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if inputs != 1 {

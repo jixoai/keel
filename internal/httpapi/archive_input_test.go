@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"os"
 	"testing"
 
 	"github.com/google/uuid"
@@ -17,16 +16,8 @@ import (
 // before any write (no event) and a missing session keeps its own not-found
 // path instead of being reported as archived.
 func TestCommitClientInputRefusesArchivedSession(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	t.Cleanup(st.Close)
+	st := openHTTPAPIStore(t)
 	tenant, session := uuid.New(), uuid.New()
 	if err := st.CreateTenant(ctx, tenant, "archived-"+tenant.String()[:8]); err != nil {
 		t.Fatalf("create tenant: %v", err)
@@ -39,7 +30,7 @@ func TestCommitClientInputRefusesArchivedSession(t *testing.T) {
 	}
 
 	edge := kernel.New(kernel.NewMemStore(), kernel.Options{})
-	_, err = CommitClientInput(ctx, st, edge, ClientInput{
+	_, err := CommitClientInput(ctx, st, edge, ClientInput{
 		TenantID: tenant, SessionID: session, RequestID: "archived-1", Text: "hello",
 	}, ClientInputOptions{})
 	if !errors.Is(err, ErrInputArchivedSession) {

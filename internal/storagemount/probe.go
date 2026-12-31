@@ -1,21 +1,15 @@
 package storagemount
 
-// Read-only mount probes. Both engines are checked without opening a keel
-// store, migrating, or creating anything: a probe of an unbound mount must leave
-// no trace on disk or in the database. A postgres probe serves external
-// non-core mounts (board/superagent/plugins); postgres can never be the core
-// mount (storageengine.ValidateMounts refuses it).
+// Read-only mount probes. The probe checks a mount without opening a keel
+// store, migrating, or creating anything: a probe of an unbound mount must
+// leave no trace on disk.
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jixoai/keel/internal/storageengine"
 )
@@ -61,40 +55,4 @@ func probeSQLite(mount storageengine.MountSpec) (string, error) {
 // probe deliberately does not create a temp file to test it.
 func dirWritable(info os.FileInfo) bool {
 	return info.Mode().Perm()&0o200 != 0
-}
-
-// probePostgres parses the DSN, opens a short-lived pool, pings, and closes it.
-// It never runs DDL and never touches a schema, so probing an undeclared board
-// mount cannot create anything.
-func probePostgres(ctx context.Context, mount storageengine.MountSpec, dsn map[string]string) (string, error) {
-	raw := strings.TrimSpace(dsn[mount.Name])
-	if raw == "" {
-		// A missing DSN is a configuration fact, not a database outage: report
-		// it as unavailable without echoing a value.
-		return "", fmt.Errorf("environment variable %s is not set", mount.Postgres.DSNEnv)
-	}
-	cfg, err := pgxpool.ParseConfig(postgresDSNWithSchema(raw, mount.Postgres.Schema))
-	if err != nil {
-		return "", fmt.Errorf("parse DSN for %s: %w", mount.Postgres.DSNEnv, err)
-	}
-	// Probe pools are deliberately tiny and short: this is a health check, not
-	// a work load, and an unreachable server must time out quickly.
-	cfg.MaxConns = 1
-	cfg.MinConns = 0
-	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	cfg.ConnConfig.ConnectTimeout = 5 * time.Second
-	pool, err := pgxpool.NewWithConfig(pingCtx, cfg)
-	if err != nil {
-		return "", fmt.Errorf("connect %s: %w", mount.Postgres.DSNEnv, err)
-	}
-	defer pool.Close()
-	if err := pool.Ping(pingCtx); err != nil {
-		return "", fmt.Errorf("ping %s: %w", mount.Postgres.DSNEnv, err)
-	}
-	schema := strings.TrimSpace(mount.Postgres.Schema)
-	if schema == "" {
-		schema = "public"
-	}
-	return "ping ok (core schema " + schema + ")", nil
 }

@@ -9,41 +9,26 @@ made. This page lists the gates, what each one proves, and the commands that rep
 gofmt -l .                 # must print nothing
 go vet ./...
 go build ./...
-KEEL_TEST_DSN="$KEEL_TEST_DSN" go test -race ./...
+go test -race ./...
 go test -race ./internal/store/... ./internal/kernel
-go test -tags pgtest ./internal/store
 ```
 
-These are exactly what CI runs (`.github/workflows/ci.yml`: gofmt zero-output, vet, race tests with a
-`postgres:18` service, build; plus `docker build -t keel:ci .` and a scheduled chaos job). Local
-equivalents are in `docs/RUNBOOK.md`. Integration tests (blob/HTTP) skip themselves when
-`KEEL_TEST_DSN` is unset — but note the corollary: a green run *without* the DSN proves much less.
+These are exactly what CI runs (`.github/workflows/ci.yml`: gofmt zero-output, vet, race tests,
+build; plus `docker build -t keel:ci .` and a scheduled chaos job). Local equivalents are in
+`docs/RUNBOOK.md`. SQLite is the only engine (issue #749 removed PostgreSQL and the
+`KEEL_TEST_DSN` gate): every store-backed test opens its own temporary SQLite control file, so a
+plain `go test ./...` is complete and nothing skips for a missing database. There is no `pgtest`
+build tag and no database service to start.
 
-Docker is **not** required for this suite: point `KEEL_TEST_DSN` at any local PostgreSQL 18. The
-`postgres:18` service and `docker build` above are CI's own plumbing; the only local path that
-requires Docker/Linux is the 2GB cgroup battery (`scripts/acceptance-perf.sh`), which is why the E0
-container battery is recorded as platform-limited. SQLite tests need no database service at all —
-SQLite is compiled into every build and runs in the default suite. The only tag is `pgtest`, which
-moves the PostgreSQL readiness schema probe (it needs `CREATE SCHEMA`/`ALTER TABLE` rights) out of
-the default run; it never skips SQLite.
-
-The PostgreSQL-backed tests need an explicit external server; Keel no longer starts one. Any
-instance or container works:
-
-```bash
-docker run -d --name keel-test-pg -e POSTGRES_PASSWORD=runtime -e POSTGRES_DB=runtime \
-  -p 13741:5432 postgres:18
-export KEEL_TEST_DSN='postgres://postgres:runtime@127.0.0.1:13741/runtime?sslmode=disable'
-go test ./...
-```
+Docker is **not** required for this suite; the only local path that requires Docker/Linux is the
+2GB cgroup battery (`scripts/acceptance-perf.sh`), which is why the E0 container battery is
+recorded as platform-limited.
 
 ## 2. One command for the whole battery
 
 ```bash
-KEEL_TEST_DSN='postgres://…' KEEL_EVIDENCE_DIR=/tmp/keel-evidence \
-  scripts/acceptance-all.sh
-# runtime gates (e2e/chaos/drain/inflight/external gateway/perf) use SQLite
-# control files under $KEEL_RUNTIME_WORK and need no PostgreSQL
+KEEL_EVIDENCE_DIR=/tmp/keel-evidence scripts/acceptance-all.sh
+# every gate (runtime and store) uses SQLite files under $KEEL_RUNTIME_WORK
 ```
 
 `scripts/acceptance-all.sh` runs every gate serially, **fail-fast**, and writes raw evidence into
@@ -53,7 +38,7 @@ KEEL_TEST_DSN='postgres://…' KEEL_EVIDENCE_DIR=/tmp/keel-evidence \
 |---|---|---|
 | `go test -race ./...` | `race-full.log` | the whole tree is race-clean |
 | PI conformance | `conformance.json`, `conformance-summary.txt` | the loop still matches the pinned PI behaviour suite |
-| R1 differential | `r1-live.txt`, `r1/` | the default assembly behaves identically to the pinned baseline binary on the same input (baseline on PostgreSQL via `-old-dsn`; candidate on SQLite via `-new-dsn`) |
+| R1 differential | `r1-live.txt`, `r1/` | the default assembly behaves identically to the pinned baseline binary on the same input (both sides SQLite via `-dsn`/`-old-dsn`/`-new-dsn`; a pre-SQLite baseline compares through `-old-dump`) |
 | R1 negative control | `r1-negative.txt` | the differential gate *can* fail (a stale-rule probe must FAIL; a gate that cannot fail is not a gate) |
 | Stateless E2E | `e2e-8of8.json` | idempotency, SSE cursor, blob resume, agent reply, kill during model call, kill during tool execution, 100×2000 event continuity on a fresh database |
 | SIGTERM drain | `drain-smoke.txt` | health stays reachable, new writes answer 503, the SSE `drain` frame arrives, the process exits, and the restart produces exactly one reply |
@@ -72,7 +57,7 @@ Two disciplines make the evidence trustworthy:
   file refuse to run against a shared library: `cmd/e2e -reset` requires a dedicated database/file,
   `r1diff` requires the name to contain `r1diff`, and the load generators require
   `e2e/test/smoke/perf/accept` in the name
-  (`docs/RUNBOOK.md:1010`). One old-schema migration against a shared database is enough to delete
+  (`docs/RUNBOOK.md:980`). One old-schema migration against a shared database is enough to delete
   rows another thread is using — that accident is recorded in the runbook.
 
 ## 3. Running the individual gates
@@ -85,11 +70,10 @@ KEEL_DSN='sqlite:/tmp/keel-e2e/runtime.db' /tmp/keel-e2e -bin /tmp/keel-runtime 
 # loop conformance (the PI suite caliber)
 scripts/conformance.sh
 
-# relocation parity: baseline binary (pre-SQLite, PostgreSQL only) vs candidate (SQLite)
+# relocation parity: SQLite on both sides (PostgreSQL was removed with issue #749)
 bash scripts/build-r1-baseline.sh e7361f8 /tmp/keel-r1-base
 go run ./cmd/r1diff -old-bin /tmp/keel-r1-base -new-bin /tmp/keel-r1-cand \
-  -old-dsn 'postgres://…/keel_r1diff?sslmode=disable' \
-  -new-dsn 'sqlite:/tmp/keel_r1diff/runtime.db' -out /tmp/r1 \
+  -dsn 'sqlite:/tmp/keel_r1diff/runtime.db' -out /tmp/r1 \
   -port-old 13782 -port-new 13783 -allow openspec/changes/archive/keel-service-graph/r1-allow.json
 
 # SIGTERM drain / in-flight input / 2GB perf / dual handoff / chaos

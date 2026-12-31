@@ -12,7 +12,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"os"
 	"testing"
 
 	"github.com/google/uuid"
@@ -31,7 +30,7 @@ func fileRouteHandler(t *testing.T, st *store.Store) http.Handler {
 	ctx, cancel := context.WithCancel(context.Background())
 	go hub.Run(ctx)
 	t.Cleanup(cancel)
-	kernelLog, err := kernel.NewPGTestOnly(context.Background(), st.ControlDB())
+	kernelLog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,10 +49,6 @@ func fileRouteHandler(t *testing.T, st *store.Store) http.Handler {
 }
 
 func TestFileRoutesUseThePrincipalTenant(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	tenantA := uuid.New()
 	tenantB := uuid.New()
 	var st *store.Store

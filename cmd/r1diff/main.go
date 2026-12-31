@@ -15,19 +15,18 @@
 //	       -out /tmp/r1diff -pin cmd/r1diff/baseline.json
 //	r1diff -old-dump /tmp/r1diff/old.json -new-dump /tmp/r1diff/new.json
 //
-// The candidate runtime binds only github.com/liustack/sqlite, so -new-dsn
-// (or the shared -dsn) must be sqlite:<path>. The pinned baseline e7361f8 was
-// built before the SQLite adapter existed and runs only on PostgreSQL, so the
-// live capture keeps -old-dsn as a PostgreSQL DSN; a SQLite-capable baseline
-// re-pin may use sqlite on both sides. Both schemes reset their own store
-// (DROP SCHEMA for PostgreSQL, remove file + .tenants for SQLite).
+// Both sides bind only github.com/liustack/sqlite: -dsn, -old-dsn and -new-dsn
+// must be sqlite:<path> (PostgreSQL was removed with issue #749). The live
+// capture resets each store by removing the SQLite file and its .tenants
+// directory; a pre-SQLite PostgreSQL baseline can only be compared through
+// -old-dump (a captured dump).
 //
 // The pin names the baseline ref, the scenario and the allowlist; passing
 // -pin "" disables those checks for an exploratory capture.
 //
-// The DSN must name a dedicated r1diff store: the PostgreSQL database name or
-// SQLite file name must contain "r1diff": every capture resets it, and the
-// interlock keeps a mistyped DSN from wiping a development database.
+// The DSN must name a dedicated r1diff store: the SQLite file name must contain
+// "r1diff": every capture resets it, and the interlock keeps a mistyped DSN
+// from wiping a development database.
 package main
 
 import (
@@ -47,8 +46,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jixoai/keel/internal/r1diff"
 )
@@ -101,9 +98,9 @@ func main() {
 		newBin  = flag.String("new-bin", "", "candidate runtime binary")
 		oldDump = flag.String("old-dump", "", "re-diff an existing baseline dump")
 		newDump = flag.String("new-dump", "", "re-diff an existing candidate dump")
-		dsn     = flag.String("dsn", os.Getenv("KEEL_R1_DSN"), "DSN of a dedicated r1diff store (sqlite:<path> for the SQLite candidate; shared default for both sides)")
-		oldDSN  = flag.String("old-dsn", "", "DSN for the baseline capture (default: -dsn); the pre-SQLite pinned baseline needs postgres://")
-		newDSN  = flag.String("new-dsn", "", "DSN for the candidate capture (default: -dsn); the SQLite runtime requires sqlite:<path>")
+		dsn     = flag.String("dsn", os.Getenv("KEEL_R1_DSN"), "SQLite DSN of a dedicated r1diff store (sqlite:<path>; shared default for both sides)")
+		oldDSN  = flag.String("old-dsn", "", "SQLite DSN for the baseline capture (default: -dsn); PostgreSQL was removed, use -old-dump for a pre-SQLite baseline")
+		newDSN  = flag.String("new-dsn", "", "SQLite DSN for the candidate capture (default: -dsn); requires sqlite:<path>")
 		out     = flag.String("out", "/tmp/r1diff", "output directory for dumps and the report")
 		allow   = flag.String("allow", "", "allowlist JSON ({path,reason}[]); default: the pin's allowlist")
 		pinPath = flag.String("pin", "cmd/r1diff/baseline.json", "baseline pin JSON; empty disables pin checks")
@@ -276,24 +273,9 @@ func resetDatabase(dsn string) error {
 		}
 		return nil
 	}
-	cfg, err := pgxpool.ParseConfig(dsn)
-	if err != nil {
-		return fmt.Errorf("r1diff: parse dsn: %w (use sqlite:<path> for the SQLite runtime, or a postgres:// DSN only for a pre-SQLite baseline)", err)
-	}
-	if !strings.Contains(cfg.ConnConfig.Database, "r1diff") {
-		return fmt.Errorf("r1diff: refusing to reset %q: the database name must contain \"r1diff\"", cfg.ConnConfig.Database)
-	}
-	ctx := context.Background()
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		return err
-	}
-	defer pool.Close()
-	if _, err := pool.Exec(ctx, `DROP SCHEMA public CASCADE`); err != nil {
-		return fmt.Errorf("r1diff: drop schema: %w", err)
-	}
-	if _, err := pool.Exec(ctx, `CREATE SCHEMA public`); err != nil {
-		return fmt.Errorf("r1diff: create schema: %w", err)
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(dsn)), "postgres://") ||
+		strings.HasPrefix(strings.ToLower(strings.TrimSpace(dsn)), "postgresql://") || strings.Contains(strings.TrimSpace(dsn), "=") && !strings.HasPrefix(strings.ToLower(strings.TrimSpace(dsn)), "sqlite:") {
+		return fmt.Errorf("r1diff: resetting a PostgreSQL baseline was removed with the postgres engine; pass -old-dump for a captured baseline or use sqlite:<path>")
 	}
 	return nil
 }

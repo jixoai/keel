@@ -256,8 +256,8 @@ func TestStorageCLIEnginesNeedsNoConfig(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &payload); err != nil {
 		t.Fatalf("engines JSON: %v\n%s", err, stdout)
 	}
-	if len(payload.Engines) != 2 {
-		t.Fatalf("engines = %d, want 2", len(payload.Engines))
+	if len(payload.Engines) != 1 {
+		t.Fatalf("engines = %d, want 1 (liustack/sqlite only)", len(payload.Engines))
 	}
 	kinds := map[string]bool{}
 	for _, engine := range payload.Engines {
@@ -267,7 +267,7 @@ func TestStorageCLIEnginesNeedsNoConfig(t *testing.T) {
 		t.Fatal("sqlite is not reported built-in")
 	}
 	if kinds["postgres"] {
-		t.Fatal("postgres reported built-in")
+		t.Fatal("removed postgres engine is still reported")
 	}
 	// No database, no config: nothing was created anywhere.
 	if _, err := os.Stat(filepath.Join(t.TempDir(), "keel.db")); err == nil {
@@ -389,8 +389,9 @@ func TestStorageCLIResetCoreWithYes(t *testing.T) {
 	}
 }
 
-// TestStorageCLIResetCoreRefusesPostgres proves a PG core exits 4 with the
-// pg_dump guidance and writes nothing.
+// TestStorageCLIResetCoreRefusesPostgres proves a PostgreSQL core project is
+// rejected by the loader before any reset runs (issue #749: the postgres engine
+// was removed; sqlite is the only engine).
 func TestStorageCLIResetCoreRefusesPostgres(t *testing.T) {
 	root := t.TempDir()
 	document := `version = 1
@@ -406,20 +407,20 @@ dsn_env = "KEEL_TEAM_DSN"
 	if err := os.WriteFile(filepath.Join(root, "keel.toml"), []byte(document), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// The loader validates that the DSN variable is resolved; the reset must
-	// refuse BEFORE any connection is attempted, so a placeholder value is
-	// enough (and unreachable).
 	t.Setenv("KEEL_TEAM_DSN", "postgres://keel:secret@127.0.0.1:1/keel")
 	for _, args := range [][]string{
 		{"reset-core", "--project", root},
 		{"reset-core", "--project", root, "--yes"},
 	} {
 		code, _, stderr := storageCLIRun(args...)
-		if code != 4 {
-			t.Fatalf("%v exit = %d, want 4 (stderr %s)", args, code, stderr)
+		if code == 0 {
+			t.Fatalf("%v exited 0 for a removed postgres core", args)
 		}
-		if !strings.Contains(stderr, "pg_dump") {
-			t.Fatalf("%v does not name the pg_dump boundary: %s", args, stderr)
+		if !strings.Contains(stderr, "dsn_env was removed") && !strings.Contains(stderr, "postgres") {
+			t.Fatalf("%v does not name the removed postgres engine: %s", args, stderr)
+		}
+		if strings.Contains(stderr, "postgres://") {
+			t.Fatalf("%v leaked a DSN: %s", args, stderr)
 		}
 	}
 }

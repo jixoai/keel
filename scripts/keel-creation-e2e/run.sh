@@ -53,7 +53,7 @@ fail() { say "keel-creation-e2e: $*" >&2; exit 1; }
 cleanup() {
   local code=$?
   trap - EXIT INT TERM
-  local port_free="not-checked" pg_stopped="not-checked" server_gone="not-checked" model_gone="not-checked"
+  local port_free="not-checked" db_removed="not-checked" server_gone="not-checked" model_gone="not-checked"
   if [[ -n "$SERVER_PID" ]] && kill -0 "$SERVER_PID" 2>/dev/null; then
     kill "$SERVER_PID" 2>/dev/null || true
     for _ in $(seq 1 50); do kill -0 "$SERVER_PID" 2>/dev/null || break; sleep 0.1; done
@@ -77,9 +77,9 @@ cleanup() {
     rm -f "$DB_PATH" "$DB_PATH-wal" "$DB_PATH-shm" 2>/dev/null || true
     rm -rf "$DB_PATH.tenants" 2>/dev/null || true
     if [[ -e "$DB_PATH" || -e "$DB_PATH.tenants" ]]; then
-      pg_stopped="no"
+      db_removed="no"
     else
-      pg_stopped="yes"
+      db_removed="yes"
     fi
   fi
   if [[ "$KEEP_STACK" == "1" ]]; then
@@ -90,10 +90,10 @@ cleanup() {
     [[ -f "$RUN_DIR/web" ]] && rm -rf "$RUN_DIR/web"
   fi
   python3 - "$RUN_DIR" "$DB_NAME" "${PORT:-}" "${SERVER_PID:-}" "${MODEL_PORT:-}" "${MODEL_PID:-}" "$KEEP_STACK" \
-    "$port_free" "$pg_stopped" "$server_gone" "$model_gone" "$STARTED_AT" "$code" <<'PY'
+    "$port_free" "$db_removed" "$server_gone" "$model_gone" "$STARTED_AT" "$code" <<'PY'
 import json, sys, datetime
 (run_dir, db, port, pid, model_port, model_pid, keep,
- port_free, pg_stopped, server_gone, model_gone, started, code) = sys.argv[1:]
+ port_free, db_removed, server_gone, model_gone, started, code) = sys.argv[1:]
 payload = {
     "database": db,
     "port": port,
@@ -102,7 +102,7 @@ payload = {
     "scriptedModelPort": model_port,
     "scriptedModelPid": model_pid,
     "portFree": port_free,
-    "postgresStopped": pg_stopped,
+    "databaseRemoved": db_removed,
     "serverExited": server_gone,
     "scriptedModelExited": model_gone,
     "startedAt": started,

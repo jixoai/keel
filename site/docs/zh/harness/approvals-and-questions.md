@@ -30,9 +30,9 @@ open ──▶ （等待中）──┬─▶ answered     （选项和/或自�
   （`internal/harnessext/decisions.go:407`、`internal/harnessext/decisions.go:407`）。
 - 每会话对进程内记账设界（512 条 decision）；durable 行本身无上限，但一个打开数千条
   decision 的会话是 bug（`internal/harnessext/decisions.go:413`）。
-- 原语是**单副本每会话**：waiter、超时 timer、逐题锁都在本进程内，durable 行只用于
-  同进程崩溃重启恢复。多副本部署把 session 路由到一个副本（PostgreSQL 单主 + 租约），
-  跨副本并发作答同一条 decision 不在支持范围（见 `docs/RUNBOOK.md` 决策面约束与
+- 原语是**单进程每会话**：waiter、超时 timer、逐题锁都在本进程内，durable 行只用于
+  同进程崩溃重启恢复。一个进程拥有一个会话（每个 SQLite 文件一个写者），
+  跨进程并发作答同一条 decision 不在支持范围（见 `docs/RUNBOOK.md` 决策面约束与
   `docs/MATURITY.md`）。
 - 被 skip 的 MCP elicitation（`mcp.elicitation`）记录 `skipped: true`，服务端对该轮
   `input_required` 回答 `{"action":"cancel"}`：对 elicitation 而言 skip **就是** cancel，
@@ -57,7 +57,7 @@ open ──▶ （等待中）──┬─▶ answered     （选项和/或自�
 
 多题决策中，答一题只锁定该题：其余题仍可答，decision 保持 `open`，中间 journal/stream
 条目为 `question_answered`。同题同答案重放幂等，异答案 409；逐题答案保存在 tasks 行文档中，
-因此重启/`kill -9` 后 SQLite 与 PostgreSQL 都能续答同一批已锁题。
+因此重启/`kill -9` 后能续答同一批已锁题（SQLite 是唯一引擎）。
 
 由于 decision id 是确定性的，网络故障后重发作答的客户端会收敛，而不是把对话分叉。
 

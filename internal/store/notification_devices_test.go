@@ -2,7 +2,7 @@ package store
 
 // Notification delivery device store coverage (change keel-notify-devices,
 // #349 stage 1). The exercise functions run against both dialects: the SQLite
-// wrappers always run, and the PostgreSQL wrappers run when KEEL_TEST_DSN
+// wrappers always run on SQLite (issue #749: SQLite is the only backend);
 // names a database. They pin the four upsert branches, the rebind and re-enable
 // rules, idempotence, keyset pagination, account/tenant isolation and disable
 // idempotence.
@@ -583,18 +583,5 @@ func TestNotificationDeviceCursorRoundTripAndRejection(t *testing.T) {
 		if _, err := DecodeNotificationDeviceCursor(raw); !errors.Is(err, ErrInvalid) {
 			t.Fatalf("decode(%q) err = %v, want ErrInvalid", raw, err)
 		}
-	}
-}
-
-func TestNotificationDeviceIsRegisteredForRLS(t *testing.T) {
-	found := false
-	for _, table := range rlsTenantTables {
-		if table == "notification_devices" {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Fatal("notification_devices is missing from rlsTenantTables")
 	}
 }

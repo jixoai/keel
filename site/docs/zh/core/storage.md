@@ -1,19 +1,22 @@
 # 存储与运行
 
 存储决定内存预算的胜负，也是「账本是唯一真值」落地为具体 SQL 的地方。本页覆盖
-engine → mount → binding 模型（SQLite 默认、外部 PostgreSQL mount 可选）、blob 层
+engine → mount → binding 模型（唯一引擎 `sqlite`，issue #749 删除了 PostgreSQL）、blob 层
 （库内分块 + 内容寻址溢出）、准入分池、资源预算，以及支撑这些结论的实测数字。
 
 ## 1. 存储：engine → mount → binding
 
 部署声明 `[[storage.mounts]]`，并用 `storage.core_mount` 指向其中一个。core mount MUST 是
-`sqlite` mount；`postgres` mount 只是非 core 命名空间的外部 provider，指向 core 会被拒绝。v1 有两个引擎：
+`sqlite` mount。v1 只有一个引擎：
 
-- **`sqlite`（默认，内嵌；唯一 core/内核后端）**：一个控制库 + 每租户/cell 一个文件，另有 `board`、
-  `superagent` 命名空间文件。启动只打开控制库；租户文件按需打开，经引用计数 LRU
+- **`sqlite`（内嵌；唯一引擎）**：`github.com/liustack/sqlite`，Keel 的私有 SQLite 数据引擎
+  （cdc/queue 变更捕获、authorizer、limits、defensive mode）。一个控制库 + 每租户/cell 一个文件，
+  另有 `board`、`superagent` 命名空间文件。启动只打开控制库；租户文件按需打开，经引用计数 LRU
   （默认 16）回收，每文件 1–2 个连接。单进程拥有这些文件。
-- **`postgres`（外部；仅 board/superagent/plugins 命名空间）**：通过 `dsn_env` 访问的普通 PostgreSQL 18 库；Keel 不内嵌、
-  不下载、不启动它。
+
+`engine = "postgres"` 在配置加载阶段被 typed `storageengine.ErrUnknownEngine` 拒绝（提示只支持
+`sqlite`）；已删除的 PG 键（`dsn_env`/`schema`/`profile`/`max_conns`/`disable_rls`）按 key 拒绝；
+`store.Open` 拒绝任何 `postgres://` DSN（`store.ErrBackendUnsupported`）；`go.mod` 里没有 pgx。
 
 `board`、`superagent` 是命名空间，默认跟随 core mount，可改绑到另一个已声明的 mount
 （`keel storage bind board <mount>`；绑定存 core 库的 `storage_bindings` 表，重启后生效）。
@@ -21,76 +24,62 @@ engine → mount → binding 模型（SQLite 默认、外部 PostgreSQL mount �
 mount 分片。完整布局、身份防误指与迁移矩阵见 `docs/STORAGE-MOUNTS.md`；SQLite 的多文件
 语义与能力矩阵见 `docs/SQLITE.md`。
 
-### PostgreSQL 隔离
-
-core schema 只使用 SQLite；PostgreSQL mount 是 board、superagent、plugins 等非 core 命名空间的外部
-provider。这些命名空间每行带 `tenant_id` 与复合键；board 适配器与插件命名空间存储各自应用
-`tenant_isolation` 策略（`internal/pluginstorage/postgres.go:343`）。遗留的 PostgreSQL core catalog
-（`internal/store`）现在仅测试使用，沿用同一策略模型——每行 `tenant_id`、行级安全默认开启：
-`ENABLE` + `FORCE ROW LEVEL SECURITY`，`tenant_isolation` 策略把 `tenant_id` 与
-`current_setting('app.tenant_id', true)` 比较，应用以专用非属主角色连接
-（`internal/store/rls.go:327`、`internal/store/rls.go:66`）；运维路径用 `app.bypass_rls = 'on'` 放行
-（`internal/store/rls.go:360`）。
-
-PostgreSQL mount 上的 `disable_rls = true`（项目/全局部署配置）是托管集群禁止
-`CREATE ROLE` 时的显式逃生门，永远不会被自动关闭。围绕这份 schema 的隔离与配额层见
-[多租户](/zh/core/tenancy)。
+### 唯一引擎上的租户隔离
 
 SQLite 没有 RLS；租户文件就是边界，每条语句仍带 `tenant_id`，数据库 guard trigger
 拒绝写入其他租户的行。每文件 LRU 与 1–2 连接上限约束 page cache 内存（见
-`docs/SQLITE.md`）。
+`docs/SQLITE.md`）。旧的 PostgreSQL 命名空间（board/superagent/plugins 的
+`tenant_isolation` 策略、角色、`rls.go` 与 `rlsTenantTables`）已随 #749 删除；
+board 与插件命名空间存储现在都是 SQLite 文件。
 
-PostgreSQL 的 schema 分两处：
-
-- `internal/store/schema.sql` —— 基础表；
-- `internal/kernel/schema/0001…0005*.sql` —— 内核迁移：fencing、工具调用索引、外部/交接、待读输入、
-  loadout revision。迁移在启动时于事务内执行（`SET LOCAL statement_timeout=0`），锁等待由
-  `lock_timeout=30s` 兜底并在 `55P03` 上自动重试（`docs/RUNBOOK.md`）。
-
-SQLite 在 `internal/store/sqliteadapter` / `internal/kernel/sqlite.go` 的迁移中承载同一组逻辑
-表，并维护自己的 ledger；外来或更新的 ledger 一律 fail closed。租户 schema 当前为 v34
+schema 在 `internal/store/sqliteadapter` / `internal/kernel/sqlite.go` 的迁移中维护，并带自己的
+ledger；外来或更新的 ledger 一律 fail closed。租户 schema 当前为 v34
 （`internal/store/sqliteadapter/schema.go:94`）：v33 新增 `assistant_drafts` 与四个事件部分索引
 （`internal/store/sqliteadapter/schema_v33.go:17`），v34 新增 `usage_ledger`
-（`internal/store/sqliteadapter/schema_v34.go:13`）；控制 schema 当前为 v5，新增 `mcp_app_audit`（可空 tenant/session，单调 `audit_id`）。
+（`internal/store/sqliteadapter/schema_v34.go:13`）；控制 schema 当前为 v5，新增 `mcp_app_audit`
 
 | 表 | 用途 | 关键细节 |
 |---|---|---|
-| `tenants` | 租户行 + `config jsonb` + `config_revision` | revision 是变更身份；不叠加 ETag/mtime 语义 |
-| `sessions` | 每会话一行；`next_seq` 分配事件序号 | 同时承载外部标记：`state_owner`、`external_backend`、`external_ref`、`external_status`、`metering` |
-| `events` | **账本**：`(tenant_id, session_id, seq)` 主键，`kind`、`payload jsonb`、`dedupe_key` | 部分唯一索引 `events_dedupe`（`(tenant_id, session_id, dedupe_key)`，非空时生效）；`events` 上对 `user.message`/`compaction`/`config.rotated`/`skill.loaded` 的部分索引让有界事实查询走索引（`internal/store/sqliteadapter/schema_v33.go:31`） |
+| `tenants` | 租户行 + `config` + `config_revision` | revision 是变更身份；不叠加 ETag/mtime 语义（`internal/store/sqliteadapter/schema.go:318`、`internal/store/sqliteadapter/schema.go:423`） |
+| `sessions` | 每会话一行；`next_seq` 分配事件序号 | 同时承载外部标记：`state_owner`、`external_backend`、`external_ref`、`external_status`、`metering`（`internal/store/sqliteadapter/schema.go:486`、`internal/store/sqliteadapter/schema.go:640`） |
+| `events` | **账本**：`(tenant_id, session_id, seq)` 主键，`kind`、`payload`、`dedupe_key` | 部分唯一索引 `events_dedupe`（`(tenant_id, session_id, dedupe_key)`，非空时生效，`internal/store/sqliteadapter/schema.go:518`）；`events` 上对 `user.message`/`compaction`/`config.rotated`/`skill.loaded` 的部分索引让有界事实查询走索引（`internal/store/sqliteadapter/schema_v33.go:31`） |
 | `assistant_drafts` | 有界流式输出分片（text/thinking/tool），按 `(tenant_id, session_id, attempt_id, seq)` 键控 | 每片 ≤64KiB、每会话 4MiB 上限；仅作恢复证据——永不读入模型上下文、转录、checkpoint 或 SSE 回放（`internal/kernel/drafts.go:54`） |
 | `checkpoints` | 压缩摘要，落到 `upto_seq` | 投影，永不是真值源 |
 | `submissions` | 请求幂等 `(tenant_id, session_id, request_id)` | 重试的请求只有一条 submission |
-| `tasks` | durable 任务行（submission/生成/嵌套工具/结构化输出） | 两端引擎实现同一状态机 |
-| `runs` | 每会话一行：`status`、`lease_until`、`attempts`、`cursor_seq`、`last_error`、`pending_input`、`read_watermark`、`loadout_*` | PostgreSQL 用 `FOR UPDATE SKIP LOCKED` 领取；SQLite 每个文件用一个 `BEGIN IMMEDIATE` 事务 |
-| `blobs` / `blob_chunks` / `blob_refs` | blob 元数据 + 64KiB 分块行 + 以事件为键的引用计数 | `UNIQUE (tenant_id, sha256)` 去重上传；PostgreSQL 让已压缩字节免于 TOAST，SQLite 使用普通 blob 列 |
+| `tasks` | durable 任务行（submission/生成/嵌套工具/结构化输出） | durable 项目状态（`internal/store/sqliteadapter/schema.go:786`） |
+| `runs` | 每会话一行：`status`、`attempts`、`cursor_seq`、`last_error`、`pending_input`、`read_watermark`、`loadout_*` | SQLite 在每个文件的单个 `BEGIN IMMEDIATE` 事务内领取（没有 `FOR UPDATE SKIP LOCKED`）；attempt 租约在 `run_attempts`（`internal/store/sqliteadapter/schema_v31.go:53`） |
+| `blobs` / `blob_chunks` / `blob_refs` | blob 元数据 + 64KiB 分块行 + 以事件为键的引用计数 | `UNIQUE (tenant_id, sha256)` 去重上传；分块行是普通 SQLite BLOB 列 |
 | `resource_blobs` | 身份文档 blob 引用（`bots.avatar`、`projects.logo`） | 每个 `(tenant_id, resource_type, resource_id)` 一行；即使 `expires_at` 已过期，sweeper 也排除被它命名的 blob |
-| `usage_ledger` | 每次 provider 请求一行，以 runner 生成的 `request_id` 为键 | 刻意**没有价格列**；usage 恢复后把 `unaccounted` 行原地升级 |
-| `mcp_oauth_pending` / `mcp_oauth_credentials` | MCP OAuth 状态机与加密凭据 | AES-256-GCM，AAD = tenant+server |
+| `usage_ledger` | 每次 provider 请求一行，以 runner 生成的 `request_id` 为键 | 刻意**没有价格列**；usage 恢复后把 `unaccounted` 行原地升级（`internal/store/sqliteadapter/schema_v34.go:13`） |
+| `mcp_oauth_pending` / `mcp_oauth_credentials` | MCP OAuth 状态机与加密凭据 | AES-256-GCM，AAD = tenant+server（`internal/store/sqliteadapter/schema.go:1597`） |
 | `model_settings` / `model_settings_history` / `tenant_secrets` | 租户模型文档 + 密钥存储 | 密钥加密存储；配置里只出现引用 |
-| `groups` / `session_placement` | 放置容器与每个会话的租约（`epoch` + `lease_until`） | run 槽位按组从 `runs` 计数、租户配额跨组计数，两个 worker 无法超卖同一组（`internal/store/schema.sql:1499`、`internal/store/schema.sql:1540`） |
-| `file_manifest` / `session_snapshot` | 文件插件的 path → hash 投影，以及按事件 seq 记录 tree hash | 两者都是投影：`fs.write` 先落账再改 manifest，fork/快照按 tree 物化前缀（`internal/store/schema.sql:1460`、`internal/store/schema.sql:1476`） |
-| `task_cards` / `task_events` | 任务面板的卡片行与其事件流 | 卡片是 UI 记忆；durable 的 `tasks` 行才是调度记账（`internal/store/schema.sql:1284`、`internal/store/schema.sql:1321`） |
-| `plugins` / `plugin_audit` | 已安装插件清单与 append-only 审计 | 刻意是进程级：插件启用不是租户事实，租户角色在它上面没有任何授权（`internal/store/schema.sql:1001`、`internal/store/schema.sql:1026`） |
-| `notifications` | 按租户的通知行 | `push_attempted_at` 是让「只推一次」跨重启成立的 compare-and-set（`internal/store/schema.sql:1384`） |
+| `groups` / `session_placement` | 放置容器与每个会话的租约（`epoch` + `lease_until`） | run 槽位按组从 `runs` 计数、租户配额跨组计数，两个 worker 无法超卖同一组（`internal/store/sqliteadapter/schema.go:1130`、`internal/store/sqliteadapter/schema.go:1151`） |
+| `file_manifest` / `session_snapshot` | 文件插件的 path → hash 投影，以及按事件 seq 记录 tree hash | 两者都是投影：`fs.write` 先落账再改 manifest，fork/快照按 tree 物化前缀（`internal/store/sqliteadapter/schema.go:895`、`internal/store/sqliteadapter/schema.go:911`） |
+| `task_cards` / `task_events` | 任务面板的卡片行与其事件流 | 卡片是 UI 记忆；durable 的 `tasks` 行才是调度记账（`internal/store/sqliteadapter/schema.go:581`、`internal/store/sqliteadapter/schema.go:813`） |
+| `plugins` / `plugin_audit` | 已安装插件清单与 append-only 审计 | 刻意是进程级：插件启用不是租户事实；表在控制库，每行仍带 `tenant_id`（`internal/store/sqliteadapter/schema.go:434`、`internal/store/sqliteadapter/schema.go:453`） |
+| `notifications` | 按租户的通知行 | `push_attempted_at` 是让「只推一次」跨重启成立的 compare-and-set（`internal/store/sqliteadapter/schema.go:972`） |
 
 两处存储侧行为对运行时很重要：
 
-- **追加即唤醒**。在 SQLite 内核上，对租户文件 `events` 表的每次追加都在同一事务内触发
-  liustack cdc 触发器；存储层每租户监视器跟随队列（`cdc.Watch("events")` + `queue.Follow`，
-  `internal/store/cdc_watch.go:446`），并按 `(tenant_id, session_id, seq)` 路由成每会话容量 1 的
+- **追加即唤醒**。对租户文件 `events` 表的每次追加都在同一事务内触发 liustack cdc 触发器；
+  存储层每租户监视器跟随队列（`cdc.Watch("events")` + `queue.Follow`，
+  `internal/store/cdc_watch.go:509`），并按 `(tenant_id, session_id, seq)` 路由成每会话容量 1 的
   合并唤醒。`cdc.ErrChangesLost` / `queue.ErrGap` 粗粒度唤醒整个租户；订阅者按自己的游标重读日志
-  （`internal/store/cdc_watch.go:25`、`internal/store/cdc_watch.go:26`）。SQLite 的兜底扫描为 30 秒（`internal/httpapi/server.go:1301`），
+  （`internal/store/cdc_watch.go:25`、`internal/store/cdc_watch.go:26`）。兜底扫描为 30 秒（`internal/httpapi/server.go:1301`），
   心跳 15 秒（`internal/httpapi/server.go:1292`）。崩溃进程遗留的孤儿监视在 `Store.Open` 时经
   `<tenant-file>.cdc.lock` sidecar flock 清理（`internal/store/cdc_orphan.go:33`、
-  `internal/store/sqlite_open.go:75`）。identity SSE 改用每租户的 `PRAGMA data_version` 探针
-  （`internal/store/tenant_watch.go:7`）。PostgreSQL 的 `AFTER INSERT` 触发器（`pg_notify`，
-  `internal/store/schema.sql:503`）与 hub LISTEN 路径为 PostgreSQL 存储保留；生产服务只绑定 SQLite，
-  hub 在该处拒绝 LISTEN 监听器（`internal/httpapi/hub.go:216`）。
+  `internal/store/sqlite_open.go:75`）。**identity SSE 用同一套 cdc/queue 机制**：它自己的
+  引用计数监视器跟随 24 张身份表（`internal/store/tenant_watch.go:12`、
+  `internal/store/tenant_watch.go:311`），发出粗粒度 `all` 失效事实，因此任何进程的提交都会唤醒页面。
+  表集合仅限客户端收到 `all` 后会重读的投影（accounts、permissions、bots、teams、sessions、
+  projects/pins/sandboxes）；devices、model_settings、notification_devices、plugin_state/config、
+  auth_events 等表不在跨进程监视范围内（design.md §3.1）。
+  旧的 `PRAGMA data_version` 探针已删除（issue #749）。hub 的历史 PostgreSQL LISTEN 循环
+  （`internal/httpapi/hub.go:186`）是明确的 no-op：唤醒只来自 cdc/queue 监视器。
 - **就绪检查深入到 schema，并与存活分离**。`GET /v1/ready` 不只 Ping core mount（SQLite
-  控制库），还检查运行 schema（内核迁移 0001/0003/0004/0005 的列、外部会话标记、
-  handoff 表）；ping 与一次合并的目录查询并行，总成本是最慢探针而不是两者之和
-  （`internal/store/ready.go:302`）。缺任一列的旧库返回 503，而不是假装就绪（`docs/RUNBOOK.md`）。
+  控制库），还检查运行 schema（fencing/loadout 列、外部会话标记、
+  handoff 表）；ping 与 schema 检查并行，总成本是最慢探针而不是两者之和
+  （`internal/store/ready.go:290`）。缺任一列的旧库返回 503，而不是假装就绪（`docs/RUNBOOK.md`）。
   `GET /v1/live` 是存活探针：不访问 store 即返回 200，因此库慢或不可达不会让容器重启。成功的
   就绪结果复用 1.5s、失败最多缓存 0.2s，并发请求共享一次在飞探针（`internal/httpapi/ready.go:44`）。
 
@@ -123,21 +112,22 @@ range 读取是逐页经回调吐出的有界 keyset 扫描（`internal/kernel/r
 
 ## 2. Blob：库内 64KiB 分块 + CAS 溢出
 
-存储选型是**测出来的**，不是猜的（PostgreSQL 18 实测，见 `docs/ARCHITECTURE.md`）：
+分块选型是**测出来的**，不是猜的（原始基准在 PostgreSQL 18 上测得，见 `docs/ARCHITECTURE.md`）；
+SQLite 实现同一套 `blobs`/`blob_chunks` 分块语义：
 
 | 方案 | 结果 | 结论 |
 |---|---|---|
-| 单行整图 `bytea` | 98.6 TPS（c16），整图 materialize | 否决——1000 并发下内存与吞吐双杀 |
-| **64KiB 分块 `bytea`**（PK `(tenant_id, image_id, seq)`） | **1603 TPS (c16) / 1122 TPS (c32)** | 采用 |
+| 单行整图对象 | 98.6 TPS（c16），整图 materialize | 否决——1000 并发下内存与吞吐双杀 |
+| **64KiB 分块行**（PK `(tenant_id, image_id, seq)`） | **1603 TPS (c16) / 1122 TPS (c32)** | 采用 |
 | Large Objects（`lo_*`） | 每流占用一个连接 + 事务 | 否决——1000 并发连接不可行 |
-| 本地 NVMe 文件 | 比 PG 大 BLOB 快 3–10× | 采用：大图/原图走 CAS |
+| 本地 NVMe 文件 | 比大 BLOB 快 3–10× | 采用：大图/原图走 CAS |
 
 上传器的规则（`internal/blob/upload.go:40`、`:58`）：
 
 - **≤1MiB** —— spool 到临时文件（内存恒定），SHA-256 去重，然后按 64KiB 分块写入 SQLite core
   mount；
 - **>1MiB** —— 移入本地**内容寻址存储**（`CASPath`，sha256 两级目录，`internal/blob/upload.go:25`），
-  数据库只存元数据（`storage_kind` = `pg_chunked` | `local_cas`）；
+  数据库只存元数据（`storage_kind` = `1`（分块，历史枚举名 `pg_chunked`） | `2`（`local_cas`））；
 - 上传按 `sha256` 在租户内去重；`ref_count` 由 `blob_refs` 维护，其键包含 owning event，因此不可能
   重复加一；未被引用的 blob 经 `expires_at` 走 TTL 回收。
 
@@ -155,7 +145,7 @@ base64 编码（4 个 base64 字符 ≡ 3 个源字节，这正是任意 wire of
 
 - **候选**是 `ref_count = 0`、`complete = true`、`expires_at` 已过期、没有父 blob 通过
   `thumb_blob_id` 指向它，且没有被 `resource_blobs` 身份引用（Bot avatar / Project logo）命名的行；
-  查询用 `FOR UPDATE SKIP LOCKED`，多个 worker 可同时 sweep（`docs/BLOB-LIFECYCLE.md:115`）。
+  查询在每个租户文件的单个 `BEGIN IMMEDIATE` 事务内执行（`docs/BLOB-LIFECYCLE.md:115`）。
 - **删除顺序是严格的**：同一事务内 `blob_refs` → `blobs` → `blob_chunks`，提交后再到事务外做跨租户
   的 `CASBlobExists` 复核并 unlink CAS 文件——同一个 sha256 可能被别的租户共享
   （`docs/BLOB-LIFECYCLE.md:123`）。重复 sweep 幂等（`internal/blob/gc.go:86`）。
@@ -175,7 +165,7 @@ Range 与缩略图的 HTTP 面见[文件](/zh/core/files)。
 
 **不引入专用存储引擎**。调研结论很明确：Haystack/SeaweedFS/LMDB/bbolt/Badger 的 RSS ≈ 数据量，或
 每读一次占 4MB 缓冲，在 1GbE 下没有收益；本地 CAS + 页缓存 + 数据库元数据就是上限
-（`docs/ARCHITECTURE.md:245`）。完整权衡研究见 `docs/BLOB-STORAGE-RESEARCH.md`。
+（`docs/ARCHITECTURE.md:244`）。完整权衡研究见 `docs/BLOB-STORAGE-RESEARCH.md`。
 
 ## 3. 准入：分池，不排队
 
@@ -205,7 +195,6 @@ Range 与缩略图的 HTTP 面见[文件](/zh/core/files)。
 | 项 | 字节 |
 |---|---|
 | 读批缓冲（batch=2×64KiB） | 131,072 |
-| pgx 解码行（瞬时） | 65,536 |
 | base64 输出缓冲 | 87,384 |
 | net/http bufw | 2,048 |
 | goroutine 栈 | 8,192 |
@@ -228,18 +217,15 @@ GOMEMLIMIT=1610612736 ./keel-runtime \
 - `-bandwidth` —— 全局出站字节/秒（0 = 不限；生产按链路 85–90% 设）。
 - `-runs` —— 并发 agent run 数；`-no-worker` 只服务 API。
 
-**外部 PostgreSQL mount 的 2GB 档调参**（实测稳定；不适用于默认 SQLite）：
-`shared_buffers=384MB`、`max_connections=60`、
-`work_mem=4MB`、`maintenance_work_mem=64MB`、`wal_buffers=16MB`、`max_wal_size=1GB`，应用侧
-`pgxpool` 24–32 连接（`docs/ARCHITECTURE.md:161`）。连接池设置是设计的一部分：`MaxConns=24`
-（朴素的 `max(4,GOMAXPROCS)` 太小，而 c32 实测反而掉 30%）、`MinConns=8`、
-`MaxConnLifetime=30m`、`MaxConnIdleTime=5m`、`HealthCheckPeriod=30s`，并在连接上设
-`statement_timeout=5s` 与 `idle_in_transaction_session_timeout=3s`（`docs/BACKPRESSURE.md:154`）。
-取连接的 ctx 超时 300ms → `503 + Retry-After`，避免网络反压漏成慢查询雪崩。
+**SQLite 2GB 档调参**：`synchronous=NORMAL`（进程重启安全；`FULL` 用于掉电安全）、
+`wal_limit=64MiB`（写槽释放后按尺寸触发 RESTART checkpoint）、`busy_timeout=5s`、每文件一个
+进程 + FIFO 写协调器 + `BEGIN IMMEDIATE`，以及引用计数 LRU（16）下每租户文件 1–2 个连接
+（`docs/SQLITE.md`、`docs/ARCHITECTURE.md`）。没有外部数据库调参：PostgreSQL 已删除（issue #749）。
+取写槽的 ctx 超时 300ms → `503 + Retry-After`，避免本地争用漏成慢查询雪崩。
 
 ## 5. 实测结果
 
-2GB / 1000 会话基线，取材自 `README.md:167` 与 `docs/RUNBOOK.md:911`（2026-11-06 与 2026-11-08
+2GB / 1000 会话基线，取材自 `README.md:167` 与 `docs/RUNBOOK.md:883`（2026-11-06 与 2026-11-08
 终轮；两轮负载构成不同，故都列出）：
 
 | 指标 | 2026-11-06 基线 | 2026-11-08 终轮 |
@@ -268,10 +254,10 @@ agent 回复、retry 追加、模型调用中 `SIGKILL`、工具执行中 `SIGKI
 | 排水/接管 | `POST /v1/runtime/drain`、`GET /v1/runtime/status`（仅 `cmd/runtime`；`keel serve` 答 503） |
 | 优雅停止 | SIGTERM：停 claim、新 API 请求 503、先补发 SSE、发 `event: drain`、按速率关闭；SIGINT 立即取消 |
 
-指标族刻意保持固定基数——**禁止** tenant/session/run 标签（`docs/RUNBOOK.md:1097`）：
+指标族刻意保持固定基数——**禁止** tenant/session/run 标签（`docs/RUNBOOK.md:1067`）：
 `keel_runs_started_total`、`keel_runs_finished_total{status}`、`keel_run_attempts_total{outcome}`、
 `keel_run_attempt_duration_seconds`、`keel_runs_pending`、`keel_streams_active`、`keel_draining`、
-`keel_leases_expired_total`、`keel_compactions_total`，外加 Go runtime 与 `pgxpool` gauge。僵尸
+`keel_leases_expired_total`、`keel_compactions_total`，外加 Go runtime 与 `sqlite_*` 引擎 gauge。僵尸
 attempt（租约被接管或终态已提交）会被 finish 的 `status='running'` + `attempts` 守卫拒绝
 （`ErrStaleRun`），计入 `abandoned`，且**不写**终态。
 

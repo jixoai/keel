@@ -51,7 +51,7 @@ const (
 	DefaultOrphanGrace = time.Hour
 )
 
-// ErrNoCASDir means the deployment has no local CAS: pg_chunked blobs only, so
+// ErrNoCASDir means the deployment has no local CAS: chunked blob rows only, so
 // there is no file work. Sweeping is still valid and is a no-op for files.
 var ErrNoCASDir = errors.New("blob: CAS directory is not configured")
 

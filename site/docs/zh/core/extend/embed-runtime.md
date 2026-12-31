@@ -37,16 +37,17 @@ Go 的 `internal/` 规则意味着这些包只能被模块 `github.com/jixoai/ke
    `store.Open(ctx, store.Config{...})`）—— 打开 SQLite core store（内核只绑定
    github.com/liustack/sqlite；`openRuntimeStore` 在调用 `store.Open` 之前就以
    `store.ErrBackendUnsupported` 拒绝 `postgres://` DSN，`cmd/runtime/main.go:71`）。裸
-   `store.Open` 收到 `postgres://` DSN 会解析为 PostgreSQL 并真的尝试打开 pgx 池。
+   `store.Open` 收到 `postgres://` DSN 也会被 `store.resolveBackend` 以
+   `store.ErrBackendUnsupported` 拒绝，不打开任何文件。
 2. `kernel.NewSQLite(st, ...)` —— 应用租户文件迁移并绑定 SQLite 内核日志存储
    （`cmd/runtime/main.go:172`）。
 3. `kernel.New(kernelLog, kernel.Options{Audit, Limits, OnCommit})` —— 账本对象；`OnCommit` 在不阻塞
-   写路径的前提下喂指标（`cmd/runtime/main.go:214`、`internal/kernel/kernel.go:756`）。
+   写路径的前提下喂指标（`cmd/runtime/main.go:213`、`internal/kernel/kernel.go:756`）。
 4. `servicehost.Boot(ctx, cfg)` —— 从租户文档解析默认 loadout，经服务图引擎应用，断言运行路径服务
-   全部 `ACTIVE`，并启动回收过期代际的宿主 ticker（`cmd/runtime/main.go:435`、
+   全部 `ACTIVE`，并启动回收过期代际的宿主 ticker（`cmd/runtime/main.go:434`、
    `internal/servicehost/host.go:254`）。
 5. `httpapi.New(httpapi.Config{...})` —— HTTP/SSE 壳从**服务实例**取投影与写路径句柄，而不是从全局
-   （`cmd/runtime/main.go:556`）。
+   （`cmd/runtime/main.go:555`）。
 
 `servicehost.Config` 就是嵌入面（`internal/servicehost/host.go:161`）：
 

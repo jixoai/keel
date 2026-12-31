@@ -33,9 +33,9 @@ func TestSessionReadsServeSQLite(t *testing.T) {
 		t.Fatal("SQLite store has no control-database handle; this test is not exercising the dialect gate")
 	}
 
-	lister := NewPGSessionLister(st)
+	lister := NewSessionLister(st)
 	if lister == nil {
-		t.Fatal("NewPGSessionLister returned nil for a SQLite store")
+		t.Fatal("NewSessionLister returned nil for a SQLite store")
 	}
 	// The session list is a tenant-file projection on SQLite: an unknown
 	// tenant has no file/rows and answers the same empty page PostgreSQL does.
@@ -47,9 +47,9 @@ func TestSessionReadsServeSQLite(t *testing.T) {
 		t.Fatalf("list on SQLite = %+v, want no sessions", page.Sessions)
 	}
 
-	query := NewPGSessionQuery(st)
+	query := NewSessionQuery(st)
 	if query == nil {
-		t.Fatal("NewPGSessionQuery returned nil for a SQLite store")
+		t.Fatal("NewSessionQuery returned nil for a SQLite store")
 	}
 	tenantID, sessionID := uuid.New(), uuid.New()
 	// Search and export are tenant-file reads now (session_query_sqlite.go):

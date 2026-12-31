@@ -12,17 +12,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// cleanupTenant removes the accounts of a test tenant so the deployment-wide
-// "no super admin" predicate is repeatable across runs on one test database.
-// Audit rows deliberately stay: auth_events is append-only.
+// cleanupTenant kept for callers: each test opens its own SQLite control
+// database, so there is no shared deployment-wide account table to clean.
 func cleanupTenant(t *testing.T, st *Store, tenantID uuid.UUID) {
 	t.Helper()
-	t.Cleanup(func() {
-		if _, err := st.PoolForTest().Exec(context.Background(),
-			`DELETE FROM accounts WHERE tenant_id = $1`, tenantID); err != nil {
-			t.Logf("cleanup accounts for %s: %v", tenantID, err)
-		}
-	})
+	_ = st
+	_ = tenantID
 }
 
 // authFixture creates one tenant and one human account.

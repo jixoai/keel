@@ -4,9 +4,9 @@
 //
 // It sits on the dialect-neutral storage contract (storage.DB) and never adds a
 // method to store.Store: the core store hands it ControlDB(), and every
-// statement here is control-level. Two dialects are supported, PostgreSQL and
-// SQLite; the only differences are column types (timestamptz vs INTEGER, jsonb
-// vs TEXT), the serial column and the placeholder style.
+// statement here is control-level. SQLite (github.com/liustack/sqlite) is the
+// only backend (issue #749): columns are INTEGER Unix microseconds, TEXT JSON
+// and a SQLite AUTOINCREMENT audit id.
 //
 // # Revision model
 //
@@ -38,12 +38,8 @@ import (
 // import here would make that test graph cyclic.
 type Dialect string
 
-const (
-	// DialectPostgres is the pgadapter control database.
-	DialectPostgres Dialect = "postgres"
-	// DialectSQLite is the sqliteadapter control database.
-	DialectSQLite Dialect = "sqlite"
-)
+// DialectSQLite is the sqliteadapter control database. It is the only dialect.
+const DialectSQLite Dialect = "sqlite"
 
 // Meta keys.
 const (

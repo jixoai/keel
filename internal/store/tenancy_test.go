@@ -4,27 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
 )
 
-// Tenant config and usage ledger integration tests. Skipped when KEEL_TEST_DSN
-// is unset, like the other store integration tests.
+// Tenant config and usage ledger tests over SQLite (issue #749: SQLite is the
+// only backend, so the former KEEL_TEST_DSN gate is gone).
 
 func tenancyTestStore(t *testing.T) *Store {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	st, err := Open(context.Background(), Config{DSN: dsn})
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	t.Cleanup(st.Close)
-	return st
+	return openSQLiteTestStore(t, filepath.Join(t.TempDir(), "tenancy.db"))
 }
 
 func decodeRawJSON(t *testing.T, raw []byte) map[string]any {

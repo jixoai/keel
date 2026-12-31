@@ -281,27 +281,18 @@ func TestResetCoreRecoversAMovedLocation(t *testing.T) {
 	}
 }
 
-// TestResetCoreRefusesPostgresCore proves a PG core is refused with the typed
-// boundary error instead of attempting an external backup.
-func TestResetCoreRefusesPostgresCore(t *testing.T) {
+// TestResetCoreRefusesUnknownEngineCore proves a core whose engine is not
+// sqlite (the removed postgres engine) is refused before any backup or open.
+func TestResetCoreRefusesUnknownEngineCore(t *testing.T) {
 	cfg := Config{
 		CoreMount: "team-pg",
-		Mounts: []storageengine.MountSpec{{
-			Name: "team-pg", Engine: storageengine.KindPostgres,
-			Postgres: &storageengine.PostgresSettings{DSNEnv: "KEEL_TEAM_DSN", Schema: "keel"},
-		}},
+		Mounts: []storageengine.MountSpec{
+			{Name: "team-pg", Engine: storageengine.Kind("postgres")},
+		},
 		IdentityFile: filepath.Join(t.TempDir(), AnchorFileName),
 	}
-	_, err := PlanResetCore(cfg)
-	if !errors.Is(err, ErrResetPostgresCore) {
-		t.Fatalf("PlanResetCore = %v, want ErrResetPostgresCore", err)
-	}
-	if !strings.Contains(err.Error(), "pg_dump") {
-		t.Fatalf("error does not name the PG boundary: %v", err)
-	}
-	_, err = ResetCoreResult(context.Background(), cfg, Deps{Logger: testLogger(t)}, filepath.Join(t.TempDir(), "backups"))
-	if !errors.Is(err, ErrResetPostgresCore) {
-		t.Fatalf("ResetCoreResult = %v, want ErrResetPostgresCore", err)
+	if _, err := PlanResetCore(cfg); !errors.Is(err, ErrUnknownEngine) {
+		t.Fatalf("PlanResetCore = %v, want ErrUnknownEngine", err)
 	}
 }
 

@@ -32,7 +32,7 @@ const engineDocs = () => ({
   engines: [
     {
       kind: "sqlite",
-      displayName: "SQLite (embedded)",
+      displayName: "liustack/SQLite (embedded)",
       builtIn: true,
       capabilities: {
         durable: true,
@@ -61,7 +61,7 @@ const mountsBody = (revision: number) => ({
       location: "/data/keel.db",
       health: "healthy",
     },
-    { name: "team-pg", engine: "postgres", location: "schema keel (dsn_env KEEL_TEAM_DSN)", health: "unchecked" },
+    { name: "team-sqlite", engine: "sqlite", location: "/data/team-sqlite.db", health: "unchecked" },
   ],
 });
 
@@ -122,11 +122,11 @@ const fakeTail = {
           health: "healthy",
         },
         {
-          name: "team-pg",
-          engine: "postgres",
+          name: "team-sqlite",
+          engine: "sqlite",
           core: false,
           boundScopes: ["board"],
-          location: "schema keel (dsn_env KEEL_TEAM_DSN)",
+          location: "/data/team-sqlite.db",
           health: "healthy",
         },
       ],

@@ -9,8 +9,10 @@
 //   steps.json            the browser + HTTP lane's steps/checks/exemptions
 //   delivery/*.json       the delivery lane's per-scenario results
 //   grep.json             the secret grep
-//   pg-dual-implementation.txt   the PostgreSQL suite output (optional)
 //   receipt.json          the process/port cleanup facts
+//
+// SQLite is the only engine (issue #749 removed PostgreSQL and its dual-
+// implementation lane).
 //
 // Usage:
 //   node scripts/keel-notify-e2e/report.mjs <run-dir>
@@ -53,7 +55,7 @@ if (openingSha && settledSha && openingSha === settledSha) {
   throw new Error("shots/03-notifications-panel.png and shots/04-notifications-live.png are the same frame");
 }
 
-// Delivery scenarios, PostgreSQL output, grep and receipt.
+// Delivery scenarios, grep and receipt.
 const deliveryDir = path.join(dir, "delivery");
 const delivery = fs.existsSync(deliveryDir)
   ? fs.readdirSync(deliveryDir)
@@ -64,45 +66,17 @@ const delivery = fs.existsSync(deliveryDir)
   : [];
 const grep = readJSON(path.join(dir, "grep.json"));
 const receipt = readJSON(path.join(dir, "receipt.json"));
-const pgText = fs.existsSync(path.join(dir, "pg-dual-implementation.txt"))
-  ? fs.readFileSync(path.join(dir, "pg-dual-implementation.txt"), "utf8")
-  : null;
-
-const pgSummary = pgText
-  ? {
-      pass: (pgText.match(/^--- PASS:/gm) ?? []).length,
-      fail: (pgText.match(/^--- FAIL:/gm) ?? []).length,
-      skips: (pgText.match(/^--- SKIP:/gm) ?? []).length,
-      dsnSkips: (pgText.match(/KEEL_TEST_DSN not set/g) ?? []).length,
-      packages: [...pgText.matchAll(/^ok\s+([^\t]+)\t/gm)].map((match) => match[1]),
-      deviceWrappers: [
-        "TestPGNotificationDeviceUpsertBranches",
-        "TestPGNotificationDeviceListPagination",
-        "TestPGNotificationDeviceDisableIdempotence",
-        "TestPGNotificationDeviceTouchThrottle",
-        "TestPGNotificationDeviceConcurrentUpsert",
-        "TestPGNotificationDeviceActiveAndGone",
-        "TestPGNotificationDeviceSchemaAndRLS",
-      ].map((name) => ({ name, passed: new RegExp(`^--- PASS: ${name} `, "m").test(pgText) })),
-    }
-  : null;
-
 const deliveryTotal = delivery.reduce((sum, entry) => sum + (entry.doc.assertions?.length ?? 0), 0);
 const deliveryFailed = delivery.reduce(
   (sum, entry) => sum + (entry.doc.assertions ?? []).filter((a) => !a.ok).length,
   0,
 );
 const browserChecks = steps.assertions ?? { total: 0, passed: 0 };
-const pgFailed = pgSummary ? pgSummary.fail + pgSummary.dsnSkips : 0;
-const pgMissing = pgSummary
-  ? pgSummary.deviceWrappers.filter((wrapper) => !wrapper.passed).length
-  : 0;
 const grepLeaks = (grep?.leaks?.length ?? 0) + (grep?.endpointPathLeaks?.length ?? 0);
 const verdict =
   deliveryFailed === 0 &&
   browserChecks.passed === browserChecks.total &&
-  grepLeaks === 0 &&
-  (!pgSummary || (pgFailed === 0 && pgMissing === 0))
+  grepLeaks === 0
     ? "PASS"
     : "FAIL";
 
@@ -152,18 +126,6 @@ const shotMeta = (steps.screenshots ?? []).length
        <td><code>${esc(JSON.stringify(entry.state))}</code></td></tr>`).join("")}
      </tbody></table></section>`
   : "";
-
-const pgSection = pgSummary
-  ? `<section class="card">
-      <h3>PostgreSQL dual implementation ${badge(pgFailed === 0 && pgMissing === 0)}</h3>
-      <p class="stats">PASS <b>${pgSummary.pass}</b> · FAIL <b>${pgSummary.fail}</b> · SKIP <b>${pgSummary.skips}</b> · DSN-gated skips <b>${pgSummary.dsnSkips}</b></p>
-      <p>Packages: <code>${esc(pgSummary.packages.join(", "))}</code></p>
-      <table><thead><tr><th>Result</th><th>Notification-device PostgreSQL wrapper</th></tr></thead><tbody>
-      ${pgSummary.deviceWrappers.map((w) => `<tr><td>${badge(w.passed)}</td><td><code>${esc(w.name)}</code></td></tr>`).join("")}
-      </tbody></table>
-    </section>`
-  : `<section class="card"><h3>PostgreSQL dual implementation</h3>
-      <p class="warn">Not run in this pass (no local PostgreSQL). The suites skip without KEEL_TEST_DSN; a skip is not a pass.</p></section>`;
 
 const grepCounts = Object.entries(grep?.materialCounts ?? {})
   .map(([kind, count]) => `${kind}=${count}`)
@@ -240,7 +202,6 @@ const html = `<!doctype html>
 <p><span class="verdict ${verdict === "PASS" ? "" : "bad"}">${verdict}</span>
  · delivery ${deliveryTotal - deliveryFailed}/${deliveryTotal} ·
  browser/HTTP ${browserChecks.passed}/${browserChecks.total} ·
- ${pgSummary ? `PostgreSQL ${pgSummary.pass} pass / ${pgFailed} fail` : "PostgreSQL skipped"} ·
  exemptions ${(steps.exemptions ?? []).length}</p>
 
 <h2>1. Delivery lane (real notify.Service + real webpush.Pusher)</h2>
@@ -257,9 +218,6 @@ ${shotGrid ? `<h3>Screenshots</h3><div class="shots">${shotGrid}</div>${shotMeta
 
 <h2>3. Security negative controls and secret grep</h2>
 ${grepSection}
-
-<h2>4. PostgreSQL dual implementation (keel-notify-devices 6.2)</h2>
-${pgSection}
 
 <h2>5. Exemptions (each printed with its reason)</h2>
 ${
@@ -278,5 +236,5 @@ fs.writeFileSync(path.join(dir, "report.html"), html);
 console.log(`report: ${path.join(dir, "report.html")}`);
 console.log(`verdict: ${verdict} · delivery failed ${deliveryFailed} · browser failed ${
   browserChecks.total - browserChecks.passed
-}${pgSummary ? ` · PostgreSQL failed ${pgFailed + pgMissing}` : ""}`);
+}`);
 if (verdict !== "PASS") process.exit(1);

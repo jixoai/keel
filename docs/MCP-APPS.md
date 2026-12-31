@@ -82,7 +82,7 @@ base-uri <baseUriDomains|'self'>; frame-ancestors 'self'
 | app 未发布 | 工具结果无 `details.app`，`mcp_apps` 无该行（半成品 app 不可挂载） |
 
 诊断条数每 app 上限 32 + 一条 `…N more dropped`；`_meta` 总量上限 64 KiB（超界整块忽略，
-文档仍可用）。审计已落持久表 `mcp_app_audit`（P3.7；PostgreSQL FORCE RLS + tenant_isolation，SQLite control schema v5 显式租户谓词 + NULL 租户全局行）：
+文档仍可用）。审计已落持久表 `mcp_app_audit`（P3.7；SQLite control schema v5，显式租户谓词 + NULL 租户全局行；PostgreSQL 已随 #749 删除）：
 文档取回/校验/缓存、`tools/call`、`resources/read`、`ui/message`、`ui/open-link`、
 `ui/update-model-context`、权限决定与协议违规都写标识/动作/结果/≤512 B 摘要，
 不含消息正文、凭据、token 或完整 URL query。

@@ -182,11 +182,9 @@ func TestCheckpointRecoveryRejectsUnreadBelowTail(t *testing.T) {
 	}
 
 	// Corrupt the projection to start after u3: it would hide the unread input.
-	if _, err := st.PoolForTest().Exec(ctx,
-		`UPDATE checkpoints SET kept_from_seq = $3 WHERE tenant_id = $1 AND session_id = $2`,
-		tenant, session, u3Seq+1); err != nil {
-		t.Fatalf("corrupt checkpoint: %v", err)
-	}
+	agentTenantExec(t, st, tenant,
+		`UPDATE checkpoints SET kept_from_seq = ?3 WHERE tenant_id = ?1 AND session_id = ?2`,
+		tenant.String(), session.String(), u3Seq+1)
 	cp, found, err := k.LoadCheckpoint(ctx, scope)
 	if err != nil || !found || cp.KeptFromSeq != u3Seq+1 {
 		t.Fatalf("corrupted checkpoint = (%+v, found=%v, err=%v)", cp, found, err)

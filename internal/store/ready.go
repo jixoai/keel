@@ -7,9 +7,7 @@ package store
 import (
 	"context"
 	"fmt"
-	"sort"
-	"strings"
-	"sync"
+
 	"time"
 )
 
@@ -152,6 +150,7 @@ var requiredTables = []string{
 	"plugin_state", "plugin_config", "plugin_dependency", "plugin_action_tasks",
 	"browser_port_journal",
 	"assistant_drafts",
+	"trigger_state",
 }
 
 // requiredColumns is the migrated-column contract: columns added after the base
@@ -267,14 +266,6 @@ var requiredColumns = []struct{ table, column string }{
 	{"checkpoints", "request_id"},
 }
 
-// readyProbeDelay is the test seam for the parallel timing bound: when set on
-// a Store by an in-package test, each probe sleeps for the duration it
-// represents before doing its work. It is nil in production (zero cost). Tests
-// use it to prove the total is the slowest probe, not the sum.
-func (s *Store) setReadyProbeDelay(fn func(probe string) time.Duration) {
-	s.readyProbeDelay = fn
-}
-
 // CheckReady verifies that the selected backend is reachable and the runtime
 // schema is present. It is the pre-existing seam (ReadyChecker) and now a thin
 // projection of ProbeReady: same acceptance semantics, same internal error text
@@ -287,147 +278,29 @@ func (s *Store) CheckReady(ctx context.Context) error {
 	return report.Err
 }
 
-// ProbeReady runs the readiness probes and reports which step failed and how
-// long each step took. On PostgreSQL the ping and the single merged
-// catalog/schema query run concurrently, so the call is bounded by the slowest
-// probe instead of their sum; the merged query checks tables, migrated columns
-// and the base-schema columns in one round trip. SQLite probes its control
-// database (schema version, tables) through the adapter.
+// ProbeReady runs the readiness probe and reports which step failed and how
+// long each step took. SQLite probes its control database (ping, schema
+// version, tables) through the adapter.
 //
-// Failure semantics are unchanged from CheckReady: an unreachable database is
-// a ping failure, a missing required table is a schema failure, a missing
-// migrated column (or an older schema) is a migration failure. The ordering of
-// the reports is dependency order, not completion order, so the state is
-// deterministic when more than one probe fails.
+// Failure semantics: an unreachable database is a ping failure, a missing
+// required table is a schema failure, a missing migrated column (or an older
+// schema) is a migration failure. The ordering of the reports is dependency
+// order, not completion order, so the state is deterministic when more than
+// one probe fails.
 func (s *Store) ProbeReady(ctx context.Context) ReadyReport {
 	started := time.Now()
-	if s.sqlite != nil {
-		report := s.sqlite.probeReady(ctx)
-		if _, ok := report.DurationOf(ReadyStepTotal); !ok {
-			report.Durations.Total = time.Since(started)
-			report.Measured = append(report.Measured, ReadyStepTotal)
-		}
-		return report
-	}
-	if s.pool == nil {
+	if s == nil || s.sqlite == nil {
 		return ReadyReport{
 			State: ReadyPing,
-			Err:   fmt.Errorf("store: ready: ping: no database pool"),
+			Err:   fmt.Errorf("store: ready: ping: no database handle"),
 		}
 	}
-	var (
-		wg                 sync.WaitGroup
-		pingErr, schemaErr error
-		missingTables      []string
-		missingColumns     []string
-		pingDur, schemaDur time.Duration
-	)
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		begin := time.Now()
-		if s.readyProbeDelay != nil {
-			time.Sleep(s.readyProbeDelay("ping"))
-		}
-		pingErr = s.pool.Ping(ctx)
-		pingDur = probeDuration(begin)
-	}()
-	go func() {
-		defer wg.Done()
-		begin := time.Now()
-		if s.readyProbeDelay != nil {
-			time.Sleep(s.readyProbeDelay("schema"))
-		}
-		missingTables, missingColumns, schemaErr = s.probeCatalog(ctx)
-		schemaDur = probeDuration(begin)
-	}()
-	wg.Wait()
-	total := probeDuration(started)
-	// The merged catalog query answers the table and migrated-column contract in
-	// one round trip, so there is no separate migration timing to report. The
-	// failure state still distinguishes a missing column (migration) from a
-	// missing table (schema), but the timed step is schema: Migration stays zero
-	// and unmeasured, and the metrics layer publishes only steps that ran.
-	durations := ReadyDurations{Ping: pingDur, Schema: schemaDur, Total: total}
-	measured := []ReadyStep{ReadyStepPing, ReadyStepSchema, ReadyStepTotal}
-	switch {
-	case pingErr != nil:
-		return ReadyReport{State: ReadyPing, Durations: durations, Measured: measured,
-			Err: fmt.Errorf("store: ready: ping: %w", pingErr)}
-	case schemaErr != nil:
-		return ReadyReport{State: ReadySchema, Durations: durations, Measured: measured,
-			Err: fmt.Errorf("store: ready: schema probe: %w", schemaErr)}
-	case len(missingTables) > 0:
-		sort.Strings(missingTables)
-		return ReadyReport{State: ReadySchema, Durations: durations, Measured: measured,
-			Err: fmt.Errorf("store: ready: missing tables: %s", strings.Join(missingTables, ", "))}
-	case len(missingColumns) > 0:
-		sort.Strings(missingColumns)
-		return ReadyReport{State: ReadyMigration, Durations: durations, Measured: measured,
-			Err: fmt.Errorf("store: ready: schema is older than this binary (missing columns: %s; run migrations)",
-				strings.Join(missingColumns, ", "))}
-	default:
-		return ReadyReport{State: ReadyOK, Durations: durations, Measured: measured}
+	report := s.sqlite.probeReady(ctx)
+	if _, ok := report.DurationOf(ReadyStepTotal); !ok {
+		report.Durations.Total = time.Since(started)
+		report.Measured = append(report.Measured, ReadyStepTotal)
 	}
-}
-
-// probeCatalog is the merged schema probe: one query returns the missing
-// required tables and the missing migrated columns. The table probe is anchored
-// on public (where store.Migrate writes); the column probe follows
-// current_schema(), exactly as the two-probe form did, so a probe running under
-// a temporary search_path still checks the schema it was pointed at.
-func (s *Store) probeCatalog(ctx context.Context) (missingTables, missingColumns []string, err error) {
-	tableArgs := make([]string, len(requiredTables))
-	copy(tableArgs, requiredTables)
-	columnTables := make([]string, len(requiredColumns))
-	columnNames := make([]string, len(requiredColumns))
-	for i, c := range requiredColumns {
-		columnTables[i], columnNames[i] = c.table, c.column
-	}
-	rows, err := s.pool.Query(ctx,
-		`WITH wanted_columns AS (
-		    SELECT t.table_name, c.column_name
-		      FROM unnest($2::text[]) WITH ORDINALITY AS t(table_name, ord)
-		      JOIN unnest($3::text[]) WITH ORDINALITY AS c(column_name, ord) USING (ord)
-		 ),
-		 missing_tables AS (
-		    SELECT w.name FROM unnest($1::text[]) AS w(name)
-		     WHERE to_regclass('public.' || w.name) IS NULL
-		 ),
-		 missing_columns AS (
-		    SELECT w.table_name, w.column_name FROM wanted_columns w
-		     WHERE NOT EXISTS (
-		       SELECT 1 FROM information_schema.columns ic
-		        WHERE ic.table_schema = current_schema()
-		          AND ic.table_name = w.table_name
-		          AND ic.column_name = w.column_name)
-		 )
-		 SELECT k.kind, k.name
-		   FROM (
-		     SELECT 'table'::text AS kind, name FROM missing_tables
-		     UNION ALL
-		     SELECT 'column'::text AS kind, table_name || '.' || column_name FROM missing_columns
-		   ) k
-		  ORDER BY k.kind, k.name`, tableArgs, columnTables, columnNames)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var kind, name string
-		if err := rows.Scan(&kind, &name); err != nil {
-			return nil, nil, err
-		}
-		if kind == "table" {
-			missingTables = append(missingTables, name)
-		} else {
-			missingColumns = append(missingColumns, name)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, nil, err
-	}
-	return missingTables, missingColumns, nil
+	return report
 }
 
 // CountPendingRuns reports the durable run queue depth. Pending means
@@ -435,25 +308,7 @@ func (s *Store) probeCatalog(ctx context.Context) (missingTables, missingColumns
 // point of view until a worker reclaims it, and shows up under
 // keel_leases_expired_total instead.
 func (s *Store) CountPendingRuns(ctx context.Context) (int64, error) {
-	if s.sqlite != nil {
-		return s.sqlite.countPendingRuns(ctx)
-	}
-	var n int64
-	if err := s.pool.QueryRow(ctx,
-		`SELECT count(*) FROM runs r
-		   JOIN sessions s ON s.tenant_id = r.tenant_id AND s.session_id = r.session_id
-		  WHERE s.head_run_id = r.run_id AND r.status = 'pending'`).Scan(&n); err != nil {
-		return 0, fmt.Errorf("store: count pending runs: %w", err)
-	}
-	return n, nil
-}
 
-// probeDuration reports the wall-clock cost of a probe. Some platforms expose
-// a coarse monotonic clock where an instant failure (for example, pinging a
-// closed pool) can measure as zero; a probe that ran still has a positive cost.
-func probeDuration(start time.Time) time.Duration {
-	if d := time.Since(start); d > 0 {
-		return d
-	}
-	return time.Nanosecond
+	return s.sqlite.countPendingRuns(ctx)
+
 }

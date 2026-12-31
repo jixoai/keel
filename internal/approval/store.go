@@ -74,21 +74,20 @@ func (s *MemoryStore) Save(_ context.Context, row Record) error {
 	return nil
 }
 
-// PostgresStore persists provenance rows through the core store, which owns the
-// SQL for both PostgreSQL and SQLite. The historical name is kept because
-// cmd/keel constructs it; it holds no pool and the same value serves a SQLite
-// tenant file (internal/store/approval_provenance.go, tenant schema v6).
-type PostgresStore struct {
+// SQLiteStore persists provenance rows through the core store, which owns the
+// SQL over the SQLite tenant file (internal/store/approval_provenance.go,
+// tenant schema v6). SQLite is the only backend (issue #749).
+type SQLiteStore struct {
 	core *store.Store
 }
 
-// NewPostgresStore wraps an opened store. The store selects the dialect.
-func NewPostgresStore(st *store.Store) *PostgresStore {
-	return &PostgresStore{core: st}
+// NewSQLiteStore wraps an opened store.
+func NewSQLiteStore(st *store.Store) *SQLiteStore {
+	return &SQLiteStore{core: st}
 }
 
 // Create inserts a row unless the decision already has one.
-func (s *PostgresStore) Create(ctx context.Context, row Record) (Record, bool, error) {
+func (s *SQLiteStore) Create(ctx context.Context, row Record) (Record, bool, error) {
 	tenantID, sessionID, decisionID, err := parseIDs(row)
 	if err != nil {
 		return Record{}, false, err
@@ -116,7 +115,7 @@ func (s *PostgresStore) Create(ctx context.Context, row Record) (Record, bool, e
 }
 
 // Get reads one row.
-func (s *PostgresStore) Get(ctx context.Context, tenantID, sessionID, decisionID uuid.UUID) (Record, error) {
+func (s *SQLiteStore) Get(ctx context.Context, tenantID, sessionID, decisionID uuid.UUID) (Record, error) {
 	row, err := s.core.GetApprovalProvenance(ctx, tenantID, sessionID, decisionID)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
@@ -128,7 +127,7 @@ func (s *PostgresStore) Get(ctx context.Context, tenantID, sessionID, decisionID
 }
 
 // List returns the session's rows, newest first.
-func (s *PostgresStore) List(ctx context.Context, tenantID, sessionID uuid.UUID) ([]Record, error) {
+func (s *SQLiteStore) List(ctx context.Context, tenantID, sessionID uuid.UUID) ([]Record, error) {
 	rows, err := s.core.ListApprovalProvenance(ctx, tenantID, sessionID)
 	if err != nil {
 		return nil, fmt.Errorf("approval: list provenance: %w", err)
@@ -141,7 +140,7 @@ func (s *PostgresStore) List(ctx context.Context, tenantID, sessionID uuid.UUID)
 }
 
 // Save rewrites the mutable columns of a row.
-func (s *PostgresStore) Save(ctx context.Context, row Record) error {
+func (s *SQLiteStore) Save(ctx context.Context, row Record) error {
 	tenantID, sessionID, decisionID, err := parseIDs(row)
 	if err != nil {
 		return err

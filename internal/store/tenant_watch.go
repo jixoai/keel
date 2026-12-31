@@ -1,50 +1,60 @@
 package store
 
-// Cross-process tenant-file wakeups for the embedded SQLite profile.
+// Cross-process identity invalidation for the embedded SQLite profile.
 //
-// A commit made by another process (an overlapping upgrade, the CLI, an
-// external writer) never reaches this process's in-memory identity fanout, so
-// an open identity SSE stream would wait for its fallback scan. SQLite's PRAGMA
-// data_version is the portable signal that some other connection committed a
-// change to the file; sqliteadapter.WatchDataVersion turns it into a coalescing
-// channel.
+// Identity rows (accounts, roles, profiles, Bots, TeamBots, permission groups,
+// grants, sessions, projects, sandboxes) live in the tenant's database file,
+// not in the control file. The HTTP handlers publish an in-process invalidation
+// fact after a successful write, but a commit made by another process never
+// reaches this process's hub, so GET /v1/identity/events stays silent until the
+// page is reloaded.
 //
-// The probes are reference-counted per tenant, not per session or subscriber:
-// one probe per open tenant file is enough, because a data_version change names
-// no row. This probe serves identity SSE (identity_bus.go) only: session SSE
-// uses the liustack cdc/queue Follow watcher (cdc_watch.go) so identity keeps
-// one coarse file-change detector across many identity tables. The last cancel
-// stops the probe and releases the tenant handle the probe held. That reference
-// keeps the file out of the tenant LRU's eviction target set for as long as an
-// identity stream depends on it. A tenant whose probe cannot start (for
-// example, its file cannot be opened) leaves identity subscriptions working
-// through the in-process identity hub (PublishTenantIdentityEvent).
+// The identity stream therefore runs its own liustack cdc/queue Follow watcher
+// over the tenant file's identity tables (identityCDCTables, cdc_watch.go):
+// cdc.Watch installs AFTER INSERT/UPDATE/DELETE triggers in the same
+// transaction as each row write, queue.Follow delivers every committed change
+// to every process (same-process commits wake through the driver's per-file
+// signal, other processes within the driver's ~0.1s poller). The change names
+// the table (`cdc:<table>`), not a row the client should render: the stream
+// emits the coarse `all` invalidation fact and the client re-reads the
+// projections it already loaded. A rolled-back write leaves no trigger message
+// and no wake.
+//
+// The watch set is the 24 projection tables the client re-reads on `all`
+// (identityCDCTables). It is NOT the whole tenant file: the old PRAGMA
+// data_version probe was a whole-file signal, while tables such as devices,
+// model_settings, notification_devices, plugin_state/config, mcp_app_contexts,
+// auth_events and blobs are outside the set (their UI reads are not on the
+// identity stream; design.md §3.1 of keel-liustack-sqlite-only).
+//
+// The watcher is reference-counted per tenant: the first identity subscriber
+// starts it, the last cancel stops it. It holds a tenant-pool reference while
+// it runs so the LRU cannot evict the file, and Store.Close stops every watcher
+// before closing the backend. The lifecycle mirrors the session cdc watcher
+// (cdc_watch.go): a failed start retries with bounded backoff, a dead watcher
+// is replaced for the live subscribers, and the start/recovery emits one
+// coarse wake covering the startup baseline window and any outage.
+//
+// The old PRAGMA data_version probe (tenant_watch.go's predecessor,
+// sqliteadapter.WatchDataVersion) is removed: cdc/queue is the single change
+// notification channel and the probe is no longer a documented exception.
 
 import (
 	"context"
 	"errors"
 	"log/slog"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/liustack/sqlite/queue"
 )
 
-// tenantEventWatch is one cross-process identity probe and the number of live
-// identity subscribers depending on it. The entry is published in the map before the
-// probe starts, because starting can cold-open the tenant file (migration,
-// bounded busy retries) and that must not hold watchMu. stop is nil until the
-// start attempt finishes (or forever, when it failed); stopped marks an entry
-// that lost its last subscriber (or the Store closed) while the start was still
-// in flight, so the starter must stop the probe it just created. dead marks an
-// entry whose probe exited (a failed PRAGMA read, a closed pool); it is removed
-// from the map so no later subscriber can share a watcher that will never fire.
-// retry marks an entry whose start failed; the entry stays (so its refs are not
-// lost) and a bounded backoff re-attempts the start. If every attempt fails the
-// entry is dropped, so a later subscriber starts a fresh probe. startGen
-// identifies this attempt chain: only the owner of the current chain may start
-// the final probe.
-type tenantEventWatch struct {
+// tenantIdentityWatch is one per-tenant identity cdc/queue watcher and its live
+// subscriber count. refs keep one watcher per tenant; a failed start retries
+// with bounded backoff; an abandoned start is stopped without waking a newer
+// subscriber; dead marks an entry whose watcher exited (a Follow error, closed
+// handle) and is removed so no later subscriber shares it.
+type tenantIdentityWatch struct {
 	refs     int
 	stop     func()
 	stopped  bool
@@ -54,25 +64,17 @@ type tenantEventWatch struct {
 	startGen int
 }
 
-// maxTenantWatchAttempts bounds the startup retry chain. A file that stays
-// unopenable must not leave a live entry that later subscribers share: after
-// the last attempt the entry is dropped (the same rule as a dead probe), so a
-// later subscriber starts a fresh probe of its own.
-const maxTenantWatchAttempts = 5
+// maxIdentityWatchAttempts bounds the identity watcher's startup retry chain.
+const maxIdentityWatchAttempts = 5
 
-// tenantWatchRetryDelay is the bounded backoff before a failed start is
-// re-attempted: 100ms, 200ms, 400ms, 800ms for the four retries after the
-// first failure. A transient busy/locked file recovers quickly; the cap keeps
-// a permanently broken file from spinning.
-func tenantWatchRetryDelay(attempt int) time.Duration {
+// identityWatchRetryDelay is the bounded backoff before a failed start is
+// re-attempted: 100ms, 200ms, 400ms, 800ms.
+func identityWatchRetryDelay(attempt int) time.Duration {
 	return 100 * time.Millisecond * time.Duration(1<<uint(attempt-1))
 }
 
-// watchRetrySleep is the test/evidence seam for the retry backoff: a test can
-// hold the retry before its re-attempt, commit a write in the outage window,
-// then release it, so the recovery wake (not the probe's own poll) must
-// announce that write. Production leaves retrySleep nil (the real delay).
-func (s *Store) watchRetrySleep(attempt int) {
+// identityWatchRetrySleep is the test/evidence seam for the retry backoff.
+func (s *Store) identityWatchRetrySleep(attempt int) {
 	s.watchMu.Lock()
 	hook := s.retrySleep
 	s.watchMu.Unlock()
@@ -80,81 +82,59 @@ func (s *Store) watchRetrySleep(attempt int) {
 		hook(attempt)
 		return
 	}
-	time.Sleep(tenantWatchRetryDelay(attempt))
+	time.Sleep(identityWatchRetryDelay(attempt))
 }
 
-// retainTenantWatch adds one subscriber reference to the tenant's probe,
-// starting the probe on the first reference. It must be called after the
-// subscriber is registered and the bus lock is released: the probe can publish
-// its first signal immediately, and a publisher that needs the bus lock while
-// this function holds it would deadlock.
+// retainTenantWatch adds one identity subscriber reference to the tenant's cdc
+// watcher, starting it on the first reference. It runs outside watchMu when
+// the start may cold-open the tenant file.
 func (s *Store) retainTenantWatch(tenantID uuid.UUID) {
 	if s == nil || s.sqlite == nil || tenantID == uuid.Nil {
 		return
 	}
 	s.watchMu.Lock()
 	if s.watchTenants == nil {
-		s.watchTenants = make(map[uuid.UUID]*tenantEventWatch)
+		s.watchTenants = make(map[uuid.UUID]*tenantIdentityWatch)
 	}
 	if w := s.watchTenants[tenantID]; w != nil && !w.dead {
 		w.refs++
 		s.watchMu.Unlock()
 		return
 	}
-	w := &tenantEventWatch{refs: 1}
+	w := &tenantIdentityWatch{refs: 1}
 	s.watchTenants[tenantID] = w
 	s.watchMu.Unlock()
-	// The probe start may open the tenant file for the first time. It runs
-	// outside watchMu: another tenant's subscribe/cancel, Store.Close and
-	// release all take that lock and must not wait behind a cold open's
-	// migration and busy retries.
-	s.startTenantWatch(tenantID, w)
+	s.startIdentityWatch(tenantID, w)
 }
 
-// startTenantWatch runs one probe start attempt issued by retainTenantWatch.
-// It publishes stop back to the entry under watchMu; if the entry was already
-// abandoned (last cancel, Store.Close), no one else will ever see stop, so this
-// function stops the probe itself instead of leaking it.
-func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
+// startIdentityWatch runs one identity watcher start attempt. Starting can
+// cold-open the tenant file (migration + bounded busy retries); it must not
+// hold watchMu, so other tenants' subscribe/cancel and Store.Close stay
+// responsive.
+func (s *Store) startIdentityWatch(tenantID uuid.UUID, w *tenantIdentityWatch) {
 	ctx, cancel := context.WithCancel(context.Background())
-	stop, done, err := s.sqlite.watchTenantEvents(ctx, tenantID, func() {
-		// Identity is the only consumer of the data_version probe: session SSE
-		// uses liustack cdc/queue Follow (cdc_watch.go), so a probe wake only
-		// publishes the coarse identity signal.
+	stop, done, err := s.sqlite.watchTenantIdentityCDC(ctx, tenantID, func() {
 		s.PublishTenantIdentityEvent(tenantID)
 	})
 	if err == nil {
-		err = s.consumeWatchFailure(tenantID)
+		err = s.consumeIdentityWatchFailure(tenantID)
 		if err != nil {
-			// The probe started, but the test injected a failure in place of the
-			// open: stop it exactly as a real failed start would.
-			stopWatchEarly := func() {
-				cancel()
-				if stop != nil {
-					stop()
-				}
+			cancel()
+			if stop != nil {
+				stop()
 			}
-			stopWatchEarly()
 			stop, done = nil, nil
 		}
 	}
 	if err != nil {
 		cancel()
-		// One line per failed start, not per subscriber: delivery continues
-		// through the SSE handler's 30s fallback scan. A store that closed
-		// under the start is expected at shutdown, not a degraded watcher.
 		closed := errors.Is(err, errTenantPoolClosed)
 		if closed {
-			slog.Default().Debug("identity event watcher not started: store closed", "tenant_id", tenantID)
+			slog.Default().Debug("identity event cdc watcher not started: store closed", "tenant_id", tenantID)
 		} else {
-			slog.Default().Warn("identity event cross-process watcher unavailable; retrying with backoff",
+			slog.Default().Warn("identity event cdc watcher unavailable; retrying with backoff",
 				"tenant_id", tenantID, "err", err)
 		}
-		// A failed start (not a shutdown) must not leave an entry whose stop
-		// will never exist: that would be a probe later subscribers share and
-		// wait on forever. Keep the live refs, mark the entry failed, and retry
-		// with bounded backoff. A success publishes one wake so the outage
-		// cannot silently swallow writes (the new probe baselines at its start).
 		if !closed {
 			s.watchMu.Lock()
 			if s.watchTenants[tenantID] != w {
@@ -171,7 +151,7 @@ func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
 			if stopped {
 				return
 			}
-			go s.retryTenantWatch(tenantID, w, attempt, gen)
+			go s.retryIdentityWatch(tenantID, w, attempt, gen)
 		}
 		return
 	}
@@ -189,41 +169,30 @@ func (s *Store) startTenantWatch(tenantID uuid.UUID, w *tenantEventWatch) {
 	}
 	s.watchMu.Unlock()
 	if abandoned {
-		// Nobody is waiting on this probe: the last subscriber canceled (or the
-		// Store closed) while the start was in flight, and a newer subscription
-		// has its own entry. Publishing here would hand that newer subscriber an
-		// extra `all` beyond its own start wake.
+		// Nobody is waiting on this watcher: the last subscriber canceled (or
+		// the Store closed) while the start was in flight. Stopping it must not
+		// publish an extra `all` beyond the newer subscriber's own start.
 		stopWatch()
+		return
 	}
+	// The watcher started at the position queue.Last gave after cdc.Watch. A
+	// commit made between the subscriber's own read and that baseline produces
+	// no Follow message, so the start publishes one coarse identity wake: every
+	// loaded projection re-reads. A recovered watcher also needs this wake to
+	// cover writes made while no watcher ran.
+	s.PublishTenantIdentityEvent(tenantID)
 	if done == nil {
 		return
 	}
-	if !abandoned {
-		// The probe baselines at the data_version it read during startup. A
-		// commit made by another process after the subscriber's own read but
-		// before that baseline produces no later signal, so the start itself
-		// publishes one identity wake: every loaded projection re-reads its
-		// durable rows, closing the window for the first subscription as well as
-		// a replacement. Scoped to the live attempt: an abandoned start has no
-		// subscriber to tell. A probe restarted after a failure or death also
-		// needs this wake to cover writes made while no probe ran.
-		s.PublishTenantIdentityEvent(tenantID)
-	}
-	// A probe can die without an explicit stop (a failed PRAGMA read, a closed
-	// pool). Its entry must not stay in the map: new subscribers would share a
-	// watcher that will never fire again. watchTenantExited drops the entry and,
-	// while subscribers are still live, starts a fresh probe for them so their
-	// existing identity channels recover without a reconnect.
 	go func() {
 		<-done
-		s.watchTenantExited(tenantID, w)
+		s.identityWatchExited(tenantID, w)
 	}()
 }
 
-// consumeWatchFailure is the test/evidence seam for a failed probe start: a
-// queued error is returned once, so a test can prove the retry chain without
-// breaking the tenant file (production leaves failWatch nil).
-func (s *Store) consumeWatchFailure(tenantID uuid.UUID) error {
+// consumeIdentityWatchFailure is the test seam for a failed start: a queued
+// error is returned once (production leaves failWatch nil).
+func (s *Store) consumeIdentityWatchFailure(tenantID uuid.UUID) error {
 	s.watchMu.Lock()
 	defer s.watchMu.Unlock()
 	if s.failWatch == nil {
@@ -237,38 +206,31 @@ func (s *Store) consumeWatchFailure(tenantID uuid.UUID) error {
 	return err
 }
 
-// retryTenantWatch re-attempts a failed probe start after the bounded backoff.
-// It runs outside watchMu and re-checks the entry: a cancel, Store.Close or a
-// concurrent replacement owns the outcome then. The attempt chain is bounded;
-// after the last failure the entry is dropped so a later subscriber starts a
-// fresh probe (never a dead entry it would share).
-func (s *Store) retryTenantWatch(tenantID uuid.UUID, w *tenantEventWatch, attempt, gen int) {
-	s.watchRetrySleep(attempt)
+// retryIdentityWatch re-attempts a failed watcher start after bounded backoff.
+func (s *Store) retryIdentityWatch(tenantID uuid.UUID, w *tenantIdentityWatch, attempt, gen int) {
+	s.identityWatchRetrySleep(attempt)
 	s.watchMu.Lock()
 	current := s.watchTenants[tenantID]
 	if current != w || w.stopped || w.startGen != gen || w.stop != nil {
 		s.watchMu.Unlock()
 		return
 	}
-	if attempt >= maxTenantWatchAttempts {
+	if attempt >= maxIdentityWatchAttempts {
 		w.dead = true
 		delete(s.watchTenants, tenantID)
 		s.watchMu.Unlock()
-		slog.Default().Warn("identity event cross-process watcher gave up after bounded retries; a later subscription restarts it",
+		slog.Default().Warn("identity event cdc watcher gave up after bounded retries; a later subscription restarts it",
 			"tenant_id", tenantID, "attempts", attempt)
 		return
 	}
 	s.watchMu.Unlock()
-	s.startTenantWatch(tenantID, w)
+	s.startIdentityWatch(tenantID, w)
 }
 
-// watchTenantExited removes a probe entry after its fanout goroutine exited.
-// The delete and the replacement entry are published in one watchMu critical
-// section, so a concurrent release either decrements the old entry (before) or
-// the replacement (after), never a count that has already moved. When
-// subscribers are still registered, their reference count moves to a fresh
-// entry and a new probe starts; the subscribers' bus channels are unchanged.
-func (s *Store) watchTenantExited(tenantID uuid.UUID, w *tenantEventWatch) {
+// identityWatchExited removes a watcher entry after its Follow goroutine
+// exited. While subscribers remain, a replacement watcher starts for them so
+// their existing wake channels recover without a reconnect.
+func (s *Store) identityWatchExited(tenantID uuid.UUID, w *tenantIdentityWatch) {
 	s.watchMu.Lock()
 	if s.watchTenants[tenantID] != w {
 		s.watchMu.Unlock()
@@ -277,34 +239,19 @@ func (s *Store) watchTenantExited(tenantID uuid.UUID, w *tenantEventWatch) {
 	refs := w.refs
 	w.dead = true
 	delete(s.watchTenants, tenantID)
-	var next *tenantEventWatch
-	publishExisting := false
-	if refs > 0 {
-		if existing := s.watchTenants[tenantID]; existing != nil {
-			// A concurrent subscriber already started a replacement; it
-			// inherits the live references. Force one coarse re-read because a
-			// commit may have landed between this probe's exit and that start.
-			existing.refs += refs
-			publishExisting = true
-		} else {
-			// A replacement after a death: the start publishes the identity wake
-			// (session SSE has its own cdc/queue watcher).
-			next = &tenantEventWatch{refs: refs}
-			s.watchTenants[tenantID] = next
-		}
+	var next *tenantIdentityWatch
+	if refs > 0 && !w.stopped {
+		next = &tenantIdentityWatch{refs: refs}
+		s.watchTenants[tenantID] = next
 	}
 	s.watchMu.Unlock()
-	if publishExisting {
-		s.PublishTenantIdentityEvent(tenantID)
-	}
 	if next != nil {
-		s.startTenantWatch(tenantID, next)
+		s.startIdentityWatch(tenantID, next)
 	}
 }
 
-// releaseTenantWatch drops one subscriber reference. The last one stops the
-// probe and releases the tenant handle it held. If the probe is still starting
-// (stop is nil), the starter observes stopped and stops it.
+// releaseTenantWatch drops one identity subscriber reference. The last one
+// stops the watcher and releases the tenant handle it held.
 func (s *Store) releaseTenantWatch(tenantID uuid.UUID) {
 	if s == nil || s.sqlite == nil || tenantID == uuid.Nil {
 		return
@@ -329,10 +276,8 @@ func (s *Store) releaseTenantWatch(tenantID uuid.UUID) {
 	}
 }
 
-// stopTenantWatches stops every probe this Store started. Close calls it before
-// the backend closes its pools; a probe's connection pool and tenant-handle
-// reference are released here (or by the starter, when its open is still in
-// flight), not by the backend close.
+// stopTenantWatches stops every identity watcher this Store started. Close
+// calls it before the backend closes its pools.
 func (s *Store) stopTenantWatches() {
 	if s == nil {
 		return
@@ -353,71 +298,28 @@ func (s *Store) stopTenantWatches() {
 	}
 }
 
-// watchTenantCount is the test/evidence seam for the probe lifecycle.
+// watchTenantCount is the test/evidence seam for the identity watcher entries.
 func (s *Store) watchTenantCount() int {
 	s.watchMu.Lock()
 	defer s.watchMu.Unlock()
 	return len(s.watchTenants)
 }
 
-// watchTenantEvents starts one cross-process data_version probe on the tenant's
-// file. It acquires a tenant-pool reference (so the LRU cannot evict the file
-// while subscribers depend on it) and holds it until stop runs. ctx bounds
-// startup only; the returned stop is idempotent and stops the probe and the
-// reference together.
-func (b *sqliteBackend) watchTenantEvents(ctx context.Context, tenantID uuid.UUID, signal func()) (func(), <-chan struct{}, error) {
-	beforeBaseline := b.beforeBaseline
-	return b.watchTenantEventsWithBaselineHook(ctx, tenantID, signal, beforeBaseline)
+// watchTenantIdentityCDC starts one per-tenant identity cdc/queue watcher over
+// identityCDCTables. onWakes is the coarse identity signal for a change, a gap,
+// changes lost or a recovery.
+func (b *sqliteBackend) watchTenantIdentityCDC(ctx context.Context, tenantID uuid.UUID, onWakes func()) (func(), <-chan struct{}, error) {
+	return b.watchTenantCDC(ctx, tenantID, identityCDCTables, &b.identityCDCActive, b.beforeIdentityCDCLast,
+		func(*queue.Message) {
+			// Every identity table write is a coarse invalidation: the client
+			// re-reads the projections it already loaded through their
+			// ordinary authorized routes (one coalesced `all` frame per second
+			// per connection at the edge).
+			onWakes()
+		},
+		onWakes)
 }
 
-// watchTenantEventsWithBaselineHook is the body of watchTenantEvents with the
-// startup seam threaded through, so a test can commit a write after the probe's
-// connection is open and before its baseline PRAGMA is read.
-func (b *sqliteBackend) watchTenantEventsWithBaselineHook(ctx context.Context, tenantID uuid.UUID, signal func(), beforeBaseline func()) (func(), <-chan struct{}, error) {
-	db, release, err := b.tenantDB(ctx, tenantID)
-	if err != nil {
-		return nil, nil, err
-	}
-	watchCtx, cancel := context.WithCancel(ctx)
-	wake, stopWatch, err := db.WatchDataVersionWithSeam(watchCtx, beforeBaseline)
-	if err != nil {
-		cancel()
-		release()
-		return nil, nil, err
-	}
-	b.watchActive.Add(1)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		defer b.watchActive.Add(-1)
-		// The tenant-pool reference is released exactly when the probe
-		// goroutine exits: an explicit stop, a canceled context or a failed
-		// query (the 30s fallback then takes over) all land here.
-		defer release()
-		for {
-			select {
-			case <-watchCtx.Done():
-				return
-			case _, ok := <-wake:
-				if !ok {
-					return
-				}
-				signal()
-			}
-		}
-	}()
-	var once sync.Once
-	stop := func() {
-		once.Do(func() {
-			cancel()
-			stopWatch()
-			// Wait for the fanout goroutine so a stopped probe cannot publish
-			// after the handle is released.
-			<-done
-		})
-	}
-	return stop, done, nil
-}
-
-// activeWatches is the test/evidence seam for the probe goroutines.
-func (b *sqliteBackend) activeWatches() int32 { return b.watchActive.Load() }
+// identityCDCActiveWatches is the test/evidence seam for the identity watcher
+// goroutines.
+func (b *sqliteBackend) identityCDCActiveWatches() int32 { return b.identityCDCActive.Load() }

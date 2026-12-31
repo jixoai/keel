@@ -21,7 +21,7 @@ hero:
 
 features:
   - title: 账本是唯一真值
-    details: 每次状态变化都是 core 存储里一行 append-only 事件——core/内核只使用 SQLite；PostgreSQL 只是 board/superagent 等非 core 命名空间的外部 mount。checkpoint 与转录都是投影；run 只是会话上的一把租约，不是内存里的对象。
+    details: 每次状态变化都是 core 存储里一行 append-only 事件——SQLite（github.com/liustack/sqlite）是唯一引擎；PostgreSQL 已随 issue #749 删除。checkpoint 与转录都是投影；run 只是会话上的一把租约，不是内存里的对象。
     link: /zh/core/architecture
   - title: 无状态执行
     details: 任意 await 点 kill -9 都安全。新 owner 以更高的 fencing epoch 接管租约，从账本重建后继续——不丢事件，不重复最终回复。
@@ -51,8 +51,7 @@ Keel 是通用的、无状态的、多租户**智能体运行时**。它回答�
 | **Harness** | Core 之上的产品层：会话、审批、插件、触发器、子代理、TUI 与 Web UI | `./cmd/keel`（`keel serve`），文档 `/zh/harness/` |
 
 Keel 是 [PI](https://github.com/earendil-works/pi) 的 Go 重构：接口、事件语义与生态产物
-（`SKILL.md`、MCP、压缩、遥测）以 PI 为唯一参照；只替换运行时（SQLite 默认 + 外部 PostgreSQL
-mount / SSE / 多租户 / 2GB）。
+（`SKILL.md`、MCP、压缩、遥测）以 PI 为唯一参照；只替换运行时（内嵌的单一 SQLite 引擎 / SSE / 多租户 / 2GB）。
 loop 本体由 [pigo](https://github.com/smallnest/pigo)（MIT）搬运最小必要代码后改造，保留原始版权头。
 
 ## 30 秒快速开始
@@ -77,19 +76,18 @@ chmod +x keel
 ```
 
 每个平台只发布一个 `keel` 归档：内嵌网页客户端、平台原生客户端（有则内嵌）与
-**SQLite 引擎**，没有 PostgreSQL 运行时需要下载，也没有 `keel-full`/`keel-lite` 变体。
+**SQLite 引擎**，没有外部数据库运行时需要下载，也没有 `keel-full`/`keel-lite` 变体。
 不需要 Docker、不需要 `KEEL_DSN`、不需要 `createdb`、不需要 setup token：`keel start`
 会在 `$KEEL_HOME/data/keel.db` 建本地 SQLite mount，以 `auth=local-only` 起 Harness，
 并打开 `http://127.0.0.1:13750`（打包的 macOS 客户端在该源上打开原生窗口）。
-`keel uninstall` 移除应用但保留数据（`--purge` 才删）。需要 PostgreSQL 时显式声明外部
-`[[storage.mounts]] engine = "postgres"` mount；见
+`keel uninstall` 移除应用但保留数据（`--purge` 才删）。需要多个 mount 时声明
+`[[storage.mounts]] engine = "sqlite"` 条目；见
 [存储 mount](https://github.com/jixoai/keel/blob/main/docs/STORAGE-MOUNTS.md)。
 
 单一归档、镜像与更新设置见[下载](/zh/downloads)。
 
 源码构建（`git clone`、`go build`）同样可用，并且也走 `keel start`；见仓库 README。
-Docker compose 变体是在 `/data` 卷上运行自包含的 SQLite 运行时（无 PostgreSQL service），
-二进制从不内嵌 PostgreSQL。
+Docker compose 变体是在 `/data` 卷上运行自包含的 SQLite 运行时（无外部数据库 service）。
 
 打开 `http://127.0.0.1:13750`，输入 setup token 与首个超管的用户名/密码，设置即完成并直接进入应用。
 没有口令，也没有“第一个访问者自动成为超管”的路径。机器客户端用绑定到 Bot 的 key

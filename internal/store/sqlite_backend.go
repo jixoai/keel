@@ -134,23 +134,26 @@ type sqliteBackend struct {
 	// oauthLocks is the in-process MCP OAuth refresh lock set (one process is
 	// the supported SQLite profile; no cross-process claim).
 	oauthLocks *keyedLockSet
-	// watchActive counts live identity data_version probes (tenant_watch.go).
-	// It is a test/evidence seam.
-	watchActive atomic.Int32
 	// cdcActive counts live cdc/queue session-event watchers (cdc_watch.go).
 	cdcActive atomic.Int32
+	// identityCDCActive counts live identity cdc/queue watchers
+	// (tenant_watch.go). It is a test/evidence seam.
+	identityCDCActive atomic.Int32
 	// beforeCDCLast is the test/evidence seam for the cdc watcher's startup
 	// window: it runs after cdc.Watch and before queue.Last, so a test can
 	// commit a write that the new watcher's baseline cannot see. Production
 	// leaves it nil.
 	beforeCDCLast func()
-	// beforeBaseline is the test/evidence seam for the probe's startup window:
-	// it runs after the probe connection is open and before the baseline
-	// PRAGMA, so a test can commit a write the probe cannot observe. Production
-	// leaves it nil.
-	beforeBaseline func()
-	closeOnce      sync.Once
-	closeErr       error
+	// beforeIdentityCDCLast is the same startup seam for the identity watcher.
+	beforeIdentityCDCLast func()
+	// beforeCDCRecoveryRetry is the test/evidence seam for the recovery path:
+	// it runs after a terminal queue.Follow error closed the CDC handle and
+	// before the bounded backoff retries. A test cancels the watcher inside
+	// this window to prove the deferred cleanup still drops the triggers with
+	// currentDB nil (review P1). Production leaves it nil.
+	beforeCDCRecoveryRetry func()
+	closeOnce              sync.Once
+	closeErr               error
 }
 
 var _ sqliteSubset = (*sqliteBackend)(nil)
@@ -949,6 +952,44 @@ func (b *sqliteBackend) getSubmissionByRequest(ctx context.Context, tenantID, se
 	}
 	defer release()
 	return getSubmissionByRequestDB(ctx, db, tenantID, sessionID, requestID)
+}
+
+func (b *sqliteBackend) getSubmission(ctx context.Context, tenantID, submissionID uuid.UUID) (SubmissionRow, error) {
+	db, release, err := b.tenantDB(ctx, tenantID)
+	if err != nil {
+		return SubmissionRow{}, err
+	}
+	defer release()
+	row, err := scanSubmissionSQLite(db.QueryRow(ctx,
+		`SELECT `+submissionColumns+` FROM submissions
+		 WHERE tenant_id=?1 AND submission_id=?2`,
+		tenantID.String(), submissionID.String()))
+	if errors.Is(err, ErrNotFound) {
+		return SubmissionRow{}, ErrSubmissionNotFound
+	}
+	if err != nil {
+		return SubmissionRow{}, fmt.Errorf("store: get submission: %w", err)
+	}
+	return row, nil
+}
+
+func (b *sqliteBackend) saveSubmission(ctx context.Context, row SubmissionRow) error {
+	return b.withTenantWrite(ctx, row.TenantID, func(db *sqliteadapter.Tx) error {
+		tag, err := db.Exec(ctx,
+			`UPDATE submissions SET status=?3, type=?4, entry_id=?5, answer_id=?6,
+			                       reason=NULLIF(?7,''), detail=?8, seq=?9, updated_at=?10
+			 WHERE tenant_id=?1 AND submission_id=?2`,
+			row.TenantID.String(), row.SubmissionID.String(), row.Status, row.Type,
+			int64OrNil(row.EntryID), int64OrNil(row.AnswerID), row.Reason,
+			sqliteTextOrNil(row.Detail), int64OrNil(row.Seq), microsNow())
+		if err != nil {
+			return fmt.Errorf("store: save submission: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrSubmissionNotFound
+		}
+		return nil
+	})
 }
 
 func getSubmissionByRequestDB(ctx context.Context, db storage.RowQueryer, tenantID, sessionID uuid.UUID, requestID string) (SubmissionRow, error) {

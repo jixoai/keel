@@ -410,17 +410,12 @@ func (s *Store) sandboxDeviceExists(ctx context.Context, db projectDB, tenantID 
 }
 
 // sandboxOwnerExists reports an owner bot that does not exist in this tenant.
-// PostgreSQL locks the Bot row FOR SHARE so a concurrent DeleteBot (which takes
-// FOR UPDATE) either sees the new Sandbox or makes this writer fail after the
-// delete commits; SQLite's tenant write transaction is already exclusive.
+// The tenant write transaction is exclusive, so a concurrent DeleteBot cannot
+// commit between this check and the Sandbox insert.
 func (s *Store) sandboxOwnerExists(ctx context.Context, db projectDB, tenantID uuid.UUID, botID string) error {
-	lock := ""
-	if s.sqlite == nil {
-		lock = " FOR SHARE"
-	}
 	var one int
 	err := db.QueryRow(ctx, s.projectQuery(
-		`SELECT 1 FROM bots WHERE tenant_id = ? AND bot_id = ?`+lock),
+		`SELECT 1 FROM bots WHERE tenant_id = ? AND bot_id = ?`),
 		s.projectIDArg(tenantID), botID).Scan(&one)
 	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, ErrNotFound) {
 		return invalidIdentity("create sandbox", "owner bot %s does not exist", botID)

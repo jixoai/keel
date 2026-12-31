@@ -114,8 +114,12 @@ func TestSubagentLinkProjection(t *testing.T) {
 	}
 
 	// A finished run frees the width slot.
-	if _, err := st.PoolForTest().Exec(ctx,
-		`UPDATE runs SET status = 'done' WHERE tenant_id = $1 AND session_id = $2`, tenant, child); err != nil {
+	if err := st.TenantScoped(ctx, tenant, func(tx TenantTx) error {
+		_, err := tx.Exec(ctx,
+			`UPDATE runs SET status = 'done' WHERE tenant_id = ?1 AND session_id = ?2`,
+			tenant.String(), child.String())
+		return err
+	}); err != nil {
 		t.Fatal(err)
 	}
 	active, err = st.CountActiveSubagentChildren(ctx, tenant, root)

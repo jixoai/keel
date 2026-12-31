@@ -1,0 +1,111 @@
+# no-pg evidence (issue #749)
+date: 2026-12-31T03:24:21Z
+base: 866e182e3e6cd7afd11d550239e9070f6f81ab00 (origin/main, v0.40.0)
+head: 7aa7b0515aa364689f58b233e844dda90b542979 (pre-final-amend snapshot; code tree identical to the PR head)
+re-verified: 2026-12-31T09:00Z on the rebased tree (27017a9b0): same results (pgx prod empty; go.sum 0; no *_pg_test.go/pg_helpers/pgtest tags; no Getenv/LookupEnv("KEEL_TEST_DSN"))
+
+## git grep -l pgx -- cmd internal | grep -v _test
+[empty above = no production pgx]
+
+## git grep -l pgx -- cmd internal (incl tests)
+cmd/keel/bot_session_starter_test.go
+cmd/keel/owner_tool_test.go
+cmd/keel/serve_sqlite_test.go
+internal/architecture/kernel_sqlite_only_test.go
+internal/architecture/sql_placeholder_test.go
+internal/boardintegration/storage_test.go
+internal/externalgw/boundary_test.go
+internal/gateway/boundary_test.go
+internal/httpapi/hub_sqlite_test.go
+
+## git grep -l puddle -- cmd internal
+internal/architecture/kernel_sqlite_only_test.go
+
+## go list -m all | grep -Ei pgx|puddle
+[empty above = no pgx/puddle in module graph]
+
+## go.mod direct + indirect require block
+module github.com/jixoai/keel
+
+go 1.27.3
+
+require (
+	github.com/coder/websocket v1.8.13
+	github.com/ewhauser/gbash v0.0.41
+	github.com/google/uuid v1.6.0
+	github.com/jixoai/keel-board v0.3.0
+	github.com/liustack/sqlite v0.8.0
+	github.com/openai/openai-go v1.12.0
+	github.com/pelletier/go-toml/v2 v2.4.3
+	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
+	golang.org/x/crypto v0.57.0
+	golang.org/x/sys v0.49.0
+	golang.org/x/text v0.43.0
+	golang.org/x/time v0.16.0
+	gopkg.in/yaml.v3 v3.0.1
+)
+
+require (
+	github.com/tidwall/gjson v1.14.4 // indirect
+	github.com/tidwall/match v1.1.1 // indirect
+	github.com/tidwall/pretty v1.2.1 // indirect
+	github.com/tidwall/sjson v1.2.5 // indirect
+	golang.org/x/term v0.46.0 // indirect
+	gopkg.in/check.v1 v1.0.0-20201130134442-10cb98267c6c // indirect
+)
+
+## go.sum pgx/puddle line count
+base: 4
+now:  0
+
+## removed PG definition files
+absent  internal/store/pgadapter
+absent  internal/kernel/pg.go
+absent  internal/kernel/external_pg.go
+absent  internal/kernel/pg_bounded.go
+absent  internal/kernel/pg_drafts.go
+absent  internal/kernel/pg_range.go
+absent  internal/placement/pg.go
+absent  internal/placement/pg_run_adapter.go
+absent  internal/store/pgx_escape.go
+absent  internal/store/pool_seam.go
+absent  internal/store/rls.go
+absent  internal/store/schema.sql
+absent  internal/kernel/schema
+absent  internal/handoff/schema/0001-runtime-handoff.sql
+absent  internal/storageengine/postgres.go
+absent  internal/storagemount/postgres_core.go
+absent  internal/pluginstorage/postgres.go
+absent  internal/harnessapi/session_query_pg.go
+absent  internal/harnessapi/sessions_pg.go
+absent  internal/store/sqliteadapter/watch.go
+absent  scripts/lib/temp-pg.sh
+
+## *_pg_test.go / pg_helpers / pgtest build tags remaining under cmd/ internal/
+[empty above = none] — no *_pg_test.go, no pg_helpers_test.go, no pg_* helper files
+(files renamed in the review round: identity_pg_helpers_test.go -> identity_env_test.go,
+test_helpers_pg_removed_test.go -> test_helpers_test.go,
+wiring_pg_lifecycle_test.go -> wiring_refuses_non_sqlite_test.go)
+go files with a `//go:build ...pgtest` tag: 0 (one comment mentions the removed tag: ready_probe_sqlite_test.go)
+
+## os.Getenv("KEEL_TEST_DSN") / LookupEnv("KEEL_TEST_DSN") in Go
+[empty above = no test gate reads KEEL_TEST_DSN]
+
+## FK/DSN gates in test files (t.Skip with DSN)
+[empty above]
+
+## engine=postgres rejected at config load (go test)
+PASS
+ok  	github.com/jixoai/keel/internal/storageengine	0.360s [no tests to run]
+=== RUN   TestNoMountsNeverDefaultsToPostgres
+--- PASS: TestNoMountsNeverDefaultsToPostgres (0.00s)
+PASS
+ok  	github.com/jixoai/keel/internal/deploymentconfig	0.373s
+=== RUN   TestProductionKernelUsesOnlySQLite
+--- PASS: TestProductionKernelUsesOnlySQLite (0.06s)
+=== RUN   TestProductionCommandsDoNotImportPgxDirectly
+--- PASS: TestProductionCommandsDoNotImportPgxDirectly (0.04s)
+=== RUN   TestCoreMountPostgresIsRejected
+--- PASS: TestCoreMountPostgresIsRejected (0.00s)
+PASS
+ok  	github.com/jixoai/keel/internal/architecture	0.437s

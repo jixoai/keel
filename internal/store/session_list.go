@@ -51,9 +51,6 @@ func (s *Store) ListSessionBriefs(ctx context.Context, tenantID uuid.UUID, botID
 	botID = strings.TrimSpace(botID)
 	bounded := identityListLimit(limit)
 	payload := "e.payload"
-	if s.sqlite == nil {
-		payload = "e.payload::text"
-	}
 	query := `SELECT ` + s.projectTextID("s.session_id") + `, COALESCE(s.bot_id, ''),
        ` + s.projectTime("s.created_at") + `, ` + s.projectTime("s.updated_at") + `,
        CASE WHEN s.archived_at IS NULL THEN 0 ELSE 1 END,

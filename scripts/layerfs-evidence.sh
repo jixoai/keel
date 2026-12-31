@@ -2,9 +2,10 @@
 # W2.3 layerfs + file-plugin evidence gates.
 #
 # Runs the deterministic gates and writes one transcript per gate into the
-# evidence directory. It never prints the test DSN. The full `go test ./...`
-# run is the caller's gate (it needs the shared test database and takes
-# minutes); this script runs the focused race/scale/GBash gates.
+# evidence directory. Every test opens its own temporary SQLite store (SQLite
+# is the only engine; issue #749 removed KEEL_TEST_DSN). The full `go test ./...`
+# run is the caller's gate; this script runs the focused race/scale/GBash
+# gates.
 #
 # Usage: scripts/layerfs-evidence.sh [EVIDENCE_DIR]
 set -euo pipefail
@@ -36,12 +37,5 @@ run test-scale go test ./internal/fileplugin -run 'TestCaptureOneHundredThousand
 run test-gbash go test ./internal/layerfs/gbashfs -run 'TestGBashUsesLayerfsAtANonRootMount' -v -count=1
 run test-write-through go test ./internal/fileplugin -run 'TestWriteReadPagingAndPreconditions|TestEditExactUniqueAndReplaceAll|TestMaterializeFromManifestAndSnapshot|TestWriteThroughReachesBash' -v -count=1
 run test-fs-write-order go test ./internal/fileplugin -run 'TestFSWriteFollowsToolResultWithoutKeyCollision|TestCaptureCommitsExactlyOneBatchEvent|TestCaptureFailureIsOneSystemEvent' -v -count=1
-
-if [[ -f "$ROOT/.env.local" ]]; then
-  DSN="$(grep '^KEEL_TEST_DSN_W2_LAYERFS=' "$ROOT/.env.local" | cut -d= -f2- || true)"
-  if [[ -n "$DSN" ]]; then
-    KEEL_TEST_DSN="$DSN" run test-pg-manifest go test ./internal/fileplugin -run 'TestPostgres(ManifestConformance|FileManifestColumns)' -v -count=1
-  fi
-fi
 
 printf '[layerfs-evidence] transcripts in %s\n' "$EVIDENCE"

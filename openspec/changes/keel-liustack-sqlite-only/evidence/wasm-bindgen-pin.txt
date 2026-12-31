@@ -1,0 +1,57 @@
+# wasm-bindgen pin bump evidence (issue #749, PR #757 -> landed via PR #758)
+date: 2026-12-31T04:40:01Z
+note: the pin fix was split to PR #758 (branch ci/wasm-bindgen-0.2.132, head 1b7244ee5)
+and merged to main as 093da1036; this file is kept on the #757 branch as the
+root-cause record. The rebased #757 branch carries no pin edits of its own
+(git diff origin/main HEAD for the 7 pin files is empty; the replayed commit
+4b3f11b44 only adds this file and tasks.md 6.6).
+origin/main-at-capture: 839fc5feb4c2eb98d3933a7dcc568d847285cb69 (now 866e182e3, v0.40.0)
+
+## 1. Root cause
+PR #757 run 52894899045, job kit 163755600946 failed at step "build the product web package (preview-boundary subject)":
+  ✓ Built the web runtime of nsh-extra (4m 48s)
+  error the app's web runtime calls JS through wasm-bindgen 0.2.132, and the wasm-bindgen CLI is 0.2.131: they must be the same version (cargo install wasm-bindgen-cli --version 0.2.132 --locked)
+
+The PR did not touch web/nsh.lock / web/nsh.json / web/kit/nsh.lock / web/kit/nsh.json / any Cargo.lock / any wasm line:
+$ git diff --name-only origin/main..<pr-head> -- web/nsh.lock web/nsh.json web/kit/nsh.lock web/kit/nsh.json
+[empty]
+
+The nsh-extra 0.11.0 dependency wasm-bindgen = "0.2.129" is a caret, so a fresh cargo resolve picks the newest published release:
+crates.io index (fetched 2026-12-31): wasm-bindgen 0.2.131 / 0.2.132; wasm-bindgen-cli 0.2.131 / 0.2.132 (not yanked).
+main kit run 52877279925 (01:26Z, job 163700692768) resolved 0.2.131 and passed:
+  ✓ Built the web runtime of nsh-extra (5m 10s)
+  ✓ Ran wasm-bindgen 0.2.131 on the web runtime (536ms)
+PR kit run (03:36Z) resolved 0.2.132 against the 0.2.131 CLI pin -> external drift, not PR content.
+
+## 2. Fix (same shape as #637 pin bump 0.2.130 -> 0.2.131), landed via PR #758 (093da1036)
+Files changed by PR #758 (7 files, +31/-29):
+.github/workflows/ci.yml
+.github/workflows/release.yml
+docs/WEBUI.md
+scripts/board-phase2-gates.sh
+scripts/package-web.sh
+web/README.md
+web/scripts/motion-batch1-evidence.mjs
+
+ci.yml: wasm_bindgen_version 0.2.131 -> 0.2.132 (web-extras + kit); cache key wasm-bindgen-0.2.131-v1 -> wasm-bindgen-0.2.132-v1;
+        nsh-web-tests-*-0.11.0-ps3-* -> -ps4-* (all 3 cache sites) per the ci.yml comment "Bump this segment whenever the wasm_bindgen_version pin changes".
+release.yml: same pin + cache key.
+text pins: docs/WEBUI.md, web/README.md, scripts/package-web.sh, scripts/board-phase2-gates.sh, web/scripts/motion-batch1-evidence.mjs.
+
+## 3. Consistency checks
+$ grep -rn "0.2.131" --include=*.yml --include=*.md --include=*.sh --include=*.mjs --include=*.json --include=*.go . (excluding history/docs/releases, third_party, openspec archive, the two intentional #637/#757 history comments)
+[empty above = every live pin is 0.2.132]
+$ grep -n "ps3" .github/workflows/ci.yml .github/workflows/release.yml docs/WEBUI.md
+docs/WEBUI.md:258:本身也会因 path set 变化而失效，key 里再写一段让旧的 0.9 分片缓存不可能被 0.10 恢复；`ps4` 同时作废了 `~/.nsh/target`/`~/.nsh/builds` 里冻结旧 wasm-bindgen 的缓存，该 key 需随 wasm-bindgen-cli pin 一起 bump（#637；#757 把 pin 升到 0.2.132，缓存段 `ps3`→`ps4`）。
+[only the #757 history note in docs/WEBUI.md:258 names ps3]
+
+## 4. Gates re-run on the bumped tree
+gofmt -l cmd internal: empty; go build ./...: OK; CGO_ENABLED=0 go build ./cmd/keel: OK; go vet ./...: exit 0
+targeted go test (storageengine/storagemount/deploymentconfig/architecture/handoff/tasklog/notify/approval/storageregistry/mcp-oauth): all ok
+cd web && nsh check: No type errors in .
+third_party/nsh-solid-glass/scripts/check-test-practice.mjs --root .: clean — 260 test files
+check-citations.mjs: CITATIONS OK (1660); race-shards --check/--diff/test: ok; ui-alignment/doctrine/composition: clean; gen-weight-registry/renderers: up to date
+i18n-lint: 2879=baseline fresh 0; i18n-lint.test.mjs: 35 passed; table-columns: clean
+bash -n scripts/package-web.sh scripts/board-phase2-gates.sh: ok; node --check motion-batch1-evidence.mjs: ok; YAML parse ci.yml/release.yml: OK
+openspec validate keel-liustack-sqlite-only --strict: 0 errors, 5 long-text warnings (exit 1; same class as keel-liustack-cutover)
+git diff --check: clean

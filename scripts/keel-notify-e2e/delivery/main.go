@@ -485,7 +485,7 @@ func (h *harness) subscribe(deviceID, endpoint string) (subscription, error) {
 
 func (h *harness) service(pusher notify.Pusher) *notify.Service {
 	service := notify.NewService(notify.Options{
-		Store:     notify.NewPostgresStore(h.st),
+		Store:     notify.NewSQLiteStore(h.st),
 		Devices:   notify.NewDeviceStore(h.st),
 		Presence:  h.hub,
 		Committer: h.committer,
@@ -867,7 +867,7 @@ func scenarioClaimNoRepush(dir, pushLog string, target *sharedTarget) (outcome, 
 	h.advance(3 * time.Second)
 	// ClaimPush is the product's own compare-and-set: claiming without recording
 	// is the state a kill -9 between claim and result leaves behind.
-	claimed, err := notify.NewPostgresStore(h.st).ClaimPush(
+	claimed, err := notify.NewSQLiteStore(h.st).ClaimPush(
 		context.Background(), h.tenant, uuid.MustParse(view.NotificationID), h.clock.Now())
 	if err != nil || !claimed {
 		o.check("the producer claimed the push", false, "claimed=%v err=%v", claimed, err)
@@ -948,7 +948,7 @@ func scenarioHold(dir, pushLog string) (outcome, materialSet) {
 		return o, materialOf(h)
 	}
 	h.advance(3 * time.Second)
-	claimed, err := notify.NewPostgresStore(h.st).ClaimPush(
+	claimed, err := notify.NewSQLiteStore(h.st).ClaimPush(
 		context.Background(), h.tenant, uuid.MustParse(view.NotificationID), h.now())
 	if err != nil || !claimed {
 		o.check("the holder claimed the push", false, "claimed=%v err=%v", claimed, err)

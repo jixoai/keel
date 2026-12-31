@@ -36,7 +36,7 @@
 
 会话状态就是严格有序的事件序列。`sessions.next_seq` 在追加事件的同一事务里分配下一个 `seq`，因此
 `(tenant_id, session_id, seq)` 是主键，顺序属于日志本身，而不是时间戳
-（`internal/store/schema.sql:52`）。
+（`internal/store/sqliteadapter/schema.go:515`）。
 
 两个推论贯穿整个设计：
 
@@ -46,13 +46,12 @@
 
 账本同时驱动在线投递。在 SQLite 内核上，对租户文件 `events` 表的追加会触发 liustack cdc 触发器，在
 同一事务内写入一条队列消息；存储层每租户的监视器跟随它（`cdc.Watch("events")` + `queue.Follow`），
-以合并信号唤醒该会话的 SSE 订阅者（`internal/store/cdc_watch.go:446`）。`cdc.ErrChangesLost` /
+以合并信号唤醒该会话的 SSE 订阅者（`internal/store/cdc_watch.go:509`）。`cdc.ErrChangesLost` /
 `queue.ErrGap` 会粗粒度唤醒该租户所有订阅者，每个 handler 按游标重读账本
 （`internal/store/cdc_watch.go:25`、`internal/store/cdc_watch.go:26`）。丢一次唤醒只损失一次 30 秒兜底扫描
-（`internal/httpapi/server.go:1301`）或一个心跳（`internal/httpapi/server.go:1292`），永不丢数据。PostgreSQL `pg_notify` 触发器
-（`internal/store/schema.sql:503`）与 hub 的 LISTEN 路径仍为 PostgreSQL 后端保留，但生产服务已不使用：
-`serve` 只绑定 SQLite（`internal/httpapi/hub.go:216`）。identity SSE 保留 `PRAGMA data_version` 探针
-（`internal/store/tenant_watch.go:7`）。
+（`internal/httpapi/server.go:1301`）或一个心跳（`internal/httpapi/server.go:1292`），永不丢数据。hub 的历史 PostgreSQL LISTEN 循环
+（`internal/httpapi/hub.go:186`）是明确的 no-op：唤醒只来自 cdc/queue 监视器。identity SSE 用同一套 cdc/queue
+机制跟随身份表（`internal/store/tenant_watch.go:12`）；旧的 `PRAGMA data_version` 探针已删除（issue #749）。
 
 ## 2. 内核：四件事，别无其他
 
@@ -181,7 +180,7 @@ id 命中、last write wins，命中即**整行**替换（`impl` + `params`，pa
 **运行期 pin**。每个被 claim 的 run 调 `Engine.Acquire()`，得到带 generation/revision 的 lease；
 `pi-loop` 从该 lease 解析（不是全局 Lookup），`FinishRequest.Loadout` 把
 `loadout_id`/`revision`/`generation`/`owner_epoch` 写进 run 行
-（`internal/kernel/schema/0005-loadout-revision.sql`、`docs/LOADOUT.md:134`）。只读查询
+（`internal/store/sqliteadapter/schema.go:1073`、`docs/LOADOUT.md:134`）。只读查询
 `GET /v1/sessions/{id}/run/loadout` 返回该 pin。
 
 **Reload**。`Runtime.Reload` 应用新文档：新 run 用新 generation；在途 run 继续用旧实例；旧代进入

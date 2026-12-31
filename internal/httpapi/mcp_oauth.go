@@ -31,7 +31,7 @@ type MCPOAuth struct {
 	// NewStore builds the tenant/server OAuth store. It persists through the
 	// store API, so the same adapter works on PostgreSQL and SQLite; it returns
 	// nil when OAuth is not configured (no secret key).
-	NewStore func(tenantID uuid.UUID, name string) *oauth.PostgresStore
+	NewStore func(tenantID uuid.UUID, name string) *oauth.Store
 	// HTTPClient is used for authorization-server requests. Nil uses the SSRF
 	// guarded client.
 	HTTPClient *http.Client

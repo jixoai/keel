@@ -196,24 +196,13 @@ func TestBotMediaModelsDefaultEmpty(t *testing.T) {
 		{"sqlite", func(t *testing.T) *Store {
 			return openSQLiteTestStore(t, filepath.Join(t.TempDir(), "bot-media-default.db"))
 		}},
-		{"postgres", readyTestStore},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if test.name == "postgres" && testing.Short() {
-				t.Skip("short mode")
-			}
 			st := test.open(t)
 			ctx := context.Background()
-			var tenant uuid.UUID
-			tenant = uuid.New()
-			if test.name == "sqlite" {
-				if created, err := st.CreateTenantReport(ctx, tenant, "media-default"); err != nil || !created {
-					t.Fatalf("create tenant: created=%v err=%v", created, err)
-				}
-			} else {
-				if err := st.CreateTenant(ctx, tenant, "media-default"); err != nil {
-					t.Fatalf("create tenant: %v", err)
-				}
+			tenant := uuid.New()
+			if created, err := st.CreateTenantReport(ctx, tenant, "media-default"); err != nil || !created {
+				t.Fatalf("create tenant: created=%v err=%v", created, err)
 			}
 			account, err := st.CreateAccount(ctx, AccountRecord{
 				TenantID: tenant, ID: uuid.New(), Username: "media-" + tenant.String()[:8],
@@ -269,21 +258,13 @@ func TestBotMediaModelsDocumentMustBeJSONObject(t *testing.T) {
 		{"sqlite", func(t *testing.T) *Store {
 			return openSQLiteTestStore(t, filepath.Join(t.TempDir(), "bot-media-shape.db"))
 		}},
-		{"postgres", readyTestStore},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if test.name == "postgres" && testing.Short() {
-				t.Skip("short mode")
-			}
 			st := test.open(t)
 			ctx := context.Background()
 			tenant := uuid.New()
-			if test.name == "sqlite" {
-				if created, err := st.CreateTenantReport(ctx, tenant, "media-shape"); err != nil || !created {
-					t.Fatalf("create tenant: created=%v err=%v", created, err)
-				}
-			} else if err := st.CreateTenant(ctx, tenant, "media-shape"); err != nil {
-				t.Fatalf("create tenant: %v", err)
+			if created, err := st.CreateTenantReport(ctx, tenant, "media-shape"); err != nil || !created {
+				t.Fatalf("create tenant: created=%v err=%v", created, err)
 			}
 			account, err := st.CreateAccount(ctx, AccountRecord{
 				TenantID: tenant, ID: uuid.New(), Username: "shape-" + tenant.String()[:8],
@@ -332,21 +313,13 @@ func TestProvidersReferencingMediaModels(t *testing.T) {
 		{"sqlite", func(t *testing.T) *Store {
 			return openSQLiteTestStore(t, filepath.Join(t.TempDir(), "bot-media-refs.db"))
 		}},
-		{"postgres", readyTestStore},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if test.name == "postgres" && testing.Short() {
-				t.Skip("short mode")
-			}
 			st := test.open(t)
 			ctx := context.Background()
 			tenant := uuid.New()
-			if test.name == "sqlite" {
-				if created, err := st.CreateTenantReport(ctx, tenant, "media-refs"); err != nil || !created {
-					t.Fatalf("create tenant: created=%v err=%v", created, err)
-				}
-			} else if err := st.CreateTenant(ctx, tenant, "media-refs"); err != nil {
-				t.Fatalf("create tenant: %v", err)
+			if created, err := st.CreateTenantReport(ctx, tenant, "media-refs"); err != nil || !created {
+				t.Fatalf("create tenant: created=%v err=%v", created, err)
 			}
 			account, err := st.CreateAccount(ctx, AccountRecord{
 				TenantID: tenant, ID: uuid.New(), Username: "refs-" + tenant.String()[:8],

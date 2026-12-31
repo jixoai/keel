@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -36,9 +37,9 @@ func TestRecoveryCrashHelper(t *testing.T) {
 	if mode == "" {
 		t.Skip("crash helper process only")
 	}
-	dsn := strings.TrimSpace(os.Getenv("KEEL_TEST_DSN"))
-	if dsn == "" {
-		fmt.Fprintln(os.Stderr, "helper: KEEL_TEST_DSN is required")
+	dbPath := strings.TrimSpace(os.Getenv("KEEL_RECOVERY_DB"))
+	if dbPath == "" {
+		fmt.Fprintln(os.Stderr, "helper: KEEL_RECOVERY_DB is required")
 		os.Exit(2)
 	}
 	tenantID, err := uuid.Parse(os.Getenv("KEEL_RECOVERY_TENANT"))
@@ -52,18 +53,21 @@ func TestRecoveryCrashHelper(t *testing.T) {
 		os.Exit(2)
 	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + dbPath,
+	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "helper: open store: %v\n", err)
 		os.Exit(2)
 	}
 	defer st.Close()
-	pg, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "helper: kernel pg: %v\n", err)
+		fmt.Fprintf(os.Stderr, "helper: kernel sqlite: %v\n", err)
 		os.Exit(2)
 	}
-	kern := kernel.New(pg, kernel.Options{})
+	kern := kernel.New(klog, kernel.Options{})
 	runner := NewRunner(kern, kern, FakeStream(), "fake", "fake", "", discardLog())
 	runner.ConfigHash = "sha256:crash-fixture"
 	runner.ConfigRevision = 9
@@ -86,7 +90,7 @@ func TestRecoveryCrashHelper(t *testing.T) {
 		select {} // killed -9 by the parent
 	case "worker":
 		worker := NewWorker(kern, st, runner, "recovering-worker", 1, discardLog())
-		// The lease must comfortably exceed a local PostgreSQL round trip; a
+		// The lease must comfortably exceed a local SQLite round trip; a
 		// too-short lease makes the worker fence itself under CI/load and turns
 		// one recovery into a claim loop.
 		worker.Lease = 2 * time.Second
@@ -101,11 +105,15 @@ func TestRecoveryCrashHelper(t *testing.T) {
 }
 
 func TestCrashThenRestartResumesWithoutADuplicateFinal(t *testing.T) {
-	dsn := strings.TrimSpace(os.Getenv("KEEL_TEST_DSN"))
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
+	dbPath := filepath.Join(t.TempDir(), "recovery.db")
+	st, err := store.Open(context.Background(), store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + dbPath,
+	})
+	if err != nil {
+		t.Fatalf("open store: %v", err)
 	}
-	st := testStore(t)
+	t.Cleanup(st.Close)
 	tenant, session := newSession(t, st)
 	enqueueLegacyRun(t, st, tenant, session)
 	ctx := context.Background()
@@ -113,7 +121,7 @@ func TestCrashThenRestartResumesWithoutADuplicateFinal(t *testing.T) {
 		t.Fatal(err)
 	}
 	helperEnv := append(os.Environ(),
-		"KEEL_TEST_DSN="+dsn,
+		"KEEL_RECOVERY_DB="+dbPath,
 		"KEEL_RECOVERY_TENANT="+tenant.String(),
 		"KEEL_RECOVERY_SESSION="+session.String(),
 	)

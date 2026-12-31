@@ -3,8 +3,8 @@
 //
 // These tests mount the real product API behind the real auth controller, so the
 // edge policy (auth=required, cookie sessions, CSRF, must-change gate) and the
-// handler semantics are exercised together. They need KEEL_TEST_DSN and are
-// skipped otherwise.
+// handler semantics are exercised together. They run on a temporary SQLite
+// store (issue #749 removed PostgreSQL and the KEEL_TEST_DSN gate).
 package main
 
 import (
@@ -163,7 +163,7 @@ func TestNotificationTokenRoutesE2E(t *testing.T) {
 	var notifier *notify.Service
 	env := newAuthTestEnvWithProduct(t, authModeRequired, uuid.Nil, func(st *store.Store) http.Handler {
 		notifier = notify.NewService(notify.Options{
-			Store: notify.NewPostgresStore(st), Committer: okCommitter{}, Logger: discardLogger(),
+			Store: notify.NewSQLiteStore(st), Committer: okCommitter{}, Logger: discardLogger(),
 			URLTTL: 30 * time.Minute,
 		})
 		return harnessapi.New(harnessapi.Config{Notifications: notifier, Logger: discardLogger()})

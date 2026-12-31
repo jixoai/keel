@@ -54,26 +54,6 @@ const engineWire = {
       },
       settings: [{ key: "path", label: "Control database path", kind: "path", required: true, secret: false }],
     },
-    {
-      kind: "postgres",
-      displayName: "PostgreSQL (external)",
-      version: "pg18",
-      builtIn: false,
-      capabilities: {
-        durable: true,
-        migrations: true,
-        rowLevelSecurity: true,
-        crossProcessLeases: true,
-        listenNotify: true,
-        embedded: false,
-        multiProcess: true,
-        requiresDSN: true,
-      },
-      settings: [
-        { key: "dsn_env", label: "DSN environment variable", kind: "env", required: true, secret: false },
-        { key: "profile", label: "Deployment profile", kind: "enum", required: false, secret: false, enum: ["single", "cluster"] },
-      ],
-    },
   ],
 };
 
@@ -91,11 +71,11 @@ const mountWire = {
       checkedAt: "2026-12-05T09:00:00Z",
     },
     {
-      name: "team-pg",
-      engine: "postgres",
+      name: "team-sqlite",
+      engine: "sqlite",
       core: false,
       boundScopes: ["board", "superagent"],
-      location: "schema keel (dsn_env KEEL_TEAM_DSN)",
+      location: "/var/lib/keel/team-sqlite.db",
       health: "healthy",
     },
     {
@@ -117,20 +97,16 @@ test("parseStorageEngines: 能力位来自描述符，未知字段被丢弃", ()
       { kind: "sqlite", capabilities: { durable: true }, extra: "ignored" },
     ],
   });
-  expect(view.engines.length).toBe(3);
+  expect(view.engines.length).toBe(2);
   const sqlite = engineNamed(view.engines, "sqlite")!;
-  // SQLite's truth: embedded + single-process, no RLS/leases/NOTIFY.
+  // liustack/sqlite's truth: embedded + single-process, no RLS/leases/NOTIFY.
   expect(sqlite.capabilities.embedded).toBe(true);
   expect(sqlite.capabilities.multiProcess).toBe(false);
   expect(sqlite.capabilities.rowLevelSecurity).toBe(false);
   expect(sqlite.capabilities.requiresDSN).toBe(false);
   expect(sqlite.builtIn).toBe(true);
-  const postgres = engineNamed(view.engines, "postgres")!;
-  expect(postgres.capabilities.rowLevelSecurity).toBe(true);
-  expect(postgres.capabilities.multiProcess).toBe(true);
-  expect(postgres.capabilities.requiresDSN).toBe(true);
-  expect(postgres.version).toBe("pg18");
-  expect(postgres.settings.find((field) => field.key === "profile")?.enum).toEqual(["single", "cluster"]);
+  // The removed postgres engine is never reported by the descriptor.
+  expect(engineNamed(view.engines, "postgres")).toBeUndefined();
 });
 
 test("engineCapabilityBadges/enginePlacement: 徽标与归位句都由描述符推导", () => {
@@ -141,9 +117,8 @@ test("engineCapabilityBadges/enginePlacement: 徽标与归位句都由描述符�
   expect(badges.find((badge) => badge.label === "内嵌")?.on).toBe(true);
   expect(enginePlacement(sqlite)).toContain("单进程");
   expect(enginePlacement(sqlite)).toContain("内置");
-  const postgres = engineNamed(view.engines, "postgres")!;
-  expect(enginePlacement(postgres)).toContain("多进程");
-  expect(enginePlacement(postgres)).toContain("需要外部 DSN");
+  expect(badges.find((badge) => badge.label === "行级安全 (RLS)")?.on).toBe(false);
+  expect(badges.find((badge) => badge.label === "LISTEN/NOTIFY")?.on).toBe(false);
 });
 
 test("parseStorageMounts: 脱敏位置、core 标记与绑定版本；没有名字的行被丢弃", () => {
@@ -151,10 +126,12 @@ test("parseStorageMounts: 脱敏位置、core 标记与绑定版本；没有名�
   expect(view.coreMount).toBe("local");
   expect(view.bindingsRevision).toBe(7);
   expect(view.mounts.length).toBe(3);
-  const team = view.mounts.find((mount) => mount.name === "team-pg")!;
-  // The API's projection carries the dsn_env NAME and never a DSN value.
-  expect(team.location).toContain("dsn_env KEEL_TEAM_DSN");
+  const team = view.mounts.find((mount) => mount.name === "team-sqlite")!;
+  // The API's projection carries the redacted SQLite control path, never a
+  // secret or a DSN.
+  expect(team.location).toContain("/var/lib/keel/team-sqlite.db");
   expect(team.location).not.toContain("postgres://");
+  expect(team.location).not.toContain("dsn_env");
   expect(team.boundScopes).toEqual(["board", "superagent"]);
   // The core flag survives even when the API omits it but the name matches.
   expect(view.mounts.find((mount) => mount.name === "local")!.core).toBe(true);
@@ -192,18 +169,18 @@ test("bindingDraftOf/bindingMountOptions: 首启跟随 core；选项按名字排
     parseStorageBindings({
       revision: 7,
       bindings: [
-        { scope: "board", mount: "team-pg", revision: 2 },
-        { scope: "superagent", mount: "team-pg", revision: 2 },
+        { scope: "board", mount: "team-sqlite", revision: 2 },
+        { scope: "superagent", mount: "team-sqlite", revision: 2 },
       ],
     }),
     "local",
   );
-  expect(persisted).toEqual({ board: "team-pg", superagent: "team-pg" });
-  expect(bindingMountOptions(mounts)).toEqual(["archive", "local", "team-pg"]);
+  expect(persisted).toEqual({ board: "team-sqlite", superagent: "team-sqlite" });
+  expect(bindingMountOptions(mounts)).toEqual(["archive", "local", "team-sqlite"]);
 });
 
 test("bindingWriteOf: 只写变化的 scope，并带上读者看到的 revision", () => {
-  const base = { board: "team-pg", superagent: "team-pg" };
+  const base = { board: "team-sqlite", superagent: "team-sqlite" };
   expect(bindingWriteOf(base, base, 7)).toBeNull();
   expect(bindingWriteOf({ ...base, board: "local" }, base, 7)).toEqual({
     bindings: { board: "local" },
@@ -221,31 +198,31 @@ test("bindingWriteOf: 只写变化的 scope，并带上读者看到的 revision"
 });
 
 test("rebindWarning: 改绑不搬数据，旧命名空间留在原 mount；core 没有这条提示", () => {
-  const warning = rebindWarning("board", "local", "team-pg")!;
+  const warning = rebindWarning("board", "local", "team-sqlite")!;
   expect(warning).toContain("不会搬运数据");
   expect(warning).toContain("local");
   expect(warning).toContain("从空开始");
   // core is immutable through the API: no rebind copy applies to it.
-  expect(rebindWarning("core", "local", "team-pg")).toBeNull();
+  expect(rebindWarning("core", "local", "team-sqlite")).toBeNull();
   // No change, no warning.
-  expect(rebindWarning("board", "team-pg", "team-pg")).toBeNull();
+  expect(rebindWarning("board", "team-sqlite", "team-sqlite")).toBeNull();
 });
 
 test("mountTomlSnippet: 只给可追加的 [[storage.mounts]]，不含 core_mount", () => {
-  const postgres = mountTomlSnippet("team-pg", "postgres");
-  expect(postgres).toContain("[[storage.mounts]]");
-  expect(postgres).toContain('name = "team-pg"');
-  expect(postgres).toContain('dsn_env = "KEEL_TEAM_DSN"');
-  expect(postgres).toContain("[storage.mounts.namespaces]");
-  // Copying it must never move the core selection.
-  expect(postgres).not.toContain("core_mount");
-  expect(postgres).not.toContain("[storage]\n");
   const sqlite = mountTomlSnippet("archive", "sqlite");
+  expect(sqlite).toContain("[[storage.mounts]]");
+  expect(sqlite).toContain('name = "archive"');
   expect(sqlite).toContain('engine = "sqlite"');
   expect(sqlite).toContain('path = "/path/to/archive.db"');
+  expect(sqlite).toContain('synchronous = "NORMAL"');
+  // Copying it must never move the core selection.
   expect(sqlite).not.toContain("core_mount");
+  expect(sqlite).not.toContain("[storage]\n");
+  // The removed postgres engine never appears in the sample.
+  expect(sqlite).not.toContain("postgres");
+  expect(sqlite).not.toContain("dsn_env");
   // An empty name falls back to the sample's own name, not an invalid entry.
-  expect(mountTomlSnippet("  ", "postgres")).toContain('name = "team-pg"');
+  expect(mountTomlSnippet("  ", "sqlite")).toContain('name = "team-sqlite"');
 });
 
 test("storageFailureOf: 403/409/400/503 各自的设计面，网络错误单独一类", () => {

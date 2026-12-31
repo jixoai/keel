@@ -357,14 +357,8 @@ contributes:
 // (no X-Tenant-ID header), and neither an anonymous request nor a forged tenant
 // header reaches an enabled plugin's asset.
 func TestPluginUIRequiresTheRealSession(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	tenant := uuid.New()
-	var stForCleanup *store.Store
 	env := newAuthTestEnvWithMux(t, authModeRequired, tenant, func(mux *http.ServeMux, st *store.Store) {
-		stForCleanup = st
 		root := t.TempDir()
 		dir := filepath.Join(root, "vendor.panel")
 		if err := os.MkdirAll(filepath.Join(dir, "ui"), 0o755); err != nil {
@@ -409,12 +403,6 @@ contributes:
 		}
 		mux.Handle("/plugins/", newPluginUIHandler(manager, discardLogger()))
 	})
-	t.Cleanup(func() {
-		ctx := context.Background()
-		_, _ = stForCleanup.PoolForTest().Exec(ctx, `DELETE FROM plugin_audit WHERE tenant_id = $1`, tenant)
-		_, _ = stForCleanup.PoolForTest().Exec(ctx, `DELETE FROM plugins WHERE tenant_id = $1`, tenant)
-	})
-
 	asset := "/plugins/vendor.panel/ui/settings.js"
 	// Anonymous: 401 before the handler.
 	anon := env.newClient()

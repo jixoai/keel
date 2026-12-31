@@ -1,7 +1,7 @@
 // Command runtime is the Keel agent runtime server: a stateless HTTP/SSE shell
 // over SQLite (github.com/liustack/sqlite). The kernel binds only SQLite;
-// PostgreSQL is an external mount provider for non-core namespaces in
-// cmd/keel, never a runtime/kernel backend.
+// PostgreSQL was removed (issue #749) and cmd/runtime is a deployable runtime
+// of cmd/keel, never a runtime/kernel backend.
 package main
 
 import (
@@ -175,8 +175,8 @@ func main() {
 		os.Exit(1)
 	}
 
-	// The metric set is fixed at boot. Queue depth, active streams, store pool
-	// state, and the Go runtime are scraped through gauge functions; everything
+	// The metric set is fixed at boot. Queue depth, active streams and the Go
+	// runtime are scraped through gauge functions; everything
 	// else is an atomic counter updated by the worker, the kernel and the store
 	// observer.
 	streamMetrics := &stream.Metrics{}
@@ -189,7 +189,6 @@ func main() {
 	keelmetrics.BindGoRuntime(reg)
 	keelmetrics.BindQueueDepth(reg, st)
 	keelmetrics.BindStreams(reg, func() int64 { return streamMetrics.StreamsActive.Load() })
-	keelmetrics.BindPoolStats(reg, func() keelmetrics.PoolStats { return nil })
 	// The MCP metric families are fixed at boot whether or not servers are
 	// configured (P4.7): a scrape always sees the same series set.
 	mcpMetrics := mcphost.NewMetrics(reg)
@@ -229,7 +228,7 @@ func main() {
 	// lost with a previous process is promoted by this sweep (the settlement and
 	// release paths handle the in-process cases).
 	go placementwiring.RunQueueSweeper(ctx, placementRT, log)
-	handoffRegistry, err := handoff.NewRegistry(ctx, st.ControlDB(), handoff.Dialect(st.Backend()), true)
+	handoffRegistry, err := handoff.NewRegistry(ctx, st.ControlDB(), true)
 	if err != nil {
 		log.Error("open handoff registry", "err", err)
 		os.Exit(1)
@@ -349,7 +348,7 @@ func main() {
 	}
 	oauthHTTPClient := oauth.NewHTTPClient(oauth.HTTPClientOptions{AllowLoopback: allowLoopback})
 	mcpOAuthStorage := func(tenantID uuid.UUID, server string) oauth.ServerStore {
-		return oauth.NewPostgresStore(st, secretBox, tenantID, server)
+		return oauth.NewStore(st, secretBox, tenantID, server)
 	}
 
 	// Host layer: tenant prompt, skills (progressive disclosure), and tools. The
@@ -509,7 +508,7 @@ func main() {
 	spillStore := spillblob.New(
 		&blob.Uploader{Store: st, CASDir: *casDir, TempDir: os.TempDir()},
 		// The reader must see the same CAS directory as the uploader: payloads
-		// above the uploader's PG threshold are stored as CAS files, and a
+		// above the uploader's CAS threshold are stored as CAS files, and a
 		// reader without CASDir cannot recover them.
 		&blob.ImageSource{Store: st, Reader: blob.NewReaderWithCAS(st, *streamCap, *batch, *casDir)},
 	)
@@ -617,8 +616,8 @@ func main() {
 					Settings: mcp.OAuthSettingsFromConfig(entry.Config, oauthMetadataBase, oauthRedirectURLs),
 				}, nil
 			},
-			NewStore: func(tenantID uuid.UUID, name string) *oauth.PostgresStore {
-				return oauth.NewPostgresStore(st, secretBox, tenantID, name)
+			NewStore: func(tenantID uuid.UUID, name string) *oauth.Store {
+				return oauth.NewStore(st, secretBox, tenantID, name)
 			},
 			HTTPClient:              oauthHTTPClient,
 			CallbackURL:             oauthCallbackURL,

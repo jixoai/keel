@@ -16,14 +16,13 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jixoai/keel/internal/access"
 	"github.com/jixoai/keel/internal/agent"
 	"github.com/jixoai/keel/internal/harnessapi"
@@ -102,55 +101,22 @@ func (e2eAccess) AuditBotKey(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, s
 
 func (e2eAccess) Denied(context.Context, access.Principal, access.Decision, access.Resource) {}
 
-// openTestStore creates a dedicated database for one test so parallel packages
-// sharing KEEL_TEST_DSN can never claim each other's runs. It skips without a
-// DSN, like the rest of the repository's database tests.
+// openTestStore opens a fresh SQLite store for one test (issue #749: SQLite is
+// the only backend), so parallel tests and packages never claim each other's
+// runs.
 func openTestStore(t *testing.T) *store.Store {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	cfg, err := pgx.ParseConfig(dsn)
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "harnessext.db"),
+	})
 	if err != nil {
-		t.Fatalf("parse test dsn: %v", err)
-	}
-	admin, err := pgx.ConnectConfig(ctx, cfg)
-	if err != nil {
-		t.Fatalf("connect admin: %v", err)
-	}
-	name := "keel_agent_test_" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
-	if _, err := admin.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{name}.Sanitize()); err != nil {
-		admin.Close(ctx)
-		t.Fatalf("create test database: %v", err)
-	}
-	// pgx.ConnConfig.ConnString returns the ORIGINAL connection string, so the
-	// database override must be applied to the DSN itself (a mistake here would
-	// point the test worker at the shared database).
-	st, err := store.Open(ctx, store.Config{DSN: dsnWithDatabase(dsn, name)})
-	if err != nil {
-		admin.Close(ctx)
 		t.Fatalf("open test store: %v", err)
 	}
-	t.Cleanup(func() {
-		st.Close()
-		dropCtx, dropCancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer dropCancel()
-		_, _ = admin.Exec(dropCtx, "DROP DATABASE "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)")
-		admin.Close(dropCtx)
-	})
+	t.Cleanup(st.Close)
 	return st
-}
-
-// dsnWithDatabase rewrites a PostgreSQL DSN to target another database.
-func dsnWithDatabase(dsn, name string) string {
-	if parsed, err := url.Parse(dsn); err == nil && parsed.Scheme != "" {
-		parsed.Path = "/" + name
-		return parsed.String()
-	}
-	return dsn + " dbname=" + name
 }
 
 // storeTriggerOwner binds the trigger engine's ownership seams to the real
@@ -266,7 +232,7 @@ func TestExtensionSurfaceE2E(t *testing.T) {
 	defer cancel()
 	log := testLogger()
 
-	klog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -396,7 +362,7 @@ func TestExtensionSurfaceE2E(t *testing.T) {
 		return runControl.Cancel(cancelCtx, kernel.Scope{TenantID: tenant, SessionID: session})
 	}
 	api := harnessapi.New(harnessapi.Config{
-		Sessions: harnessapi.NewPGSessionLister(st),
+		Sessions: harnessapi.NewSessionLister(st),
 		// The A4.2a handlers authorize list/get sub-agents and sessions through
 		// the Access seam; without it those routes fail closed (503). This fixture
 		// has no account/relation rows, so the double above makes the tenant's

@@ -14,10 +14,9 @@
 // namespace is served by the same statements through a dialect rewrite
 // (jsonb casts dropped, now() mapped to a strftime expression).
 //
-// The writer lease is a PostgreSQL advisory lock on a PostgreSQL namespace. A
-// SQLite namespace has no cross-process primitive, so its lease is
-// process-local and the namespace truthfully reports
-// CrossProcessLeases=false; the adapter never claims otherwise.
+// The writer lease is process-local: SQLite has no cross-process primitive, so
+// the namespace truthfully reports CrossProcessLeases=false and the adapter
+// never claims otherwise.
 package superagentstore
 
 import (
@@ -25,7 +24,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"hash/fnv"
 	"strings"
 	"sync"
 	"time"
@@ -33,7 +31,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/collab"
 	"github.com/jixoai/keel/internal/pluginstorage"
-	"github.com/jixoai/keel/internal/store/pgadapter"
 	"github.com/jixoai/keel/internal/store/storage"
 	"github.com/jixoai/keel/internal/superagent"
 )
@@ -42,10 +39,8 @@ import (
 // tenant-scoped rows; the host core (sessions, bots, auth) remains the keel
 // store.
 type Store struct {
-	// db rewrites PostgreSQL SQL for a SQLite namespace; rawDB is the namespace
-	// handle itself (the writer lease needs its session connection).
+	// db rewrites the shared SQL shape for the SQLite namespace.
 	db    storage.DB
-	rawDB storage.DB
 	kind  pluginstorage.Kind
 	scope string
 
@@ -57,10 +52,10 @@ type Store struct {
 // the plugin's only storage access: the host's ControlDB and tenant-file
 // handles are deliberately not part of the interface.
 //
-// Every namespace must be durable and own its migrations. PostgreSQL must also
-// declare CrossProcessLeases because the writer lease is a session advisory
-// lock; SQLite uses a process-local lease and is accepted without that
-// capability. Any other kind fails closed with storage.ErrUnsupported.
+// Every namespace must be durable, own its migrations and be SQLite. A
+// namespace that claims CrossProcessLeases is refused: SQLite cannot provide
+// that capability and the adapter builds a process-local lease. Any other kind
+// fails closed with storage.ErrUnsupported.
 func New(ns pluginstorage.Namespace) (*Store, error) {
 	if ns == nil {
 		return nil, errors.New("superagentstore: a storage namespace is required")
@@ -76,23 +71,16 @@ func New(ns pluginstorage.Namespace) (*Store, error) {
 	if raw == nil {
 		return nil, errors.New("superagentstore: the storage namespace has no database handle")
 	}
-	switch ns.Kind() {
-	case pluginstorage.KindPostgres:
-		if err := caps.Require(storage.Capabilities{CrossProcessLeases: true}); err != nil {
-			return nil, fmt.Errorf("superagentstore: %w", err)
-		}
-	case pluginstorage.KindSQLite:
-		if caps.CrossProcessLeases {
-			// A namespace that claims a cross-process capability the SQLite
-			// adapter cannot provide is lying; refuse to build a lease on it.
-			return nil, fmt.Errorf("superagentstore: SQLite namespace %q claims cross-process leases", ns.Name())
-		}
-	default:
+	if ns.Kind() != pluginstorage.KindSQLite {
 		return nil, fmt.Errorf("%w: superagentstore: storage kind %q", storage.ErrUnsupported, ns.Kind())
 	}
+	if caps.CrossProcessLeases {
+		// A namespace that claims a cross-process capability the SQLite adapter
+		// cannot provide is lying; refuse to build a lease on it.
+		return nil, fmt.Errorf("superagentstore: SQLite namespace %q claims cross-process leases", ns.Name())
+	}
 	store := &Store{
-		db:    newDialectDB(raw, ns.Kind()),
-		rawDB: raw,
+		db:    newDialectDB(raw),
 		kind:  ns.Kind(),
 		scope: ns.Identity(),
 		held:  make(map[uuid.UUID]struct{}),
@@ -827,33 +815,24 @@ func (s *Store) ListAssignmentsByStatus(ctx context.Context, tenantID uuid.UUID,
 	for _, status := range statuses {
 		values = append(values, string(status))
 	}
-	query := `
-		SELECT tenant_id, assignment_id, work_item_id, mode_id, bot_id, session_id, caller_session_id,
-		       status, title, input, result, error, idempotency_key, created_at, updated_at
-		  FROM superagent_assignments
-		 WHERE tenant_id = $1 AND (cardinality($2::text[]) = 0 OR status = ANY($2::text[]))
-		 ORDER BY created_at ASC, assignment_id ASC`
-	args := []any{tenantID, values}
-	if s.kind == pluginstorage.KindSQLite {
-		// SQLite cannot bind a Go slice. Expand the status list into placeholders
-		// ($2, $3, ...); an empty list means "every status".
-		args = []any{tenantID}
-		clause := ""
-		if len(values) > 0 {
-			placeholders := make([]string, len(values))
-			for index, value := range values {
-				placeholders[index] = fmt.Sprintf("$%d", index+2)
-				args = append(args, value)
-			}
-			clause = " AND status IN (" + strings.Join(placeholders, ",") + ")"
+	// SQLite cannot bind a Go slice. Expand the status list into placeholders
+	// ($2, $3, ...); an empty list means "every status".
+	args := []any{tenantID}
+	clause := ""
+	if len(values) > 0 {
+		placeholders := make([]string, len(values))
+		for index, value := range values {
+			placeholders[index] = fmt.Sprintf("$%d", index+2)
+			args = append(args, value)
 		}
-		query = `
+		clause = " AND status IN (" + strings.Join(placeholders, ",") + ")"
+	}
+	query := `
 		SELECT tenant_id, assignment_id, work_item_id, mode_id, bot_id, session_id, caller_session_id,
 		       status, title, input, result, error, idempotency_key, created_at, updated_at
 		  FROM superagent_assignments
 		 WHERE tenant_id = $1` + clause + `
 		 ORDER BY created_at ASC, assignment_id ASC`
-	}
 	rows, err := s.db.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("store: list assignments by status: %w", err)
@@ -1461,32 +1440,21 @@ func (s *Store) ListAttentionsByStatus(ctx context.Context, tenantID uuid.UUID, 
 	if limit <= 0 {
 		limit = 200
 	}
-	query := `
-		SELECT tenant_id, attention_id, work_item_id, assignment_id, mode_id, session_id, request_id,
-		       kind, prompt, options, allow_free_text, route, channel, status, answer, created_at, deadline
-		  FROM superagent_attentions
-		 WHERE tenant_id = $1
-		   AND (cardinality($2::text[]) = 0 OR status = ANY($2::text[]))
-		   AND ($3 = '' OR mode_id = $3)
-		 ORDER BY created_at DESC, attention_id DESC
-		 LIMIT $4`
-	args := []any{tenantID, values, modeID, limit}
-	if s.kind == pluginstorage.KindSQLite {
-		args = []any{tenantID}
-		clause := ""
-		if len(values) > 0 {
-			placeholders := make([]string, len(values))
-			for index, value := range values {
-				placeholders[index] = fmt.Sprintf("$%d", index+2)
-				args = append(args, value)
-			}
-			clause = " AND status IN (" + strings.Join(placeholders, ",") + ")"
+	args := []any{tenantID}
+	clause := ""
+	if len(values) > 0 {
+		placeholders := make([]string, len(values))
+		for index, value := range values {
+			placeholders[index] = fmt.Sprintf("$%d", index+2)
+			args = append(args, value)
 		}
-		modeParam := len(args) + 1
-		args = append(args, modeID)
-		limitParam := len(args) + 1
-		args = append(args, limit)
-		query = fmt.Sprintf(`
+		clause = " AND status IN (" + strings.Join(placeholders, ",") + ")"
+	}
+	modeParam := len(args) + 1
+	args = append(args, modeID)
+	limitParam := len(args) + 1
+	args = append(args, limit)
+	query := fmt.Sprintf(`
 		SELECT tenant_id, attention_id, work_item_id, assignment_id, mode_id, session_id, request_id,
 		       kind, prompt, options, allow_free_text, route, channel, status, answer, created_at, deadline
 		  FROM superagent_attentions
@@ -1494,47 +1462,20 @@ func (s *Store) ListAttentionsByStatus(ctx context.Context, tenantID uuid.UUID, 
 		   AND ($%d = '' OR mode_id = $%d)
 		 ORDER BY created_at DESC, attention_id DESC
 		 LIMIT $%d`, clause, modeParam, modeParam, limitParam)
-	}
 	return s.listAttentions(ctx, query, args...)
 }
 
 // AcquireWriterLease takes this tenant's super-agent queue writer lease.
 //
-// On PostgreSQL the lease is a session-scoped advisory lock on a dedicated
-// pooled connection for the process lifetime: a second process gets
-// ErrWriterLeaseHeld and fails closed (it never polls or delivers), and a
-// crashed process's lock is released with its connection. No row is written.
-//
-// On SQLite the namespace has no cross-process primitive, so the lease is
-// process-local: a second store handle in this process is refused, while
-// another process is not excluded (the SQLite profile is one process per file
-// set). The namespace reports CrossProcessLeases=false; the lease never claims
-// otherwise.
+// SQLite has no cross-process primitive, so the lease is process-local: a
+// second store handle in this process is refused, while another process is not
+// excluded (the SQLite profile is one process per file set). The namespace
+// reports CrossProcessLeases=false; the lease never claims otherwise.
 func (s *Store) AcquireWriterLease(ctx context.Context, tenantID uuid.UUID) (superagent.WriterLease, error) {
 	if tenantID == uuid.Nil {
 		return nil, collabError(collab.ErrTenantRequired, collab.CodeTenantRequired, "acquire_writer_lease", "tenant is required")
 	}
-	if s.kind == pluginstorage.KindSQLite {
-		return s.acquireLocalWriterLease(tenantID)
-	}
-	if s.rawDB == nil {
-		return nil, fmt.Errorf("store: acquire writer lease: no database pool")
-	}
-	key := superagentWriterLockKey(s.scope, tenantID)
-	conn, err := s.rawDB.Acquire(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("store: acquire writer lease connection: %w", err)
-	}
-	var locked bool
-	if err := conn.QueryRow(ctx, "SELECT pg_try_advisory_lock($1)", key).Scan(&locked); err != nil {
-		conn.Release()
-		return nil, fmt.Errorf("store: acquire writer lease: %w", err)
-	}
-	if !locked {
-		conn.Release()
-		return nil, superagent.ErrWriterLeaseHeld
-	}
-	return &superagentWriterLease{conn: conn, key: key}, nil
+	return s.acquireLocalWriterLease(tenantID)
 }
 
 // Close releases process-local leases this handle still holds. It never closes
@@ -1651,84 +1592,6 @@ func (l *localWriterLease) Release(context.Context) error {
 		l.store.leaseMu.Unlock()
 	}
 	return nil
-}
-
-// superagentWriterLockKey is a stable 64-bit key per namespace and tenant. The
-// advisory lock space is shared by the whole database, so the namespace
-// identity separates two projects' superagent schemas (and this lock from the
-// MCP OAuth session locks).
-func superagentWriterLockKey(scope string, tenantID uuid.UUID) int64 {
-	hash := fnv.New64a()
-	_, _ = hash.Write([]byte("keel.superagent.writer|" + scope + "|" + tenantID.String()))
-	return int64(hash.Sum64())
-}
-
-type superagentWriterLease struct {
-	// mu serializes Healthy/Release: they share one checked-out connection, and
-	// Run's per-round check can overlap an API write's check.
-	mu   sync.Mutex
-	conn storage.Conn
-	key  int64
-}
-
-// Healthy proves the lease still owns its advisory lock. A held connection that
-// the server killed (restart/failover) answers the round trip with an error; the
-// caller must then stop writing. SELECT 1 is sufficient because a session-level
-// advisory lock is only released by that session ending or an explicit unlock,
-// and this lease never unlocks before Release.
-func (l *superagentWriterLease) Healthy(ctx context.Context) error {
-	if l == nil {
-		return superagent.ErrWriterLeaseHeld
-	}
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.conn == nil {
-		return superagent.ErrWriterLeaseHeld
-	}
-	var one int
-	if err := l.conn.QueryRow(ctx, "SELECT 1").Scan(&one); err != nil {
-		return fmt.Errorf("%w: lease connection is unhealthy: %v", superagent.ErrWriterLeaseHeld, err)
-	}
-	return nil
-}
-
-// Release unlocks the advisory lock and returns the connection. A failed unlock
-// destroys the connection instead of pooling it, so a lock can never leak to a
-// later holder. Destroying a connection is a PostgreSQL adapter operation (the
-// contract has no Hijack); the constructor's CrossProcessLeases gate is what
-// makes this lease unreachable on a backend without one.
-func (l *superagentWriterLease) Release(context.Context) error {
-	if l == nil {
-		return nil
-	}
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.conn == nil {
-		return nil
-	}
-	conn := l.conn
-	l.conn = nil
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	var unlocked bool
-	err := conn.QueryRow(ctx, "SELECT pg_advisory_unlock($1)", l.key).Scan(&unlocked)
-	if err == nil && unlocked {
-		conn.Release()
-		return nil
-	}
-	if raw, ok := pgadapter.UnwrapConn(conn); ok {
-		if hijacked := raw.Hijack(); hijacked != nil {
-			_ = hijacked.Close(context.Background())
-		}
-	} else {
-		// A non-PostgreSQL adapter that somehow declared the lease capability
-		// cannot be destroyed through the contract; return it rather than leak it.
-		conn.Release()
-	}
-	if err != nil {
-		return fmt.Errorf("store: release writer lease: %w", err)
-	}
-	return fmt.Errorf("store: writer lease was not held at release")
 }
 
 func collabError(kind error, code collab.ErrorCode, operation, detail string) *collab.Error {

@@ -6,8 +6,8 @@ package harnessext_test
 // spawn/fork all append a user.message through harnessext.TurnStarter.StartTurn.
 // The archived/frozen refusal lives there, so these paths are refused without
 // each route carrying its own session.write check. The tests are SQLite-backed
-// so they run on every CI platform (the PG harnesses skip without
-// KEEL_TEST_DSN; a skip is not coverage).
+// so they run on every CI platform (issue #749 removed the PostgreSQL harness
+// and its KEEL_TEST_DSN gate; a skip is not coverage).
 
 import (
 	"context"

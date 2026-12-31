@@ -2,22 +2,16 @@
 # Phase 1 infrastructure evidence for keel-board-v1 (tasks 10.1-10.5, 10.7).
 #
 # Generates openspec/changes/keel-board-v1/evidence/phase-1-infrastructure.md
-# from real command output. The real-PostgreSQL suite needs KEEL_TEST_DSN to
-# point at a dedicated test database (it creates and drops a throwaway board
-# schema; keel's own tables use fresh tenant UUIDs).
+# from real command output. SQLite is the only engine (issue #749): every test
+# opens its own temporary SQLite store, so no DSN is needed.
 #
 # Usage:
-#   KEEL_TEST_DSN='postgres://…' scripts/keel-board-phase1-gate.sh
-#   KEEL_BOARD_BASE=6ee7fe3 KEEL_TEST_DSN=… scripts/keel-board-phase1-gate.sh
+#   KEEL_BOARD_BASE=6ee7fe3 scripts/keel-board-phase1-gate.sh
 set -euo pipefail
 
 repo_root="$(git rev-parse --show-toplevel)"
 evidence="$repo_root/openspec/changes/keel-board-v1/evidence/phase-1-infrastructure.md"
 base_ref="${KEEL_BOARD_BASE:-6ee7fe3}"
-if [ -z "${KEEL_TEST_DSN:-}" ]; then
-  echo "keel-board-phase1-gate: KEEL_TEST_DSN is required for the real-PostgreSQL suites" >&2
-  exit 2
-fi
 mkdir -p "$(dirname "$evidence")"
 cd "$repo_root"
 failures=0
@@ -59,15 +53,15 @@ block go list -m -f '{{.Path}} {{.Version}}' github.com/jixoai/keel-board
 block grep -n 'github.com/jixoai/keel-board' go.mod go.sum
 block grep -n 'keel-board' NOTICE README.md docs/RUNBOOK.md
 
-section "10.2-10.5, 10.7 adapter + real PostgreSQL"
-block env KEEL_TEST_DSN="$KEEL_TEST_DSN" go test ./internal/boardintegration/ -count=1 -v
-block env KEEL_TEST_DSN="$KEEL_TEST_DSN" go test -race ./internal/boardintegration/ -count=1
+section "10.2-10.5, 10.7 adapter (SQLite)"
+block go test ./internal/boardintegration/ -count=1 -v
+block go test -race ./internal/boardintegration/ -count=1
 
 section "RBAC key registry and route gate"
 block go test ./internal/access/ ./internal/accessgate/ ./cmd/keel/ -count=1
 
 section "Repository-wide unit/integration suite (CI runs -p 1)"
-block env KEEL_TEST_DSN="$KEEL_TEST_DSN" go test -p 1 ./... -count=1
+block go test -p 1 ./... -count=1
 
 section "Format and vet"
 block sh -c 'test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }'

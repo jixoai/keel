@@ -133,8 +133,6 @@ func (k *Kernel) RunPin(ctx context.Context, scope Scope) (RunPin, error) {
 
 // ensure the compile-time contract for the concrete stores.
 var (
-	_ RunPinStore   = (*PGStore)(nil)
-	_ ExternalStore = (*PGStore)(nil)
 	_ ExternalStore = (*MemStore)(nil)
 	_ RunPinStore   = (*MemStore)(nil)
 	_ RunPinStore   = (*SQLiteStore)(nil)

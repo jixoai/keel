@@ -16,8 +16,8 @@ package tasklog_test
 // once each, and the repair does not run again once it converged.
 //
 // It follows the process-kill pattern of internal/agent/recovery_process_test.go
-// (re-exec, marker on stdout, Process.Kill = SIGKILL); PostgreSQL is required
-// because the production task projection is the SQL one.
+// (re-exec, marker on stdout, Process.Kill = SIGKILL); the fixture is a SQLite
+// control file (github.com/liustack/sqlite) shared by both processes.
 
 import (
 	"bufio"
@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -39,6 +40,7 @@ import (
 
 const (
 	crashHelperEnv    = "KEEL_TASKLOG_CRASH_HELPER"
+	crashDBEnv        = "KEEL_TASKLOG_CRASH_DB"
 	crashTenantEnv    = "KEEL_TASKLOG_CRASH_TENANT"
 	crashSessionEnv   = "KEEL_TASKLOG_CRASH_SESSION"
 	crashTaskEnv      = "KEEL_TASKLOG_CRASH_TASK"
@@ -51,7 +53,7 @@ const (
 // forever, so the parent's SIGKILL lands exactly between the ledger commit and
 // the projection write.
 type crashingProjection struct {
-	*tasklog.PgProjection
+	*tasklog.SQLiteProjection
 }
 
 func (p *crashingProjection) ApplyEvent(context.Context, uuid.UUID, uuid.UUID, tasklog.Event, *tasklog.Card) error {
@@ -66,9 +68,9 @@ func TestTaskProjectionCrashHelper(t *testing.T) {
 	if os.Getenv(crashHelperEnv) == "" {
 		t.Skip("crash helper process only")
 	}
-	dsn := strings.TrimSpace(os.Getenv("KEEL_TEST_DSN"))
-	if dsn == "" {
-		fmt.Fprintln(os.Stderr, "helper: KEEL_TEST_DSN is required")
+	dbPath := strings.TrimSpace(os.Getenv(crashDBEnv))
+	if dbPath == "" {
+		fmt.Fprintln(os.Stderr, "helper: "+crashDBEnv+" is required")
 		os.Exit(2)
 	}
 	tenantID, err := uuid.Parse(os.Getenv(crashTenantEnv))
@@ -88,22 +90,22 @@ func TestTaskProjectionCrashHelper(t *testing.T) {
 	}
 	title := os.Getenv(crashTitleEnv)
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	st, err := store.Open(ctx, store.Config{Backend: store.BackendSQLite, DSN: "sqlite:" + dbPath})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "helper: open store: %v\n", err)
 		os.Exit(2)
 	}
 	defer st.Close()
-	pg, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "helper: kernel pg: %v\n", err)
+		fmt.Fprintf(os.Stderr, "helper: kernel: %v\n", err)
 		os.Exit(2)
 	}
-	kern := kernel.New(pg, kernel.Options{})
+	kern := kernel.New(klog, kernel.Options{})
 	service := tasklog.New(tasklog.Options{
 		Committer:  kern,
 		Reader:     kern,
-		Projection: &crashingProjection{PgProjection: tasklog.NewPGProjection(st)},
+		Projection: &crashingProjection{SQLiteProjection: tasklog.NewSQLiteProjection(st)},
 	})
 	scope := kernel.Scope{TenantID: tenantID, SessionID: sessionID}
 	// The update commits (the ledger fact is durable) and then blocks in
@@ -116,10 +118,10 @@ func TestTaskProjectionCrashHelper(t *testing.T) {
 // killOutsideProjection runs the helper until it reports that the commit
 // landed, then SIGKILLs it: the process dies with the ledger fact durable and
 // no projection row written.
-func killOutsideProjection(t *testing.T, dsn string, tenant, session, task uuid.UUID, title string) {
+func killOutsideProjection(t *testing.T, dbPath string, tenant, session, task uuid.UUID, title string) {
 	t.Helper()
 	env := append(os.Environ(),
-		"KEEL_TEST_DSN="+dsn,
+		crashDBEnv+"="+dbPath,
 		crashTenantEnv+"="+tenant.String(),
 		crashSessionEnv+"="+session.String(),
 		crashTaskEnv+"="+task.String(),
@@ -161,61 +163,58 @@ func killOutsideProjection(t *testing.T, dsn string, tenant, session, task uuid.
 	_ = cmd.Wait()
 }
 
-// crashFixture creates one tenant/session/card, closes its store, and returns
-// the ids the helper and the parent share.
-func crashFixture(t *testing.T) (dsn string, tenant, session, task uuid.UUID) {
+// crashFixture creates one tenant/session/card in a fresh SQLite control file,
+// closes its store, and returns the path and ids the helper and the parent share.
+func crashFixture(t *testing.T) (dbPath string, tenant, session, task uuid.UUID) {
 	t.Helper()
-	dsn = strings.TrimSpace(os.Getenv("KEEL_TEST_DSN"))
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
+	dbPath = filepath.Join(t.TempDir(), "control.db")
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	st, err := store.Open(ctx, store.Config{Backend: store.BackendSQLite, DSN: "sqlite:" + dbPath})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
 	tenant, session = uuid.New(), uuid.New()
-	if err := st.CreateTenant(ctx, tenant, "tasklog-crash-"+tenant.String()[:8]); err != nil {
+	if _, err := st.CreateTenantReport(ctx, tenant, "tasklog-crash-"+tenant.String()[:8]); err != nil {
 		t.Fatalf("create tenant: %v", err)
 	}
 	if err := st.CreateSession(ctx, tenant, session); err != nil {
 		t.Fatalf("create session: %v", err)
 	}
-	pg, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
-		t.Fatalf("kernel pg: %v", err)
+		t.Fatalf("kernel: %v", err)
 	}
-	kern := kernel.New(pg, kernel.Options{})
+	kern := kernel.New(klog, kernel.Options{})
 	service := tasklog.New(tasklog.Options{
-		Committer: kern, Reader: kern, Projection: tasklog.NewPGProjection(st),
+		Committer: kern, Reader: kern, Projection: tasklog.NewSQLiteProjection(st),
 	})
 	root, err := service.EnsureCard(ctx, kernel.Scope{TenantID: tenant, SessionID: session})
 	if err != nil {
 		t.Fatalf("ensure initial card: %v", err)
 	}
 	st.Close()
-	return dsn, tenant, session, root.TaskID
+	return dbPath, tenant, session, root.TaskID
 }
 
 // reopened wires a fresh store/kernel/service over the same database: the
 // parent's equivalent of a restarted process.
-func reopened(t *testing.T, dsn string) (*store.Store, *kernel.Kernel, *tasklog.Service) {
+func reopened(t *testing.T, dbPath string) (*store.Store, *kernel.Kernel, *tasklog.Service) {
 	t.Helper()
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
+	st, err := store.Open(ctx, store.Config{Backend: store.BackendSQLite, DSN: "sqlite:" + dbPath})
 	if err != nil {
 		t.Fatalf("reopen store: %v", err)
 	}
 	t.Cleanup(st.Close)
-	pg, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatalf("reopen kernel: %v", err)
 	}
-	kern := kernel.New(pg, kernel.Options{})
+	kern := kernel.New(klog, kernel.Options{})
 	service := tasklog.New(tasklog.Options{
 		Committer:  kern,
 		Reader:     kern,
-		Projection: tasklog.NewPGProjection(st),
+		Projection: tasklog.NewSQLiteProjection(st),
 		Now:        func() time.Time { return time.Now().UTC() },
 	})
 	return st, kern, service
@@ -225,13 +224,13 @@ func reopened(t *testing.T, dsn string) (*store.Store, *kernel.Kernel, *tasklog.
 // crash-window test on the read path: kill -9 after the ledger commit and
 // before the projection write, then the next panel read must repair the card.
 func TestProjectionRepairsAfterKill9BetweenCommitAndProjection(t *testing.T) {
-	dsn, tenant, session, task := crashFixture(t)
+	dbPath, tenant, session, task := crashFixture(t)
 	scope := kernel.Scope{TenantID: tenant, SessionID: session}
 	const title = "committed just before the kill"
 
-	killOutsideProjection(t, dsn, tenant, session, task, title)
+	killOutsideProjection(t, dbPath, tenant, session, task, title)
 
-	st, kern, service := reopened(t, dsn)
+	st, kern, service := reopened(t, dbPath)
 	ctx := context.Background()
 	// The crash state is exactly the window: the ledger has the update, the
 	// projection never received it.
@@ -258,7 +257,7 @@ func TestProjectionRepairsAfterKill9BetweenCommitAndProjection(t *testing.T) {
 	if len(panel.Cards) != 1 || panel.Cards[0].Title != title {
 		t.Fatalf("panel cards after the kill = %+v, want the committed title %q", panel.Cards, title)
 	}
-	projection := tasklog.NewPGProjection(st)
+	projection := tasklog.NewSQLiteProjection(st)
 	assertProjectionMatchesLedger(t, st, kern, scope, projection)
 	if count, err := st.CountTaskEvents(ctx, tenant, session); err != nil || count != 2 {
 		t.Fatalf("projection rows after the repair = %d (%v), want created + committed update once each", count, err)
@@ -290,13 +289,13 @@ func TestProjectionRepairsAfterKill9BetweenCommitAndProjection(t *testing.T) {
 // validates the card, so the committed-but-unprojected title is what the
 // update's response is built on.
 func TestProjectionRepairsOnNextWriteAfterKill9(t *testing.T) {
-	dsn, tenant, session, task := crashFixture(t)
+	dbPath, tenant, session, task := crashFixture(t)
 	scope := kernel.Scope{TenantID: tenant, SessionID: session}
 	const crashed = "committed just before the kill"
 
-	killOutsideProjection(t, dsn, tenant, session, task, crashed)
+	killOutsideProjection(t, dbPath, tenant, session, task, crashed)
 
-	st, kern, service := reopened(t, dsn)
+	st, kern, service := reopened(t, dbPath)
 	ctx := context.Background()
 	next := "written after the restart"
 	card, err := service.Update(ctx, scope, task, tasklog.UpdateInput{Title: &next}, uuid.NewString())
@@ -306,7 +305,7 @@ func TestProjectionRepairsOnNextWriteAfterKill9(t *testing.T) {
 	if card.Title != next || card.Status != tasklog.StatusOpen {
 		t.Fatalf("card after the repair write = %+v, want title %q kept open", card, next)
 	}
-	projection := tasklog.NewPGProjection(st)
+	projection := tasklog.NewSQLiteProjection(st)
 	assertProjectionMatchesLedger(t, st, kern, scope, projection)
 
 	events, err := projection.ListEvents(ctx, tenant, session, task)

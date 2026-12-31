@@ -162,28 +162,25 @@ func (s *Store) permissionPolicyColumns() string {
 // projectNowExpr is the dialect current-time expression for a timestamp
 // column: now() on PostgreSQL, integer microseconds on SQLite.
 func (s *Store) projectNowExpr() string {
-	if s.sqlite != nil {
-		return "CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)"
-	}
-	return "now()"
+
+	return "CAST(unixepoch('now','subsec') * 1000000 AS INTEGER)"
+
 }
 
 // projectJSONArgCast appends the jsonb cast PostgreSQL needs for a JSON
 // parameter; SQLite stores TEXT verbatim.
 func (s *Store) projectJSONArgCast() string {
-	if s.sqlite != nil {
-		return ""
-	}
-	return "::jsonb"
+
+	return ""
+
 }
 
 // permissionPolicyJSON reads a jsonb column as text on PostgreSQL; SQLite
 // returns the TEXT column verbatim.
 func (s *Store) permissionPolicyJSON(column string) string {
-	if s.sqlite != nil {
-		return column
-	}
-	return column + "::text"
+
+	return column
+
 }
 
 // scanPermissionPolicy reads one permission_policies row from the shared

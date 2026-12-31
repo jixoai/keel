@@ -265,7 +265,7 @@ done
 
 # ---- 5. serve -------------------------------------------------------------
 # Layered config: listener/auth/tenant/storage live in the generated project
-# layer; the DSN stays in the environment (the postgres mount's dsn_env = "KEEL_DSN").
+# layer (SQLite core only; issue #749 removed PostgreSQL).
 PROJECT="$RUN_DIR/serve-project"
 # shellcheck source=../lib/keel-project-config.sh
 source "$ROOT/scripts/lib/keel-project-config.sh"
@@ -301,9 +301,9 @@ if [[ "$READY" != "1" ]]; then
 fi
 
 # ---- 6. legacy-schema negative fixture ------------------------------------
-# The legacy `agents` row refusal is a PostgreSQL schema trigger fixture; the
-# core mount is SQLite here, so no legacy fixture is created and the browser
-# lane skips that check (E2E_LEGACY_DSN_FILE unset).
+# The legacy `agents` row refusal was a PostgreSQL schema trigger fixture; the
+# core mount is SQLite here (PostgreSQL removed), so no legacy fixture is
+# created and the browser lane skips that check (E2E_LEGACY_DSN_FILE unset).
 
 # ---- 7. browser lane ------------------------------------------------------
 export E2E_BASE="http://127.0.0.1:$PORT"

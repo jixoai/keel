@@ -225,12 +225,11 @@ func TestSQLiteClusterProfileRefusedWithCapability(t *testing.T) {
 }
 
 // TestSQLiteBoardMountServesTaskAndRestarts mounts the full board Surface on a
-// SQLite board file (keel identity remains PostgreSQL) and drives the real HTTP
+// SQLite board file (issue #749: SQLite is the only engine, so keel identity
+// lives there too; there is no KEEL_TEST_DSN gate) and drives the real HTTP
 // task route. It restarts the Surface on the same file and reads the task back
-// through the API; a second tenant must not see it. Skips without KEEL_TEST_DSN
-// because keel's own tables are PostgreSQL in this change. The board file is
-// selected through an inferred sqlite: DSN so the scheme path is exercised
-// end-to-end.
+// through the API; a second tenant must not see it. The board file is selected
+// through an inferred sqlite: DSN so the scheme path is exercised end-to-end.
 func TestSQLiteBoardMountServesTaskAndRestarts(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "mount.db")
 	env := newTestEnv(t, func(options *Options) {

@@ -46,8 +46,8 @@ keel version
   `keel serve`/`keel daemon` 不再接受 `--dsn/--tenant/--auth/--addr` 或 `KEEL_DSN`/
   `KEEL_SERVE_TENANT`/`KEEL_CONFIG_FILE` 等旧拓扑输入。`keel admin` 默认仍读
   `KEEL_SERVE_TENANT`，存储来自 `--project <dir>`（+`--config <path>`）的 mount 配置；
-  不再读 `KEEL_DSN`。需要 PostgreSQL 时配置外部 `postgres` mount，而不是切回旧的
-  `[storage] backend/dsn_env`。
+  不再读 `KEEL_DSN`。PostgreSQL 已删除（#749）：`engine = "postgres"` 与旧
+  `[storage] backend/dsn_env` 都在配置加载阶段被拒绝，SQLite 是唯一引擎。
 - 认证是**网络中间件**（`cmd/keel/auth.go`）：人类用账号 + 密码换
   `keel_sess_...` bearer，每个 `/v1` 请求带 `Authorization: Bearer`；写请求不需要 CSRF。
   机器客户端用绑定到 Bot 的 `keel_bot_...` key（`KEEL_AGENT_TOKEN`）。服务端注入租户、剥离客户端
@@ -532,11 +532,11 @@ human_slots = 1
 ```
 
 super-agent 使用 core mount 的 `superagent` 命名空间：SQLite 默认
-`<control>.superagent.db`，PostgreSQL 默认 schema `keel_superagent`。接管旧文件/旧 schema
+`<control>.superagent.db`（PostgreSQL 的 `keel_superagent` schema 已随 #749 删除）。接管旧文件
 时在 mount 上写 `[storage.mounts.namespaces] superagent = "..."`；需要独立 mount 时用
 `keel storage bind superagent <mount>` 改绑（写 core store 的 `storage_bindings`，
 重启后生效）。`[modules.superagent] sqlite_path/schema` 是已删除的旧键，启动会报错并指向
-`keel storage bind superagent`；`namespaces.superagent` 只用于接管旧文件/旧 schema。
+`keel storage bind superagent`；`namespaces.superagent` 只用于接管旧文件。
 
 旧 super-agent 看板已删除：`GET /v1/superagent/tickets`、`GET /v1/superagent/attention`、
 `POST …/resume|stop`、`POST /attention/{id}/answer` 及 pending retry/dismiss 均为 404；

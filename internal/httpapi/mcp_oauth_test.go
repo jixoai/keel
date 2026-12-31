@@ -1,5 +1,6 @@
 // MCP OAuth HTTP surface: sign-in start, browser callback, pasted redirect,
-// and configuration errors. Skipped without KEEL_TEST_DSN.
+// and configuration errors. Runs on a temporary SQLite store (issue #749
+// removed PostgreSQL and the KEEL_TEST_DSN gate).
 
 package httpapi
 
@@ -15,7 +16,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -144,16 +144,8 @@ func newOAuthAPIServerWithReconnect(t *testing.T, as *oauthTestAuthorizationServ
 
 func newOAuthAPIServerWithAdminKey(t *testing.T, as *oauthTestAuthorizationServer, reconnect func(context.Context, uuid.UUID, string) error, adminKey string) (*httptest.Server, *store.Store, uuid.UUID, string, *store.SecretBox) {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(st.Close)
+	st := openHTTPAPIStore(t)
 	tenant := uuid.New()
 	if err := st.CreateTenant(ctx, tenant, "mcp-oauth-api-test"); err != nil {
 		t.Fatal(err)
@@ -171,8 +163,8 @@ func newOAuthAPIServerWithAdminKey(t *testing.T, as *oauthTestAuthorizationServe
 			}
 			return MCPOAuthServer{URL: serverURL, Settings: oauth.Settings{}}, nil
 		},
-		NewStore: func(tenantID uuid.UUID, name string) *oauth.PostgresStore {
-			return oauth.NewPostgresStore(st, box, tenantID, name)
+		NewStore: func(tenantID uuid.UUID, name string) *oauth.Store {
+			return oauth.NewStore(st, box, tenantID, name)
 		},
 		Reconnect:  reconnect,
 		ClientName: "keel-test",
@@ -625,8 +617,8 @@ func TestMCPOAuthCallbackURLDerivationIsNotForwardedHeaderTrusted(t *testing.T) 
 		Servers: func(_ uuid.UUID, name string) (MCPOAuthServer, error) {
 			return MCPOAuthServer{URL: as.origin + "/mcp", Settings: oauth.Settings{}}, nil
 		},
-		NewStore: func(tenantID uuid.UUID, name string) *oauth.PostgresStore {
-			return oauth.NewPostgresStore(st, box, tenantID, name)
+		NewStore: func(tenantID uuid.UUID, name string) *oauth.Store {
+			return oauth.NewStore(st, box, tenantID, name)
 		},
 		AdminKey:   testAdminKey,
 		HTTPClient: &http.Client{},

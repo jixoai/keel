@@ -55,8 +55,8 @@ curl -sS -G "$API/v1/sessions/search" -H "Authorization: Bearer $KEY" \
 命中里的标题是派生的，不是存储的：会话标题取第一条 `user.message` 的文本，折叠空白并截断
 （`internal/sessiontitle/sessiontitle.go:1`）。因此命中与其列表行不可能互相矛盾。
 
-**当前边界。** 消息谓词只匹配 payload 顶层 `text`（`internal/harnessapi/session_query_pg.go:65`、
-`:88`）。以运行时的真实形态 `{role, content:[{type:"text",…}]}` 落库的助手消息会被导出（见 §2），
+**当前边界。** 消息谓词只匹配 payload 顶层 `text`（`internal/harnessapi/session_query_sqlite.go:73`、
+`:75`）。以运行时的真实形态 `{role, content:[{type:"text",…}]}` 落库的助手消息会被导出（见 §2），
 但不会被消息搜索命中。需要时请搜 user 消息，或直接导出会话。
 
 ## 2. Export
@@ -73,16 +73,16 @@ curl -sS -G "$API/v1/sessions/<id>/export" -H "Authorization: Bearer $KEY" \
 
 导出是**有界的文本记录读取**，不是会话全量转储。只导出 `user.message` 与 `assistant.message`，
 没有文本的事件被丢弃；工具 payload、selection、附件以及账本其余内容都不会出现
-（`internal/harnessapi/session_query_pg.go:329`、`:306`、`:310`）。
+（`internal/harnessapi/session_query_sqlite.go:306`、`:332`、`:384`）。
 
 助手文本由 content 块派生：所有 `type:"text"` 块以换行连接，旧的顶层 `text` 作为兜底
-（`internal/harnessapi/session_query_pg.go:329`）。只有工具调用块、没有文本的助手消息被排除。
+（`internal/harnessapi/session_query_sqlite.go:384`）。只有工具调用块、没有文本的助手消息被排除。
 这正是早期版本「导出只有用户消息」的修复点。
 
 | 边界 | 值 | 执行位置 |
 |---|---|---|
 | 每页消息数 | 默认 200，最大 500 | `internal/harnessapi/session_query.go:54` |
-| 每条字符数 | 32,768（被截断时带 `textTruncated`） | `internal/harnessapi/session_query_pg.go:381` |
+| 每条字符数 | 32,768（被截断时带 `textTruncated`） | `internal/harnessapi/session_query_sqlite_seam.go:53` |
 | 每页字节数 | 512KiB；页在最后一条放得下的消息处停止 | `internal/harnessapi/session_query.go:473` |
 
 每页返回 `nextAfterSeq`、`hasMore`、`truncated`；行数上限或字节上限任一触发，`hasMore` 都为 true。

@@ -36,7 +36,7 @@ func openSQLiteNotificationStore(t *testing.T, controlPath string) *store.Store 
 func TestSQLiteNotificationConformance(t *testing.T) {
 	st := openSQLiteNotificationStore(t, filepath.Join(t.TempDir(), "control.db"))
 	runNotificationConformance(t, func(*testing.T) Store {
-		return NewPostgresStore(st)
+		return NewSQLiteStore(st)
 	}, func(_ context.Context, tenantID uuid.UUID) error {
 		_, err := st.CreateTenantReport(context.Background(), tenantID, "notify-conformance")
 		return err
@@ -75,7 +75,7 @@ func TestSQLiteNotificationTenantIsolationAndRestart(t *testing.T) {
 		Deadline:  notifyConformanceNow.Add(-30 * time.Minute),
 		UpdatedAt: notifyConformanceNow.Add(-time.Hour),
 	}
-	writer := NewPostgresStore(st)
+	writer := NewSQLiteStore(st)
 	for _, row := range []Notification{rowA, rowB} {
 		if _, created, err := writer.Create(ctx, row); err != nil || !created {
 			t.Fatalf("create %s: created=%v err=%v", row.NotificationID, created, err)
@@ -94,7 +94,7 @@ func TestSQLiteNotificationTenantIsolationAndRestart(t *testing.T) {
 	st.Close()
 
 	reopened := openSQLiteNotificationStore(t, controlPath)
-	restarted := NewPostgresStore(reopened)
+	restarted := NewSQLiteStore(reopened)
 	gotA, err := restarted.Get(ctx, tenantA, uuid.MustParse(rowA.NotificationID))
 	if err != nil {
 		t.Fatalf("read tenant A after restart: %v", err)
@@ -133,7 +133,7 @@ func TestSQLiteNotificationMalformedJSON(t *testing.T) {
 		t.Fatalf("create tenant: %v", err)
 	}
 	id := uuid.New()
-	writer := NewPostgresStore(st)
+	writer := NewSQLiteStore(st)
 	if _, _, err := writer.Create(ctx, Notification{
 		NotificationID: id.String(), TenantID: tenant.String(), SessionID: session.String(),
 		Text: "malformed", Status: StatusDelivered, CreatedAt: notifyConformanceNow,
@@ -166,7 +166,7 @@ func TestSQLiteNotificationMalformedJSON(t *testing.T) {
 	}
 
 	reopened := openSQLiteNotificationStore(t, controlPath)
-	if _, err := NewPostgresStore(reopened).Get(ctx, tenant, id); err != nil {
+	if _, err := NewSQLiteStore(reopened).Get(ctx, tenant, id); err != nil {
 		t.Fatalf("malformed push read = %v, want the row with a nil push", err)
 	}
 	// The malformed consumer array fails the read. Re-corrupt it in the same
@@ -185,7 +185,7 @@ func TestSQLiteNotificationMalformedJSON(t *testing.T) {
 		t.Fatalf("close tenant file: %v", err)
 	}
 	last := openSQLiteNotificationStore(t, controlPath)
-	if _, err := NewPostgresStore(last).Get(ctx, tenant, id); err == nil {
+	if _, err := NewSQLiteStore(last).Get(ctx, tenant, id); err == nil {
 		t.Fatal("malformed consumers read succeeded; want a decode error")
 	}
 }
@@ -206,7 +206,7 @@ func TestSQLiteNotificationGlobalScansAcrossTenantFiles(t *testing.T) {
 	}
 	now := notifyConformanceNow
 	earlyID, lateID := uuid.New(), uuid.New()
-	writer := NewPostgresStore(st)
+	writer := NewSQLiteStore(st)
 	for _, row := range []Notification{
 		{
 			NotificationID: earlyID.String(), TenantID: tenantA.String(), SessionID: sessionA.String(),

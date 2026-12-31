@@ -160,7 +160,7 @@ plugin-trusted-context）。模型参数里的 `_meta` 一律在宿主侧剥离/
 ## 5. 安全边界
 
 - **无账本访问**：本包运行时代码不得 import `internal/store`、`internal/kernel`、`internal/durable`、
-  `internal/mcp` 或 `pgx`（`boundary_test.go` 是机器门）；外部进程经由本包可达的只有 JSON-RPC 方法，
+  `internal/mcp`（`boundary_test.go` 是机器门）；外部进程经由本包可达的只有 JSON-RPC 方法，
   没有租户/lease/账本句柄，`external_ref` 对 Keel 是不透明串。
 - **凭据不落明文**：`redact.go` 提供 `IsSensitiveKey`/`Fingerprint`/`RedactValue`/`RedactJSON`/
   `RedactText`/`RedactURL`。密钥只从租户配置/密钥引用解析后注入 header 或 env；日志出现的是引用名或

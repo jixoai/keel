@@ -519,17 +519,9 @@ func TestPluginContextCallbackRefusesReplayExpiryAndForeignPlugin(t *testing.T) 
 // writes the real plugin_audit table (the same one GET /v1/plugins/audit reads).
 // Requires KEEL_TEST_DSN, like every store-backed test in this package.
 func TestPluginContextCallbackAuditPersistsToRealStore(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	st, err := store.Open(ctx, store.Config{DSN: dsn, MaxConns: 4, MinConns: 1})
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	defer st.Close()
+	st := openCollabTestStore(t)
 	tenantID := uuid.New()
 	secret := []byte("0123456789abcdef0123456789abcdef")
 	registry := plugincontext.NewKeyRegistry([]string{"session.read"})

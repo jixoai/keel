@@ -34,20 +34,6 @@ func sqliteBoardBinding(t *testing.T, path string) boardBinding {
 	return boardBinding{Mount: mount, Layout: layout}
 }
 
-// postgresBoardBinding builds the binding a PostgreSQL mount resolves for board.
-func postgresBoardBinding(t *testing.T, dsn, schema string) boardBinding {
-	t.Helper()
-	mount := storageengine.MountSpec{
-		Name: "team-pg", Engine: storageengine.KindPostgres,
-		Postgres: &storageengine.PostgresSettings{DSNEnv: "TEAM_DSN", Schema: schema},
-	}
-	layout, err := storagemount.NewLayout(mount)
-	if err != nil {
-		t.Fatalf("NewLayout: %v", err)
-	}
-	return boardBinding{Mount: mount, Layout: layout, DSN: dsn}
-}
-
 // TestBoardConfigFromBindingMapping pins the two halves: behaviour comes from
 // [modules.board], storage comes from the bound mount.
 func TestBoardConfigFromBindingMapping(t *testing.T) {
@@ -95,30 +81,6 @@ func TestBoardConfigFromBindingMapping(t *testing.T) {
 		sqlite.Options.MaxLinks != 6 || sqlite.Options.MaxWebhookBody != 1<<20 ||
 		sqlite.Options.FileFetchTimeout != 15*time.Second {
 		t.Fatalf("limits/timeout = %+v", sqlite.Options)
-	}
-
-	postgres, err := boardConfigFromProject(deploymentconfig.BoardModuleConfig{Enabled: true},
-		postgresBoardBinding(t, "postgres://board/db", "keel_team"))
-	if err != nil {
-		t.Fatalf("postgres config: %v", err)
-	}
-	if postgres.Options.Backend != boardintegration.BackendPostgres {
-		t.Fatalf("postgres backend = %q", postgres.Options.Backend)
-	}
-	// The profile comes from the mount; an omitted one is the cluster default.
-	if postgres.Options.Profile != boardintegration.ProfileCluster {
-		t.Fatalf("postgres profile = %q, want cluster", postgres.Options.Profile)
-	}
-	// The schema is the mount's derived board schema, and the DSN is the
-	// binding's resolved secret.
-	if postgres.Options.Schema != "keel_team_board" {
-		t.Fatalf("postgres schema = %q, want the mount's derived board schema", postgres.Options.Schema)
-	}
-	if postgres.Options.DSN != "postgres://board/db" {
-		t.Fatal("postgres DSN was not taken from the binding")
-	}
-	if postgres.Options.SQLitePath != "" || postgres.Options.SQLiteBusyTimeout != 0 {
-		t.Fatal("postgres config carries sqlite fields")
 	}
 }
 
@@ -199,14 +161,6 @@ func TestBoardConfigFromProjectValidation(t *testing.T) {
 			want:    ErrBoardModuleConfig,
 		},
 		{
-			name: "postgres mount without a resolved dsn",
-			cfg:  deploymentconfig.BoardModuleConfig{Enabled: true},
-			binding: func(t *testing.T) boardBinding {
-				return postgresBoardBinding(t, "", "keel_team")
-			},
-			want: ErrBoardModuleConfig,
-		},
-		{
 			name: "sqlite mount with a sub-millisecond busy timeout",
 			cfg:  deploymentconfig.BoardModuleConfig{Enabled: true},
 			binding: func(t *testing.T) boardBinding {
@@ -223,27 +177,6 @@ func TestBoardConfigFromProjectValidation(t *testing.T) {
 				return boardBinding{Mount: mount, Layout: layout}
 			},
 			want: boardintegration.ErrInvalidStorageConfig,
-		},
-		{
-			name: "postgres mount with an unknown profile",
-			cfg:  deploymentconfig.BoardModuleConfig{Enabled: true},
-			binding: func(t *testing.T) boardBinding {
-				// Build the spec directly: the engine validator would refuse "ha",
-				// and this test pins the mapper's own defence.
-				mount := storageengine.MountSpec{
-					Name: "team-pg", Engine: storageengine.KindPostgres,
-					Postgres: &storageengine.PostgresSettings{DSNEnv: "TEAM_DSN", Schema: "keel_team", Profile: "ha"},
-				}
-				layout, err := storagemount.NewLayout(storageengine.MountSpec{
-					Name: "team-pg", Engine: storageengine.KindPostgres,
-					Postgres: &storageengine.PostgresSettings{DSNEnv: "TEAM_DSN", Schema: "keel_team"},
-				})
-				if err != nil {
-					t.Fatalf("NewLayout: %v", err)
-				}
-				return boardBinding{Mount: mount, Layout: layout, DSN: "postgres://board/db"}
-			},
-			want: ErrBoardModuleConfig,
 		},
 		{
 			name: "binding for an unknown engine",
@@ -346,30 +279,5 @@ func TestBoardDisabledOpensNoStorage(t *testing.T) {
 	}
 	if len(entries) != 0 {
 		t.Fatalf("disabled board created %d files", len(entries))
-	}
-}
-
-// TestBoardUnsafeSchemaFailsBeforeOpen proves an unsafe schema in the BINDING is
-// refused by the layout, before boardintegration can create a schema or table.
-func TestBoardUnsafeSchemaFailsBeforeOpen(t *testing.T) {
-	for name, schema := range map[string]string{
-		"public":      "public",
-		"pg_catalog":  "PG_CATALOG",
-		"too long":    strings.Repeat("a", 64),
-		"information": "information_schema",
-		"toast":       "pg_toast",
-	} {
-		t.Run(name, func(t *testing.T) {
-			// A namespaces override is checked by the layout; an unsafe one must
-			// never reach an adapter.
-			mount := storageengine.MountSpec{
-				Name: "team-pg", Engine: storageengine.KindPostgres,
-				Postgres:   &storageengine.PostgresSettings{DSNEnv: "TEAM_DSN"},
-				Namespaces: map[string]string{storageengine.ScopeBoard: schema},
-			}
-			if _, err := storagemount.NewLayout(mount); err == nil {
-				t.Fatalf("layout accepted unsafe board schema %q", schema)
-			}
-		})
 	}
 }

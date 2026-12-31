@@ -628,7 +628,7 @@ func TestSuperagentStorageKeysAreRefused(t *testing.T) {
 }
 
 func TestStorageMountArrayReplacesInherited(t *testing.T) {
-	t.Run("sqlite to postgres", func(t *testing.T) {
+	t.Run("sqlite to sqlite", func(t *testing.T) {
 		globalDir := t.TempDir()
 		root := t.TempDir()
 		global := globalFor(t, globalDir, `
@@ -647,64 +647,52 @@ tenants = "./tenants"
 version = 1
 
 [storage]
-core_mount = "team-pg"
+core_mount = "team"
 
 [[storage.mounts]]
-name = "team-pg"
-engine = "postgres"
-dsn_env = "SWITCH_DSN"
-schema = "keel_team"
-`)
-		_, err := projectConfig(t, global, root, map[string]string{"SWITCH_DSN": "postgres://switch"})
-		if err == nil {
-			t.Fatal("a postgres core_mount override was accepted; the kernel binds only sqlite")
-		}
-		if !errors.Is(err, storageengine.ErrPostgresCoreMount) {
-			t.Fatalf("sqlite->postgres override error = %v, want ErrPostgresCoreMount", err)
-		}
-		var configErr *Error
-		if !errors.As(err, &configErr) || configErr.Key != "storage.core_mount" {
-			t.Fatalf("sqlite->postgres override key = %+v, want storage.core_mount", configErr)
-		}
-	})
-
-	t.Run("postgres to sqlite", func(t *testing.T) {
-		globalDir := t.TempDir()
-		root := t.TempDir()
-		global := globalFor(t, globalDir, `
-version = 1
-
-[storage]
-core_mount = "team-pg"
-
-[[storage.mounts]]
-name = "team-pg"
-engine = "postgres"
-dsn_env = "SWITCH_DSN"
-`)
-		writeConfig(t, filepath.Join(root, ProjectFileName), `
-version = 1
-
-[storage]
-core_mount = "local"
-
-[[storage.mounts]]
-name = "local"
+name = "team"
 engine = "sqlite"
-path = "./control.db"
-tenants = "./tenants"
+path = "./team.db"
 `)
 		project, err := projectConfig(t, global, root, nil)
 		if err != nil {
-			t.Fatalf("postgres->sqlite override: %v", err)
+			t.Fatalf("sqlite->sqlite override: %v", err)
 		}
-		if project.Config.Storage.CoreMount != "local" || project.Config.Storage.Mounts[0].Engine != "sqlite" {
+		if project.Config.Storage.CoreMount != "team" || len(project.Config.Storage.Mounts) != 1 ||
+			project.Config.Storage.Mounts[0].Engine != "sqlite" ||
+			project.Config.Storage.Mounts[0].SQLite.Path != filepath.Join(root, "team.db") {
 			t.Fatalf("storage = %+v", project.Config.Storage)
 		}
-		// An inherited postgres mount is gone with the replaced array, so its
-		// env reference is never resolved.
-		if len(project.Secrets.MountDSNs) != 0 || project.Secrets.DSN != "" {
-			t.Fatalf("an unused inherited mount DSN was resolved: %+v", project.Secrets)
+	})
+
+	t.Run("postgres engine is gone", func(t *testing.T) {
+		// Owner #749: the postgres engine is removed completely; a document
+		// selecting it is refused at load before any file is opened.
+		root := t.TempDir()
+		global := globalFor(t, t.TempDir(), "version = 1\n")
+		writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[storage]
+core_mount = "team-pg"
+
+[[storage.mounts]]
+name = "team-pg"
+engine = "postgres"
+`)
+		_, err := projectConfig(t, global, root, nil)
+		if err == nil {
+			t.Fatal("engine=postgres was accepted; the engine is removed")
+		}
+		if !errors.Is(err, storageengine.ErrUnknownEngine) {
+			t.Fatalf("engine=postgres error = %v, want ErrUnknownEngine", err)
+		}
+		if !strings.Contains(err.Error(), "postgres") || !strings.Contains(err.Error(), "sqlite") {
+			t.Fatalf("error = %v, want the rejected engine and the supported sqlite named", err)
+		}
+		var configErr *Error
+		if !errors.As(err, &configErr) || configErr.Key != "storage.mounts[0]" {
+			t.Fatalf("error key = %+v, want storage.mounts[0]", configErr)
 		}
 	})
 }
@@ -853,10 +841,10 @@ func TestStrictDecoding(t *testing.T) {
 	}
 }
 
-func TestSecretsFailClosedAndNeverAppear(t *testing.T) {
-	globalDir := t.TempDir()
+func TestRemovedPostgresKeysDoNotLeakValues(t *testing.T) {
+	global := globalFor(t, t.TempDir(), "version = 1\n")
 	root := t.TempDir()
-	global := globalFor(t, globalDir, "version = 1\n")
+	secret := "super-secret-value"
 	writeConfig(t, filepath.Join(root, ProjectFileName), `
 version = 1
 
@@ -871,46 +859,17 @@ path = "./local.db"
 [[storage.mounts]]
 name = "team-pg"
 engine = "postgres"
-dsn_env = "KEEL_TEST_DSN"
-
+dsn_env = "postgres://user:`+secret+`@db/keel"
 `)
-
 	_, err := projectConfig(t, global, root, nil)
-	var secretErr *SecretError
-	if !errors.As(err, &secretErr) {
-		t.Fatalf("missing secret error = %v, want *SecretError", err)
+	if err == nil {
+		t.Fatal("removed postgres mount was accepted")
 	}
-	if secretErr.Env != "KEEL_TEST_DSN" || secretErr.Key != "storage.mounts[1].dsn_env" {
-		t.Fatalf("SecretError = %+v", secretErr)
+	if !errors.Is(err, storageengine.ErrUnknownEngine) && !strings.Contains(err.Error(), "removed") {
+		t.Fatalf("error = %v, want the removed postgres engine/key named", err)
 	}
-	if strings.Contains(err.Error(), "postgres://") {
+	if strings.Contains(err.Error(), secret) || strings.Contains(err.Error(), "postgres://") {
 		t.Fatalf("error leaks a secret value: %v", err)
-	}
-
-	project, err := projectConfig(t, global, root, map[string]string{
-		"KEEL_TEST_DSN": "postgres://keel:super-secret@db/keel",
-	})
-	if err != nil {
-		t.Fatalf("LoadProject with secrets: %v", err)
-	}
-	if dsn, ok := project.Secrets.DSNFor("team-pg"); !ok || dsn != "postgres://keel:super-secret@db/keel" {
-		t.Fatalf("mount secret not resolved: %+v", project.Secrets.MountDSNs)
-	}
-	rendered := fmt.Sprintf("%+v", project.Config)
-	if strings.Contains(rendered, "super-secret") {
-		t.Fatalf("effective config contains a secret value: %s", rendered)
-	}
-	if project.Config.Storage.Mounts[1].Postgres.DSNEnv != "KEEL_TEST_DSN" {
-		t.Fatalf("config should keep the env reference, got %q", project.Config.Storage.Mounts[1].Postgres.DSNEnv)
-	}
-
-	// An empty variable is the same failure as a missing one.
-	_, err = projectConfig(t, global, root, map[string]string{
-		"KEEL_TEST_DSN":       "   ",
-		"KEEL_TEST_MCP_TOKEN": "mcp-secret",
-	})
-	if !errors.As(err, &secretErr) || secretErr.Env != "KEEL_TEST_DSN" {
-		t.Fatalf("empty secret error = %v, want SecretError for KEEL_TEST_DSN", err)
 	}
 }
 
@@ -1006,14 +965,14 @@ func TestMergedValidation(t *testing.T) {
 			want: "same location",
 		},
 		{
-			name: "mount bad schema",
-			body: "version = 1\n[storage]\ncore_mount = \"local\"\n[[storage.mounts]]\nname = \"local\"\nengine = \"sqlite\"\npath = \"local.db\"\n[[storage.mounts]]\nname = \"pg\"\nengine = \"postgres\"\ndsn_env = \"PG_DSN\"\nschema = \"Bad.Schema\"\n",
-			want: "schema",
+			name: "mount postgres key rejected",
+			body: "version = 1\n[storage]\ncore_mount = \"local\"\n[[storage.mounts]]\nname = \"local\"\nengine = \"sqlite\"\npath = \"local.db\"\n[[storage.mounts]]\nname = \"pg\"\nengine = \"postgres\"\ndsn_env = \"PG_DSN\"\n",
+			want: "dsn_env was removed",
 		},
 		{
-			name: "mount postgres core rejected",
-			body: "version = 1\n[storage]\ncore_mount = \"pg\"\n[[storage.mounts]]\nname = \"pg\"\nengine = \"postgres\"\ndsn_env = \"PG_DSN\"\n",
-			want: "postgres cannot be the core mount",
+			name: "mount postgres engine rejected",
+			body: "version = 1\n[storage]\ncore_mount = \"pg\"\n[[storage.mounts]]\nname = \"pg\"\nengine = \"postgres\"\n",
+			want: "unknown engine",
 		},
 		{
 			// An enabled board no longer needs a backend: its mount binding
@@ -1226,12 +1185,10 @@ func TestFullSchemaRoundTrip(t *testing.T) {
 	tenant := uuid.NewString()
 	boardSession := uuid.NewString()
 	env := map[string]string{
-		"FULL_DSN":       "postgres://keel:secret@core/keel",
-		"FULL_BOARD_DSN": "postgres://keel:secret@board/keel",
 		"FULL_SA_TOKEN":  "sa-token-secret",
 		"FULL_MCP_TOKEN": "mcp-token-secret",
 	}
-	t.Run("postgres external mount", func(t *testing.T) {
+	t.Run("two sqlite mounts", func(t *testing.T) {
 		globalDir := t.TempDir()
 		root := t.TempDir()
 		parent := filepath.Dir(root)
@@ -1271,12 +1228,10 @@ engine = "sqlite"
 path = "./data/local.db"
 
 [[storage.mounts]]
-name = "core-pg"
-engine = "postgres"
-profile = "cluster"
-dsn_env = "FULL_DSN"
-schema = "keel_core"
-disable_rls = true
+name = "archive"
+engine = "sqlite"
+path = "./data/archive.db"
+synchronous = "FULL"
 
 [modules]
 identity = true
@@ -1355,12 +1310,11 @@ enabled = false
 			localMount.SQLite.Path != filepath.Join(root, "data", "local.db") {
 			t.Fatalf("local mount = %+v", localMount)
 		}
-		pgMount := storage.Mounts[1]
-		if pgMount.Name != "core-pg" || pgMount.Engine != "postgres" ||
-			pgMount.Postgres == nil || pgMount.Postgres.DSNEnv != "FULL_DSN" ||
-			pgMount.Postgres.Schema != "keel_core" || pgMount.Postgres.Profile != "cluster" ||
-			!pgMount.Postgres.DisableRLS {
-			t.Fatalf("postgres mount = %+v", pgMount)
+		archiveMount := storage.Mounts[1]
+		if archiveMount.Name != "archive" || archiveMount.Engine != "sqlite" ||
+			archiveMount.SQLite == nil || archiveMount.SQLite.Path != filepath.Join(root, "data", "archive.db") ||
+			archiveMount.SQLite.Synchronous != "FULL" {
+			t.Fatalf("archive mount = %+v", archiveMount)
 		}
 		if !config.Modules.Identity || !config.Modules.Placement {
 			t.Fatalf("modules identity/placement = %+v", config.Modules)
@@ -1391,16 +1345,11 @@ enabled = false
 			config.Plugins[1].Runtime != PluginInProc || config.Plugins[1].Enabled {
 			t.Fatalf("plugins = %+v", config.Plugins)
 		}
-		if dsn, ok := project.Secrets.DSNFor("core-pg"); !ok || dsn != env["FULL_DSN"] {
-			t.Fatalf("postgres mount secret = %+v", project.Secrets.MountDSNs)
-		}
-		// The core is SQLite, so the legacy single-DSN mirror stays empty: the
-		// external postgres mount is not a core database.
-		if project.Secrets.DSN != "" || project.Secrets.SuperagentToken != env["FULL_SA_TOKEN"] {
+		if project.Secrets.SuperagentToken != env["FULL_SA_TOKEN"] {
 			t.Fatalf("secrets = %+v", project.Secrets)
 		}
 		rendered := fmt.Sprintf("%+v", config)
-		for _, secret := range []string{"secret@core", "secret@board", "sa-token-secret"} {
+		for _, secret := range []string{"sa-token-secret"} {
 			if strings.Contains(rendered, secret) {
 				t.Fatalf("effective config contains secret %q: %s", secret, rendered)
 			}
@@ -1536,10 +1485,19 @@ func TestErrorsDoNotEchoSecretValues(t *testing.T) {
 
 	// An invalid environment reference is a grammar error and must not echo
 	// the would-be value either.
-	writeConfig(t, filepath.Join(root, ProjectFileName), "version = 1\n[storage]\ncore_mount = \"local\"\n[[storage.mounts]]\nname = \"local\"\nengine = \"sqlite\"\npath = \"./local.db\"\n[[storage.mounts]]\nname = \"pg\"\nengine = \"postgres\"\ndsn_env = \"postgres://user:"+secret+"@db/keel\"\n")
+	writeConfig(t, filepath.Join(root, ProjectFileName), `
+version = 1
+
+[modules.superagent]
+enabled = true
+source = "fixture"
+token_env = "postgres://user:`+secret+`@db/keel"
+orchestrator_bot = "o"
+worker_bot = "w"
+`)
 	_, err = projectConfig(t, global, root, nil)
 	if err == nil {
-		t.Fatal("invalid dsn_env was accepted")
+		t.Fatal("invalid token_env was accepted")
 	}
 	if strings.Contains(err.Error(), secret) || strings.Contains(err.Error(), "postgres://") {
 		t.Fatalf("env-ref error echoes a secret: %v", err)
@@ -1547,10 +1505,9 @@ func TestErrorsDoNotEchoSecretValues(t *testing.T) {
 	if !strings.Contains(err.Error(), "environment variable name") {
 		t.Fatalf("invalid env-ref error = %v", err)
 	}
-	// The error must point at the mount entry, not only the mount list.
 	var configErr *Error
-	if !errors.As(err, &configErr) || configErr.Key != "storage.mounts[1]" {
-		t.Fatalf("env-ref error key = %+v, want storage.mounts[1]", configErr)
+	if !errors.As(err, &configErr) || configErr.Key != "modules.superagent.token_env" {
+		t.Fatalf("env-ref error key = %+v, want modules.superagent.token_env", configErr)
 	}
 }
 

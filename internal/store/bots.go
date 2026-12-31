@@ -11,7 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
+
 	"strings"
 	"time"
 
@@ -92,38 +92,9 @@ const botRowColumns = `tenant_id, bot_id, name, profile_id, model_kind,
 // (inline identity in one transaction); both serialize with the exclusive-profile
 // grant replacement in UpdateBotWithGrantReplacement.
 func (s *Store) CreateBot(ctx context.Context, record BotRecord) (BotRecord, error) {
-	if s.identity != nil {
-		return s.identity.createBot(ctx, record)
-	}
-	record = normalizeBotRecordDefaults(record)
-	if err := validateBotRecord(record); err != nil {
-		return BotRecord{}, err
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return BotRecord{}, identityWriteError("create bot", err)
-	}
-	defer tx.Rollback(ctx)
-	created, err := scanBotRow(tx.QueryRow(ctx,
-		`INSERT INTO bots
-		    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		     default_reasoning, media_models, harness, avatar, archived)
-		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb, $9::jsonb, $10::jsonb, $11)
-		 RETURNING `+botRowColumns,
-		record.TenantID, record.ID, record.Name, record.ProfileID, record.ModelKind,
-		string(record.DefaultModel), record.DefaultReasoning, string(record.MediaModels),
-		string(record.Harness), botAvatarArg(record.Avatar), record.Archived))
-	if err != nil {
-		return BotRecord{}, identityWriteError("create bot", err)
-	}
-	if err := syncIdentityResourceBlob(ctx, s.sqlite != nil, tx, record.TenantID,
-		resourceTypeBot, record.ID, uuid.Nil, botAvatarBlobID(record.Avatar)); err != nil {
-		return BotRecord{}, identityWriteError("create bot", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return BotRecord{}, identityWriteError("create bot", err)
-	}
-	return created, nil
+
+	return s.sqlite.createBot(ctx, record)
+
 }
 
 // CreateBotWithOwner inserts a Bot and its owner relation in one transaction
@@ -131,62 +102,14 @@ func (s *Store) CreateBot(ctx context.Context, record BotRecord) (BotRecord, err
 // relation is what single-resource Bot routes authorize against. A failure
 // leaves neither row behind, so no Bot can exist without an owner.
 func (s *Store) CreateBotWithOwner(ctx context.Context, record BotRecord, ownerAccountID, createdBy uuid.UUID) (BotRecord, error) {
-	if s.identity != nil {
-		return s.identity.createBotWithOwner(ctx, record, ownerAccountID, createdBy)
-	}
-	record = normalizeBotRecordDefaults(record)
-	if err := validateBotRecord(record); err != nil {
-		return BotRecord{}, err
-	}
-	if ownerAccountID == uuid.Nil || createdBy == uuid.Nil {
-		return BotRecord{}, invalidIdentity("create bot", "owner and creator accounts are required")
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return BotRecord{}, identityWriteError("create bot", err)
-	}
-	defer tx.Rollback(ctx)
+
+	return s.sqlite.createBotWithOwner(ctx, record, ownerAccountID, createdBy)
+
 	// The handler decided ownerAccountID from an earlier read. Re-read the
 	// profile under a share lock so a concurrent profile rebind either commits
 	// before this check (we see it and refuse) or waits until this transaction
 	// ends (then it moves the new bot too).
-	profileAccount, err := lockProfileAccount(ctx, tx, record.TenantID, record.ProfileID)
-	if err != nil {
-		return BotRecord{}, err
-	}
-	if profileAccount != ownerAccountID {
-		return BotRecord{}, conflictIdentity("create bot", "profile owner changed concurrently")
-	}
-	created, err := scanBotRow(tx.QueryRow(ctx,
-		`INSERT INTO bots
-		    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		     default_reasoning, media_models, harness, avatar, archived)
-		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb, $9::jsonb, $10::jsonb, $11)
-		 RETURNING `+botRowColumns,
-		record.TenantID, record.ID, record.Name, record.ProfileID, record.ModelKind,
-		string(record.DefaultModel), record.DefaultReasoning, string(record.MediaModels),
-		string(record.Harness), botAvatarArg(record.Avatar), record.Archived))
-	if err != nil {
-		return BotRecord{}, identityWriteError("create bot", err)
-	}
-	if err := syncIdentityResourceBlob(ctx, s.sqlite != nil, tx, record.TenantID,
-		resourceTypeBot, record.ID, uuid.Nil, botAvatarBlobID(record.Avatar)); err != nil {
-		return BotRecord{}, identityWriteError("create bot", err)
-	}
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO resource_relations
-		    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
-		 VALUES ($1, 'bot', $2, $3, $4, $5, $6)
-		 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
-		 DO NOTHING`,
-		record.TenantID, created.ID, RelationOwner, RelationSubjectAccount,
-		ownerAccountID.String(), createdBy); err != nil {
-		return BotRecord{}, identityWriteError("create bot owner relation", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return BotRecord{}, identityWriteError("create bot", err)
-	}
-	return created, nil
+
 }
 
 // CreateBotWithAccountProfile is the one-flow Bot identity create: the Bot
@@ -206,125 +129,15 @@ func (s *Store) CreateBotWithAccountProfile(
 	bot BotRecord,
 	createdBy uuid.UUID,
 ) (BotRecord, error) {
-	if s.identity != nil {
-		return s.identity.createBotWithAccountProfile(ctx, account, role, profile, bot, createdBy)
-	}
-	if err := validateAccountRecord(account); err != nil {
-		return BotRecord{}, err
-	}
-	if err := validateRoleRecord(role); err != nil {
-		return BotRecord{}, err
-	}
-	if err := validateProfileRecord(profile); err != nil {
-		return BotRecord{}, err
-	}
-	bot = normalizeBotRecordDefaults(bot)
-	if err := validateBotRecord(bot); err != nil {
-		return BotRecord{}, err
-	}
-	switch {
-	case account.Kind != "bot":
-		return BotRecord{}, invalidIdentity("create bot identity", "the inline account must be kind bot")
-	case account.PasswordHash != "":
-		return BotRecord{}, invalidIdentity("create bot identity", "a bot account must not carry a password hash")
-	case createdBy == uuid.Nil:
-		return BotRecord{}, invalidIdentity("create bot identity", "creator account is required")
-	case account.TenantID != role.TenantID || account.TenantID != profile.TenantID || account.TenantID != bot.TenantID:
-		return BotRecord{}, invalidIdentity("create bot identity", "account, role, profile and bot must share one tenant")
-	case profile.AccountID != account.ID:
-		return BotRecord{}, invalidIdentity("create bot identity", "profile account must be the inline account")
-	case profile.RoleID != role.ID:
-		return BotRecord{}, invalidIdentity("create bot identity", "profile role must be the inline role")
-	case bot.ProfileID != profile.ID:
-		return BotRecord{}, invalidIdentity("create bot identity", "bot profile must be the inline profile")
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return BotRecord{}, identityWriteError("create bot identity", err)
-	}
-	defer tx.Rollback(ctx)
-	if _, err := scanAccountRow(tx.QueryRow(ctx,
-		`INSERT INTO accounts
-		    (tenant_id, account_id, username, display_name, kind, password_hash, is_super_admin)
-		 VALUES ($1, $2, $3, $4, $5, NULL, false)
-		 RETURNING tenant_id, account_id, username, display_name, kind,
-		           COALESCE(password_hash, ''), is_super_admin, disabled_at,
-		           created_at, updated_at`,
-		account.TenantID, account.ID, account.Username, account.DisplayName, account.Kind)); err != nil {
-		return BotRecord{}, identityWriteError("create bot account", err)
-	}
-	detail, _ := json.Marshal(map[string]any{
-		"username": account.Username,
-		"kind":     account.Kind,
-		"via":      "bot.create",
-	})
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail)
-		 VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
-		account.TenantID, account.ID, createdBy, AuthEventAccountCreated, AuthResultOK, detail); err != nil {
-		return BotRecord{}, identityWriteError("audit bot account create", err)
-	}
-	if _, err := scanRoleRow(tx.QueryRow(ctx,
-		`INSERT INTO roles (tenant_id, role_id, name, instruction)
-		 VALUES ($1, $2, $3, $4)
-		 RETURNING tenant_id, role_id, name, instruction, created_at, updated_at`,
-		role.TenantID, role.ID, role.Name, role.Instruction)); err != nil {
-		return BotRecord{}, identityWriteError("create bot persona", err)
-	}
-	if _, err := scanProfileRow(tx.QueryRow(ctx,
-		`INSERT INTO profiles (tenant_id, profile_id, account_id, role_id)
-		 VALUES ($1, $2, $3, $4)
-		 RETURNING tenant_id, profile_id, account_id, role_id, created_at, updated_at`,
-		profile.TenantID, profile.ID, profile.AccountID, profile.RoleID)); err != nil {
-		return BotRecord{}, identityWriteError("create bot profile", err)
-	}
-	created, err := scanBotRow(tx.QueryRow(ctx,
-		`INSERT INTO bots
-		    (tenant_id, bot_id, name, profile_id, model_kind, default_model,
-		     default_reasoning, media_models, harness, avatar, archived)
-		 VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb, $9::jsonb, $10::jsonb, false)
-		 RETURNING `+botRowColumns,
-		bot.TenantID, bot.ID, bot.Name, bot.ProfileID, bot.ModelKind,
-		string(bot.DefaultModel), bot.DefaultReasoning, string(bot.MediaModels),
-		string(bot.Harness), botAvatarArg(bot.Avatar)))
-	if err != nil {
-		return BotRecord{}, identityWriteError("create bot", err)
-	}
-	if err := syncIdentityResourceBlob(ctx, s.sqlite != nil, tx, bot.TenantID,
-		resourceTypeBot, bot.ID, uuid.Nil, botAvatarBlobID(bot.Avatar)); err != nil {
-		return BotRecord{}, identityWriteError("create bot", err)
-	}
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO resource_relations
-		    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
-		 VALUES ($1, 'bot', $2, $3, $4, $5, $6)
-		 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
-		 DO NOTHING`,
-		bot.TenantID, created.ID, RelationOwner, RelationSubjectAccount,
-		account.ID.String(), createdBy); err != nil {
-		return BotRecord{}, identityWriteError("create bot owner relation", err)
-	}
+
+	return s.sqlite.createBotWithAccountProfile(ctx, account, role, profile, bot, createdBy)
+
 	// The creator also owns what it just created. `bot.manage` is owner-tier
 	// (manage -> owner relation), so without this tuple a non-super-admin
 	// creator could create the Bot but could not read it, manage it or issue
 	// its first key. The owner is still the Profile's account; this second
 	// tuple grants the creator the same full control.
-	if createdBy != account.ID {
-		if _, err := tx.Exec(ctx,
-			`INSERT INTO resource_relations
-			    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
-			 VALUES ($1, 'bot', $2, $3, $4, $5, $6)
-			 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
-			 DO NOTHING`,
-			bot.TenantID, created.ID, RelationOwner, RelationSubjectAccount,
-			createdBy.String(), createdBy); err != nil {
-			return BotRecord{}, identityWriteError("create bot creator relation", err)
-		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return BotRecord{}, identityWriteError("create bot", err)
-	}
-	return created, nil
+
 }
 
 // UpdateBotWithOwner replaces a Bot's editable content and moves its owner
@@ -332,135 +145,30 @@ func (s *Store) CreateBotWithAccountProfile(
 // zero when the Profile did not change. A stale CAS or a relation failure rolls
 // the whole write back, so the Bot never reports a new owner it does not have.
 func (s *Store) UpdateBotWithOwner(ctx context.Context, record BotRecord, expectedArchived bool, newOwner, oldOwner, actor uuid.UUID) (BotRecord, error) {
-	if s.identity != nil {
-		return s.identity.updateBotWithOwner(ctx, record, expectedArchived, newOwner, oldOwner, actor)
-	}
-	record = normalizeBotRecordDefaults(record)
-	if err := validateBotRecord(record); err != nil {
-		return BotRecord{}, err
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return BotRecord{}, identityWriteError("update bot", err)
-	}
-	defer tx.Rollback(ctx)
-	if newOwner != uuid.Nil {
-		// Same lock/check as CreateBotWithOwner: the new owner came from an
-		// earlier profile read, and a concurrent rebind must not leave this Bot
-		// pointing at an account its profile no longer names.
-		profileAccount, err := lockProfileAccount(ctx, tx, record.TenantID, record.ProfileID)
-		if err != nil {
-			return BotRecord{}, err
-		}
-		if profileAccount != newOwner {
-			return BotRecord{}, conflictIdentity("update bot", "profile owner changed concurrently")
-		}
-	}
-	oldAvatar, err := botAvatarBlobInTx(ctx, s.sqlite != nil, tx, record.TenantID, record.ID)
-	if err != nil {
-		return BotRecord{}, identityWriteError("update bot", err)
-	}
-	updated, err := scanBotRow(tx.QueryRow(ctx,
-		`UPDATE bots
-		    SET name = $3, profile_id = $4, model_kind = $5,
-		        default_model = $6::jsonb, default_reasoning = $7,
-		        media_models = $8::jsonb, harness = $9::jsonb, avatar = $10::jsonb,
-		        archived = $11, updated_at = now()
-		  WHERE tenant_id = $1 AND bot_id = $2 AND archived = $12
-		    AND ($11 OR NOT archived)
-		  RETURNING `+botRowColumns,
-		record.TenantID, record.ID, record.Name, record.ProfileID, record.ModelKind,
-		string(record.DefaultModel), record.DefaultReasoning, string(record.MediaModels),
-		string(record.Harness), botAvatarArg(record.Avatar), record.Archived, expectedArchived))
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			// Distinguish "no such bot" from "the lifecycle bit moved first".
-			if _, existsErr := s.GetBot(ctx, record.TenantID, record.ID); existsErr != nil {
-				return BotRecord{}, existsErr
-			}
-			return BotRecord{}, conflictIdentity("update bot", "lifecycle changed concurrently (archived=%v)", expectedArchived)
-		}
-		return BotRecord{}, identityWriteError("update bot", err)
-	}
-	if err := syncIdentityResourceBlob(ctx, s.sqlite != nil, tx, record.TenantID,
-		resourceTypeBot, record.ID, oldAvatar, botAvatarBlobID(record.Avatar)); err != nil {
-		return BotRecord{}, identityWriteError("update bot", err)
-	}
-	if newOwner != uuid.Nil && newOwner != oldOwner {
-		if _, err := tx.Exec(ctx,
-			`INSERT INTO resource_relations
-			    (tenant_id, resource_type, resource_id, relation, subject_type, subject_id, created_by)
-			 VALUES ($1, 'bot', $2, $3, $4, $5, $6)
-			 ON CONFLICT (tenant_id, resource_type, resource_id, relation, subject_type, subject_id)
-			 DO NOTHING`,
-			record.TenantID, updated.ID, RelationOwner, RelationSubjectAccount,
-			newOwner.String(), actor); err != nil {
-			return BotRecord{}, identityWriteError("update bot owner relation", err)
-		}
-		if oldOwner != uuid.Nil {
-			if _, err := tx.Exec(ctx,
-				`DELETE FROM resource_relations
-				  WHERE tenant_id = $1 AND resource_type = 'bot' AND resource_id = $2
-				    AND relation = $3 AND subject_type = $4 AND subject_id = $5`,
-				record.TenantID, updated.ID, RelationOwner, RelationSubjectAccount,
-				oldOwner.String()); err != nil {
-				return BotRecord{}, identityWriteError("delete stale bot owner relation", err)
-			}
-		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return BotRecord{}, identityWriteError("update bot", err)
-	}
-	return updated, nil
+
+	return s.sqlite.updateBotWithOwner(ctx, record, expectedArchived, newOwner, oldOwner, actor)
+
+	// Same lock/check as CreateBotWithOwner: the new owner came from an
+	// earlier profile read, and a concurrent rebind must not leave this Bot
+	// pointing at an account its profile no longer names.
+
+	// Distinguish "no such bot" from "the lifecycle bit moved first".
+
 }
 
 // GetBot reads one bot. Another tenant's bot is ErrNotFound.
 func (s *Store) GetBot(ctx context.Context, tenantID uuid.UUID, botID string) (BotRecord, error) {
-	if s.identity != nil {
-		return s.identity.getBot(ctx, tenantID, botID)
-	}
-	botID = strings.TrimSpace(botID)
-	if tenantID == uuid.Nil || botID == "" {
-		return BotRecord{}, invalidIdentity("get bot", "tenant and bot ids are required")
-	}
-	record, err := scanBotRow(s.pool.QueryRow(ctx,
-		`SELECT `+botRowColumns+` FROM bots WHERE tenant_id = $1 AND bot_id = $2`, tenantID, botID))
-	if err != nil {
-		return BotRecord{}, identityWriteError("get bot", err)
-	}
-	return record, nil
+
+	return s.sqlite.getBot(ctx, tenantID, botID)
+
 }
 
 // ListBots returns up to limit bots ordered by handle. Archived bots are
 // excluded unless includeArchived is true.
 func (s *Store) ListBots(ctx context.Context, tenantID uuid.UUID, includeArchived bool, limit int) ([]BotRecord, error) {
-	if s.identity != nil {
-		return s.identity.listBots(ctx, tenantID, includeArchived, limit)
-	}
-	if tenantID == uuid.Nil {
-		return nil, invalidIdentity("list bots", "tenant id is required")
-	}
-	rows, err := s.pool.Query(ctx,
-		`SELECT `+botRowColumns+` FROM bots
-		  WHERE tenant_id = $1 AND ($2 OR NOT archived)
-		  ORDER BY bot_id
-		  LIMIT $3`, tenantID, includeArchived, identityListLimit(limit))
-	if err != nil {
-		return nil, identityWriteError("list bots", err)
-	}
-	defer rows.Close()
-	out := make([]BotRecord, 0, 8)
-	for rows.Next() {
-		record, err := scanBotRow(rows)
-		if err != nil {
-			return nil, identityWriteError("scan bot", err)
-		}
-		out = append(out, record)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, identityWriteError("list bots", err)
-	}
-	return out, nil
+
+	return s.sqlite.listBots(ctx, tenantID, includeArchived, limit)
+
 }
 
 // UpdateBot replaces a bot's editable content. expectedArchived is the
@@ -469,78 +177,20 @@ func (s *Store) ListBots(ctx context.Context, tenantID uuid.UUID, includeArchive
 // through this call but never unarchived by it; ArchiveBot is the one-way
 // lifecycle write.
 func (s *Store) UpdateBot(ctx context.Context, record BotRecord, expectedArchived bool) (BotRecord, error) {
-	if s.identity != nil {
-		return s.identity.updateBot(ctx, record, expectedArchived)
-	}
-	record = normalizeBotRecordDefaults(record)
-	if err := validateBotRecord(record); err != nil {
-		return BotRecord{}, err
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return BotRecord{}, identityWriteError("update bot", err)
-	}
-	defer tx.Rollback(ctx)
-	oldAvatar, err := botAvatarBlobInTx(ctx, s.sqlite != nil, tx, record.TenantID, record.ID)
-	if err != nil {
-		return BotRecord{}, identityWriteError("update bot", err)
-	}
-	updated, err := scanBotRow(tx.QueryRow(ctx,
-		`UPDATE bots
-		    SET name = $3, profile_id = $4, model_kind = $5,
-		        default_model = $6::jsonb, default_reasoning = $7,
-		        media_models = $8::jsonb, harness = $9::jsonb, avatar = $10::jsonb,
-		        archived = $11, updated_at = now()
-		  WHERE tenant_id = $1 AND bot_id = $2 AND archived = $12
-		    AND ($11 OR NOT archived)
-		  RETURNING `+botRowColumns,
-		record.TenantID, record.ID, record.Name, record.ProfileID, record.ModelKind,
-		string(record.DefaultModel), record.DefaultReasoning, string(record.MediaModels),
-		string(record.Harness), botAvatarArg(record.Avatar), record.Archived, expectedArchived))
-	if err != nil {
-		if !errors.Is(err, ErrNotFound) {
-			return BotRecord{}, identityWriteError("update bot", err)
-		}
-		// Distinguish "no such bot" from "the lifecycle bit moved first".
-		if _, existsErr := s.GetBot(ctx, record.TenantID, record.ID); existsErr != nil {
-			return BotRecord{}, existsErr
-		}
-		return BotRecord{}, conflictIdentity("update bot", "lifecycle changed concurrently (archived=%v)", expectedArchived)
-	}
-	if err := syncIdentityResourceBlob(ctx, s.sqlite != nil, tx, record.TenantID,
-		resourceTypeBot, record.ID, oldAvatar, botAvatarBlobID(record.Avatar)); err != nil {
-		return BotRecord{}, identityWriteError("update bot", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return BotRecord{}, identityWriteError("update bot", err)
-	}
-	return updated, nil
+
+	return s.sqlite.updateBot(ctx, record, expectedArchived)
+
+	// Distinguish "no such bot" from "the lifecycle bit moved first".
+
 }
 
 // ArchiveBot marks a bot archived. It is idempotent: archiving an already
 // archived bot reports success. Existing sessions are kept; new sessions are
 // A4's rule.
 func (s *Store) ArchiveBot(ctx context.Context, tenantID uuid.UUID, botID string) error {
-	if s.identity != nil {
-		return s.identity.archiveBot(ctx, tenantID, botID)
-	}
-	botID = strings.TrimSpace(botID)
-	if tenantID == uuid.Nil || botID == "" {
-		return invalidIdentity("archive bot", "tenant and bot ids are required")
-	}
-	tag, err := s.pool.Exec(ctx,
-		`UPDATE bots SET archived = true, updated_at = now()
-		  WHERE tenant_id = $1 AND bot_id = $2`, tenantID, botID)
-	if err != nil {
-		return identityWriteError("archive bot", err)
-	}
-	if tag.RowsAffected() > 0 {
-		return nil
-	}
-	if _, err := s.GetBot(ctx, tenantID, botID); err != nil {
-		return err
-	}
-	return nil
+
+	return s.sqlite.archiveBot(ctx, tenantID, botID)
+
 }
 
 // DeleteBot removes a Bot row and everything that hangs off its lifecycle: the
@@ -556,80 +206,15 @@ func (s *Store) ArchiveBot(ctx context.Context, tenantID uuid.UUID, botID string
 // (bot.manage plus the owner relation); this layer checks the tenant-scoped
 // rows.
 func (s *Store) DeleteBot(ctx context.Context, tenantID uuid.UUID, botID string) error {
-	if s.identity != nil {
-		return s.identity.deleteBot(ctx, tenantID, botID)
-	}
-	botID = strings.TrimSpace(botID)
-	if tenantID == uuid.Nil || botID == "" {
-		return invalidIdentity("delete bot", "tenant and bot ids are required")
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return identityWriteError("delete bot", err)
-	}
-	defer func() { _ = tx.Rollback(context.Background()) }()
+
+	return s.sqlite.deleteBot(ctx, tenantID, botID)
+
 	// Lock the Bot row first so a concurrent delete/update serializes; no row
 	// is ErrNotFound rather than a silent no-op.
-	var one int
-	if err := tx.QueryRow(ctx,
-		`SELECT 1 FROM bots WHERE tenant_id = $1 AND bot_id = $2 FOR UPDATE`,
-		tenantID, botID).Scan(&one); err != nil {
-		return identityWriteError("delete bot", err)
-	}
-	var ownedSandboxes int
-	if err := tx.QueryRow(ctx,
-		`SELECT COUNT(*) FROM sandboxes WHERE tenant_id = $1 AND owner_bot_id = $2`,
-		tenantID, botID).Scan(&ownedSandboxes); err != nil {
-		return identityWriteError("delete bot", err)
-	}
-	if ownedSandboxes > 0 {
-		return identityWriteError("delete bot",
-			fmt.Errorf("%w: %d sandbox(es) still name %s as owner", ErrBotOwnsSandboxes, ownedSandboxes, botID))
-	}
-	var rosters int
-	if err := tx.QueryRow(ctx,
-		`SELECT COUNT(*) FROM team_bots tb
-		  WHERE tb.tenant_id = $1
-		    AND jsonb_typeof(tb.roster) = 'array'
-		    AND EXISTS (
-		        SELECT 1 FROM jsonb_array_elements(tb.roster) AS entry
-		         WHERE entry->>'botId' = $2)`, tenantID, botID).Scan(&rosters); err != nil {
-		return identityWriteError("delete bot", err)
-	}
-	if rosters > 0 {
-		return identityWriteError("delete bot",
-			fmt.Errorf("%w: %d team roster(s) still name %s", ErrBotInTeamRoster, rosters, botID))
-	}
-	if s.botDeleteGuardLocked != nil {
-		// Test seam: the Bot row lock is held and both guard reads are done.
-		// A concurrency test can drive a sandbox/roster writer here.
-		s.botDeleteGuardLocked()
-	}
-	oldAvatar, err := botAvatarBlobInTx(ctx, false, tx, tenantID, botID)
-	if err != nil {
-		return identityWriteError("delete bot", err)
-	}
-	if _, err := tx.Exec(ctx,
-		`DELETE FROM resource_relations
-		  WHERE tenant_id = $1 AND resource_type = 'bot' AND resource_id = $2`,
-		tenantID, botID); err != nil {
-		return identityWriteError("delete bot", err)
-	}
-	tag, err := tx.Exec(ctx,
-		`DELETE FROM bots WHERE tenant_id = $1 AND bot_id = $2`, tenantID, botID)
-	if err != nil {
-		return identityWriteError("delete bot", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return identityWriteError("delete bot", ErrNotFound)
-	}
-	if err := syncIdentityResourceBlob(ctx, false, tx, tenantID, resourceTypeBot, botID, oldAvatar, uuid.Nil); err != nil {
-		return identityWriteError("delete bot", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return identityWriteError("delete bot", err)
-	}
-	return nil
+
+	// Test seam: the Bot row lock is held and both guard reads are done.
+	// A concurrency test can drive a sandbox/roster writer here.
+
 }
 
 // lockProfileAccount reads a profile's account under a share lock. The owner a
@@ -740,36 +325,7 @@ type ProviderReference struct {
 // repoint. The UNION ALL keeps the scan in one statement so the ordered list
 // is stable.
 func (s *Store) ProvidersReferencingProvider(ctx context.Context, tenantID uuid.UUID, providerID string) ([]ProviderReference, error) {
-	if s.identity != nil {
-		return s.identity.providersReferencingProvider(ctx, tenantID, providerID)
-	}
-	rows, err := s.pool.Query(ctx,
-		`SELECT reference.kind, reference.id, reference.name, reference.field
-		   FROM (
-		        SELECT 'bot'::text AS kind, bot_id AS id, name, 'defaultModel'::text AS field
-		          FROM bots
-		         WHERE tenant_id = $1 AND (default_model->>'providerId') = $2
-		        UNION ALL
-		        SELECT 'bot', bot_id, name, 'media.image'
-		          FROM bots
-		         WHERE tenant_id = $1 AND (media_models->'image'->>'providerId') = $2
-		        UNION ALL
-		        SELECT 'bot', bot_id, name, 'media.video'
-		          FROM bots
-		         WHERE tenant_id = $1 AND (media_models->'video'->>'providerId') = $2
-		       ) AS reference
-		  ORDER BY reference.kind, reference.id, reference.field`, tenantID, providerID)
-	if err != nil {
-		return nil, fmt.Errorf("store: providers referencing provider: %w", err)
-	}
-	defer rows.Close()
-	out := make([]ProviderReference, 0)
-	for rows.Next() {
-		var reference ProviderReference
-		if err := rows.Scan(&reference.Kind, &reference.ID, &reference.Name, &reference.Field); err != nil {
-			return nil, fmt.Errorf("store: scan provider reference: %w", err)
-		}
-		out = append(out, reference)
-	}
-	return out, rows.Err()
+
+	return s.sqlite.providersReferencingProvider(ctx, tenantID, providerID)
+
 }

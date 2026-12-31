@@ -17,8 +17,6 @@ package store
 import (
 	"errors"
 	"fmt"
-
-	"github.com/jixoai/keel/internal/store/pgadapter"
 )
 
 // ErrInvalid reports a caller-supplied value that fails store validation. It is
@@ -40,9 +38,13 @@ var ErrDecisionModelSessionSubject = errors.New("store: a decision model cannot 
 // sqliteConstraintInvalid reports a SQLite CHECK/NOT NULL violation, which is
 // caller input the store's validation did not catch. The SQLite build installs
 // this hook (sqlite_identity_errors.go); the indirection keeps the
-// driver-specific classifier out of this file. Postgres still classifies
-// through pgadapter.SQLState below.
+// driver-specific classifier out of this file.
 var sqliteConstraintInvalid func(error) bool
+
+// sqliteConstraintConflict reports a SQLite UNIQUE/PRIMARYKEY/FOREIGN KEY
+// violation (the conflict class) on a raw driver error. It is installed beside
+// sqliteConstraintInvalid by sqlite_identity_errors.go.
+var sqliteConstraintConflict func(error) bool
 
 // identityWriteError classifies one write error. No rows is "not found", unique
 // and foreign-key violations are conflicts, not-null/check/format violations
@@ -54,16 +56,18 @@ func identityWriteError(op string, err error) error {
 	if errors.Is(err, ErrNotFound) {
 		return fmt.Errorf("%s: %w", op, ErrNotFound)
 	}
+	if errors.Is(err, ErrConflict) || errors.Is(err, ErrInvalid) {
+		// Already classified inside the transaction (for example the
+		// super-admin protection wraps both ErrConflict and
+		// ErrSuperAdminProtected): keep the whole chain intact instead of
+		// flattening it into the generic conflict branch below.
+		return fmt.Errorf("%s: %w", op, err)
+	}
 	if sqliteConstraintInvalid != nil && sqliteConstraintInvalid(err) {
 		return fmt.Errorf("%s: %w: %v", op, ErrInvalid, err)
 	}
-	switch pgadapter.SQLState(err) {
-	case "23505": // unique_violation
+	if sqliteConstraintConflict != nil && sqliteConstraintConflict(err) {
 		return fmt.Errorf("%s: %w: %v", op, ErrConflict, err)
-	case "23503": // foreign_key_violation
-		return fmt.Errorf("%s: %w: %v", op, ErrConflict, err)
-	case "23502", "23514", "22P02": // not_null, check, invalid_text_representation
-		return fmt.Errorf("%s: %w: %v", op, ErrInvalid, err)
 	}
 	return fmt.Errorf("%s: %w", op, err)
 }

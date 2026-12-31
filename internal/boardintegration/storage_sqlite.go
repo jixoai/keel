@@ -4,7 +4,7 @@ package boardintegration
 // is the standard storage, so there is no build-tag opt-in.
 //
 // The adapter opens its own database/sql handles with WAL, synchronous=FULL,
-// BEGIN IMMEDIATE and 0600 files. Keel's pgx pool is never passed to it.
+// BEGIN IMMEDIATE and 0600 files. A driver pool is never passed to it.
 
 import (
 	"context"

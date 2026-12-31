@@ -3,19 +3,16 @@ package handoff
 import (
 	"context"
 	"errors"
-	"os"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-
-	"github.com/jixoai/keel/internal/store"
 )
 
 // runRegistryConformance is the shared contract every Registry implementation
 // must satisfy: the same upserts, newest-first listings, filters and unknown
-// sentinels on memory, PostgreSQL and SQLite. Backend-specific tests add
-// restart durability and the PostgreSQL upsert lifecycle rules.
+// sentinels on memory and SQLite. Backend-specific tests add restart durability
+// and the upsert lifecycle rules.
 func runRegistryConformance(t *testing.T, newRegistry func(t *testing.T) Registry) {
 	t.Helper()
 	ctx := context.Background()
@@ -280,139 +277,8 @@ func runRegistryConformance(t *testing.T, newRegistry func(t *testing.T) Registr
 	})
 }
 
-// newPostgresRegistry opens the shared PostgreSQL test database, cleans any
-// rows from an earlier conformance run and returns a migrated registry.
-func newPostgresRegistry(t *testing.T) Registry {
-	t.Helper()
-	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: os.Getenv("KEEL_TEST_DSN")})
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	t.Cleanup(st.Close)
-	cleanup := func() {
-		for _, statement := range []string{
-			`DELETE FROM runtime_instances WHERE runtime_id LIKE 'conformance-%'`,
-			`DELETE FROM handoffs WHERE handoff_id LIKE 'conformance-%'`,
-		} {
-			if _, err := st.ControlDB().Exec(ctx, statement); err != nil {
-				t.Fatalf("clean conformance rows: %v", err)
-			}
-		}
-	}
-	reg, err := NewRegistry(ctx, st.ControlDB(), DialectPostgres, true)
-	if err != nil {
-		t.Fatalf("open postgres registry: %v", err)
-	}
-	cleanup()
-	t.Cleanup(cleanup)
-	return reg
-}
-
 func TestRegistryConformanceMemory(t *testing.T) {
 	runRegistryConformance(t, func(t *testing.T) Registry {
 		return NewMemRegistry()
 	})
-}
-
-func TestRegistryConformancePostgres(t *testing.T) {
-	if os.Getenv("KEEL_TEST_DSN") == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	runRegistryConformance(t, newPostgresRegistry)
-}
-
-// TestPostgresRegistryDurabilityAndUpsert pins the two behaviours only the
-// durable PostgreSQL path has: a restart re-reads the audit rows, and the
-// runtime upsert keeps the first non-zero ready/drain/stop marks.
-func TestPostgresRegistryDurabilityAndUpsert(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	ctx := context.Background()
-	base := time.Date(2101, 2, 1, 0, 0, 0, 0, time.UTC)
-	runtimeID := "conformance-rt-" + uuid.NewString()
-	handoffID := "conformance-ho-" + uuid.NewString()
-	tenant, session := uuid.New(), uuid.New()
-
-	open := func() (*store.Store, Registry) {
-		t.Helper()
-		st, err := store.Open(ctx, store.Config{DSN: dsn})
-		if err != nil {
-			t.Fatalf("open store: %v", err)
-		}
-		reg, err := NewRegistry(ctx, st.ControlDB(), DialectPostgres, true)
-		if err != nil {
-			st.Close()
-			t.Fatalf("open registry: %v", err)
-		}
-		return st, reg
-	}
-	cleanup := func() {
-		st, err := store.Open(ctx, store.Config{DSN: dsn})
-		if err != nil {
-			t.Fatalf("open store for cleanup: %v", err)
-		}
-		defer st.Close()
-		if _, err := st.ControlDB().Exec(ctx, `DELETE FROM runtime_instances WHERE runtime_id = $1`, runtimeID); err != nil {
-			t.Fatalf("clean runtime: %v", err)
-		}
-		if _, err := st.ControlDB().Exec(ctx, `DELETE FROM handoffs WHERE handoff_id = $1`, handoffID); err != nil {
-			t.Fatalf("clean handoff: %v", err)
-		}
-	}
-	st, reg := open()
-	cleanup()
-	t.Cleanup(cleanup)
-	if err := reg.SaveRuntime(ctx, RuntimeRecord{
-		RuntimeID: runtimeID, Status: RuntimeReady, StartedAt: base,
-		ReadyAt: base.Add(time.Second), InFlight: 2,
-	}); err != nil {
-		t.Fatalf("save runtime: %v", err)
-	}
-	if err := reg.SaveHandoff(ctx, HandoffRecord{
-		ID: handoffID, TenantID: tenant, SessionID: session, Mode: ModeHandoff,
-		FromRuntime: "conformance-a", ToRuntime: "conformance-b",
-		Status: HandoffStarted, StartedAt: base,
-	}); err != nil {
-		t.Fatalf("save handoff: %v", err)
-	}
-	st.Close()
-
-	st, reg = open()
-	defer st.Close()
-	got, err := reg.Runtime(ctx, runtimeID)
-	if err != nil {
-		t.Fatalf("read runtime after restart: %v", err)
-	}
-	if !got.ReadyAt.Equal(base.Add(time.Second)) || got.InFlight != 2 {
-		t.Fatalf("runtime after restart = %+v", got)
-	}
-	ho, err := reg.Handoff(ctx, handoffID)
-	if err != nil {
-		t.Fatalf("read handoff after restart: %v", err)
-	}
-	if ho.TenantID != tenant || ho.SessionID != session || !ho.StartedAt.Equal(base) {
-		t.Fatalf("handoff after restart = %+v", ho)
-	}
-
-	// A later save with zero ready/drain/stop marks must not erase the durable
-	// lifecycle marks; a non-zero drain mark does win.
-	if err := reg.SaveRuntime(ctx, RuntimeRecord{
-		RuntimeID: runtimeID, Status: RuntimeDraining, StartedAt: base,
-		DrainAt: base.Add(2 * time.Second),
-	}); err != nil {
-		t.Fatalf("drain runtime: %v", err)
-	}
-	got, err = reg.Runtime(ctx, runtimeID)
-	if err != nil {
-		t.Fatalf("read drained runtime: %v", err)
-	}
-	if !got.ReadyAt.Equal(base.Add(time.Second)) {
-		t.Fatalf("ready_at = %s after a zero save, want the first value", got.ReadyAt)
-	}
-	if !got.DrainAt.Equal(base.Add(2 * time.Second)) {
-		t.Fatalf("drain_started_at = %s, want the drained value", got.DrainAt)
-	}
 }

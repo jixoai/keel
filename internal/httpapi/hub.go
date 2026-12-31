@@ -4,9 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"strconv"
-	"strings"
 	"sync"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jixoai/keel/internal/store"
@@ -16,13 +14,11 @@ import (
 // a cache, not durable state: if the process dies, subscribers reconnect with
 // Last-Event-ID and re-read from the events table.
 //
-// One dedicated pgx connection listens on a single NOTIFY channel; the trigger
-// payload names the session. Subscribers then run a keyset query for the events
-// they are missing, so a dropped notification only delays delivery until the
-// next heartbeat. On embedded SQLite there is no LISTEN connection: the store's
-// per-tenant liustack cdc/queue Follow watcher wakes session subscribers for
-// both local and cross-process commits (internal/store/cdc_watch.go). The
-// subscriber channel is the same coalescing signal in every mode.
+// The store's per-tenant liustack cdc/queue Follow watcher wakes session
+// subscribers for both local and cross-process commits
+// (internal/store/cdc_watch.go). Subscribers then run a keyset query for the
+// events they are missing, so a missed wakeup only delays delivery until the
+// next heartbeat. The subscriber channel is the same coalescing signal.
 type Hub struct {
 	store *store.Store
 	log   *slog.Logger
@@ -59,11 +55,11 @@ type presenceKey struct {
 	sessionID uuid.UUID
 }
 
-// NewHub builds a hub over the store.
+// NewHub builds a hub over the store. Wakeups always come from the store's
+// per-tenant cdc/queue watcher (SQLite is the only backend).
 func NewHub(s *store.Store, log *slog.Logger) *Hub {
-	local := s != nil && s.Backend() == store.BackendSQLite
 	return &Hub{
-		store: s, log: log, local: local,
+		store: s, log: log, local: true,
 		subs:     make(map[string]map[*subscriber]struct{}),
 		presence: make(map[presenceKey]int),
 	}
@@ -187,72 +183,14 @@ func (h *Hub) wake(k string) {
 	h.mu.Unlock()
 }
 
-// Notify listener backoff bounds. A database that is down must not turn the
-// reconnect loop into a busy loop: each failed attempt logs once and waits
-// (exponentially, with a cap) instead of hammering connect+log thousands of
-// times per second.
-const (
-	notifyInitialBackoff = time.Second
-	notifyMaxBackoff     = 30 * time.Second
-)
-
-// nextNotifyBackoff doubles a failed reconnect delay up to the cap.
-func nextNotifyBackoff(current time.Duration) time.Duration {
-	if current <= 0 {
-		current = notifyInitialBackoff
-	}
-	next := current * 2
-	if next > notifyMaxBackoff {
-		return notifyMaxBackoff
-	}
-	return next
-}
-
-// Run listens for notifications until ctx is cancelled. It reconnects on error
-// with a bounded, exponential backoff; callers should run it in its own
-// goroutine. A listener that stayed up for a while starts over at the initial
-// delay, so one early blip does not slow every later reconnect.
+// Run is the historical PostgreSQL LISTEN loop; it is a no-op now that
+// SQLite is the only backend. Wakeups come from the store's liustack
+// cdc/queue Follow watcher (SubscribeSessionEvents), so callers may keep
+// starting it in a goroutine without any connection or retry work.
 func (h *Hub) Run(ctx context.Context) {
-	if h.store == nil || h.store.Backend() != store.BackendPostgres {
-		// SQLite reports ListenNotify=false. Wakeups come from the store's
-		// liustack cdc/queue Follow watcher (SubscribeSessionEvents); this
-		// listener would only panic on a nil pgx pool.
-		h.log.Info("event notify listener not used; SQLite uses the cdc/queue watcher")
-		return
+	if h != nil && h.log != nil {
+		h.log.Debug("event notify listener not used; SQLite wakeups come from the cdc/queue watcher")
 	}
-	backoff := notifyInitialBackoff
-	for ctx.Err() == nil {
-		started := time.Now()
-		err := h.store.ListenNotifications(ctx, "keel_events", func(payload string) {
-			h.wake(trimSeq(payload))
-		})
-		if ctx.Err() != nil {
-			return
-		}
-		if err == nil {
-			continue
-		}
-		if time.Since(started) >= notifyMaxBackoff {
-			backoff = notifyInitialBackoff
-		}
-		h.log.Warn("notify listener stopped, retrying", "err", err, "retryIn", backoff)
-		timer := time.NewTimer(backoff)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return
-		case <-timer.C:
-		}
-		backoff = nextNotifyBackoff(backoff)
-	}
-}
-
-// trimSeq drops the trailing ":seq" from "tenant:session:seq".
-func trimSeq(payload string) string {
-	if i := strings.LastIndexByte(payload, ':'); i > 0 {
-		return payload[:i]
-	}
-	return payload
 }
 
 // parseAfter reads a cursor from Last-Event-ID or a query parameter.

@@ -1,7 +1,8 @@
 // In-memory placement store. It exists for unit tests and embedded single-process
-// use: the production runtime uses PGStore so two workers cannot both win the
-// same lease or both sell the last group slot. The semantics deliberately mirror
-// pg.go, including typed conflicts and capacity refusals.
+// use: the production runtime uses SQLiteStore so two workers cannot both win
+// the same lease or both sell the last group slot. The semantics deliberately
+// mirror the SQLite store (and the removed PostgreSQL store it replaced),
+// including typed conflicts and capacity refusals.
 package placement
 
 import (

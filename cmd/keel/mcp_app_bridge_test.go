@@ -11,7 +11,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 
@@ -22,7 +21,6 @@ import (
 	"github.com/jixoai/keel/internal/harnessapi"
 	"github.com/jixoai/keel/internal/httpapi"
 	"github.com/jixoai/keel/internal/kernel"
-	"github.com/jixoai/keel/internal/store"
 )
 
 func TestMCPAppRuntimeAdapterOverLiveManager(t *testing.T) {
@@ -72,16 +70,8 @@ func TestMCPAppRuntimeAdapterOverLiveManager(t *testing.T) {
 // write path: the seam commits a user.message with delivery=queue through
 // httpapi.CommitClientInput, and a replayed requestId is idempotent.
 func TestMCPAppInputCommitWritesUserMessage(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn, MaxConns: 4, MinConns: 1})
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	t.Cleanup(st.Close)
+	st := openCollabTestStore(t)
 	tenant, session := uuid.New(), uuid.New()
 	if err := st.CreateTenant(ctx, tenant, "mcp-app-input-"+tenant.String()[:8]); err != nil {
 		t.Fatal(err)
@@ -145,16 +135,8 @@ func TestMCPAppInputCommitWritesUserMessage(t *testing.T) {
 // configured MaxUpload, so a foreign fileId is a typed field error, not a
 // silently committed message.
 func TestMCPAppInputCommitProductionAttachmentGate(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn, MaxConns: 4, MinConns: 1})
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	t.Cleanup(st.Close)
+	st := openCollabTestStore(t)
 	tenant, session := uuid.New(), uuid.New()
 	if err := st.CreateTenant(ctx, tenant, "mcp-app-attach-"+tenant.String()[:8]); err != nil {
 		t.Fatal(err)

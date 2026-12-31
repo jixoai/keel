@@ -6,10 +6,9 @@ title: 下载
 
 发布线每个平台只交付**一个 `keel` 归档**。二进制内嵌压缩后的网页客户端、平台原生客户端
 （有则内嵌）、README 与 **SQLite 存储引擎**；`keel start` 不需要数据库进程、DSN 或
-Docker。PostgreSQL 是可选的**外部** `[[storage.mounts]] engine = "postgres"` mount，
-不内嵌也不下载。
+Docker。PostgreSQL 已删除（issue #749）：`engine = "postgres"` 在配置加载阶段被拒绝。
 
-没有 `keel-full`、`keel-lite` 或 `keel-pg-*` 资产，也没有 PostgreSQL 运行时需要下载。
+没有 `keel-full`、`keel-lite` 或 `keel-pg-*` 资产，也没有外部数据库运行时需要下载。
 旧变体不会被原地更新；请从 `keel` 归档重装，并删除旧二进制。
 
 当前版本见 [GitHub Releases](https://github.com/jixoai/keel/releases/latest)（1.0 之前；
@@ -78,13 +77,13 @@ Windows 只发布 `amd64` 资产；Windows `arm64`/`x86` 会收到明确拒绝�
 
 ## 发布形态
 
-| 产物 | 内容 | PostgreSQL |
-|---|---|---|
-| `keel-<version>-<os>-<arch>`（`.tar.gz`；Windows 为 `.zip`） | `keel` + `README.md`；网页客户端与平台原生客户端（有则）内嵌 | 无 |
+| 产物 | 内容 |
+|---|---|
+| `keel-<version>-<os>-<arch>`（`.tar.gz`；Windows 为 `.zip`） | `keel` + `README.md`；网页客户端与平台原生客户端（有则）内嵌 |
 | `keel-web-<version>.zip` | 打包的网页客户端（可选，供 `serve --web-dir`） | — |
 | `SHA256SUMS.txt` | 每个产物一行 SHA-256 | — |
 
-构建无 tag：SQLite、board SQLite 适配器与 SQLite kernel/placement 图无条件编入每个二进制。
+构建无 tag：liustack/SQLite、board SQLite 适配器与 SQLite kernel/placement 图无条件编入每个二进制。
 发布工作流对 `keel-*` 归档设 64 MiB 上限。
 单一归档比旧精简版大，因为它链接了 SQLite；已退役的 `keel-lite` 归档
 （macOS arm64 51.4 MB）是最接近的历史参照。
@@ -119,14 +118,14 @@ chmod +x keel
 
 `keel start` 在 `$KEEL_HOME/data/keel.db` 建本地 SQLite mount（控制库 + 每租户文件），
 以 local-only 模式在 `http://127.0.0.1:13750` 起 Harness，并打开浏览器或原生窗口。
-它不会下载 PostgreSQL 运行时。`keel install` 还会写一个 `~/.local/bin/keel` 启动器
+它不会下载任何数据库运行时。`keel install` 还会写一个 `~/.local/bin/keel` 启动器
 （只覆盖自己生成的文件），装了 `.app` 也能直接 `keel update`；该目录不在 PATH 时
 会打印提示。`keel uninstall` 移除应用但保留数据，`--purge` 才删。`keel db` 与
 `keel start --dsn` 已删除。
 
 ### 存储 mount
 
-默认本地 mount 不需要配置。需要显式 mount 或外部 PostgreSQL 时：
+默认本地 mount 不需要配置。需要显式 mount 时：
 
 ```toml
 version = 1
@@ -140,11 +139,9 @@ engine = "sqlite"
 path = "/var/lib/keel/keel.db"
 
 [[storage.mounts]]
-name = "team-pg"
-engine = "postgres"
-dsn_env = "KEEL_TEAM_DSN"      # 外部 PostgreSQL 18；只写变量名
-schema = "keel"
-profile = "cluster"
+name = "team"
+engine = "sqlite"
+path = "/var/lib/keel/team.db"
 ```
 
 `keel storage bind board <mount>` / `keel storage bind superagent <mount>` 改变模块命名
@@ -270,7 +267,7 @@ Windows 安装版位于 `%LOCALAPPDATA%\Keel\keel.exe`。0.4.0 之前的二进�
 ## Docker 变体
 
 镜像与 compose 运行 `cmd/runtime`，它是自包含的 SQLite 运行时（内核只绑定
-github.com/liustack/sqlite），不使用 mount 模型；不再需要 PostgreSQL service。镜像把状态放在
+github.com/liustack/sqlite），不使用 mount 模型；不再需要外部数据库 service。镜像把状态放在
 `/data` 卷（`KEEL_DSN=sqlite:/data/runtime.db`）：
 
 ```bash
@@ -295,9 +292,8 @@ shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 - **下载的二进制没有代码签名。** macOS 可能隔离它；执行一次
   `xattr -dr com.apple.quarantine ./keel`。`keel install` 生成的 `.app` 只在本机
   ad-hoc 签名，未公证。
-- **一个二进制，一个默认存储。** `keel` 内嵌 SQLite，默认在本地 mount 启动。
-  PostgreSQL 是可选的 external mount；旧的 `keel-full`/`keel-lite` 拆分与首次运行时
-  下载已删除。
+- **一个二进制，一个存储引擎。** `keel` 内嵌 liustack/SQLite，默认在本地 mount 启动。
+  PostgreSQL 已删除；旧的 `keel-full`/`keel-lite` 拆分与首次运行时下载已删除。
 - **从退役变体升级。** 从 `keel` 归档重装；`keel update` 拒绝转换旧 full/lite 安装。
   旧的 `$KEEL_HOME/dev-pg` 或 `runtime/*/pg` 目录不再使用，可删除。
 - **1.0 之前。** Harness API 有版本（`apiVersion: v1`），但产品面仍在移动；插件契约是

@@ -119,14 +119,12 @@ type serveOptions struct {
 	// configured). Nil on the legacy path.
 	StorageManager *storagemount.Manager
 	// Backend selects the storage dialect. Empty infers it from the DSN scheme;
-	// the serve graph branches on the opened store's resolved backend
-	// (postgres or sqlite). An unknown backend fails typed.
+	// the only engine is sqlite (issue #749 removed PostgreSQL), and an unknown
+	// backend fails typed.
 	Backend store.Backend
 	DSN     string
 	// SQLiteTenantDir is the per-tenant SQLite directory (backend=sqlite).
 	SQLiteTenantDir string
-	// DisableRLS skips the PostgreSQL row-level-security migration.
-	DisableRLS bool
 	// NoSignal leaves signal handling to the caller (an in-process daemon
 	// project runtime must not install its own handler).
 	NoSignal bool
@@ -489,9 +487,9 @@ func (b bashJobCommands) StartJob(ctx context.Context, tenantID, sessionID uuid.
 
 // openHandoffRegistry builds the durable handoff audit over the store's
 // control database. It deliberately takes ControlDB(), not Pool(): the audit
-// tables are control-level, and SQLite has no pgx pool to hand out.
+// tables are control-level, and SQLite has no external driver pool to hand out.
 func openHandoffRegistry(ctx context.Context, st *store.Store) (*handoff.DBRegistry, error) {
-	return handoff.NewRegistry(ctx, st.ControlDB(), handoff.Dialect(st.Backend()), true)
+	return handoff.NewRegistry(ctx, st.ControlDB(), true)
 }
 
 // ErrNotImplementedInBuild reports configuration this build cannot honor. It is
@@ -633,7 +631,7 @@ func bashBridgeWorkspace(opts serveOptions, sandbox *bashbridge.LayerWorkspaces)
 // rejectNonSQLiteLegacyStorage guards the legacy single-store path (a Config
 // built by a test or an embedder, no mount list). It never lets a PostgreSQL
 // DSN reach store.Open: the kernel is SQLite-only and a PostgreSQL core would
-// otherwise create a pgx pool and run migrations before the backend check.
+// otherwise open an external pool and run migrations before the backend check.
 func rejectNonSQLiteLegacyStorage(opts serveOptions) error {
 	if opts.Backend != "" && opts.Backend != store.BackendSQLite {
 		return fmt.Errorf("serve storage backend %q is not supported as core; the kernel binds only %q: %w",
@@ -777,7 +775,6 @@ func runServe(parent context.Context, opts serveOptions) error {
 	if opts.Storage.CoreMount != "" {
 		manager, err := storagemount.Open(ctx, opts.Storage, storagemount.Deps{
 			TenantID:       opts.TenantID,
-			DisableRLS:     opts.DisableRLS,
 			SQLiteObserver: sqliteMetrics,
 			Logger:         log,
 		})
@@ -813,16 +810,8 @@ func runServe(parent context.Context, opts serveOptions) error {
 			DSN:             opts.DSN,
 			Backend:         opts.Backend,
 			SQLiteTenantDir: opts.SQLiteTenantDir,
-			// A cluster that forbids CREATE ROLE (a managed service) has to
-			// provision the tenant role out of band; disable_rls is the explicit
-			// switch for that deployment. The default is on, because RLS is the
-			// schema contract.
-			DisableRLS: opts.DisableRLS,
-			// An upgrade from the deployment-level plugin inventory adopts those
-			// rows into the serving tenant (one process = one tenant).
-			PluginTenant: opts.TenantID,
 			// SQLite engine governance: bounded WAL growth, fail-closed sync
-			// errors and fixed-cardinality metrics. Ignored by PostgreSQL.
+			// errors and fixed-cardinality metrics.
 			SQLiteWALLimit:              opts.SQLiteWALLimit,
 			SQLiteFailClosedOnSyncError: opts.SQLiteFailClosedOnSyncError,
 			SQLiteObserver:              sqliteMetrics,
@@ -839,10 +828,9 @@ func runServe(parent context.Context, opts serveOptions) error {
 	closers = append(closers, func(context.Context) { closeStoreAndLog(st, log) })
 	// The kernel binds only github.com/liustack/sqlite: the SQLite kernel log
 	// store, tenant-file placement store and cdc/queue SSE watcher. PostgreSQL
-	// is an external mount provider for non-core namespaces (board/superagent/
-	// plugins), never a core backend; a non-SQLite core fails closed here with
-	// the typed sentinel. Board and superagent own their namespaces and are
-	// assembled below from the project document.
+	// was removed completely (issue #749), so a non-SQLite core fails closed
+	// here with the typed sentinel. Board and superagent own their namespaces
+	// and are assembled below from the project document.
 	backend := st.Backend()
 	if backend != store.BackendSQLite {
 		return fmt.Errorf("serve storage backend: unsupported core backend %q: %w", backend, store.ErrBackendUnsupported)
@@ -1020,7 +1008,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 	// The task log is a harness service, not a plugin: its attribution gate must
 	// keep working when keel.tasks is disabled. The plugin only supplies the
 	// `tasks` tool's action backend.
-	taskProjection := tasklog.NewPGProjection(st)
+	taskProjection := tasklog.NewSQLiteProjection(st)
 	taskLog := tasklog.New(tasklog.Options{
 		Committer:  kern,
 		Reader:     kern,
@@ -1435,7 +1423,7 @@ func runServe(parent context.Context, opts serveOptions) error {
 	spillStore := spillblob.New(
 		&blob.Uploader{Store: st, CASDir: opts.CASDir, TempDir: os.TempDir()},
 		// The reader must see the same CAS directory as the uploader: payloads
-		// above the uploader's PG threshold are stored as CAS files, and a
+		// above the uploader's CAS threshold are stored as CAS files, and a
 		// reader without CASDir cannot recover them.
 		&blob.ImageSource{Store: st, Reader: blob.NewReaderWithCAS(st, 256, 1, opts.CASDir)},
 	)
@@ -1797,13 +1785,6 @@ func runServe(parent context.Context, opts serveOptions) error {
 	if err != nil {
 		return err
 	}
-	// The board configuration namespace follows the RLS policy of the mount the
-	// board is BOUND to, not the core mount's: storage.disable_rls is per mount,
-	// so a SQLite core deployment serving the board from a PostgreSQL mount that
-	// forbids CREATE ROLE must release the guard for the board too. The mapping
-	// above already carries that mount policy; the deployment-wide switch ORs on
-	// top of it.
-	boardCfg.DisableBoardConfigRLS = boardCfg.DisableBoardConfigRLS || opts.DisableRLS
 	boardWiring := disabledBoardWiring()
 	if boardCfg.Enabled {
 		surface, openErr := openBoardProjectModule(ctx, boardCfg, boardModuleDeps{
@@ -1826,16 +1807,6 @@ func runServe(parent context.Context, opts serveOptions) error {
 		// The surface owns its adapter, configuration namespace provider and
 		// background loops. LIFO cleanup closes it before the core store.
 		closers = append(closers, func(context.Context) { boardSurface.Close() })
-		// RLS is PostgreSQL-only. A SQLite board file must never be handed to
-		// pgx for this check (or any other): the board adapter owns it.
-		if boardSurface.Backend() == boardintegration.BackendPostgres {
-			if bypass, err := boardintegration.RoleBypassesRLS(ctx, boardSurface.DSN()); err != nil {
-				log.Warn("board role privilege check failed", "detail", "row-level security may not be enforced")
-			} else if bypass {
-				log.Warn("board PostgreSQL role bypasses row-level security",
-					"detail", "use a non-superuser, NOBYPASSRLS role for the board DSN")
-			}
-		}
 	}
 
 	// Local self-update: only a local product may replace the binary it runs
@@ -2603,7 +2574,7 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 	// the consumer set, while notification.ack / notification.push_sent are the
 	// event-ized truth (the kernel is the committer).
 	approvals := approval.NewService(approval.Options{
-		Store: approval.NewPostgresStore(st),
+		Store: approval.NewSQLiteStore(st),
 	})
 	// The Web Push sender (#349 stage 3). The VAPID triple is resolved once at
 	// boot: unconfigured leaves the channel off (the route answers 503
@@ -2635,7 +2606,7 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 	}
 	pusher := newNotificationPusher(webPushPusher)
 	notifications := notify.NewService(notify.Options{
-		Store:     notify.NewPostgresStore(st),
+		Store:     notify.NewSQLiteStore(st),
 		Devices:   notify.NewDeviceStore(st),
 		Presence:  hub,
 		Pusher:    pusher,
@@ -2780,8 +2751,7 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 	// tuple in one transaction. Without these seams a fire is fail closed.
 	triggerOwnership := triggerBotOwner{store: st}
 	// The durable catch-up cursor is the tenant file's trigger_state row on
-	// SQLite (tenant schema v10) and the PostgreSQL table on the PG backend; the
-	// store method is the same on both. Wiring it is what makes
+	// SQLite (tenant schema v10). Wiring it is what makes
 	// triggers.catchup=true: an interval/cron trigger replays the window it
 	// missed while the process was down.
 	triggerState := harnessext.TriggerStateStore(st)
@@ -2903,11 +2873,10 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 	supervisor = activeSupervisor(servicePlugins, supervisor)
 	opts.SuperagentWorkerTools.set(supervisor)
 
-	// The plugin inventory (`plugins`) and lifecycle audit are durable on both
-	// supported backends. PostgreSQL keeps them in the catalog schema; SQLite
-	// keeps them in the control file (control schema v4), so a lifecycle write
-	// never opens a tenant file and an installed/disabled state survives a
-	// restart. The plugin state/config/dependency rows remain on the tenant file.
+	// The plugin inventory (`plugins`) and lifecycle audit are durable in the
+	// SQLite control file (control schema v4), so a lifecycle write never opens
+	// a tenant file and an installed/disabled state survives a restart. The
+	// plugin state/config/dependency rows remain on the tenant file.
 	pluginPersistence := harnessext.PluginPersistence(st)
 	// BrowserPort reads reuse the existing auth_events audit ledger (no
 	// parallel table) and its journal table. Both are runtime stores: tests may
@@ -2979,8 +2948,7 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 	// (internal/store/sqlite_capability_matrix.go).
 	//
 	// Tenant secret storage needs the KEEL_SECRET_KEY-backed cipher, not a
-	// dialect: the same encrypted row API serves PostgreSQL and the SQLite
-	// tenant file.
+	// dialect: the encrypted row API serves the SQLite tenant file.
 	var secretStore harnessapi.SecretStore
 	if secretBox != nil {
 		secretStore = tenantSecretSeam{store: st, box: secretBox}
@@ -2995,12 +2963,12 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 		subagentLinks   harnessapi.SubagentLinkReader
 		externalSession harnessapi.SessionExternalReader
 	)
-	// The bounded transcript seam answers on both backends: NewPGSessionQuery
-	// keeps the PostgreSQL SQL for PG and dispatches to the tenant-file
-	// projection for SQLite (session_query_sqlite.go). A nil constructor result
-	// (no store) must stay an nil interface, not a typed nil: a typed nil would
-	// make the capability document advertise a seam that panics on use.
-	if query := harnessapi.NewPGSessionQuery(st); query != nil {
+	// The bounded transcript seam reads the tenant-file projection
+	// (session_query_sqlite.go; issue #749 removed the PostgreSQL SQL). A nil
+	// constructor result (no store) must stay a nil interface, not a typed nil:
+	// a typed nil would make the capability document advertise a seam that
+	// panics on use.
+	if query := harnessapi.NewSessionQuery(st); query != nil {
 		sessionSearch = query
 		sessionExport = query
 	}
@@ -3039,17 +3007,16 @@ func newProductLayer(ctx context.Context, st *store.Store, hub *httpapi.Hub, ker
 	if opts.TenantID != uuid.Nil {
 		modelSettingsStore = st
 	}
-	// Identity rows live in the tenant file, so the identity stream keeps the
-	// tenant's coarse data_version probe (decoupled from session SSE, which uses
-	// liustack cdc/queue Follow). PostgreSQL is an external mount provider for
-	// non-core namespaces, not a core backend, so only the SQLite identity
-	// watch is wired here.
+	// Identity rows live in the tenant file, so the identity stream watches the
+	// tenant's identity tables with its own liustack cdc/queue Follow watcher
+	// (decoupled from session SSE's events watcher). SQLite is the only backend
+	// (issue #749), so the identity watch is always wired.
 	var identityWatch func(uuid.UUID) (<-chan struct{}, func())
 	if st.Backend() == store.BackendSQLite {
 		identityWatch = st.SubscribeIdentityEvents
 	}
 	api := harnessapi.New(harnessapi.Config{
-		Sessions: harnessapi.NewPGSessionLister(st),
+		Sessions: harnessapi.NewSessionLister(st),
 		// Manual compaction and the session policy surface (change
 		// keel-checkpoint). Manual compaction runs the live runner under the
 		// session's run lease; the policy service reads/writes the session
@@ -3554,7 +3521,7 @@ func trustedOptions(wiring *trustedContextWiring) *harnessext.TrustedContextOpti
 // section reaches the system prompt rides on these sinks.
 // trustedAccessBridge is the principal/grants source a trusted sidecar call
 // needs. *accesswire.Bridge satisfies it in production; tests substitute a
-// fake to exercise the production wiring without PostgreSQL.
+// fake to exercise the production wiring without a real auth edge.
 type trustedAccessBridge interface {
 	SessionPrincipal(ctx context.Context, tenantID, sessionID uuid.UUID) (access.Principal, error)
 	Effective(ctx context.Context, principal access.Principal) (access.Grants, error)

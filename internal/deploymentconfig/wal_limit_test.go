@@ -108,9 +108,9 @@ wal_limit = "`+raw+`"
 	}
 }
 
-// TestWALimitIsSQLiteOnly pins the engine exclusivity: a postgres mount that
-// carries a sqlite key must be refused, not silently accepted with the key
-// ignored.
+// TestWALimitIsSQLiteOnly pins the engine exclusivity: a mount with the removed
+// postgres engine or a postgres key is refused, not silently accepted with the
+// key ignored.
 func TestWALimitIsSQLiteOnly(t *testing.T) {
 	globalDir := t.TempDir()
 	root := t.TempDir()
@@ -129,14 +129,13 @@ path = "./local.db"
 [[storage.mounts]]
 name = "pg"
 engine = "postgres"
-dsn_env = "KEEL_DSN"
 wal_limit = "64MiB"
 `)
-	_, err := projectConfig(t, global, root, map[string]string{"KEEL_DSN": "postgres://localhost/keel"})
+	_, err := projectConfig(t, global, root, nil)
 	if err == nil {
-		t.Fatal("postgres mount + wal_limit accepted, want an error")
+		t.Fatal("postgres mount accepted, want an error")
 	}
-	if !strings.Contains(err.Error(), "wal_limit") && !strings.Contains(err.Error(), "sqlite") {
-		t.Fatalf("error = %v, want the sqlite-only key named", err)
+	if !strings.Contains(err.Error(), "wal_limit") && !strings.Contains(err.Error(), "sqlite") && !strings.Contains(err.Error(), "postgres") {
+		t.Fatalf("error = %v, want the sqlite-only key/engine named", err)
 	}
 }

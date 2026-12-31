@@ -88,14 +88,14 @@ handoff drain 期间 edge 输入照常落账（这就是「换进程时用户还
 - `compaction`、`run.started`、`run.failed` 不声明键，**必须不带**；传了就是错误，而不是被静默忽略。
 
 唯一性作用域是 `(tenant_id, session_id, dedupe_key)`——一个部分唯一索引
-（`internal/store/schema.sql:127`）。推论：
+（`internal/store/sqliteadapter/schema.go:518`）。推论：
 
 - **重试同一输入是安全的**。带同一 `requestId` 重投 `POST /v1/sessions/{id}/input` 返回同一
   submission（实测响应：`{"created":true,"requestId":"…","seq":1,…}`）；作用域是会话，因此两个会话里
   的同一 `requestId` 是两次独立提交，绝不会返回别家会话的 submission。
 - **工具副作用是 at-least-once，账本是 exactly-once**。执行层可能跑两次工具（崩溃恢复、handoff），
   但同一 dedupe key 每个会话只能插入一次，所以最终日志里每个 `toolCallId` 恰好一条结果。
-  replay-safe ≠ exactly-once，框架不假装保证前者等于后者（`docs/ARCHITECTURE.md:57`）。
+  replay-safe ≠ exactly-once，框架不假装保证前者等于后者（`docs/ARCHITECTURE.md:56`）。
 - 载荷比较忽略格式：键顺序不同、空白不同仍是同一个请求（`samePayload`/`canonicalJSON`，
   `internal/kernel/validate.go:717`）。
 
@@ -128,7 +128,7 @@ handoff drain 期间 edge 输入照常落账（这就是「换进程时用户还
 - `read_watermark` 保留为诊断与**老日志/升级前缀**的判定：第一条带 `inputSeqs` 的 assistant 之前按
   水位判定，从此之后由 `inputSeqs` 决定。`runs.pending_input` 与 `runs.read_watermark` 能跨接管存活，
   正是为了让 drain/kill/退出不吞掉未读输入
-  （`internal/store/schema.sql:579`、`docs/HANDOFF.md:156`）。
+  （`internal/store/sqliteadapter/schema_v31.go:67`、`docs/HANDOFF.md:156`）。
 
 ## 6. 结算：状态策略
 
@@ -152,7 +152,7 @@ provider 失败按 PI 语义是 `stopReason: error` 的终止消息；runner 把
 `GET /v1/sessions/{id}/events/stream?after=<seq>` 是 SSE 流：帧的 `id:` 字段就是事件 `seq`，因此
 SSE 客户端用 `Last-Event-ID`（或 `after`）续传，绝不丢已提交事件。在 SQLite 内核上，会话订阅者由
 存储层每租户的 liustack cdc/queue 监视器唤醒（`cdc.Watch("events")` + `queue.Follow`，
-`internal/store/cdc_watch.go:446`）：每次追加合并成一条按会话的唤醒，丢失变更信号
+`internal/store/cdc_watch.go:509`）：每次追加合并成一条按会话的唤醒，丢失变更信号
 （`cdc.ErrChangesLost` / `queue.ErrGap`）会粗粒度唤醒该租户所有订阅者，每个 handler 按游标重读账本
 （`internal/store/cdc_watch.go:25`、`internal/store/cdc_watch.go:26`）。SQLite 的兜底扫描为 30 秒
 （`internal/httpapi/server.go:1301`），心跳 15 秒（`internal/httpapi/server.go:1292`）；丢一次唤醒永不丢数据。
@@ -162,7 +162,7 @@ SSE 客户端用 `Last-Event-ID`（或 `after`）续传，绝不丢已提交事�
 页），`after=<seq>` 是排他下界（更新页），两者不能同用（400）；`turns=<n>` 是每页 turn 边界数——默认
 100，最大 500（`internal/kernel/range.go:28`、`internal/kernel/range.go:29`）。turn 边界是一条已提交且
 非 guide 的 `user.message`（guide 过滤在边界查询里：`internal/kernel/sqlite_range.go:84`、
-`internal/kernel/pg_range.go:65`、`internal/kernel/mem_range.go:99`）；guide 输入并入运行中 turn、绝不新开 segment，没有边界的会话是从
+`internal/kernel/mem_range.go:99`）；guide 输入并入运行中 turn、绝不新开 segment，没有边界的会话是从
 seq 1 起的隐式 segment，运行中的开放 turn 是最新 segment（`internal/kernel/range.go:12`）。每个事件是
 独立的 `id: <seq>` / `event: <kind>` 帧，末尾一帧 `event: range` 元数据（**不带 `id:` 行**），字段在
 `internal/httpapi/events_range.go:110` 构造、在 `internal/httpapi/events_range.go:123` 写出：

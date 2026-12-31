@@ -201,7 +201,7 @@ TENANT="$(uuidgen | tr '[:upper:]' '[:lower:]')"
 # process-wide key would turn the needs_auth case into a success.
 unset KEEL_API_KEY KITE_MISSING_KEY KEEL_AGENT_TOKEN
 # Layered config: listener/auth/tenant/storage live in a generated project
-# layer; the DSN stays in the environment (the postgres mount's dsn_env = "KEEL_DSN").
+# layer (SQLite core only; issue #749 removed PostgreSQL).
 PROJECT="$EVIDENCE/serve-project"
 # shellcheck source=lib/keel-project-config.sh
 source "$ROOT/scripts/lib/keel-project-config.sh"

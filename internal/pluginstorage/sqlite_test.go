@@ -74,11 +74,10 @@ func TestSQLiteNamespacesAreIndependent(t *testing.T) {
 			"beta": filepath.Join(dir, "alpha.db"),
 		},
 	}, []pluginstorage.Definition{{
-		Name:               "beta",
-		SQLiteFile:         "beta.db",
-		ApplicationID:      0x42455441,
-		SQLiteMigrations:   defs[1].SQLiteMigrations,
-		PostgresMigrations: defs[1].PostgresMigrations,
+		Name:             "beta",
+		SQLiteFile:       "beta.db",
+		ApplicationID:    0x42455441,
+		SQLiteMigrations: defs[1].SQLiteMigrations,
 	}})
 	if err != nil {
 		t.Fatalf("new wrong provider: %v", err)

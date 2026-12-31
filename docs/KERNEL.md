@@ -54,8 +54,8 @@ keel 的内核只有一个职责：**把一个会话的一次运行（run）跑�
 `ExistsEventKindBetween` / `UnreadInputs` / `LatestSelection` /
 `LatestAssistantAnswerSeq` / `CompactionForRequest`）为 runner 与产品层提供单行/索引事实
 查询；`kernel.DraftStore` 提供流式草案行（`assistant_drafts`，按 attempt 键控、有界分片、
-提交/过期清理），草案永不进入模型上下文、checkpoint 或 SSE 回放。SQLite / PostgreSQL /
-MemStore 三个 `LogStore` 实现同一语义；十年长会话的 run 内存与日志总量解耦（见
+提交/过期清理），草案永不进入模型上下文、checkpoint 或 SSE 回放。SQLite 与
+MemStore 两个 `LogStore` 实现同一语义（PostgreSQL 已随 #749 删除）；十年长会话的 run 内存与日志总量解耦（见
 `docs/ARCHITECTURE.md` §3）。
 `tool.started` 在工具 prepare/execute 之前同步提交；`tool.progress` 是 SSE 瞬态帧（无 `id:`、
 不落账本）。`team.started`/`agent.dispatch`/`agent.message` 是 system 类账本事实，失败只记日志，

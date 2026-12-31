@@ -344,7 +344,7 @@ func (e *lcEngine) scanRun(row storage.Row) (RunRecord, error) {
 		readWatermark, attemptCount, memBytes  int64
 		createdRaw, updatedRaw                 any
 	)
-	// SQLite scans TEXT ids into strings; PostgreSQL pgx also scans uuid into
+	// SQLite scans TEXT ids into strings; the former PG driver also scanned uuid into
 	// *string? It does not: scan into a dialect-aware raw value instead.
 	if e.d.sqlite {
 		if err := row.Scan(&rawTenant, &rawRun, &rawSession, &rawTask, &r.Kind, &r.Status,
@@ -663,7 +663,7 @@ func (e *lcEngine) listSessionCards(ctx context.Context, sessionID uuid.UUID) ([
 }
 
 // scanTaskCardRowSQLiteOrPG avoids duplicating the task card scanner for the
-// two id encodings by scanning into strings and parsing (pgx scans uuid into
+// two id encodings by scanning into strings and parsing (the former PG driver scanned uuid into
 // *string? it does not; so scan into `any` and normalize). The shared taskcard
 // scanner in tasks.go is dialect-specific; this helper scans columns one by one
 // using dialect-aware raw values.

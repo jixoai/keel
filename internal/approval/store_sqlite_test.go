@@ -44,7 +44,7 @@ func provisionProvenanceTenant(t *testing.T, st *store.Store, tenantID uuid.UUID
 func TestSQLiteProvenanceConformance(t *testing.T) {
 	st := openSQLiteProvenanceStore(t, filepath.Join(t.TempDir(), "control.db"))
 	runProvenanceConformance(t, func(*testing.T) Store {
-		return NewPostgresStore(st)
+		return NewSQLiteStore(st)
 	}, func(_ context.Context, tenantID uuid.UUID) error {
 		_, err := st.CreateTenantReport(context.Background(), tenantID, "approval-conformance")
 		return err
@@ -76,7 +76,7 @@ func TestSQLiteProvenanceTenantIsolationAndRestart(t *testing.T) {
 		Actor: "system", Channel: ChannelTimeout,
 		Context: map[string]string{"tenant": "b"}, UpdatedAt: conformanceNow.Add(-time.Hour),
 	}
-	writer := NewPostgresStore(st)
+	writer := NewSQLiteStore(st)
 	for _, row := range []Record{rowA, rowB} {
 		if _, created, err := writer.Create(ctx, row); err != nil || !created {
 			t.Fatalf("create %s: created=%v err=%v", row.TenantID, created, err)
@@ -96,7 +96,7 @@ func TestSQLiteProvenanceTenantIsolationAndRestart(t *testing.T) {
 	st.Close()
 
 	reopened := openSQLiteProvenanceStore(t, controlPath)
-	restarted := NewPostgresStore(reopened)
+	restarted := NewSQLiteStore(reopened)
 	gotA, err := restarted.Get(ctx, tenantA, sessionA, decisionA)
 	if err != nil {
 		t.Fatalf("read tenant A after restart: %v", err)
@@ -125,7 +125,7 @@ func TestSQLiteProvenanceMalformedContext(t *testing.T) {
 	st := openSQLiteProvenanceStore(t, controlPath)
 	tenant, session, decision := uuid.New(), uuid.New(), uuid.New()
 	provisionProvenanceTenant(t, st, tenant)
-	writer := NewPostgresStore(st)
+	writer := NewSQLiteStore(st)
 	if _, _, err := writer.Create(ctx, Record{
 		TenantID: tenant.String(), SessionID: session.String(), DecisionID: decision.String(),
 		Kind: KindChoice, Mode: ModeChoice, Status: StatusOpen,
@@ -151,7 +151,7 @@ func TestSQLiteProvenanceMalformedContext(t *testing.T) {
 	}
 
 	reopened := openSQLiteProvenanceStore(t, controlPath)
-	got, err := NewPostgresStore(reopened).Get(ctx, tenant, session, decision)
+	got, err := NewSQLiteStore(reopened).Get(ctx, tenant, session, decision)
 	if err != nil {
 		t.Fatalf("read malformed context: %v", err)
 	}

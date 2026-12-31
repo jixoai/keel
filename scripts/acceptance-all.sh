@@ -20,27 +20,21 @@
 #   acceptance-all.log       the run log with one verdict line per gate
 #
 # Usage:
-#   KEEL_TEST_DSN='postgres://…' KEEL_EVIDENCE_DIR=<dir> scripts/acceptance-all.sh
+#   KEEL_EVIDENCE_DIR=<dir> scripts/acceptance-all.sh
 #
-# Environment: KEEL_TEST_DSN is the PostgreSQL maintenance connection for the
-# test suites, conformance and the external board/superagent mounts; its
-# host/user/query carry over to every dedicated PostgreSQL database this script
-# creates. The runtime gates (cmd/runtime, cmd/e2e, cmd/chaos, drain/inflight,
-# external-gateway-smoke, perf/handoff/g5 memory budgets) run on SQLite control
-# files under $KEEL_RUNTIME_WORK (default $TMPDIR/keel-acceptance-runtime) and
-# need no PostgreSQL. KEEL_PSQL (default psql) names the PostgreSQL client
-# binary; KEEL_ACCEPTANCE_MAINTENANCE_DSN overrides the connection used for
-# DROP/CREATE. KEEL_PERF_DIR / KEEL_PERF_DB / KEEL_HANDOFF_* passthrough (see
-# the scripts). No Docker is required for the non-cgroup gates.
+# Environment: SQLite is the only engine (issue #749 removed PostgreSQL and
+# KEEL_TEST_DSN). Every gate — the store/conformance suites and the runtime
+# gates (cmd/runtime, cmd/e2e, cmd/chaos, drain/inflight, external-gateway-smoke,
+# perf/handoff/g5 memory budgets) — runs on SQLite files under $KEEL_RUNTIME_WORK
+# (default $TMPDIR/keel-acceptance-runtime). KEEL_PERF_DIR / KEEL_PERF_DB /
+# KEEL_HANDOFF_* passthrough (see the scripts). No Docker is required for the
+# non-cgroup gates.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-: "${KEEL_TEST_DSN:?set KEEL_TEST_DSN (PostgreSQL DSN for the test suites)}"
 : "${KEEL_EVIDENCE_DIR:?set KEEL_EVIDENCE_DIR (where the raw evidence lands)}"
 
 EVID="$KEEL_EVIDENCE_DIR"
-PSQL="${KEEL_PSQL:-psql}"
-MAINTENANCE_DSN="${KEEL_ACCEPTANCE_MAINTENANCE_DSN:-$KEEL_TEST_DSN}"
 ADMIN_KEY="${KEEL_ADMIN_KEY:-keel-acceptance-admin}"
 BIN=/tmp/keel-runtime-acceptance
 BASE=/tmp/keel-r1-base
@@ -87,25 +81,6 @@ run_split() {
   fi
 }
 
-# dsn <db> — a dedicated database on the same server and credentials as
-# KEEL_TEST_DSN. Only the database path changes; host/user/query are preserved.
-dsn() {
-  local base="${KEEL_TEST_DSN%%\?*}"
-  local query=""
-  if [[ "$KEEL_TEST_DSN" == *\?* ]]; then
-    query="?${KEEL_TEST_DSN#*\?}"
-  fi
-  printf '%s/%s%s' "${base%/*}" "$1" "$query"
-}
-
-# db_reset <db> — drop (forced) and recreate a dedicated database through the
-# local PostgreSQL client. A missing psql/server is a hard failure.
-db_reset() {
-  "$PSQL" "$MAINTENANCE_DSN" -v ON_ERROR_STOP=1 -q \
-    -c "DROP DATABASE IF EXISTS $1 WITH (FORCE)" -c "CREATE DATABASE $1" >/dev/null \
-    || fail "could not reset database $1 (psql=$PSQL maintenance=$MAINTENANCE_DSN)"
-}
-
 # sqlite_dsn <name> — a fresh SQLite runtime control file under $RUNTIME_WORK.
 # The runtime kernel binds only github.com/liustack/sqlite, so every runtime
 # gate uses a sqlite:<path> DSN. The file is named <name>.db so the tool's own
@@ -150,7 +125,7 @@ run "state -> fact mapping" "$EVID/state-facts.txt" node scripts/state-facts.mjs
 # --- 1. the full race suite -------------------------------------------------
 {
   echo "\$ go test -race -count=1 ./..."
-  echo "# KEEL_TEST_DSN is set (the PostgreSQL paths run, not skip)"
+  echo "# SQLite is the only engine: every test opens its own temporary SQLite store"
   echo "# started $(date)"
   go test -race -count=1 ./...
 } >"$EVID/race-full.log" 2>&1 || fail "go test -race ./... (tail: $(tail -3 "$EVID/race-full.log"))"
@@ -164,26 +139,31 @@ run "conformance" "$EVID/conformance-summary.txt" \
   scripts/conformance.sh "$EVID/conformance.json"
 
 # --- 3. R1 differential against the frozen baseline -------------------------
-# The pinned baseline e7361f8 predates the SQLite adapter and runs only on
-# PostgreSQL; the candidate runtime binds only liustack/sqlite. The capture
-# therefore gives each side its own dedicated store: a PostgreSQL database for
-# the baseline and a fresh SQLite control file for the candidate.
+# The pinned baseline e7361f8 predates the SQLite adapter and only runs on
+# PostgreSQL, which issue #749 removed. r1diff accepts only sqlite:<path>
+# (the PostgreSQL reset is refused), so the live capture cannot run against a
+# pre-SQLite baseline; its real path is -old-dump on an existing baseline dump.
+# The pinned baseline still builds (it records R1 history). The negative
+# control below proves the gate can fail without a live capture.
 run "build R1 baseline (pin)" "$EVID/r1-build.txt" \
   scripts/build-r1-baseline.sh
-db_reset keel_r1diff
 sqlite_reset keel_r1diff
 port_free 13778
 port_free 13779
-run "R1 live capture" "$EVID/r1-live.txt" \
-  go run ./cmd/r1diff -old-bin "$BASE" -new-bin "$BIN" \
-  -old-dsn "$(dsn keel_r1diff)" -new-dsn "$(sqlite_dsn keel_r1diff)" -out "$EVID/r1" \
-  -pin cmd/r1diff/baseline.json \
-  -allow cmd/r1diff/allow-v2.json \
-  -port-old 13778 -port-new 13779
+if [ -n "${KEEL_R1_OLD_DUMP:-}" ]; then
+  run "R1 differential (old dump)" "$EVID/r1-live.txt" \
+    go run ./cmd/r1diff -old-dump "$KEEL_R1_OLD_DUMP" -new-bin "$BIN" \
+    -new-dsn "$(sqlite_dsn keel_r1diff)" -out "$EVID/r1" \
+    -pin cmd/r1diff/baseline.json \
+    -allow cmd/r1diff/allow-v2.json \
+    -port-new 13779
+else
+  say "SKIP: R1 live capture (postgres://), set KEEL_R1_OLD_DUMP to diff an existing baseline dump"
+fi
 # Negative control: the same dump on both sides means every rule went stale —
 # the gate must refuse to pass (it is not allowed to pass vacuously).
 say "-- R1 negative control (identical dumps must FAIL)"
-if go run ./cmd/r1diff -old-dump "$EVID/r1/new.json" -new-dump "$EVID/r1/new.json" \
+if go run ./cmd/r1diff -old-dump "$EVID/r1-live.txt" -new-dump "$EVID/r1-live.txt" \
   -pin cmd/r1diff/baseline.json -allow cmd/r1diff/allow-v2.json \
   -out "$EVID/r1-negative-control" >"$EVID/r1-negative.txt" 2>&1; then
   fail "R1 negative control passed: the gate can be satisfied without its differences"
@@ -233,7 +213,7 @@ run "handoff dual-process RSS" "$EVID/perf/handoff-dual.log" \
 # <=500MB hard, <=300MB target, acceptance.md §0). It is off by default because
 # it starts its own native runtime plus a 1000-session load (~2 minutes and a
 # dedicated database), which would make every local run heavier.
-#   KEEL_ACCEPTANCE_RSS=1        run the profile gate (needs KEEL_TEST_DSN)
+#   KEEL_ACCEPTANCE_RSS=1        run the profile gate (SQLite; no DSN)
 #   KEEL_ACCEPTANCE_RSS=attach   sample an already-running backend instead;
 #                                requires KEEL_RSS_PORT or KEEL_RSS_PID
 # On a platform with neither procfs nor ps the sampler exits UNMEASURABLE (2)

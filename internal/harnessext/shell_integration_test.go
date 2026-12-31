@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -22,22 +22,25 @@ import (
 // aggregate happens through the plugin manager's InvokeToolResult, resolves the
 // keel.shell internal tool, and reaches the gbash bridge + JobManager. It is
 // the test that would catch a tool-name normalization drift (the failure would
-// otherwise only appear at runtime). Skipped without KEEL_TEST_DSN because the
-// job facts are Postgres rows.
+// otherwise only appear at runtime). The job facts live in the tenant file on
+// SQLite, the only backend (issue #749).
 func TestShellPluginEndToEnd(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	st, err := store.Open(ctx, store.Config{DSN: dsn, MaxConns: 4, MinConns: 1})
+	st, err := store.Open(ctx, store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "shell-plugin.db"),
+	})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
 	defer st.Close()
 
 	tenant := uuid.New()
+	if _, err := st.CreateTenantReport(ctx, tenant, "shell-plugin"); err != nil {
+		t.Fatalf("create tenant: %v", err)
+	}
+
 	jobManager, err := jobqueue.New(jobqueue.Options{
 		Store:  st,
 		Bridge: bashbridge.New(bashbridge.Config{}),

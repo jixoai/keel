@@ -3,7 +3,7 @@
  "sourceRun": "49585655706",
  "groups": {
   "a": {
-   "weightSeconds": 581.8,
+   "weightSeconds": 579.7,
    "packages": [
     "github.com/jixoai/keel/cmd/e2e",
     "github.com/jixoai/keel/cmd/mcpappload",
@@ -49,7 +49,6 @@
     "github.com/jixoai/keel/internal/spillblob",
     "github.com/jixoai/keel/internal/storageengine",
     "github.com/jixoai/keel/internal/store",
-    "github.com/jixoai/keel/internal/store/pgadapter",
     "github.com/jixoai/keel/internal/superagentstore",
     "github.com/jixoai/keel/plugins/keel.computer-use/test",
     "github.com/jixoai/keel/plugins/tools/verifypkg",
@@ -118,7 +117,7 @@
    ]
   },
   "c": {
-   "weightSeconds": 578.8,
+   "weightSeconds": 580.8,
    "packages": [
     "github.com/jixoai/keel/cmd/chaos",
     "github.com/jixoai/keel/cmd/keel",
@@ -158,6 +157,7 @@
     "github.com/jixoai/keel/internal/pluginhost",
     "github.com/jixoai/keel/internal/pluginpkg/builtin",
     "github.com/jixoai/keel/internal/pluginruntime",
+    "github.com/jixoai/keel/internal/policyconsent",
     "github.com/jixoai/keel/internal/projectroot",
     "github.com/jixoai/keel/internal/r1diff",
     "github.com/jixoai/keel/internal/realtime",

@@ -1,21 +1,17 @@
 package boardconfigstore
 
-// The board config store's statements use the PostgreSQL JSONB cast form. A
-// SQLite namespace gets the same statements after dropping ::jsonb (JSON is
-// TEXT) and mapping now() to a UTC strftime expression.
+// The board config store's statements are written in the shared shape and run
+// on SQLite after dropping ::jsonb (JSON is TEXT) and mapping now() to a UTC
+// strftime expression.
 
 import (
 	"context"
 	"strings"
 
-	"github.com/jixoai/keel/internal/pluginstorage"
 	"github.com/jixoai/keel/internal/store/storage"
 )
 
-func newDialectDB(db storage.DB, kind pluginstorage.Kind) storage.DB {
-	if kind != pluginstorage.KindSQLite {
-		return db
-	}
+func newDialectDB(db storage.DB) storage.DB {
 	return &dialectDB{DB: db}
 }
 

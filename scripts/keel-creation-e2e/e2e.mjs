@@ -1012,7 +1012,7 @@ function coverageRule(file) {
     'web/src/data/contract.ts', 'web/src/data/identity-stream',
     'web/src/screens/books/shell.tsx', 'web/src/screens/books/chapters.tsx',
     'web/src/screens/books/management', 'web/src/screens/command-palette.tsx',
-    'web/src/ui/icons.tsx', 'web/src/screens/books/books.tui.test.tsx', 'docs/HARNESS.md', 'internal/store/schema.sql', 'internal/store/rls.go',
+    'web/src/ui/icons.tsx', 'web/src/screens/books/books.tui.test.tsx', 'docs/HARNESS.md', 'internal/store/sqliteadapter/schema.go',
   ];
   if (superagentSurface.some((prefix) => file === prefix || file.startsWith(prefix))) {
     return exempt('keel-collab-superagent 验收面', '由 superagent 工单看板/工具 lane 与其 E2E 覆盖，不在本 lane 冒充');
@@ -1071,7 +1071,7 @@ function coverageRule(file) {
     'internal/agent/', 'internal/compaction/', 'internal/sessionpolicy/', 'internal/kernel/',
     'internal/metrics/', 'internal/host/', 'internal/servicehost/', 'internal/configfile/loader.go',
     'internal/assembly/config.go', 'internal/store/session_checkpoint_policy.go', 'internal/store/ready.go',
-    'internal/store/rls.go', 'internal/store/schema.sql', 'internal/store/store.go',
+    'internal/store/sqliteadapter/', 'internal/store/store.go',
     'internal/harnessapi/compact', 'internal/harnessapi/checkpoint', 'internal/harnessapi/api.go',
     'cmd/keel/manual_compact', 'cmd/keel/checkpoint_routes_test.go', 'scripts/keel-checkpoint-e2e/',
     'web/src/weights/settings/checkpoints-panel.tsx', 'web/src/weights/settings/screen.tsx', 'web/src/screens/settings-checkpoints.tsx', 'web/src/screens/settings.tsx', 'web/src/data/contract.ts',

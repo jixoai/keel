@@ -3,16 +3,16 @@
 //
 // The race lane is the CI critical path: run 49585655706 measured a 30m52s
 // `go test -race -p 1 ./...` step against a 25.9-minute sum of per-package
-// durations, and `-p 1` is required (integration packages share one PostgreSQL
-// service and must not run concurrently). Splitting by package is therefore the
-// only way to shorten that lane without raising timeouts, filtering tests or
-// dropping coverage.
+// durations, and `-p 1` keeps package output deterministic and loopback ports
+// from racing (SQLite is the only engine since issue #749). Splitting by
+// package is therefore the only way to shorten that lane without raising
+// timeouts, filtering tests or dropping coverage.
 //
 // The manifest is the coverage truth. `--check` proves the three groups are
 // disjoint and that their union is exactly `go list ./...`; `run <group>` runs
 // the group's packages with the same flags as the former single job. Every
-// package runs with `-race`, `-p 1` and its own fresh PostgreSQL database, so a
-// group cannot depend on another group's migrations.
+// package runs with `-race` and `-p 1`; each test opens its own temporary
+// SQLite control file, so no group shares state with another.
 //
 // A NEW GO PACKAGE NO LONGER BLOCKS A PULL REQUEST (issue #400). In a
 // multi-session repository a branch cut from an older main meets packages

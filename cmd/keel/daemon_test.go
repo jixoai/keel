@@ -325,9 +325,9 @@ path = `+tomlPath(filepath.Join(dir, "data", "keel.db"))+`
 tenants = `+tomlPath(filepath.Join(dir, "data", "tenants"))+`
 
 [[storage.mounts]]
-name = "team-pg"
-engine = "postgres"
-dsn_env = "KEEL_TEST_APPLY_DSN"
+name = "board-local"
+engine = "sqlite"
+path = `+tomlPath(filepath.Join(dir, "data", "board.db"))+`
 
 [assembly]
 file = "./assembly.toml"
@@ -338,12 +338,6 @@ config = "./mcp.json"
 	globalPath := filepath.Join(dir, "missing-config.toml")
 	project, err := deploymentconfig.LoadProject(root,
 		deploymentconfig.WithGlobalPath(globalPath),
-		deploymentconfig.WithEnv(func(name string) (string, bool) {
-			if name == "KEEL_TEST_APPLY_DSN" {
-				return "postgres://layered.example/keel", true
-			}
-			return "", false
-		}),
 	)
 	if err != nil {
 		t.Fatalf("LoadProject: %v", err)
@@ -363,9 +357,6 @@ config = "./mcp.json"
 	}
 	if opts.Backend != store.BackendSQLite || !strings.HasPrefix(opts.DSN, "sqlite:") {
 		t.Fatalf("storage mapping = backend %q dsn %q, want SQLite core", opts.Backend, opts.DSN)
-	}
-	if got, ok := opts.Secrets.DSNFor("team-pg"); !ok || got != "postgres://layered.example/keel" {
-		t.Fatalf("external team-pg secret = %q ok=%v", got, ok)
 	}
 	if opts.ConfigFile != filepath.Join(root, "assembly.toml") {
 		t.Fatalf("assembly file = %q", opts.ConfigFile)
@@ -421,11 +412,6 @@ engine = "sqlite"
 path = `+tomlPath(filepath.Join(dir, "data", "keel.db"))+`
 tenants = `+tomlPath(filepath.Join(dir, "data", "tenants"))+`
 
-[[storage.mounts]]
-name = "core-pg"
-engine = "postgres"
-dsn_env = "KEEL_TEST_CORE_DSN"
-
 [modules.board]
 enabled = true
 
@@ -441,14 +427,10 @@ interval = "1s"
 	project, err := deploymentconfig.LoadProject(root,
 		deploymentconfig.WithGlobalPath(filepath.Join(dir, "missing.toml")),
 		deploymentconfig.WithEnv(func(name string) (string, bool) {
-			switch name {
-			case "KEEL_TEST_CORE_DSN":
-				return "postgres://core", true
-			case "KEEL_TEST_SUPERAGENT_TOKEN":
+			if name == "KEEL_TEST_SUPERAGENT_TOKEN" {
 				return "token-value", true
-			default:
-				return "", false
 			}
+			return "", false
 		}),
 	)
 	if err != nil {
@@ -463,14 +445,11 @@ interval = "1s"
 	if opts.Secrets.SuperagentToken != "token-value" {
 		t.Fatalf("module secrets = %+v", opts.Secrets)
 	}
-	if dsn, ok := opts.Secrets.DSNFor("core-pg"); !ok || dsn != "postgres://core" {
-		t.Fatalf("core mount secret = %+v", opts.Secrets.MountDSNs)
-	}
 	if opts.ProjectHome != root {
 		t.Fatalf("project home = %q, want %q", opts.ProjectHome, root)
 	}
 	// The mount list reaches serve as a Manager config.
-	if opts.Storage.CoreMount != "local" || len(opts.Storage.Mounts) != 2 {
+	if opts.Storage.CoreMount != "local" || len(opts.Storage.Mounts) != 1 {
 		t.Fatalf("storage config = %+v", opts.Storage)
 	}
 }
@@ -892,8 +871,8 @@ dsn_env = "PREFLIGHT_DSN"
 	if status.Restarts != 0 {
 		t.Fatalf("postgres core restarted %d times", status.Restarts)
 	}
-	if !strings.Contains(status.LastError, "postgres cannot be the core mount") {
-		t.Fatalf("LastError = %q, want the postgres core rejection", status.LastError)
+	if !strings.Contains(status.LastError, "sqlite") {
+		t.Fatalf("LastError = %q, want the SQLite-only mount error", status.LastError)
 	}
 	if strings.Contains(status.LastError, "%zz") || strings.Contains(status.LastError, "postgres://") {
 		t.Fatalf("LastError leaked the DSN: %q", status.LastError)
@@ -1118,31 +1097,16 @@ engine = "sqlite"
 path = `+tomlPath(filepath.Join(dir, "data", "keel.db"))+`
 tenants = `+tomlPath(filepath.Join(dir, "data", "tenants"))+`
 
-[[storage.mounts]]
-name = "core-pg"
-engine = "postgres"
-dsn_env = "CORE_DSN"
 [modules.board]
 enabled = true
-backend = "postgres"
-dsn_env = "BOARD_DSN"
-schema = "public"
+file_hosts = ["ok.example.com", ""]
 `)
 	globalPath := filepath.Join(dir, "config.toml")
 	writeFile(t, globalPath, "version = 1\n[[projects]]\nroot = "+tomlQuote(root)+"\n")
 	global := loadGlobal(t, globalPath)
 	d, err := newDaemon(daemonOptions{
-		Global: global,
-		LookupEnv: func(name string) (string, bool) {
-			switch name {
-			case "CORE_DSN":
-				return "postgres://core", true
-			case "BOARD_DSN":
-				return "postgres://board", true
-			default:
-				return "", false
-			}
-		},
+		Global:    global,
+		LookupEnv: func(name string) (string, bool) { return "", false },
 	})
 	if err != nil {
 		t.Fatalf("newDaemon: %v", err)

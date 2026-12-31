@@ -256,22 +256,18 @@ func TestCheckpointCorruptionFallsBackToFullLog(t *testing.T) {
 			name: "empty summary",
 			corrupt: func(t *testing.T, st *store.Store, tenant, session uuid.UUID, cp kernel.Checkpoint, _ []store.Event) {
 				t.Helper()
-				if _, err := st.PoolForTest().Exec(context.Background(),
-					`UPDATE checkpoints SET summary = '' WHERE tenant_id = $1 AND session_id = $2`,
-					tenant, session); err != nil {
-					t.Fatal(err)
-				}
+				agentTenantExec(t, st, tenant,
+					`UPDATE checkpoints SET summary = '' WHERE tenant_id = ?1 AND session_id = ?2`,
+					tenant.String(), session.String())
 			},
 		},
 		{
 			name: "missing tail anchor",
 			corrupt: func(t *testing.T, st *store.Store, tenant, session uuid.UUID, cp kernel.Checkpoint, _ []store.Event) {
 				t.Helper()
-				if _, err := st.PoolForTest().Exec(context.Background(),
-					`UPDATE checkpoints SET kept_from_seq = 999999 WHERE tenant_id = $1 AND session_id = $2`,
-					tenant, session); err != nil {
-					t.Fatal(err)
-				}
+				agentTenantExec(t, st, tenant,
+					`UPDATE checkpoints SET kept_from_seq = 999999 WHERE tenant_id = ?1 AND session_id = ?2`,
+					tenant.String(), session.String())
 			},
 		},
 		{
@@ -288,11 +284,9 @@ func TestCheckpointCorruptionFallsBackToFullLog(t *testing.T) {
 				if assistantSeq == 0 {
 					t.Fatal("fixture has no assistant event")
 				}
-				if _, err := st.PoolForTest().Exec(context.Background(),
-					`UPDATE checkpoints SET upto_seq = $3 WHERE tenant_id = $1 AND session_id = $2`,
-					tenant, session, assistantSeq); err != nil {
-					t.Fatal(err)
-				}
+				agentTenantExec(t, st, tenant,
+					`UPDATE checkpoints SET upto_seq = ?3 WHERE tenant_id = ?1 AND session_id = ?2`,
+					tenant.String(), session.String(), assistantSeq)
 			},
 		},
 	}

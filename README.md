@@ -6,7 +6,7 @@
 >
 > **Keel 是 [PI](https://github.com/earendil-works/pi) 的 Go 重构**：接口、事件语义与
 > 生态产物（SKILL.md / MCP / 压缩 / 遥测）以 PI 为唯一参照；只替换运行时
-> （SQLite 默认 + 外部 PostgreSQL mount / SSE / 多租户 / 2GB）。见
+> （liustack/sqlite 内置引擎 / SSE / 多租户 / 2GB）。见
 > [docs/PI-PARITY.md](docs/PI-PARITY.md)。
 
 Keel 解决一个具体问题：当你要同时跑很多持续会话（每个都可能带图片、工具调用、长上下文），
@@ -15,8 +15,8 @@ Keel 解决一个具体问题：当你要同时跑很多持续会话（每个都
 ## 下载与一键开始（推荐）
 
 每个平台只发布**一个 `keel` 归档**（macOS / Windows / Linux；Windows 为 zip）。二进制内嵌
-压缩网页客户端、平台原生客户端（有则内嵌）与 **SQLite 引擎**；不再有 `keel-full` /
-`keel-lite` / `keel-pg-*`，不内嵌也不下载 PostgreSQL。完整构建与体积门禁见
+压缩网页客户端、平台原生客户端（有则内嵌）与 **liustack/sqlite 引擎**；不再有 `keel-full` /
+`keel-lite` / `keel-pg-*`，不内嵌也不下载任何外部数据库。完整构建与体积门禁见
 [`docs/RELEASE.md`](docs/RELEASE.md)，发布页：<https://github.com/jixoai/keel/releases>。
 
 | 产物 | 内容 | 首次启动 |
@@ -40,8 +40,8 @@ chmod +x keel
 ./keel start
 ```
 
-`keel start` 首次运行创建 `$KEEL_HOME/data/keel.db`，并使用内置的 local SQLite mount；
-它不下载、不启动 PostgreSQL，也不需要 `KEEL_DSN`。
+`keel start` 首次运行创建 `$KEEL_HOME/data/keel.db`，并使用内置的 local liustack/sqlite
+mount；它不下载、不启动外部数据库，也不需要 `KEEL_DSN`。
 macOS 启动原生窗口，其他平台打开浏览器。`keel install` 还会写一个 `~/.local/bin/keel`
 启动器（只覆盖自己生成的文件），装了 `.app` 也能直接 `keel update`；该目录不在 PATH 时
 会打印提示。`keel uninstall` 移除应用（默认保留数据，`--purge` 才删）。
@@ -56,13 +56,14 @@ macOS 归档内嵌 **NSH 原生客户端**（arm64 / x86_64 各一份，约 18.7
 `keel-full` / `keel-lite` / `keel-pg-*` 已退役，发布线只更新单一 `keel`。旧变体二进制
 不会被原地升级：从新的 `keel` 归档重装（macOS `./keel install --force`，Windows 用新的
 `keel.exe` 覆盖安装）。旧 `$KEEL_HOME/dev-pg` 与 `runtime/*/pg` 不再使用，可删除；旧
-SQLite/PostgreSQL 数据按 [docs/STORAGE-MOUNTS.md](docs/STORAGE-MOUNTS.md#旧数据怎么接)
-接管，不会自动搬迁。
+SQLite 数据按 [docs/STORAGE-MOUNTS.md](docs/STORAGE-MOUNTS.md#旧数据怎么接) 接管，不会
+自动搬迁。PostgreSQL 已彻底删除（issue #749）：`engine = "postgres"` 的 mount、DSN 路径
+与 pgx 依赖全部移除，配置加载会明确拒绝。
 
 ### 存储配置（mount）
 
-默认是本地 SQLite mount；需要 PostgreSQL 时显式声明**外部** `postgres` mount（只写
-环境变量名，不写 DSN）：
+内置且唯一的引擎是 liustack/SQLite（`github.com/liustack/sqlite`，私有 SQLite 引擎，含
+cdc/queue 等能力）；mount 只允许 `engine = "sqlite"`：
 
 ```toml
 version = 1
@@ -77,17 +78,6 @@ path = "/var/lib/keel/keel.db"       # 控制库；租户目录默认 <path>.ten
 busy_timeout = "5s"
 wal_limit = 67108864
 synchronous = "NORMAL"
-
-[[storage.mounts]]
-name = "team-pg"
-engine = "postgres"
-dsn_env = "KEEL_TEAM_DSN"            # 外部 PostgreSQL 18
-schema = "keel"
-profile = "cluster"                  # single|cluster
-# 接管旧 board/superagent schema 时才需要：
-[storage.mounts.namespaces]
-board = "keel_board"
-superagent = "keel_superagent"
 ```
 
 `core_mount` 固定 core 命名空间；board/superagent 默认跟随 core，需要时用
@@ -95,6 +85,8 @@ superagent = "keel_superagent"
 已实现，绑定存入 core 库并在重启后生效）。
 两个 mount 不能解析到同一个位置，改绑只改变下次启动打开的命名空间，不搬数据。完整规则、
 命名空间布局、身份防误指与迁移矩阵见 [docs/STORAGE-MOUNTS.md](docs/STORAGE-MOUNTS.md)。
+`engine = "postgres"` 与 `dsn_env`/`schema`/`profile`/`max_conns`/`disable_rls` 全部已删除，
+配置加载直接报错并提示只支持 `sqlite`（alpha 零兼容，无迁移垫片）。
 
 ### 更新镜像
 
@@ -169,9 +161,8 @@ Windows 安装版未进 PATH 时用 `%LOCALAPPDATA%\Keel\keel.exe update`。
 - **极致流式**：图片从存储 → base64 → HTTP 全程流式，绝不整图进内存；
 - **无状态**：应用进程可任意 `kill -9`，重启后会话继续，不丢不重；
 - **全链路反压**：网络带宽是首要上限，按请求尺寸分池，慢客户端可取消、可续传；
-- **逻辑隔离**：单 SQLite 控制库（核心，唯一内核后端）或外部 PostgreSQL 单库（仅非 core
-  mount）+ `tenant_id` + 复合索引
-  （PG 的 RLS 可选），不是每租户一个进程/服务。
+- **逻辑隔离**：单 liustack/sqlite 控制库 + 每租户独立 SQLite 文件 + `tenant_id` + 复合
+  索引，不是每租户一个进程/服务。
 
 ## 已实测
 
@@ -201,15 +192,15 @@ Windows 安装版未进 PATH 时用 `%LOCALAPPDATA%\Keel\keel.exe update`。
                     │  └─────────┘ └─────────┘ └────────┘  │
                     └───────┬───────────────┬──────────────┘
                             │               │
-                   SQLite mount (default)     local NVMe CAS
-                   or external PG mount       originals/large blobs
+                   liustack/sqlite mount      local NVMe CAS
+                                              originals/large blobs
                    events/checkpoints/blobs
 ```
 
 - **事件日志是唯一真值**：每次状态变化一行 append-only 事件，checkpoint 只是投影；
-- **SSE 续传**：`Last-Event-ID`/`after` 游标 + 提交唤醒（SQLite 用 liustack/sqlite
-  `cdc.Watch` + `queue.Follow` 跨进程捕获 events 表变更，合并通知唤醒；外部 PG mount 的 board
-  域由 board 适配器轮询 head，`ListenNotify=false`，不用 LISTEN/NOTIFY）+ 心跳；
+- **SSE 续传**：`Last-Event-ID`/`after` 游标 + 提交唤醒（liustack/sqlite
+  `cdc.Watch` + `queue.Follow` 跨进程捕获 events 表与身份表变更，合并通知唤醒；board 域由
+  board 适配器轮询 head，`ListenNotify=false`，不用 LISTEN/NOTIFY）+ 心跳；
 - **64KiB 分块 blob**：`base64.NewEncoder`/整块 `Encode` + `io.Copy`，4 个 base64 字符 ≡ 3 个源字节，
   所以任意 wire offset 都能无损续传；
 - **反压三层**：阻塞 `Write` 提供天然背压，全局 token bucket 塑形总带宽，per-write deadline 杀慢客户端。
@@ -224,8 +215,8 @@ Windows 安装版未进 PATH 时用 `%LOCALAPPDATA%\Keel\keel.exe update`。
 |---|---|
 | 语言 | **Go 1.27.3** |
 | 智能体引擎 | 从 [pigo](https://github.com/smallnest/pigo)（MIT）搬运最小必要代码后改造；不 fork |
-| 状态存储 | **SQLite**（唯一 kernel/core 后端，控制库 + 每租户文件，liustack/sqlite）；**外部 PostgreSQL 18** 只能作为非 core `postgres` mount |
-| 接入 | `net/http`（SSE 与图片流）、liustack/sqlite（内核/运行时）、pgx/v5（仅外部 postgres mount provider） |
+| 状态存储 | **liustack/SQLite**（`github.com/liustack/sqlite`；唯一内核/核心引擎，控制库 + 每租户文件） |
+| 接入 | `net/http`（SSE 与图片流）、liustack/sqlite（内核/运行时/数据引擎，唯一存储依赖） |
 | 图片 | 数据库 64KiB 分块 `bytea`/`blob_chunks`（≤1MiB）＋ 本地内容寻址存储（>1MiB） |
 | 反压 | 全局带宽桶 + 三类分池 + 有界 worker + 慢客户端取消 + Range/offset 续传 |
 
@@ -267,46 +258,13 @@ TOML
 与 `KEEL_NO_AUTO_DB` 已删除，`KEEL_DSN` 也不再是隐式输入（只有 mount 的 `dsn_env`
 指定的变量名会被读取）。`keel db` 已删除。
 
-**使用外部 PostgreSQL**：显式声明一个 `postgres` mount，并把它绑给 board / superagent 等
-非 core 命名空间（`core_mount` 必须是 SQLite mount；`postgres` core 会被配置加载以
-`storage.core_mount` 错误拒绝）；`dsn_env` 只写变量名：
+**PostgreSQL 已删除（issue #749）**：`engine = "postgres"` mount、`dsn_env`、pgx 依赖和
+所有 PG 测试路径均已移除，配置加载会以「unknown engine / removed」错误拒绝。旧
+`KEEL_TEST_DSN` 不再使用；测试一律跑在临时 liustack/sqlite 文件上。
 
-```toml
-[storage]
-core_mount = "local"
-
-[[storage.mounts]]
-name = "local"
-engine = "sqlite"
-path = "/var/lib/keel/keel.db"
-
-[[storage.mounts]]
-name = "pg"
-engine = "postgres"
-dsn_env = "KEEL_TEAM_DSN"
-schema = "keel"
-profile = "cluster"
-```
-
-```bash
-export KEEL_TEAM_DSN='postgres://<user>@127.0.0.1:5432/keel?sslmode=disable'
-./keel storage bind board pg --project .
-./keel serve --project .
-```
-
-PG 由外部实例提供（本机、容器或托管都好）；Keel 不下载、不启动、也不内嵌 PostgreSQL。
-PostgreSQL 只作为外挂存储器（非 core 命名空间的 mount provider），不是内核/核心后端。
-旧验收容器名 `keel-pg` 只服务 PostgreSQL 外部 mount / PG 集成测试，可用 `KEEL_TEST_DSN`
-指向任意 PostgreSQL 18。下游 runtime 验收脚本（`acceptance-drain.sh`、`acceptance-inflight.sh`、
-`external-gateway-smoke.sh`、`cmd/e2e`、`cmd/chaos`、`cmd/r1diff` 的候选侧）都改用 SQLite
-运行时 DSN（`sqlite:<path>`），不再需要 PostgreSQL 服务；只有容器/cgroup 电池
-（`scripts/acceptance-perf.sh`、`scripts/acceptance-handoff-rss.sh`、`scripts/acceptance-g5-*.sh`）
-需要 Docker/Linux——这是 E0 容器电池标「平台受限」的原因，原生电池（conformance/mcp-apps/external/core）
-不依赖它。固定 commit `e7361f8` 的 R1 基线早于 SQLite 适配器，仍只在 PostgreSQL 上跑（`-old-dsn`），
-候选侧走 SQLite（`-new-dsn`）。
-`cmd/runtime` 与 Docker 镜像已改为 SQLite 运行时（默认 `KEEL_DSN=sqlite:/data/runtime.db`，
-`/data` 卷；`-dsn postgres://...` 会被 typed 拒绝），不再需要 PostgreSQL 服务；它仍不使用
-`[[storage.mounts]]` 模型。
+`cmd/runtime` 与 Docker 镜像都是 SQLite 运行时（默认 `KEEL_DSN=sqlite:/data/runtime.db`，
+`/data` 卷；`-dsn postgres://...` 被 typed 拒绝 `store.ErrBackendUnsupported`），不要求任何
+数据库服务，也不使用 `[[storage.mounts]]` 模型。
 
 完整命令（测试、E2E、压测、2GB cgroup 复跑）见 [docs/RUNBOOK.md](docs/RUNBOOK.md)。
 
@@ -322,10 +280,9 @@ shell 历史或 `ps` 输出里。
 ```
 
 > `scripts/serve-local.sh` 经 `scripts/lib/keel-project-config.sh` 生成 mount 配置：
-> `storage.core_mount` 恒为 SQLite（`KEEL_SQLITE_PATH`，默认配置目录下的 `keel.db`），
-> 旧的 `KEEL_DSN` 若存在只声明为**非 core** 的外部 `postgres` mount（供 board/superagent），
-> 绝不做 core mount（postgres core 在配置加载即被拒绝）。它只是本地评审的便捷包装，
-> 存储配置仍以 `keel serve --project` 读到的分层文档为准。
+> `storage.core_mount` 恒为 SQLite（`KEEL_SQLITE_PATH`，默认配置目录下的 `keel.db`）。旧的
+> `KEEL_DSN` 被忽略（不是隐式输入）；PostgreSQL 已删除。它只是本地评审的便捷包装，存储
+> 配置仍以 `keel serve --project` 读到的分层文档为准。
 
 - **人类**用账号用户名 + 密码登录（`KEEL_ACCOUNT_USERNAME` / `KEEL_ACCOUNT_PASSWORD`，或
   `--password-file`）；第一次用 CLI/TUI 前先登录，登录后每个请求带 `Authorization: Bearer`。
@@ -355,17 +312,16 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
   镜像任务动作按频道关系校验；默认运营组 `tenant-admin`/`bot-operator` 获得 mirrored
   channel 的 owner（`bot-operator` 预设含 `board.read/write`，不含 `board.manage`）。
   创建频道者自动成为 owner；不可读频道返回 404，可读但无写权限返回 403。
-- **存储**：board 自己的迁移（`board_*`）在启动时幂等执行；RLS 读 `keel.tenant_id`，与 keel
-  既有的 `app.tenant_id` 策略互不覆盖。**board 默认 enabled（issue #146）；显式
+- **存储**：board 自己的迁移（`board_*`）在启动时幂等执行（SQLite 适配器，pg 路径已随
+  issue #749 删除）。**board 默认 enabled（issue #146）；显式
   `[modules.board] enabled = false` 才关闭，未声明 `[modules.board]` 的旧文档升级后同样默认
   开启**。board 使用 `board` 命名空间，默认跟随 core mount；要放进独立
-  SQLite 文件或 PostgreSQL schema 时，声明另一个 mount 并用
-  `keel storage bind board <mount>` 改绑（`namespaces.board` 用于接管旧文件/旧 schema）。
+  SQLite 文件时，声明另一个 SQLite mount 并用
+  `keel storage bind board <mount>` 改绑（`namespaces.board` 用于接管旧文件）。
   `[modules.board]` 的存储键（`backend`/`profile`/`dsn_env`/`sqlite_path`/`schema`）已删除，
   启动会按 key 报错并指向 `keel storage bind board`。SQLite mount 内 board 使用
-  `<control>.board.db`，PostgreSQL mount 内默认 `keel_board` schema；同一 mount 内 board
-  不能与 core/superagent 指向同一文件/schema；core 只支持 SQLite 单进程 profile，board
-  需要 cluster 时使用外部 PostgreSQL mount。
+  `<control>.board.db`；同一 mount 内 board 不能与 core/superagent 指向同一文件；SQLite
+  单进程 profile，不再提供 PostgreSQL cluster mount。
   SQLite 承载 board 域数据（log、sync 队列、audit、automation）与 board 自有的配置表
   （`board_tenant_sync_entries` / `board_tenant_blob_keys`，由 board storage namespace 管理）；
   **附件字节仍走 keel blob store，凭据仍在 keel 的 `tenant_secrets`**。
@@ -416,19 +372,19 @@ env 文件路径：`FDE2E_ENV_PERSONAL`，默认取主仓根目录的 `.env.pers
 
 运行细节（DSN 角色、迁移、tenant 开关、entry/secret 配置、验收与 E2E 命令）见
 [docs/RUNBOOK.md](docs/RUNBOOK.md#boardkeel-board-v020)。Phase 2 最终验收：
-`KEEL_TEST_DSN=… scripts/board-phase2-gates.sh`（独占全量 TUI + Go + UI 证据 + 文件覆盖）。
+`scripts/board-phase2-gates.sh`（独占全量 TUI + Go + UI 证据 + 文件覆盖，无 DSN）。
 
 ## 状态与路线
 
-**可运行底座 + PI 对齐**（2026-11-06）。已实现：PG schema、64KiB 分块 blob、流式 base64、
+**可运行底座 + PI 对齐**（2026-11-06）。已实现：liustack/sqlite schema、64KiB 分块 blob、流式 base64、
 SSE 续传、三类分池与全局带宽；**Harness 执行**——事件溯源上下文、持久 run（租约 +
-`FOR UPDATE SKIP LOCKED`）、工具执行、崩溃恢复（模型调用中 / 工具执行中 kill 均可续跑）；
+`BEGIN IMMEDIATE` + 写协调 FIFO）、工具执行、崩溃恢复（模型调用中 / 工具执行中 kill 均可续跑）；
 以及 **PI 能力的宿主装配**——system prompt sections、Skills（`SKILL.md` + 按需加载）、
 Hooks（扩展事件 + 命令钩子）、Compaction（PI policy + checkpoint 事件）、MCP（stdio /
 Streamable HTTP / `mcp.json` / OAuth provider 接口）、Durable tasks（提交/生成/嵌套工具/
 结构化输出）、Telemetry（span/metric/store）。
-正在补：MCP 交互式 OAuth 登录（discovery/loopback/PKCE）、durable 存储投影（PG 只落
-tasks/submissions，inbox/live/nested docs 仍由宿主存储承担）、租户配额/RLS、缩略图与 TTL 回收、CI/部署。
+正在补：MCP 交互式 OAuth 登录（discovery/loopback/PKCE）、durable 存储投影（租户文件全量
+落盘）、租户配额、缩略图与 TTL 回收、CI/部署。
 
 路线与「做到什么程度算好」以 **[docs/MATURITY.md](docs/MATURITY.md)** 为准：
 每个能力按 G0（规格）→ G1（单机）→ G2（崩溃一致）→ G3（可观测）→ G4（生态兼容）→

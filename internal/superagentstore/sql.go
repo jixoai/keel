@@ -1,8 +1,8 @@
 package superagentstore
 
-// SQL dialect handling. The store's statements are written in PostgreSQL's
-// shape (explicit ::jsonb casts, now(), a zero-uuid literal cast). A SQLite
-// namespace receives the same statements after a small, deterministic rewrite:
+// SQL dialect handling. The store's statements are written in the shared shape
+// (explicit ::jsonb casts, now(), a zero-uuid literal cast) and run on SQLite
+// after a small, deterministic rewrite:
 //
 //   - "::jsonb" is removed (SQLite stores JSON as TEXT);
 //   - the zero-uuid literal cast is removed (TEXT comparison);
@@ -15,14 +15,10 @@ import (
 	"context"
 	"strings"
 
-	"github.com/jixoai/keel/internal/pluginstorage"
 	"github.com/jixoai/keel/internal/store/storage"
 )
 
-func newDialectDB(db storage.DB, kind pluginstorage.Kind) storage.DB {
-	if kind != pluginstorage.KindSQLite {
-		return db
-	}
+func newDialectDB(db storage.DB) storage.DB {
 	return &dialectDB{DB: db}
 }
 
@@ -62,14 +58,6 @@ func (d *dialectDB) Begin(ctx context.Context) (storage.Tx, error) {
 	return &dialectTx{Tx: tx}, nil
 }
 
-func (d *dialectDB) Acquire(ctx context.Context) (storage.Conn, error) {
-	conn, err := d.DB.Acquire(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return &dialectConn{Conn: conn}, nil
-}
-
 type dialectTx struct {
 	storage.Tx
 }
@@ -88,30 +76,6 @@ func (t *dialectTx) Exec(ctx context.Context, sqlText string, args ...any) (stor
 
 func (t *dialectTx) Begin(ctx context.Context) (storage.Tx, error) {
 	tx, err := t.Tx.Begin(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return &dialectTx{Tx: tx}, nil
-}
-
-type dialectConn struct {
-	storage.Conn
-}
-
-func (c *dialectConn) Query(ctx context.Context, sqlText string, args ...any) (storage.Rows, error) {
-	return c.Conn.Query(ctx, sqliteRewrite(sqlText), args...)
-}
-
-func (c *dialectConn) QueryRow(ctx context.Context, sqlText string, args ...any) storage.Row {
-	return c.Conn.QueryRow(ctx, sqliteRewrite(sqlText), args...)
-}
-
-func (c *dialectConn) Exec(ctx context.Context, sqlText string, args ...any) (storage.Result, error) {
-	return c.Conn.Exec(ctx, sqliteRewrite(sqlText), args...)
-}
-
-func (c *dialectConn) Begin(ctx context.Context) (storage.Tx, error) {
-	tx, err := c.Conn.Begin(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -1,52 +1,38 @@
 ---
 title: Tenancy, RLS and quotas
-description: How tenants are isolated and limited — one file per tenant on the SQLite core, tenant_id plus RLS in external PostgreSQL namespaces, two quota families with one vocabulary per dimension, and the tenant management API.
+description: How tenants are isolated and limited — one file per tenant on the one SQLite engine, explicit tenant_id predicates plus guard triggers, two quota families with one vocabulary per dimension, and the tenant management API.
 ---
 
 # Tenancy, RLS and quotas
 
-Keel is multi-tenant. The **SQLite core** uses one file per tenant as the physical boundary; every
-statement still carries `tenant_id` and database guard triggers refuse a foreign tenant. An external
-**PostgreSQL mount** (board/superagent/plugins namespaces only — never the core) uses one database
-schema per namespace with `tenant_id` on every row and composite keys (`README.md:162`). Three
-layers keep tenants apart — predicate discipline in the schema, tenant-file boundary (SQLite) or
-RLS policies (PostgreSQL namespaces), and two independent quota vocabularies enforced at three points.
+Keel is multi-tenant. **SQLite is the only storage engine** (issue #749 removed PostgreSQL): one
+file per tenant is the physical boundary, every statement still carries `tenant_id`, and database
+guard triggers refuse a foreign tenant. Board and plugin namespaces are separate SQLite files, each
+with `tenant_id` on every row and composite keys (`README.md:162`). Three layers keep tenants apart —
+predicate discipline in the schema, the tenant-file boundary, and two independent quota vocabularies
+enforced at three points.
 
 ## 1. The tenant row
 
-`tenants` holds the identity and the edge limits (`internal/store/schema.sql:5`), plus the
+`tenants` holds the identity and the edge limits (`internal/store/sqliteadapter/schema.go:318`), plus the
 configuration document and the revision that changes on every accepted write
-(`internal/store/schema.sql:16`). `quota_storage_bytes` is added with an `ALTER` so an existing
-database converges instead of being recreated (`internal/store/schema.sql:1238`).
+(`internal/store/sqliteadapter/schema.go:423`). `quota_storage_bytes` is a control-schema column so an
+existing database converges instead of being recreated (`internal/store/sqliteadapter/schema.go:323`).
 
-## 2. Row-level security is on by default
+## 2. Isolation without RLS
 
-The RLS statements below describe the PostgreSQL namespace stores (and the legacy core catalog,
-now test-only): external PostgreSQL namespaces apply their own `tenant_isolation` policies
-(`internal/pluginstorage/postgres.go:343`).
-
-- The application does not connect as the table owner: it `SET ROLE`s into a dedicated
-  non-owner role (`keel_app`, created `NOLOGIN NOSUPERUSER NOBYPASSRLS`), because owners and
-  superusers bypass RLS (`internal/store/rls.go:46`, `internal/store/rls.go:327`).
-- Every tenant table gets `ENABLE` + `FORCE ROW LEVEL SECURITY` and one `tenant_isolation` policy
-  whose `USING`/`WITH CHECK` compare `tenant_id` with `current_setting('app.tenant_id', true)`.
-  The missing-ok form makes an unset setting NULL, so a forgotten predicate returns **zero rows**
-  rather than another tenant's data, and the operator path opts out explicitly with
-  `app.bypass_rls = 'on'` (`internal/store/rls.go:360`).
-- The protected table list is explicit in one place (`internal/store/rls.go:66`). `plugins` is
-  excluded on purpose: plugin enablement is a process fact, not a tenant fact, and the tenant role
-  gets no grant on it at all (`internal/store/rls.go:54`).
-- The migration is idempotent, serialised by an advisory lock and retried on concurrent-catalog
-  errors; a cluster that cannot create the role fails loudly instead of leaving `FORCE` RLS with no
-  role to serve (`internal/store/rls.go:183`).
-- `disable_rls = true` on a `postgres` mount is the explicit escape hatch for a managed cluster
-  that forbids `CREATE ROLE`; it is never inferred. The legacy `KEEL_RLS=off` input is gone.
+SQLite has no row-level security. The tenant file is the boundary, the tenant guard authorizer
+denies DDL/ATTACH on runtime connections, and guard triggers refuse a row tagged with another
+tenant; every store query still carries an explicit `tenant_id` predicate and a missing or
+mismatched tenant fails closed (`docs/SQLITE.md`). The former PostgreSQL namespace stores
+(board/superagent/plugins `tenant_isolation` policies, the `keel_app` role and the
+`rls.go` apply list) were deleted with issue #749.
 
 ## 3. Quotas: two vocabularies, three enforcement points
 
 Run and event budgets live in the tenant configuration document; stream, bandwidth and storage
 budgets live in the `tenants` row. The split is deliberate and the code states the rule: "exactly
-one quota vocabulary per dimension" (`internal/store/byte_usage.go:181`).
+one quota vocabulary per dimension" (`internal/store/byte_usage.go:113`).
 
 | Vocabulary | Dimensions | Enforced by | Refusal |
 |---|---|---|---|
@@ -55,7 +41,7 @@ one quota vocabulary per dimension" (`internal/store/byte_usage.go:181`).
 
 Run concurrency is admitted durably by the placement gate while the kernel keeps only the
 event-rate bucket; the split is deliberate so one run is never counted twice
-(`cmd/keel/serve.go:988`, `internal/quota/limits.go:227`). The stored tenant document wins over the
+(`cmd/keel/serve.go:977`, `internal/quota/limits.go:227`). The stored tenant document wins over the
 deployment default and is re-read on a 2-second cache (`internal/quota/limits.go:58`,
 `internal/quota/limits.go:244`); a read or parse failure refuses the admission instead of guessing
 (`internal/quota/limits.go:20`). Storage is a live measurement against the blobs table, so releasing

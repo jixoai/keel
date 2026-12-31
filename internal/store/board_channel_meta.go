@@ -13,7 +13,7 @@ package store
 
 import (
 	"context"
-	"database/sql"
+
 	"errors"
 	"fmt"
 	"strings"
@@ -41,28 +41,9 @@ func (s *Store) GetBoardChannelMeta(ctx context.Context, tenantID uuid.UUID, cha
 	if tenantID == uuid.Nil || channel == "" {
 		return BoardChannelMeta{}, fmt.Errorf("%w: tenant and channel are required", ErrBoardChannelMetaNotFound)
 	}
-	if s.sqlite != nil {
-		return s.sqlite.getBoardChannelMeta(ctx, tenantID, channel)
-	}
-	var (
-		meta       BoardChannelMeta
-		archivedAt sql.NullTime
-	)
-	err := s.pool.QueryRow(ctx,
-		`SELECT tenant_id, channel, display_name, archived_at, updated_at
-		   FROM board_channel_meta WHERE tenant_id = $1 AND channel = $2`,
-		tenantID, channel).Scan(&meta.TenantID, &meta.Channel, &meta.DisplayName, &archivedAt, &meta.UpdatedAt)
-	if errors.Is(err, ErrNotFound) {
-		return BoardChannelMeta{}, ErrBoardChannelMetaNotFound
-	}
-	if err != nil {
-		return BoardChannelMeta{}, fmt.Errorf("store: get board channel metadata: %w", err)
-	}
-	if archivedAt.Valid {
-		at := archivedAt.Time.UTC()
-		meta.ArchivedAt = &at
-	}
-	return meta, nil
+
+	return s.sqlite.getBoardChannelMeta(ctx, tenantID, channel)
+
 }
 
 // ListBoardChannelMeta reads every metadata row of a tenant. Rows are ordered
@@ -71,36 +52,9 @@ func (s *Store) ListBoardChannelMeta(ctx context.Context, tenantID uuid.UUID) ([
 	if tenantID == uuid.Nil {
 		return nil, fmt.Errorf("%w: tenant is required", ErrBoardChannelMetaNotFound)
 	}
-	if s.sqlite != nil {
-		return s.sqlite.listBoardChannelMeta(ctx, tenantID)
-	}
-	rows, err := s.pool.Query(ctx,
-		`SELECT tenant_id, channel, display_name, archived_at, updated_at
-		   FROM board_channel_meta WHERE tenant_id = $1 ORDER BY channel`,
-		tenantID)
-	if err != nil {
-		return nil, fmt.Errorf("store: list board channel metadata: %w", err)
-	}
-	defer rows.Close()
-	out := make([]BoardChannelMeta, 0, 16)
-	for rows.Next() {
-		var (
-			meta       BoardChannelMeta
-			archivedAt sql.NullTime
-		)
-		if err := rows.Scan(&meta.TenantID, &meta.Channel, &meta.DisplayName, &archivedAt, &meta.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("store: scan board channel metadata: %w", err)
-		}
-		if archivedAt.Valid {
-			at := archivedAt.Time.UTC()
-			meta.ArchivedAt = &at
-		}
-		out = append(out, meta)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("store: list board channel metadata: %w", err)
-	}
-	return out, nil
+
+	return s.sqlite.listBoardChannelMeta(ctx, tenantID)
+
 }
 
 // UpsertBoardChannelMeta writes one channel's metadata. The caller has already
@@ -118,33 +72,7 @@ func (s *Store) UpsertBoardChannelMeta(ctx context.Context, meta BoardChannelMet
 	if meta.UpdatedAt.IsZero() {
 		meta.UpdatedAt = time.Now().UTC()
 	}
-	if s.sqlite != nil {
-		return s.sqlite.upsertBoardChannelMeta(ctx, meta)
-	}
-	var archivedAt *time.Time
-	if meta.ArchivedAt != nil {
-		at := meta.ArchivedAt.UTC()
-		archivedAt = &at
-	}
-	var scannedArchived sql.NullTime
-	err := s.pool.QueryRow(ctx,
-		`INSERT INTO board_channel_meta (tenant_id, channel, display_name, archived_at, updated_at)
-		 VALUES ($1, $2, $3, $4, $5)
-		 ON CONFLICT (tenant_id, channel) DO UPDATE
-		   SET display_name = EXCLUDED.display_name,
-		       archived_at = EXCLUDED.archived_at,
-		       updated_at = EXCLUDED.updated_at
-		 RETURNING tenant_id, channel, display_name, archived_at, updated_at`,
-		meta.TenantID, meta.Channel, meta.DisplayName, archivedAt, meta.UpdatedAt.UTC()).
-		Scan(&meta.TenantID, &meta.Channel, &meta.DisplayName, &scannedArchived, &meta.UpdatedAt)
-	if err != nil {
-		return BoardChannelMeta{}, fmt.Errorf("store: upsert board channel metadata: %w", err)
-	}
-	if scannedArchived.Valid {
-		at := scannedArchived.Time.UTC()
-		meta.ArchivedAt = &at
-	} else {
-		meta.ArchivedAt = nil
-	}
-	return meta, nil
+
+	return s.sqlite.upsertBoardChannelMeta(ctx, meta)
+
 }

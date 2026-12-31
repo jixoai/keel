@@ -96,8 +96,8 @@ func serveMCPOAuth(st *store.Store, tenantID uuid.UUID, entries []mcp.ServerEntr
 				Settings: mcp.OAuthSettingsFromConfig(entry.Config, metadataBase, redirectURLs),
 			}, nil
 		},
-		NewStore: func(requestTenant uuid.UUID, name string) *oauth.PostgresStore {
-			return oauth.NewPostgresStore(st, box, requestTenant, name)
+		NewStore: func(requestTenant uuid.UUID, name string) *oauth.Store {
+			return oauth.NewStore(st, box, requestTenant, name)
 		},
 		HTTPClient:              httpClient,
 		CallbackURL:             callbackURL,

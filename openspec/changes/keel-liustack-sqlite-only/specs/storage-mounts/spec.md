@@ -1,0 +1,196 @@
+# storage-mounts delta (keel-liustack-sqlite-only)
+
+## MODIFIED Requirements
+
+### Requirement: Storage engines are listable and truthful
+
+Keel MUST expose a registry of compiled-in storage engines. Each descriptor MUST include a stable kind, a display name, the engine version when known, the storage capabilities it actually provides, and the settings fields an operator may set. The registry MUST NOT advertise an engine that is not compiled into the binary. `sqlite` (display name `liustack/SQLite (embedded)`) MUST be the only compiled engine and MUST be the default core engine for `keel start`-generated configuration. No PostgreSQL engine descriptor, DSN setting or PG capability set may be reported.
+
+#### Scenario: desktop binary lists engines
+
+- **WHEN** an authenticated client reads the storage engines endpoint from a release binary
+- **THEN** it sees `sqlite` only, with capabilities `durable`/`migrations`/`embedded` true and `rowLevelSecurity`/`crossProcessLeases`/`listenNotify`/`multiProcess`/`requiresDSN` false
+
+#### Scenario: no phantom engine
+
+- **WHEN** an engine kind is not compiled into the binary (including `postgres`)
+- **THEN** it is absent from the registry
+- **AND** configuring it in `keel.toml` fails validation before any connection is opened
+
+### Requirement: Mounts are named, engine-typed and unique
+
+Deployment config MUST declare mounts as `[[storage.mounts]]` entries. Each mount MUST have a unique name matching `^[a-z][a-z0-9-]{0,31}$`, exactly one engine kind, and exactly the settings for that engine. Unknown keys, duplicate names, mixed engine settings, an absent `core_mount`, or a `core_mount` that does not reference a declared mount MUST fail startup with an error naming the file, key and mount. Mount names MUST be stable across restarts; renaming a bound mount is a configuration error, not a silent migration.
+
+SQLite mounts accept `path`, `tenants`, `busy_timeout`, `wal_limit`, `synchronous`, `fail_closed_on_sync_error` and `namespaces.{board,superagent}`. The removed PostgreSQL keys (`dsn_env`, `schema`, `profile`, `max_conns`, `disable_rls`) MUST be rejected by key with a message naming the key and SQLite as the only engine. Two mounts MUST NOT resolve to the same canonical SQLite location.
+
+#### Scenario: duplicate mount name
+
+- **WHEN** two `[[storage.mounts]]` entries use the name `local`
+- **THEN** startup fails before opening a store
+- **AND** the error names both entries and the declaring file
+
+#### Scenario: mixed engine settings
+
+- **WHEN** a `sqlite` mount sets a removed PostgreSQL key (`dsn_env`, `schema`, `profile`, `max_conns` or `disable_rls`), or a mount declares `engine = "postgres"`
+- **THEN** validation fails with the mount name and the offending key or engine
+- **AND** the error names `sqlite` as the only supported engine
+
+#### Scenario: unknown core mount
+
+- **WHEN** `storage.core_mount` names a mount that is not declared
+- **THEN** startup fails with a typed configuration error
+- **AND** no database file or connection is created
+
+#### Scenario: two mounts point at one SQLite file
+
+- **WHEN** two mounts resolve to the same control path or the same board/superagent file
+- **THEN** validation fails before either mount is opened
+- **AND** the error names both mounts
+
+### Requirement: Data domains bind to exactly one mount
+
+Keel MUST bind the scopes `core`, `board` and `superagent` to mounts. `core` MUST be fixed to `storage.core_mount` and MUST NOT be changed through the API, CLI or UI. `board` and `superagent` MUST default to the core mount on first boot and MAY be rebound to any declared SQLite mount. A binding MUST reference an existing mount. A mount removed from config while still bound by an enabled module MUST fail startup with a message telling the operator to rebind or restore it; a stale binding for a disabled module MUST be ignored with a warning. Bindings MUST be stored in the core store with one global `bindings_revision`.
+
+#### Scenario: first boot
+
+- **WHEN** a fresh core store has no binding rows
+- **THEN** `core`, `board` and `superagent` are initialized to the core mount
+- **AND** no module is asked to open a different mount
+
+#### Scenario: board on another mount
+
+- **WHEN** an operator binds `board` to a second SQLite mount and restarts
+- **THEN** the board namespace is opened on that mount
+- **AND** core stays on its configured mount
+- **AND** the board does not inherit the core SQLite file
+
+#### Scenario: removed mount still bound
+
+- **WHEN** an enabled module's binding references a mount no longer declared in config
+- **THEN** startup fails before serving
+- **AND** the error names the scope, mount and the config file that must be fixed
+
+#### Scenario: disabled module with a stale binding
+
+- **WHEN** `board` is disabled and its binding references a removed mount
+- **THEN** startup succeeds and does not open a board namespace
+- **AND** a warning names the stale binding
+
+### Requirement: Binding changes are explicit and restart-required
+
+A binding write MUST require the current global `bindings_revision` (compare-and-swap). A successful write MUST return `restart_required=true`; the running process MUST continue using the namespaces it already opened. Reading bindings MUST expose the persisted values and the global revision. Writes MUST be recorded in `storage_audit` with the actor, scope, old/new mount and result. `core` writes MUST be refused with a typed error. A rebind MUST NOT copy, move or delete the old namespace; the UI MUST warn when the target namespace is empty and the old data remains available on disk.
+
+#### Scenario: stale revision
+
+- **WHEN** two clients write bindings with the same expected revision
+- **THEN** one succeeds and the other receives a conflict
+- **AND** the persisted binding is not partially updated
+
+#### Scenario: core is immutable
+
+- **WHEN** a client tries to bind `core` to another mount
+- **THEN** the request is refused
+- **AND** the persisted core binding is unchanged
+
+#### Scenario: restart banner
+
+- **WHEN** a binding write succeeds while the process is running
+- **THEN** the response says restart is required
+- **AND** the UI shows a banner until the process restarts
+
+#### Scenario: rebind does not move data
+
+- **WHEN** `board` is rebound from `local` to `team`
+- **THEN** the old board namespace remains on `local`
+- **AND** the new board namespace starts empty unless it already contains data
+- **AND** the API/UI response does not claim the data was migrated
+
+### Requirement: Mounts expose isolated core, board and superagent namespaces
+
+A mount MUST provide `core`, `board` and `superagent` namespaces. SQLite mounts MUST map them to the control file, the tenant directory, a board file and a superagent file derived from the control path. Explicit `namespaces` overrides MAY be used to adopt existing files. Plugin data namespaces are opened by the owning module's storage provider and follow that module's mount; there is no separate `plugins` binding in v1. Two scopes in one mount MUST NOT resolve to the same file, and two mounts MUST NOT resolve to the same canonical location. Each namespace MUST own its migration ledger and MUST fail closed on a missing, foreign or newer ledger.
+
+#### Scenario: SQLite layout
+
+- **WHEN** a SQLite mount uses `/data/keel.db`
+- **THEN** core uses that file, tenants use `/data/keel.db.tenants`, board uses `/data/keel.board.db`, and superagent uses `/data/keel.superagent.db`
+- **AND** a cross-namespace transaction is not attempted
+
+#### Scenario: namespace collision
+
+- **WHEN** a `namespaces` override maps both board and superagent to the same SQLite file
+- **THEN** validation fails before opening either namespace
+
+#### Scenario: plugin data follows its owner
+
+- **WHEN** a superagent storage plugin declares a data namespace
+- **THEN** it is opened under the superagent mount's namespace provider
+- **AND** the plugin cannot choose an unrelated mount or the core tenant file
+
+### Requirement: Startup opens only what is enabled and bound
+
+Keel MUST open the core namespace first, then the namespaces required by the bindings of enabled modules. An unbound mount, or a namespace belonging to a disabled module, MUST NOT be opened or migrated at startup. A failure to open the core namespace or any required module namespace MUST fail startup with a typed error naming the mount and namespace. An unbound mount that is unreachable MUST be reported as degraded, not fail readiness. Probes MUST be read-only: stat and file checks MUST NOT create or migrate an unbound namespace. Readiness MUST aggregate the core store and the required namespaces.
+
+#### Scenario: unbound broken mount
+
+- **WHEN** `archive` is declared but no scope is bound to it and its path is unavailable
+- **THEN** the process serves core/board/superagent normally
+- **AND** `GET /v1/storage/mounts` reports `archive` as degraded/unavailable
+- **AND** no file is created for `archive`
+
+#### Scenario: bound mount broken
+
+- **WHEN** `board` is enabled and bound to a SQLite mount whose path is missing
+- **THEN** startup fails before the listener binds
+- **AND** the error names `board` and the mount
+
+#### Scenario: disabled module
+
+- **WHEN** `superagent` is disabled
+- **THEN** its namespace is not opened or migrated even if it has a binding
+- **AND** readiness does not claim superagent availability
+
+### Requirement: Engines, mounts and bindings are inspectable and selectable
+
+Keel MUST expose the registry, mount list/status and bindings through CLI, HTTP and the settings UI. The mount projection MUST include name, engine, a redacted location, health and the scopes using it; it MUST NOT include DSNs, passwords or secret values. Binding writes MUST be super-admin only and audited; the `storage.manage` capability bit controls whether the UI offers write controls and is derived from the same super-admin check. The UI MUST show loading, empty, error, permission-denied and success states, and MUST update health/binding changes without a manual refresh.
+
+#### Scenario: redacted PostgreSQL mount
+
+- **WHEN** a client reads a SQLite mount
+- **THEN** it sees the mount name, `engine = "sqlite"` and a redacted control-path projection
+- **AND** it never sees a secret value
+
+#### Scenario: read-only deployment
+
+- **WHEN** the caller lacks `storage.manage`
+- **THEN** the UI renders the storage page read-only
+- **AND** binding controls are disabled with a reason
+
+#### Scenario: live status
+
+- **WHEN** a mount probe changes from healthy to unavailable
+- **THEN** the storage page receives the change over SSE
+- **AND** no full-page refresh is required
+
+### Requirement: No cross-mount tenant or transaction semantics
+
+The tenant catalog and tenant files MUST belong to the core mount. Keel MUST NOT claim cross-mount transactions, cross-mount foreign keys, tenant sharding or a distributed run queue. Board/superagent namespaces MAY contain their own tenant-scoped rows, but that does not move tenant placement or make the tenant catalog global. Within a mount, transactions keep SQLite's `BEGIN IMMEDIATE` boundary on one tenant file. A data domain bound to another mount is a separate namespace and MUST NOT participate in core transactions.
+
+#### Scenario: board transaction
+
+- **WHEN** board data is bound to another mount
+- **THEN** a board write uses that mount's namespace transaction
+- **AND** it cannot roll back or commit core rows in the same transaction
+
+#### Scenario: tenant placement
+
+- **WHEN** a tenant is created
+- **THEN** it is created on the core mount
+- **AND** no API claims that a tenant can live on an arbitrary mount in this release
+
+## REMOVED Requirements
+
+### Requirement: PostgreSQL cannot be the core mount
+
+**Reason**: PostgreSQL was removed completely (issue #749); `engine = "postgres"` is rejected as an unknown engine before any core/non-core distinction exists.
+
+**Migration**: Delete `postgres_core.go`, `ErrPostgresCoreMount` and the PG mount validator. Declare only `engine = "sqlite"` mounts.

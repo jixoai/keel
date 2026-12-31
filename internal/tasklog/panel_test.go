@@ -2,9 +2,10 @@ package tasklog_test
 
 // The panel projection's integration suite: the tree order, the cross-session
 // member cards, the external ancestors, the attachment fold and the event
-// stream's decoder. Every case runs against PostgreSQL (KEEL_TEST_DSN), like
-// the rest of the task-log suites: the read is SQL, and a fake would not prove
-// the projection's own order and join.
+// stream's decoder. Every case runs against SQLite (issue #749 removed
+// PostgreSQL and the KEEL_TEST_DSN gate), like the rest of the task-log
+// suites: the read is SQL, and a fake would not prove the projection's own
+// order and join.
 
 import (
 	"context"
@@ -283,7 +284,7 @@ func TestPanelOldCorruptProjectionRowOutsideThePage(t *testing.T) {
 	}
 	// A negative sequence sorts before every ledger row: it is an old row a
 	// read of the newest page must never materialize.
-	projection := tasklog.NewPGProjection(st)
+	projection := tasklog.NewSQLiteProjection(st)
 	if err := projection.InsertEvent(ctx, tenant, scope.SessionID, tasklog.Event{
 		TaskID: root.TaskID, Kind: string(kernel.KindTaskNote), Seq: -1,
 		Payload: []byte(`{"taskId":"not-a-uuid","text":"坏行"}`),

@@ -6,14 +6,14 @@ only trigger; nothing is built from a laptop.
 
 ## One artifact per platform
 
-| Asset | Build | Embedded | PostgreSQL |
-|---|---|---|---|
-| `keel-<version>-<os>-<arch>` (`.tar.gz`; `.zip` on Windows) | `go build ./cmd/keel` (tag-free) | web.tar.gz, native client where supported, icon, README, SQLite engine, board SQLite adapter | none: external mount only |
-| `keel-web-<version>.zip` | web client | the packaged NSH web build | none |
-| `SHA256SUMS.txt` | — | checksums for every asset | — |
+| Asset | Build | Embedded |
+|---|---|---|
+| `keel-<version>-<os>-<arch>` (`.tar.gz`; `.zip` on Windows) | `go build ./cmd/keel` (tag-free) | web.tar.gz, native client where supported, icon, README, liustack/SQLite engine, board SQLite adapter |
+| `keel-web-<version>.zip` | web client | the packaged NSH web build |
+| `SHA256SUMS.txt` | — | checksums for every asset |
 
 There is no `keel-full`, `keel-lite`, or `keel-pg-*` asset, and no embedded or
-downloaded PostgreSQL runtime. There are no storage build tags: SQLite and the
+downloaded PostgreSQL runtime (PostgreSQL was removed in issue #749). There are no storage build tags: SQLite and the
 board SQLite adapter are compiled into every build unconditionally, so
 `go build ./cmd/keel` is the release build. A plain `go build ./cmd/keel` is
 also the source build; it embeds no web/native assets but opens a SQLite mount
@@ -73,8 +73,8 @@ build, `client.zip` or runtime extraction-format change.
 `keel start` creates `$KEEL_HOME/data/keel.db`; it never fetches a database
 runtime. The single `keel` archive is the whole product download. An existing
 `$KEEL_HOME/dev-pg` or `runtime/*/pg` tree is ignored and may be removed.
-PostgreSQL is optional and external: a deployment that needs it declares a
-`[[storage.mounts]] engine = "postgres"` entry with `dsn_env`.
+PostgreSQL was removed in issue #749: `engine = "postgres"` and `dsn_env` are
+rejected at config load; SQLite is the only engine.
 
 ## One-line installers on the site
 

@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+
+	"github.com/jixoai/keel/internal/store"
 )
 
 // TestEdgeCommitWakesTheRun pins the M1 contract: committing a user.message
@@ -325,23 +327,29 @@ func TestEdgeCommitKeepsAPlacementQueuedRunQueued(t *testing.T) {
 				h.mem.mu.Unlock()
 			} else {
 				runID, taskID := uuid.New(), uuid.New()
-				if _, err := h.st.PoolForTest().Exec(ctx,
+				var queueSeq int64
+				if err := h.st.TenantRead(ctx, scope.TenantID, func(q store.TenantQuerier) error {
+					return q.QueryRow(ctx,
+						`SELECT COALESCE(MAX(queue_seq), 0) + 1 FROM runs WHERE tenant_id = ?1`,
+						scope.TenantID.String()).Scan(&queueSeq)
+				}); err != nil {
+					t.Fatalf("next queue seq: %v", err)
+				}
+				kernelTenantExec(t, h.st, scope.TenantID,
 					`INSERT INTO runs (tenant_id, run_id, session_id, task_id, kind, status,
 					        queue_reason, queue_block_reason, parent_run_id, root_run_id, created_epoch,
 					        start_seq, cursor_seq, read_watermark, pending_input, attempt_count, group_id,
 					        queue_seq, memory_bytes, last_error, created_at, updated_at)
-					 VALUES ($1, $2, $3, $4, 'user_turn', 'queued',
-					        'placement', NULL, NULL, $2, 0, 0, 0, 0, false, 0, NULL,
-					        nextval('runs_queue_seq'), 0, NULL, now(), now())`,
-					scope.TenantID, runID, scope.SessionID, taskID); err != nil {
-					t.Fatalf("seed queued run: %v", err)
-				}
-				if _, err := h.st.PoolForTest().Exec(ctx,
-					`UPDATE sessions SET head_run_id = $3, last_run_id = $3
-					 WHERE tenant_id = $1 AND session_id = $2`,
-					scope.TenantID, scope.SessionID, runID); err != nil {
-					t.Fatalf("seed queued run head: %v", err)
-				}
+					 VALUES (?1, ?2, ?3, ?4, 'user_turn', 'queued',
+					        'placement', NULL, NULL, ?2, 0, 0, 0, 0, 0, 0, NULL,
+					        ?5, 0, NULL,
+					        CAST(unixepoch('subsec') * 1000000 AS INTEGER),
+					        CAST(unixepoch('subsec') * 1000000 AS INTEGER))`,
+					scope.TenantID.String(), runID.String(), scope.SessionID.String(), taskID.String(), queueSeq)
+				kernelTenantExec(t, h.st, scope.TenantID,
+					`UPDATE sessions SET head_run_id = ?3, last_run_id = ?3
+					 WHERE tenant_id = ?1 AND session_id = ?2`,
+					scope.TenantID.String(), scope.SessionID.String(), runID.String())
 			}
 			h.mustCommit(CommitRequest{Scope: scope, Kind: KindUserMessage,
 				RequestID: "queued-wake-1", Payload: userPayload("wake a waiting run")})

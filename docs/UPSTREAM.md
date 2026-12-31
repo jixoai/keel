@@ -1,7 +1,7 @@
 # 上游来源与对齐基线
 
 本仓**不是任何上游的 fork**。Keel 是 **PI 的 Go 重构**：接口、事件语义与生态产物以 PI 为
-唯一参照；代码按 Keel 的运行时（PostgreSQL / SSE / 多租户 / 2GB）重写。
+唯一参照；代码按 Keel 的运行时（liustack SQLite / SSE / 多租户 / 2GB）重写。
 
 ## PI（接口与生态基线）
 
@@ -11,8 +11,8 @@
 - 参照：`packages/agent`（loop/tool/event）、`packages/durable`（task/compaction/extension）、
   `packages/mcp`（MCP 客户端，含 `src/oauth` 全量 OAuth）、`packages/telemetry`（span/metric）、
   `packages/coding-agent`（skills/extensions/compaction 宿主）
-- OAuth 运行时替换：PI 的 JSON 状态文件 / proper-lockfile → PostgreSQL 加密行 +
-  独立锁池 advisory lock；接口与事件语义不变（见 `internal/mcp/oauth`）
+- OAuth 运行时替换：PI 的 JSON 状态文件 / proper-lockfile → 加密存储行 + 进程内按
+  `(tenant, server)` 的刷新锁；接口与事件语义不变（见 `internal/mcp/oauth`）
 - 对齐矩阵与 conformance 计划：`docs/PI-PARITY.md`
 - 原则：契约必须一致；实现可以不同；不复制代码，不跟随上游自动合并。
 
@@ -48,5 +48,5 @@
 ## 其它参考（未搬运）
 
 - pi（https://github.com/earendil-works/pi）：契约与生态基线，见 `docs/PI-PARITY.md`。
-- pgrundev/pgx：PG 极致调参思路（AGPL，未使用其代码）。
+- pgrundev/pgx：PG 极致调参思路（AGPL，未使用其代码；PostgreSQL 已随 issue #749 删除）。
 - Deno celld / Cloudflare Durable Objects：设计参考，未使用。

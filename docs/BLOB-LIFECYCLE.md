@@ -77,20 +77,20 @@ Project logo 与 Bot image avatar 的 `fileId` 由身份行持有，不是事件
   检查/回收候选排除。表随身份文档写入（`POST /v1/bots`、`PATCH /v1/bots/{id}`、
   `DELETE /v1/bots/{id}`、Project create/update/delete）在**同一事务**更新：附上时 upsert
   该行并清除 `blobs.expires_at`；替换/清空/切非 image kind/删除时删除旧行并释放旧 blob。
-- `ReleaseExpired` 的候选选择（SQLite 重验与 PG `FOR UPDATE SKIP LOCKED` 选择）都加
+- `ReleaseExpired` 的候选选择（SQLite 单事务重验）加
   `NOT EXISTS (SELECT 1 FROM resource_blobs r WHERE r.tenant_id = b.tenant_id AND r.blob_id = b.blob_id)`：
   即使保留策略在 attach 之后把 `expires_at` 设为过去，活跃头像/logo 仍不会被回收；共享
   blob 也因仍有任一 `resource_blobs` 行而存活。缩略图去重命中同一 blob 时，缩略图回收前
-  同样检查 `resource_blobs`，不会借父行回收用户头像；PostgreSQL 在删除前对缩略图行加
-  `FOR UPDATE SKIP LOCKED`，避免检查后新增引用被级联删除。
+  同样检查 `resource_blobs`，不会借父行回收用户头像；每个租户文件的 `BEGIN IMMEDIATE`
+  事务在删除前锁定缩略图行，避免检查后新增引用被级联删除。
 - 旧 blob 的可回收性仍由既有 TTL 路径表达：释放时若 `resource_blobs`（并兼容扫描身份
   文档）已无引用，设置 `expires_at=now()`，下一次 `ReleaseExpired` 删除；仍有其他引用则
-  保留活跃。PostgreSQL 按 UUID 排序锁涉及的 blob 行，使替换、删除、并发 attach/detach
-  与 sweeper 串行化；首次 attach 或替换写若发现新 blob 已被并发 sweep 删除则回滚，不落
-  悬空身份引用。
-- 既有数据升级：PG `schema.sql` 与 SQLite tenant schema v30 建表并按当前
-  `projects.logo`/`bots.avatar` 回填（只回填本租户真实存在的 blob，store 级悬空
-  `fileId` 不生成引用行）。事件引用与 `ref_count` 语义不变。
+  保留活跃。SQLite 的写事务使替换、删除、并发 attach/detach 与 sweeper 串行化；首次
+  attach 或替换写若发现新 blob 已被并发 sweep 删除则回滚，不落悬空身份引用。
+  PostgreSQL 的 `FOR UPDATE SKIP LOCKED` 选择已随 issue #749 删除。
+- 既有数据升级：SQLite tenant schema v30 建表并按当前 `projects.logo`/`bots.avatar` 回填
+  （只回填本租户真实存在的 blob，store 级悬空 `fileId` 不生成引用行）；PostgreSQL
+  `schema.sql` 已随 #749 删除。事件引用与 `ref_count` 语义不变。
 
 ## 3. TTL 回收
 
@@ -107,7 +107,7 @@ AND NOT EXISTS (SELECT 1 FROM blobs p
 AND NOT EXISTS (SELECT 1 FROM resource_blobs r
                 WHERE r.tenant_id = b.tenant_id
                   AND r.blob_id = b.blob_id)
-ORDER BY expires_at LIMIT n FOR UPDATE SKIP LOCKED
+ORDER BY expires_at LIMIT n
 ```
 
 - 仍被引用（`ref_count>0`）、上传未完成（`complete=false`）、没有 `expires_at`

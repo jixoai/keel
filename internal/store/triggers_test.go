@@ -15,38 +15,20 @@ import (
 // rlsTenantTables would silently be readable across tenants.
 func TestTriggerStateSchemaAndRLS(t *testing.T) {
 	st := readyTestStore(t)
-	ctx := context.Background()
-
-	var enabled, forced bool
-	if err := st.pool.QueryRow(ctx,
-		`SELECT c.relrowsecurity, c.relforcerowsecurity
-		   FROM pg_class c
-		   JOIN pg_namespace n ON n.oid = c.relnamespace
-		  WHERE n.nspname = current_schema() AND c.relname = 'trigger_state'`).
-		Scan(&enabled, &forced); err != nil {
-		t.Fatalf("trigger_state catalog row: %v", err)
-	}
-	if !enabled || !forced {
-		t.Fatalf("trigger_state row security: enabled=%v forced=%v, want both true", enabled, forced)
-	}
-	var policies int
-	if err := st.pool.QueryRow(ctx,
-		`SELECT count(*) FROM pg_policies WHERE schemaname = current_schema()
-		    AND tablename = 'trigger_state' AND policyname = 'tenant_isolation'`).Scan(&policies); err != nil {
-		t.Fatalf("trigger_state policies: %v", err)
-	}
-	if policies != 1 {
-		t.Fatalf("trigger_state tenant_isolation policies = %d, want 1", policies)
-	}
+	// SQLite is the only backend (issue #749): the tenant file is the boundary,
+	// so the guard is the readiness table list plus a successful round trip.
 	found := false
-	for _, table := range rlsTenantTables {
+	for _, table := range requiredTables {
 		if table == "trigger_state" {
 			found = true
 			break
 		}
 	}
 	if !found {
-		t.Fatal("trigger_state is missing from rlsTenantTables")
+		t.Fatal("trigger_state is missing from requiredTables (readiness)")
+	}
+	if err := st.CheckReady(context.Background()); err != nil {
+		t.Fatalf("readiness: %v", err)
 	}
 }
 

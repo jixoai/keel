@@ -40,11 +40,11 @@ go run ./cmd/keel version          # 输出：keel 0.12.0
 
 每个 tag 只发布一个平台归档、一份网页客户端 zip 与一份校验和文件：
 
-| 产物 | 构建 | 内容 | PostgreSQL |
+| 产物 | 构建 | 内容 |
 |---|---|---|---|
-| `keel-<ver>-<os>-<arch>`（`.tar.gz`；Windows 为 `.zip`） | `go build ./cmd/keel`（无 tag） | `keel` + `README.md`；网页客户端、平台原生客户端（有则）、SQLite 与 board SQLite 内嵌 | 无：只能外部 mount |
-| `keel-web-<ver>.zip` | — | 打包的网页客户端（可选，供 `serve --web-dir`） | — |
-| `SHA256SUMS.txt` | — | 排序后每个产物一行 | — |
+| `keel-<ver>-<os>-<arch>`（`.tar.gz`；Windows 为 `.zip`） | `go build ./cmd/keel`（无 tag） | `keel` + `README.md`；网页客户端、平台原生客户端（有则）、liustack/SQLite 与 board SQLite 内嵌 |
+| `keel-web-<ver>.zip` | — | 打包的网页客户端（可选，供 `serve --web-dir`） |
+| `SHA256SUMS.txt` | — | 排序后每个产物一行 |
 
 没有存储 build tag：SQLite 与 board SQLite 适配器无条件编入每个构建，所以发布构建就是
 普通的 `go build ./cmd/keel`。没有 `keel-full`、`keel-lite` 或 `keel-pg-*` 资产，也没有
@@ -80,7 +80,7 @@ macOS 的 `keel install` 用同一个二进制生成 ad-hoc 签名的 `.app`。*
    `keel-web-<ver>.zip`（raw + `.gz` + `.br`），并重新打包成 raw-only 的单个
    `web.tar.gz` 供内嵌。
 3. **发布二进制**——对每个 `GOOS/GOARCH` 构建无 tag 的单一 `keel`，每个平台只发布一个
-   归档。没有 PostgreSQL 运行时 job，也没有变体矩阵。全部使用
+   归档。没有数据库运行时 job，也没有变体矩阵。全部使用
    `CGO_ENABLED=0`、`-trimpath`、`-buildvcs=false`、`-s -w`；每个归档只含 `keel` 与
    `README.md`。
 4. **体积门禁**——打印每个产物大小，并按 §3 的每类上限失败
@@ -216,10 +216,10 @@ KEEL_DOWNLOAD_MIRROR='https://mirror.example/fetch?url={url}' ./keel update
 单一 `keel` 归档重装一次；之后更新跟随 `keel-<ver>-<os>-<arch>`，保持单一二进制。
 
 对 `cmd/runtime` 部署，升级原语是**换班**，不是热拔插：两个 `cmd/runtime` 进程共享同一个
-**SQLite** 控制库（`cmd/runtime/main.go:232` 从 `st.ControlDB()` 构建 handoff 注册表），协调器
-作为 HTTP 控制面接线（`cmd/runtime/main.go:691`）。先把旧进程排水，再启动新进程。新旧写者绝不能
+**SQLite** 控制库（`cmd/runtime/main.go:231` 从 `st.ControlDB()` 构建 handoff 注册表），协调器
+作为 HTTP 控制面接线（`cmd/runtime/main.go:690`）。先把旧进程排水，再启动新进程。新旧写者绝不能
 并存，因为旧写路径不经过 fencing 检查（`docs/HANDOFF.md:30`）。`keel serve` 从不设置
-`httpapi.Config.Control`（`cmd/keel/serve.go:1994`），因此那里 `/v1/runtime/drain` 与
+`httpapi.Config.Control`（`cmd/keel/serve.go:1966`），因此那里 `/v1/runtime/drain` 与
 `/v1/runtime/status` 答 503：用 `keel serve` 或桌面产品时，停掉旧进程、替换二进制后再启动；
 绝不要让两个写者指向同一组 SQLite 文件。
 

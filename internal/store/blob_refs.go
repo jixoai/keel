@@ -34,22 +34,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/jixoai/keel/internal/store/pgadapter"
 	"github.com/jixoai/keel/internal/store/storage"
 )
-
-const addRefSQL = `
-WITH ins AS (
-    INSERT INTO blob_refs (tenant_id, blob_id, session_id, event_seq)
-    SELECT $1, $2, $3, $4
-    FROM blobs b
-    WHERE b.tenant_id = $1 AND b.blob_id = $2 AND b.complete
-    ON CONFLICT DO NOTHING
-    RETURNING blob_id
-)
-UPDATE blobs
-SET ref_count = ref_count + 1
-WHERE tenant_id = $1 AND blob_id IN (SELECT blob_id FROM ins)`
 
 // errBlobRefGone means the referenced blob row was deleted after the INSERT
 // selected it (the FK's KEY SHARE check lost the race to a TTL sweep). It is a
@@ -84,39 +70,17 @@ func addRefSQLite(ctx context.Context, q execer, tenantID, blobID, sessionID uui
 	return nil
 }
 
-func addRef(ctx context.Context, q execer, tenantID, blobID, sessionID uuid.UUID, eventSeq int64) error {
-	if _, err := q.Exec(ctx, addRefSQL, tenantID, blobID, sessionID, eventSeq); err != nil {
-		if pgadapter.IsForeignKeyViolation(err) {
-			// The FK check lost to a concurrent TTL sweep. The blob is already
-			// gone, so there is nothing to reference; the event must not be
-			// rejected for choosing an expired id. Same semantics as any other
-			// unknown blob id: tolerate it and record zero refs.
-			return errBlobRefGone
-		}
-		return fmt.Errorf("store: add blob ref: %w", err)
-	}
-	return nil
-}
-
 // AddRefTx records one event's reference to a blob inside the caller's
 // transaction. It is the production path: the kernel calls it between the event
 // INSERT and COMMIT, so the reference and the event are one fact. Existing,
 // complete, same-tenant blobs are counted; anything else is ignored.
 //
-// The work runs inside a savepoint on both dialects. In PostgreSQL a 23503 would
-// abort the whole transaction, so a lost KEY SHARE race must roll back to the
-// savepoint (leaving the event transaction healthy) and report success with
-// zero refs. In SQLite the savepoint provides the same containment: an admission
-// miss (the blob is incomplete, foreign or already swept) selects nothing, and a
-// real error leaves the outer transaction usable until the caller decides.
-// tx is the caller's transaction on both dialects; a nil handle is a typed
+// The work runs inside a savepoint (sqliteadapter's Begin is a SAVEPOINT): an
+// admission miss (the blob is incomplete, foreign or already swept) selects
+// nothing, and a real error leaves the outer transaction usable until the
+// caller decides. tx is the caller's transaction; a nil handle is a typed
 // refusal because an implicit transaction would not be atomic with the event.
 func (s *Store) AddRefTx(ctx context.Context, tx storage.Tx, tenantID, blobID, sessionID uuid.UUID, eventSeq int64) error {
-	// SQLite's adapter implements Begin as a SAVEPOINT, so the same
-	// savepoint/rollback dance applies: an admission miss (the blob vanished or
-	// is incomplete) rolls back to the savepoint and reports success with zero
-	// refs, leaving the caller's tenant transaction usable. SQLite has no FK
-	// KEY SHARE race to classify; the INSERT ... SELECT simply admits nothing.
 	if tx == nil {
 		return fmt.Errorf("%w: in-transaction blob references need the caller's transaction", ErrUnsupported)
 	}
@@ -124,19 +88,11 @@ func (s *Store) AddRefTx(ctx context.Context, tx storage.Tx, tenantID, blobID, s
 	if err != nil {
 		return fmt.Errorf("store: add blob ref savepoint: %w", err)
 	}
-	addOne := addRef
-	if s.sqlite != nil {
-		addOne = addRefSQLite
-	}
-	if err := addOne(ctx, sp, tenantID, blobID, sessionID, eventSeq); err != nil {
-		// Roll back to the savepoint in both cases: on a sentinel this clears the
-		// aborted subtransaction, on a real error it keeps the outer transaction
-		// usable until the caller decides to fail it.
+	if err := addRefSQLite(ctx, sp, tenantID, blobID, sessionID, eventSeq); err != nil {
+		// Roll back to the savepoint: it keeps the outer transaction usable
+		// until the caller decides to fail it.
 		if rbErr := sp.Rollback(ctx); rbErr != nil {
 			return fmt.Errorf("%v (rollback savepoint: %w)", err, rbErr)
-		}
-		if errors.Is(err, errBlobRefGone) {
-			return nil
 		}
 		return err
 	}
@@ -151,12 +107,7 @@ func (s *Store) AddRefTx(ctx context.Context, tx storage.Tx, tenantID, blobID, s
 // crash cannot commit an event without its refs. A lost FK race is a nil no-op:
 // the implicit statement transaction is discarded, nothing to clean up.
 func (s *Store) AddRef(ctx context.Context, tenantID, blobID, sessionID uuid.UUID, eventSeq int64) error {
-	if s.sqlite != nil {
-		return s.sqlite.addRef(ctx, tenantID, blobID, sessionID, eventSeq)
-	}
-	err := addRef(ctx, s.pool, tenantID, blobID, sessionID, eventSeq)
-	if errors.Is(err, errBlobRefGone) {
-		return nil
-	}
-	return err
+
+	return s.sqlite.addRef(ctx, tenantID, blobID, sessionID, eventSeq)
+
 }

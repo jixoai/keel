@@ -261,9 +261,9 @@ func newFakeStorage() *fakeStorage {
 		revision:  1,
 		mounts: []StorageMount{
 			{
-				Name: "team-pg", Engine: string(storageengine.KindPostgres), Core: false,
+				Name: "team-board", Engine: string(storageengine.KindSQLite), Core: false,
 				BoundScopes: []string{storageregistry.ScopeBoard},
-				Location:    "schema keel (dsn_env KEEL_TEAM_DSN)",
+				Location:    "/var/lib/keel/board.db",
 				Health:      storagemount.HealthHealthy,
 			},
 			{
@@ -275,7 +275,7 @@ func newFakeStorage() *fakeStorage {
 		},
 		bindings: []StorageBindingView{
 			{Scope: storageregistry.ScopeSuperagent, Mount: "core-local", Revision: 1},
-			{Scope: storageregistry.ScopeBoard, Mount: "team-pg", Revision: 1},
+			{Scope: storageregistry.ScopeBoard, Mount: "team-board", Revision: 1},
 			{Scope: storageregistry.ScopeCore, Mount: "core-local", Revision: 1},
 		},
 	}
@@ -514,8 +514,8 @@ func TestStorageEnginesReadsWithoutADatabase(t *testing.T) {
 	assertNoSecret(t, raw)
 	var body StorageEnginesResponse
 	decode(t, raw, &body)
-	if len(body.Engines) != 2 {
-		t.Fatalf("engines = %d, want 2", len(body.Engines))
+	if len(body.Engines) != 1 {
+		t.Fatalf("engines = %d, want 1", len(body.Engines))
 	}
 	kinds := map[string]StorageEngineView{}
 	for _, engine := range body.Engines {
@@ -525,9 +525,8 @@ func TestStorageEnginesReadsWithoutADatabase(t *testing.T) {
 	if !ok || !sqlite.BuiltIn || !sqlite.Capabilities.Embedded || sqlite.Capabilities.RequiresDSN {
 		t.Fatalf("sqlite descriptor = %+v", sqlite)
 	}
-	postgres, ok := kinds[string(storageengine.KindPostgres)]
-	if !ok || postgres.BuiltIn || !postgres.Capabilities.RequiresDSN {
-		t.Fatalf("postgres descriptor = %+v", postgres)
+	if _, ok := kinds["postgres"]; ok {
+		t.Fatal("the removed postgres engine is still advertised")
 	}
 	if seam.mountsCalls != 0 || seam.bindingsCalls != 0 {
 		t.Fatal("engines touched the mount registry")
@@ -549,13 +548,12 @@ func TestStorageMountsIsRedactedAndSorted(t *testing.T) {
 	if body.CoreMount != "core-local" || body.Revision != 1 {
 		t.Fatalf("mounts head = %+v", body)
 	}
-	if len(body.Mounts) != 2 || body.Mounts[0].Name != "core-local" || body.Mounts[1].Name != "team-pg" {
+	if len(body.Mounts) != 2 || body.Mounts[0].Name != "core-local" || body.Mounts[1].Name != "team-board" {
 		t.Fatalf("mounts order = %+v", body.Mounts)
 	}
-	// A PostgreSQL mount's location names the environment variable, never the
-	// connection string.
-	if !strings.Contains(body.Mounts[1].Location, "KEEL_TEAM_DSN") {
-		t.Fatalf("postgres location = %q", body.Mounts[1].Location)
+	// A second mount's location is its path, never a DSN value.
+	if body.Mounts[1].Location != "/var/lib/keel/board.db" {
+		t.Fatalf("board mount location = %q", body.Mounts[1].Location)
 	}
 }
 
@@ -564,14 +562,14 @@ func TestStorageMountsIsRedactedAndSorted(t *testing.T) {
 func TestStorageOneMountAndUnknown(t *testing.T) {
 	seam := newFakeStorage()
 	harness := newStorageAPI(t, seam, superAdminPrincipal())
-	code, raw := harness.storageCall(t, http.MethodGet, "/v1/storage/mounts/team-pg", nil, nil)
+	code, raw := harness.storageCall(t, http.MethodGet, "/v1/storage/mounts/team-board", nil, nil)
 	if code != http.StatusOK {
 		t.Fatalf("one mount = %d body=%s", code, raw)
 	}
 	assertNoSecret(t, raw)
 	var mount StorageMount
 	decode(t, raw, &mount)
-	if mount.Name != "team-pg" || mount.Engine != "postgres" || mount.Core {
+	if mount.Name != "team-board" || mount.Engine != string(storageengine.KindSQLite) || mount.Core {
 		t.Fatalf("mount = %+v", mount)
 	}
 	code, raw = harness.storageCall(t, http.MethodGet, "/v1/storage/mounts/nope", nil, nil)
@@ -602,7 +600,7 @@ func TestStorageProbe(t *testing.T) {
 	seam.mu.Lock()
 	seam.probeErr = errors.New("connection refused by db.internal:5432")
 	seam.mu.Unlock()
-	code, raw = harness.storageCall(t, http.MethodPost, "/v1/storage/mounts/team-pg/probe", nil, nil)
+	code, raw = harness.storageCall(t, http.MethodPost, "/v1/storage/mounts/team-board/probe", nil, nil)
 	if code != http.StatusServiceUnavailable {
 		t.Fatalf("failed probe = %d body=%s", code, raw)
 	}
@@ -687,7 +685,7 @@ func TestStorageBindingsWriteRefusals(t *testing.T) {
 		{
 			name: "core", putErr: fmt.Errorf("%w: scope %q is fixed to storage.core_mount",
 				storageregistry.ErrCoreImmutable, storageregistry.ScopeCore),
-			body:     map[string]any{"bindings": map[string]string{"core": "team-pg"}, "expectedRevision": 1},
+			body:     map[string]any{"bindings": map[string]string{"core": "team-board"}, "expectedRevision": 1},
 			wantCode: http.StatusBadRequest, wantMark: storageCodeCoreImmutable,
 		},
 		{
@@ -769,14 +767,14 @@ func TestStorageNeverExposesADSN(t *testing.T) {
 	check("engines", code, raw)
 	code, raw = harness.storageCall(t, http.MethodGet, "/v1/storage/mounts", nil, nil)
 	check("mounts", code, raw)
-	code, raw = harness.storageCall(t, http.MethodGet, "/v1/storage/mounts/team-pg", nil, nil)
+	code, raw = harness.storageCall(t, http.MethodGet, "/v1/storage/mounts/team-board", nil, nil)
 	check("one mount", code, raw)
-	code, raw = harness.storageCall(t, http.MethodPost, "/v1/storage/mounts/team-pg/probe", nil, nil)
+	code, raw = harness.storageCall(t, http.MethodPost, "/v1/storage/mounts/team-board/probe", nil, nil)
 	check("probe", code, raw)
 	code, raw = harness.storageCall(t, http.MethodGet, "/v1/storage/bindings", nil, nil)
 	check("bindings", code, raw)
 	code, raw = harness.storageCall(t, http.MethodPut, "/v1/storage/bindings",
-		map[string]any{"bindings": map[string]string{"board": "team-pg"}, "expectedRevision": 1}, nil)
+		map[string]any{"bindings": map[string]string{"board": "team-board"}, "expectedRevision": 1}, nil)
 	check("bindings put", code, raw)
 	if failures != 6 {
 		t.Fatalf("checked %d routes, want 6", failures)

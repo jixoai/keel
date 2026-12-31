@@ -40,7 +40,7 @@ func TestSQLiteTranscriptSearchAndExport(t *testing.T) {
 			t.Fatalf("create tenant: created=%v err=%v", created, err)
 		}
 	}
-	query := NewPGSessionQuery(st)
+	query := NewSessionQuery(st)
 
 	// Three sessions in the searched tenant with distinct update times, plus one
 	// archived session and one session under another tenant.
@@ -259,7 +259,7 @@ func TestSQLiteExportAssistantContentArray(t *testing.T) {
 		t.Fatalf("append assistant: %v", err)
 	}
 
-	query := NewPGSessionQuery(st)
+	query := NewSessionQuery(st)
 	page, err := query.ExportMessages(ctx, tenant, session, ExportFilter{Limit: 10})
 	if err != nil {
 		t.Fatalf("export: %v", err)

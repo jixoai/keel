@@ -19,20 +19,12 @@ import (
 	"github.com/jixoai/keel/internal/store"
 )
 
-// Administrator tenant API tests. Skipped when KEEL_TEST_DSN is unset, like
-// the other httpapi integration tests.
+// Administrator tenant API tests run on a dedicated SQLite control file per
+// test (issue #749: SQLite is the only engine, there is no KEEL_TEST_DSN gate).
 
 func newAdminTestServer(t *testing.T, adminKey string) (*httptest.Server, *store.Store) {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	st, err := store.Open(context.Background(), store.Config{DSN: dsn})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(st.Close)
+	st := openHTTPAPIStore(t)
 	srv := New(Config{
 		Store:    st,
 		AdminKey: adminKey,
@@ -528,16 +520,8 @@ func TestTenantProvisioningRequiresAdminKey(t *testing.T) {
 // a tenant created through POST /v1/tenants gets the five built-in presets, and
 // a repeated create converges instead of duplicating them.
 func TestTenantProvisioningSeedsBuiltinGroups(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(st.Close)
+	st := openHTTPAPIStore(t)
 	seedCalls := 0
 	srv := New(Config{
 		Store: st, AdminKey: "operator-secret",

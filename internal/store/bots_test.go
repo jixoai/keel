@@ -40,9 +40,6 @@ func TestProvidersReferencingProviderScansBots(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	t.Cleanup(func() {
-		_, _ = st.PoolForTest().Exec(context.Background(), `DELETE FROM bots WHERE tenant_id = $1`, tenant)
-	})
 
 	references, err := st.ProvidersReferencingProvider(ctx, tenant, "prov_ref")
 	if err != nil {

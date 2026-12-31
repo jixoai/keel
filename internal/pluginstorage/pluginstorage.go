@@ -1,6 +1,7 @@
 // Package pluginstorage is the static storage-plugin boundary: a provider opens
-// named namespaces, and each namespace owns one file (SQLite) or one schema
-// (PostgreSQL), its own migration ledger and its own capabilities.
+// named namespaces, and each namespace owns one SQLite file (github.com/liustack/sqlite),
+// its own migration ledger and its own capabilities. PostgreSQL is gone
+// (issue #749): SQLite is the only kind a provider can open.
 //
 // The namespace set is deliberately small:
 //
@@ -19,10 +20,8 @@
 //   - A namespace handle exposes exactly one storage.DB. There is no method
 //     returning another namespace, the host ControlDB or a tenant-file handle.
 //   - A transaction is begun on exactly one handle; no API combines two
-//     handles into one transaction. This is an interface guarantee, not a
-//     database privilege boundary: a caller that deliberately writes a
-//     schema-qualified name can still reach another PostgreSQL schema when the
-//     same role owns both. A hard boundary needs separate databases or roles.
+//     handles into one transaction. The opaque per-file lease under liustack
+//     does not cross databases.
 //   - Capabilities and migrations are per namespace. A caller that needs a
 //     missing capability fails closed with storage.ErrUnsupported.
 //   - SQLite reports CrossProcessLeases=false; a plugin's process-local lease
@@ -64,8 +63,8 @@ const (
 type Kind string
 
 const (
-	KindSQLite   Kind = "sqlite"
-	KindPostgres Kind = "postgres"
+	// KindSQLite is the only storage implementation a namespace can have.
+	KindSQLite Kind = "sqlite"
 )
 
 // ErrUnknownNamespace reports a name this provider was not configured with.
@@ -87,9 +86,6 @@ type Migration struct {
 // passes the definitions it wants to the provider.
 type Definition struct {
 	Name NamespaceName
-	// PostgresSchema is the PostgreSQL schema the namespace owns. Empty uses
-	// "keel_<name>". The schema is created by the migration if absent.
-	PostgresSchema string
 	// SQLiteFile is the default file name inside the provider's base directory.
 	// An explicit per-namespace path overrides it.
 	SQLiteFile string
@@ -106,13 +102,12 @@ type Definition struct {
 	// ApplicationID identifies a namespace-owned SQLite file. Zero derives one
 	// from the name. It is ignored for a shared file.
 	ApplicationID int64
-	// PostgresMigrations and SQLiteMigrations are independent ledgers; they are
-	// never versions of the core tenant schema.
-	PostgresMigrations []Migration
-	SQLiteMigrations   []Migration
-	// TenantTables are the tables carrying tenant_id. PostgreSQL namespaces get
-	// FORCE ROW LEVEL SECURITY and the tenant_isolation policy on each, mirroring
-	// the core catalog's guard.
+	// SQLiteMigrations is the namespace's own append-only ledger; it is never
+	// a version of the core tenant schema.
+	SQLiteMigrations []Migration
+	// TenantTables are the tables carrying tenant_id. SQLite enforces tenant
+	// isolation through the tenant file boundary and the tenant_id predicates;
+	// the list is kept for documentation and namespace tests.
 	TenantTables []string
 }
 
@@ -187,12 +182,6 @@ func validateDefinition(def Definition) error {
 		// would hand a plugin a second catalog path.
 		return fmt.Errorf("%w: namespace %q is owned by the core store", storage.ErrUnsupported, def.Name)
 	}
-	if def.PostgresSchema != "" && !validIdentifier(def.PostgresSchema) {
-		return fmt.Errorf("pluginstorage: namespace %q has an unsafe PostgreSQL schema name %q", def.Name, def.PostgresSchema)
-	}
-	if !validIdentifier(postgresSchema(def)) {
-		return fmt.Errorf("pluginstorage: namespace %q derives an unsafe PostgreSQL schema name %q", def.Name, postgresSchema(def))
-	}
 	for _, table := range def.TenantTables {
 		if !validIdentifier(table) {
 			return fmt.Errorf("pluginstorage: namespace %q has an unsafe tenant table name %q", def.Name, table)
@@ -217,24 +206,19 @@ func validateDefinition(def Definition) error {
 	} else if def.SharedOwner != nil {
 		return fmt.Errorf("pluginstorage: namespace %q declares SharedOwner without SharedSQLiteFile", def.Name)
 	}
-	for label, migrations := range map[string][]Migration{
-		"postgres": def.PostgresMigrations,
-		"sqlite":   def.SQLiteMigrations,
-	} {
-		var last int64
-		for _, migration := range migrations {
-			if migration.Version <= last {
-				return fmt.Errorf("pluginstorage: namespace %q %s migrations are not strictly increasing (%d after %d)",
-					def.Name, label, migration.Version, last)
-			}
-			if migration.Version < 1 {
-				return fmt.Errorf("pluginstorage: namespace %q %s migration version %d is not positive", def.Name, label, migration.Version)
-			}
-			if len(migration.Statements) == 0 {
-				return fmt.Errorf("pluginstorage: namespace %q %s migration %d has no statements", def.Name, label, migration.Version)
-			}
-			last = migration.Version
+	var last int64
+	for _, migration := range def.SQLiteMigrations {
+		if migration.Version <= last {
+			return fmt.Errorf("pluginstorage: namespace %q sqlite migrations are not strictly increasing (%d after %d)",
+				def.Name, migration.Version, last)
 		}
+		if migration.Version < 1 {
+			return fmt.Errorf("pluginstorage: namespace %q sqlite migration version %d is not positive", def.Name, migration.Version)
+		}
+		if len(migration.Statements) == 0 {
+			return fmt.Errorf("pluginstorage: namespace %q sqlite migration %d has no statements", def.Name, migration.Version)
+		}
+		last = migration.Version
 	}
 	return nil
 }
@@ -275,13 +259,6 @@ func validIdentifier(value string) bool {
 	return true
 }
 
-func postgresSchema(def Definition) string {
-	if def.PostgresSchema != "" {
-		return def.PostgresSchema
-	}
-	return "keel_" + string(def.Name)
-}
-
 func derivedApplicationID(name NamespaceName) int64 {
 	hash := fnv.New32a()
 	_, _ = hash.Write([]byte("keel.namespace|" + string(name)))
@@ -298,7 +275,7 @@ func sortedNames[T any](m map[NamespaceName]T) []NamespaceName {
 	return names
 }
 
-// handleBase holds the fields shared by the SQLite and PostgreSQL handles.
+// handleBase holds the fields shared by namespace handles.
 type handleBase struct {
 	name      NamespaceName
 	kind      Kind

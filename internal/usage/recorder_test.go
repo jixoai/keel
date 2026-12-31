@@ -2,7 +2,6 @@ package usage
 
 import (
 	"context"
-	"os"
 	"testing"
 
 	"github.com/google/uuid"
@@ -17,16 +16,8 @@ import (
 // and the ledger aggregate reads the provider's numbers. It is the only write
 // path, so a missing row here means provider usage is not accounted at all.
 func TestRecorderWritesTheExistingLedger(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	t.Cleanup(st.Close)
+	st := openUsageStore(t)
 	tenant, session := uuid.New(), uuid.New()
 	if err := st.CreateTenant(ctx, tenant, "usage-adapter-test"); err != nil {
 		t.Fatal(err)

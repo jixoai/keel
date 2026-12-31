@@ -32,14 +32,11 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
+
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
-
-	"github.com/jixoai/keel/internal/store/pgadapter"
-	"github.com/jixoai/keel/internal/store/storage"
 )
 
 // NotificationDeviceRecord is one notification_devices row. Endpoint, P256DH
@@ -116,9 +113,9 @@ const notificationDeviceColumns = `tenant_id, account_id, device_id, platform, e
 	p256dh, auth, user_agent, label, created_at, last_seen_at, disabled_at, disabled_reason`
 
 // UpsertNotificationDevice stores one subscription and returns the stored row.
-// The four branches of design §1.2 are applied in one transaction; a concurrent
-// duplicate insert is retried (the unique keys are the serialization point).
-// A repeated identical request leaves exactly one row and preserves created_at.
+// The four branches of design §1.2 are applied in one transaction; the SQLite
+// write coordinator serializes concurrent writers. A repeated identical request
+// leaves exactly one row and preserves created_at.
 func (s *Store) UpsertNotificationDevice(ctx context.Context, record NotificationDeviceRecord) (NotificationDeviceRecord, error) {
 	if record.TenantID == uuid.Nil || record.AccountID == uuid.Nil {
 		return NotificationDeviceRecord{}, fmt.Errorf("%w: notification device requires tenant and account ids", ErrInvalid)
@@ -135,184 +132,21 @@ func (s *Store) UpsertNotificationDevice(ctx context.Context, record Notificatio
 	if record.LastSeenAt.IsZero() {
 		record.LastSeenAt = record.CreatedAt
 	}
-	if s.sqlite != nil {
-		return s.sqlite.upsertNotificationDevice(ctx, record)
-	}
-	var lastErr error
-	for attempt := 0; attempt < 4; attempt++ {
-		stored, err := s.upsertNotificationDevicePG(ctx, record)
-		if err == nil {
-			return stored, nil
-		}
-		lastErr = err
-		if !isNotificationDeviceRetryable(err) {
-			break
-		}
-		select {
-		case <-ctx.Done():
-			return NotificationDeviceRecord{}, ctx.Err()
-		case <-time.After(time.Duration(10+attempt*20) * time.Millisecond):
-		}
-	}
-	return NotificationDeviceRecord{}, fmt.Errorf("store: upsert notification device: %w", lastErr)
+
+	return s.sqlite.upsertNotificationDevice(ctx, record)
+
 }
 
-// isNotificationDeviceRetryable reports the races a concurrent subscribe
-// produces: a unique-key collision (the other subscriber inserted first) and a
-// serialization/deadlock abort (two rebinds touched the same two rows in
-// opposite order). Both are resolved by re-running the whole four-branch read.
-func isNotificationDeviceRetryable(err error) bool {
-	if isRetryableTx(err) {
-		return true
-	}
-	switch pgadapter.SQLState(err) {
-	case "23505", "40001", "40P01":
-		return true
-	}
-	return false
-}
-
-func (s *Store) upsertNotificationDevicePG(ctx context.Context, record NotificationDeviceRecord) (NotificationDeviceRecord, error) {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return NotificationDeviceRecord{}, err
-	}
-	defer tx.Rollback(ctx)
-
-	deviceRow, deviceFound, err := notificationDeviceForUpdate(ctx, tx, record.TenantID, `device_id = $2`, record.DeviceID)
-	if err != nil {
-		return NotificationDeviceRecord{}, err
-	}
-	endpointRow, endpointFound, err := notificationDeviceForUpdate(ctx, tx, record.TenantID,
-		`endpoint = $2 AND device_id <> $3`, record.Endpoint, record.DeviceID)
-	if err != nil {
-		return NotificationDeviceRecord{}, err
-	}
-
-	stored, err := applyNotificationDeviceUpsertPG(ctx, tx, record, deviceRow, deviceFound, endpointRow, endpointFound)
-	if err != nil {
-		return NotificationDeviceRecord{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return NotificationDeviceRecord{}, err
-	}
-	return stored, nil
-}
-
-func notificationDeviceForUpdate(ctx context.Context, tx storage.Tx, tenantID uuid.UUID, predicate string, args ...any) (NotificationDeviceRecord, bool, error) {
-	queryArgs := append([]any{tenantID}, args...)
-	row, err := scanNotificationDevice(tx.QueryRow(ctx,
-		`SELECT `+notificationDeviceColumns+` FROM notification_devices
-		  WHERE tenant_id = $1 AND `+predicate+` FOR UPDATE`, queryArgs...))
-	if errors.Is(err, ErrNotFound) {
-		return NotificationDeviceRecord{}, false, nil
-	}
-	if err != nil {
-		return NotificationDeviceRecord{}, false, fmt.Errorf("store: read notification device: %w", err)
-	}
-	return row, true, nil
-}
-
-func applyNotificationDeviceUpsertPG(ctx context.Context, tx storage.Tx, record NotificationDeviceRecord,
-	deviceRow NotificationDeviceRecord, deviceFound bool,
-	endpointRow NotificationDeviceRecord, endpointFound bool) (NotificationDeviceRecord, error) {
-	switch {
-	case deviceFound && endpointFound:
-		// Branch 1: the browser rotated its device id while the push service
-		// kept the same endpoint. The endpoint row is the physical channel; the
-		// device row is the stable identity. Delete the endpoint row first so the
-		// unique endpoint index stays satisfied, then rewrite the device row.
-		if _, err := tx.Exec(ctx,
-			`DELETE FROM notification_devices WHERE tenant_id = $1 AND device_id = $2`,
-			record.TenantID, endpointRow.DeviceID); err != nil {
-			return NotificationDeviceRecord{}, fmt.Errorf("store: merge notification device: %w", err)
-		}
-		return updateNotificationDevicePG(ctx, tx, record, record.DeviceID)
-	case endpointFound:
-		// Branch 2: only the physical channel is known; re-key it to the
-		// presented device id. created_at survives on the endpoint row.
-		return updateNotificationDevicePG(ctx, tx, record, endpointRow.DeviceID)
-	case deviceFound:
-		// Branch 3: re-subscribe on the same device (possibly a rotated endpoint
-		// or a different account). created_at survives.
-		return updateNotificationDevicePG(ctx, tx, record, deviceRow.DeviceID)
-	default:
-		// Branch 4: first subscribe.
-		stored, err := scanNotificationDevice(tx.QueryRow(ctx,
-			`INSERT INTO notification_devices
-			   (tenant_id, account_id, device_id, platform, endpoint, p256dh, auth,
-			    user_agent, label, created_at, last_seen_at)
-			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-			 RETURNING `+notificationDeviceColumns,
-			record.TenantID, record.AccountID, record.DeviceID, record.Platform, record.Endpoint,
-			record.P256DH, record.Auth, record.UserAgent, record.Label,
-			record.CreatedAt.UTC(), record.LastSeenAt.UTC()))
-		if err != nil {
-			return NotificationDeviceRecord{}, fmt.Errorf("store: insert notification device: %w", err)
-		}
-		return stored, nil
-	}
-}
-
-// updateNotificationDevicePG rewrites one row in place, keeping created_at and
-// re-keying device_id when the matched row is the endpoint row. Clearing the
-// disabled fields is the re-subscribe re-enable rule.
-func updateNotificationDevicePG(ctx context.Context, tx storage.Tx, record NotificationDeviceRecord, currentDeviceID string) (NotificationDeviceRecord, error) {
-	stored, err := scanNotificationDevice(tx.QueryRow(ctx,
-		`UPDATE notification_devices
-		    SET device_id = $2, account_id = $3, platform = $4, endpoint = $5,
-		        p256dh = $6, auth = $7, user_agent = $8, label = $9,
-		        last_seen_at = $10, disabled_at = NULL, disabled_reason = ''
-		  WHERE tenant_id = $1 AND device_id = $11
-		  RETURNING `+notificationDeviceColumns,
-		record.TenantID, record.DeviceID, record.AccountID, record.Platform, record.Endpoint,
-		record.P256DH, record.Auth, record.UserAgent, record.Label,
-		record.LastSeenAt.UTC(), currentDeviceID))
-	if err != nil {
-		return NotificationDeviceRecord{}, fmt.Errorf("store: update notification device: %w", err)
-	}
-	return stored, nil
-}
-
-// ListNotificationDevices returns one keyset page ordered by created_at DESC,
-// device_id DESC. accountID == uuid.Nil lists every account of the tenant (the
-// operator/`all=1` view; the HTTP layer gates that permission). The returned
-// cursor is empty on the last page. created_at is the sort key because it never
-// moves; last_seen_at moves on presence touches and would let a row drift
-// between pages.
+// ListNotificationDevices lists the tenant's (or account's) devices newest
+// first with an opaque cursor. The cursor is empty on the last page. created_at
+// is the sort key because it never moves; last_seen_at moves on presence
+// touches and would let a row drift between pages.
 func (s *Store) ListNotificationDevices(ctx context.Context, tenantID, accountID uuid.UUID,
 	includeDisabled bool, after *NotificationDeviceCursor, limit int) ([]NotificationDeviceRecord, string, error) {
 	if tenantID == uuid.Nil {
 		return nil, "", fmt.Errorf("%w: notification device list requires a tenant id", ErrInvalid)
 	}
-	if s.sqlite != nil {
-		return s.sqlite.listNotificationDevices(ctx, tenantID, accountID, includeDisabled, after, limit)
-	}
-	limit = clampNotificationDeviceLimit(limit)
-	args := []any{tenantID}
-	query := `SELECT ` + notificationDeviceColumns + ` FROM notification_devices WHERE tenant_id = $1`
-	if accountID != uuid.Nil {
-		args = append(args, accountID)
-		query += fmt.Sprintf(" AND account_id = $%d", len(args))
-	}
-	if !includeDisabled {
-		query += " AND disabled_at IS NULL"
-	}
-	if after != nil {
-		args = append(args, after.CreatedAt.UTC(), after.DeviceID)
-		query += fmt.Sprintf(" AND (created_at < $%d OR (created_at = $%d AND device_id < $%d))",
-			len(args)-1, len(args)-1, len(args))
-	}
-	query += fmt.Sprintf(" ORDER BY created_at DESC, device_id DESC LIMIT %d", limit+1)
-	rows, err := s.pool.Query(ctx, query, args...)
-	if err != nil {
-		return nil, "", fmt.Errorf("store: list notification devices: %w", err)
-	}
-	records, err := scanNotificationDeviceRows(rows)
-	if err != nil {
-		return nil, "", err
-	}
-	return notificationDevicePage(records, limit)
+	return s.sqlite.listNotificationDevices(ctx, tenantID, accountID, includeDisabled, after, limit)
 }
 
 // ListActiveNotificationDevices returns the account's active subscriptions,
@@ -323,21 +157,7 @@ func (s *Store) ListActiveNotificationDevices(ctx context.Context, tenantID, acc
 	if tenantID == uuid.Nil || accountID == uuid.Nil {
 		return nil, fmt.Errorf("%w: active notification device list requires tenant and account ids", ErrInvalid)
 	}
-	if s.sqlite != nil {
-		return s.sqlite.listActiveNotificationDevices(ctx, tenantID, accountID)
-	}
-	rows, err := s.pool.Query(ctx,
-		`SELECT `+notificationDeviceColumns+` FROM notification_devices
-		  WHERE tenant_id = $1 AND account_id = $2 AND disabled_at IS NULL
-		  ORDER BY created_at DESC, device_id DESC`, tenantID, accountID)
-	if err != nil {
-		return nil, fmt.Errorf("store: list active notification devices: %w", err)
-	}
-	records, err := scanNotificationDeviceRows(rows)
-	if err != nil {
-		return nil, err
-	}
-	return records, nil
+	return s.sqlite.listActiveNotificationDevices(ctx, tenantID, accountID)
 }
 
 // MarkNotificationDeviceGone disables the device a push service refused with
@@ -353,17 +173,7 @@ func (s *Store) MarkNotificationDeviceGone(ctx context.Context, tenantID uuid.UU
 	if at.IsZero() {
 		at = time.Now().UTC()
 	}
-	if s.sqlite != nil {
-		return s.sqlite.markNotificationDeviceGone(ctx, tenantID, deviceID, at)
-	}
-	if _, err := s.pool.Exec(ctx,
-		`UPDATE notification_devices
-		    SET disabled_at = $3, disabled_reason = 'push_gone'
-		  WHERE tenant_id = $1 AND device_id = $2 AND disabled_at IS NULL`,
-		tenantID, deviceID, at.UTC()); err != nil {
-		return fmt.Errorf("store: mark notification device gone: %w", err)
-	}
-	return nil
+	return s.sqlite.markNotificationDeviceGone(ctx, tenantID, deviceID, at)
 }
 
 // DisableNotificationDevice writes disabled_at/disabled_reason and returns the
@@ -381,44 +191,7 @@ func (s *Store) DisableNotificationDevice(ctx context.Context, tenantID, account
 	if reason == "" {
 		return NotificationDeviceRecord{}, fmt.Errorf("%w: disable notification device requires a reason", ErrInvalid)
 	}
-	if s.sqlite != nil {
-		return s.sqlite.disableNotificationDevice(ctx, tenantID, accountID, deviceID, at, reason)
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return NotificationDeviceRecord{}, err
-	}
-	defer tx.Rollback(ctx)
-	query := `SELECT ` + notificationDeviceColumns + ` FROM notification_devices
-	           WHERE tenant_id = $1 AND device_id = $2`
-	args := []any{tenantID, deviceID}
-	if accountID != uuid.Nil {
-		args = append(args, accountID)
-		query += ` AND account_id = $3`
-	}
-	row, err := scanNotificationDevice(tx.QueryRow(ctx, query+` FOR UPDATE`, args...))
-	if errors.Is(err, ErrNotFound) {
-		return NotificationDeviceRecord{}, ErrNotFound
-	}
-	if err != nil {
-		return NotificationDeviceRecord{}, fmt.Errorf("store: read notification device: %w", err)
-	}
-	if row.DisabledAt == nil {
-		disabled := at.UTC()
-		if _, err := tx.Exec(ctx,
-			`UPDATE notification_devices
-			    SET disabled_at = $3, disabled_reason = $4
-			  WHERE tenant_id = $1 AND device_id = $2 AND disabled_at IS NULL`,
-			tenantID, deviceID, disabled, reason); err != nil {
-			return NotificationDeviceRecord{}, fmt.Errorf("store: disable notification device: %w", err)
-		}
-		row.DisabledAt = &disabled
-		row.DisabledReason = reason
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return NotificationDeviceRecord{}, err
-	}
-	return row, nil
+	return s.sqlite.disableNotificationDevice(ctx, tenantID, accountID, deviceID, at, reason)
 }
 
 // notificationDeviceTouchInterval is the presence-touch throttle window. A
@@ -442,19 +215,7 @@ func (s *Store) TouchNotificationDeviceLastSeen(ctx context.Context, tenantID, a
 	}
 	at = at.UTC()
 	cutoff := at.Add(-notificationDeviceTouchInterval)
-	if s.sqlite != nil {
-		return s.sqlite.touchNotificationDeviceLastSeen(ctx, tenantID, accountID, deviceID, at, cutoff)
-	}
-	tag, err := s.pool.Exec(ctx,
-		`UPDATE notification_devices
-		    SET last_seen_at = $4
-		  WHERE tenant_id = $1 AND account_id = $2 AND device_id = $3
-		    AND last_seen_at < $5`,
-		tenantID, accountID, deviceID, at, cutoff)
-	if err != nil {
-		return false, fmt.Errorf("store: touch notification device: %w", err)
-	}
-	return tag.RowsAffected() > 0, nil
+	return s.sqlite.touchNotificationDeviceLastSeen(ctx, tenantID, accountID, deviceID, at, cutoff)
 }
 
 func clampNotificationDeviceLimit(limit int) int {

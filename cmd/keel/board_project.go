@@ -45,11 +45,6 @@ var ErrModuleStorage = errors.New("keel: module storage")
 type boardProjectConfig struct {
 	Enabled bool
 	Options boardintegration.Options
-	// DisableBoardConfigRLS releases the board configuration namespace from RLS.
-	// The mapping fills it from the BOUND mount's policy (storage.disable_rls is
-	// per mount); the serve graph ORs the deployment-wide switch onto it. It is a
-	// storage policy, not a [modules.board] key.
-	DisableBoardConfigRLS bool
 }
 
 // boardConfigFromProject maps [modules.board]'s non-storage fields and the
@@ -93,15 +88,9 @@ func boardConfigFromProject(cfg deploymentconfig.BoardModuleConfig, storage boar
 	options.MaxWebhookBody = cfg.MaxWebhookBytes
 	options.FileFetchTimeout = cfg.FileTimeout
 	options.ChannelScanInterval = cfg.ChannelScan
-	// The board configuration namespace follows the policy of the mount the
-	// board is BOUND to: storage.disable_rls is per mount, so a SQLite core
-	// deployment serving the board from a PostgreSQL mount that forbids CREATE
-	// ROLE must release the guard for the board too. The serve graph ORs the
-	// deployment-wide switch onto this value.
 	return boardProjectConfig{
-		Enabled:               true,
-		Options:               options,
-		DisableBoardConfigRLS: boardConfigDisablesRLS(storage),
+		Enabled: true,
+		Options: options,
 	}, nil
 }
 
@@ -114,11 +103,11 @@ func boardBindingFor(opts serveOptions, scope string) boardBinding {
 	if opts.StorageManager == nil {
 		return boardBinding{}
 	}
-	mount, layout, dsn, err := opts.StorageManager.BindingFor(scope)
+	mount, layout, err := opts.StorageManager.BindingFor(scope)
 	if err != nil {
 		return boardBinding{Err: err}
 	}
-	return boardBinding{Mount: mount, Layout: layout, DSN: dsn}
+	return boardBinding{Mount: mount, Layout: layout}
 }
 
 // boardConfigFromBinding is the serve entry point: it names the binding failure
@@ -138,64 +127,22 @@ func boardConfigFromBinding(cfg deploymentconfig.BoardModuleConfig, binding boar
 	return boardConfigFromProject(cfg, binding)
 }
 
-// boardConfigDisablesRLS answers whether the board configuration namespace may
-// skip RLS installation because of the mount it is BOUND to. It is the
-// per-mount policy only; the deployment-wide switch is ORed on by the caller,
-// which owns that option. A SQLite core deployment whose board lives on a
-// PostgreSQL mount that sets disable_rls must release the guard for the board:
-// the flag is per mount and the core mount's RLS policy says nothing about the
-// board's cluster. The mount settings are nil-safe: a binding that never
-// resolved a PostgreSQL spec contributes nothing.
-func boardConfigDisablesRLS(binding boardBinding) bool {
-	if binding.Mount.Engine != storageengine.KindPostgres || binding.Mount.Postgres == nil {
-		return false
-	}
-	return binding.Mount.Postgres.DisableRLS
-}
-
-// boardBinding is the resolved board binding: the mount the scope points at, its
-// derived layout and the mount's PostgreSQL DSN (empty for SQLite). It is built
-// once by the serve graph from storagemount.Manager.BindingFor.
+// boardBinding is the resolved board binding: the mount the scope points at
+// and its derived layout. It is built once by the serve graph from
+// storagemount.Manager.BindingFor.
 type boardBinding struct {
 	Mount  storageengine.MountSpec
 	Layout storagemount.Layout
-	DSN    string
 	// Err is the binding resolution failure, if any. An enabled module turns it
 	// into a startup error; a disabled one ignores the whole binding.
 	Err error
 }
 
 // boardStorageOptions maps a bound mount to boardintegration.Options. The
-// profile comes from the mount: SQLite is always single-process (the board's
-// cluster profile needs cross-process leases, which SQLite does not provide),
-// while a PostgreSQL mount honours its declared single/cluster profile.
+// profile is single-process: SQLite is the only engine and the board's cluster
+// profile requires cross-process leases, which SQLite does not provide.
 func boardStorageOptions(binding boardBinding) (boardintegration.Options, error) {
 	switch binding.Mount.Engine {
-	case storageengine.KindPostgres:
-		if strings.TrimSpace(binding.DSN) == "" {
-			return boardintegration.Options{}, fmt.Errorf("%w: the board mount %q has no resolved DSN",
-				ErrBoardModuleConfig, binding.Mount.Name)
-		}
-		profile := strings.ToLower(strings.TrimSpace(binding.Mount.Postgres.Profile))
-		if profile == "" {
-			profile = string(boardintegration.ProfileCluster)
-		}
-		if profile != string(boardintegration.ProfileCluster) && profile != string(boardintegration.ProfileSingle) {
-			return boardintegration.Options{}, fmt.Errorf("%w: board mount %q profile %q is not one of %q, %q",
-				ErrBoardModuleConfig, binding.Mount.Name, profile,
-				boardintegration.ProfileSingle, boardintegration.ProfileCluster)
-		}
-		schema := binding.Layout.Board()
-		if strings.TrimSpace(schema) == "" {
-			return boardintegration.Options{}, fmt.Errorf("%w: %w: board mount %q has no board schema",
-				ErrBoardModuleConfig, boardintegration.ErrInvalidStorageConfig, binding.Mount.Name)
-		}
-		return boardintegration.Options{
-			Backend: boardintegration.BackendPostgres,
-			Profile: boardintegration.Profile(profile),
-			DSN:     binding.DSN,
-			Schema:  schema,
-		}, nil
 	case storageengine.KindSQLite:
 		path := strings.TrimSpace(binding.Layout.Board())
 		if path == "" {
@@ -284,10 +231,9 @@ func (s *boardProjectStorage) Close() error {
 // enabled project config. A disabled module returns (nil, nil) and opens
 // nothing.
 //
-// The board namespace shares the board's own storage: its PostgreSQL schema or
-// the board adapter's SQLite file. For SQLite the board adapter must have
-// created and migrated the file first (boardintegration.New does that before it
-// opens the namespace); an uninitialized file fails with
+// The board namespace shares the board adapter's SQLite file. The board adapter
+// must have created and migrated the file first (boardintegration.New does that
+// before it opens the namespace); an uninitialized file fails with
 // pluginstorage.ErrSharedSQLiteOwnerMissing. Callers that want the full mount
 // should use openBoardProjectModule, which owns both halves.
 func openBoardProjectStorage(ctx context.Context, cfg boardProjectConfig) (*boardProjectStorage, error) {
@@ -295,43 +241,22 @@ func openBoardProjectStorage(ctx context.Context, cfg boardProjectConfig) (*boar
 		return nil, nil
 	}
 	defs := []pluginstorage.Definition{boardconfigstore.Definition()}
-	var (
-		provider pluginstorage.Provider
-		err      error
-	)
-	switch cfg.Options.Backend {
-	case boardintegration.BackendPostgres:
-		schema := strings.TrimSpace(cfg.Options.Schema)
-		if schema == "" {
-			// The schema comes from the bound mount's layout; an empty one means
-			// the binding was built without it, never that a config key is missing.
-			return nil, fmt.Errorf("%w: %w: the board mount has no board schema",
-				ErrModuleStorage, boardintegration.ErrInvalidStorageConfig)
-		}
-		provider, err = pluginstorage.NewPostgres(pluginstorage.PostgresConfig{
-			DSN:        cfg.Options.DSN,
-			DisableRLS: cfg.DisableBoardConfigRLS,
-			Schemas: map[pluginstorage.NamespaceName]string{
-				pluginstorage.NamespaceBoard: schema,
-			},
-		}, defs)
-	case boardintegration.BackendSQLite:
-		path := strings.TrimSpace(cfg.Options.SQLitePath)
-		if path == "" {
-			return nil, fmt.Errorf("%w: the board mount has no board file", ErrModuleStorage)
-		}
-		provider, err = pluginstorage.NewSQLite(pluginstorage.SQLiteConfig{
-			Paths: map[pluginstorage.NamespaceName]string{
-				pluginstorage.NamespaceBoard: path,
-			},
-			BusyTimeout: cfg.Options.SQLiteBusyTimeout,
-			// The board adapter owns the file with synchronous=FULL; the
-			// configuration rows use the same durability profile.
-			Synchronous: "FULL",
-		}, defs)
-	default:
+	if cfg.Options.Backend != boardintegration.BackendSQLite {
 		return nil, fmt.Errorf("%w: board backend %q", ErrBoardModuleConfig, cfg.Options.Backend)
 	}
+	path := strings.TrimSpace(cfg.Options.SQLitePath)
+	if path == "" {
+		return nil, fmt.Errorf("%w: the board mount has no board file", ErrModuleStorage)
+	}
+	provider, err := pluginstorage.NewSQLite(pluginstorage.SQLiteConfig{
+		Paths: map[pluginstorage.NamespaceName]string{
+			pluginstorage.NamespaceBoard: path,
+		},
+		BusyTimeout: cfg.Options.SQLiteBusyTimeout,
+		// The board adapter owns the file with synchronous=FULL; the
+		// configuration rows use the same durability profile.
+		Synchronous: "FULL",
+	}, defs)
 	if err != nil {
 		return nil, fmt.Errorf("%w: board namespace: %w", ErrModuleStorage, err)
 	}
@@ -361,8 +286,8 @@ type boardModuleDeps struct {
 }
 
 // openBoardProjectModule opens the board mount for an enabled project config:
-// the board storage adapter (PostgreSQL or SQLite) and the board configuration
-// namespace, plus the HTTP handlers the serve graph mounts. A disabled module
+// the board SQLite storage adapter and the board configuration namespace, plus
+// the HTTP handlers the serve graph mounts. A disabled module
 // returns (nil, nil) and opens nothing.
 //
 // The returned Surface owns every opened store; the caller must Close it during
@@ -379,7 +304,6 @@ func openBoardProjectModule(ctx context.Context, cfg boardProjectConfig, deps bo
 	options.Logger = deps.Logger
 	options.SecretBox = deps.SecretBox
 	options.BlobDir = deps.BlobDir
-	options.DisableBoardConfigRLS = cfg.DisableBoardConfigRLS
 	surface, err := boardintegration.New(ctx, options)
 	if err != nil {
 		return nil, fmt.Errorf("%w: board mount: %w", ErrModuleStorage, err)

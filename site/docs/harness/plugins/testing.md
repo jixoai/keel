@@ -115,7 +115,7 @@ For `webview` plugins:
 ## 4. Running the suites
 
 ```bash
-# unit + integration (needs a PostgreSQL for the -race integration packages)
+# unit + integration (each test opens its own temporary SQLite store)
 go test ./internal/pluginpkg/… ./internal/harnessext/… ./internal/harnessapi/…
 
 # the plugin catalog gate (schema, references, COVERAGE §H freshness)

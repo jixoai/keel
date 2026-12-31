@@ -150,7 +150,7 @@ type Record struct {
 const UnknownActor = "unknown"
 
 // Store persists provenance rows. Two implementations exist:
-// MemoryStore (tests) and PostgresStore (production).
+// MemoryStore (tests) and SQLiteStore (production).
 type Store interface {
 	// Create inserts a row unless the same decision already has one. It
 	// returns the stored row and whether this call inserted it.

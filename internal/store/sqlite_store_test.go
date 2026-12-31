@@ -95,22 +95,20 @@ func TestSQLiteBackendSelection(t *testing.T) {
 			if st.backend != BackendSQLite || st.sqlite == nil {
 				t.Fatalf("backend = %q sqlite=%v, want sqlite", st.backend, st.sqlite != nil)
 			}
-			if st.PoolForTest() != nil {
-				t.Fatal("Pool() must be nil in SQLite mode")
-			}
 		})
 	}
 
 	failures := []struct {
-		name string
-		cfg  Config
+		name         string
+		cfg          Config
+		wantPostgres bool
 	}{
-		{"unknown backend", Config{Backend: Backend("mysql"), DSN: filepath.Join(t.TempDir(), "unknown.db")}},
-		{"missing backend and dsn", Config{}},
-		{"sqlite backend with postgres dsn", Config{Backend: BackendSQLite, DSN: "postgres://localhost/keel"}},
-		{"sqlite backend rejects non-sqlite scheme", Config{Backend: BackendSQLite, DSN: "mysql:keel"}},
-		{"postgres backend with sqlite dsn", Config{Backend: BackendPostgres, DSN: "sqlite:" + filepath.Join(t.TempDir(), "mismatch.db")}},
-		{"uninferable dsn", Config{DSN: "mysql://localhost/keel"}},
+		{"unknown backend", Config{Backend: Backend("mysql"), DSN: filepath.Join(t.TempDir(), "unknown.db")}, false},
+		{"missing backend and dsn", Config{}, false},
+		{"sqlite backend with postgres dsn", Config{Backend: BackendSQLite, DSN: "postgres://localhost/keel"}, true},
+		{"sqlite backend rejects non-sqlite scheme", Config{Backend: BackendSQLite, DSN: "mysql:keel"}, false},
+		{"postgres backend removed", Config{Backend: Backend("postgres"), DSN: "sqlite:" + filepath.Join(t.TempDir(), "mismatch.db")}, true},
+		{"uninferable dsn", Config{DSN: "mysql://localhost/keel"}, false},
 	}
 	for _, tc := range failures {
 		t.Run(tc.name, func(t *testing.T) {
@@ -119,8 +117,11 @@ func TestSQLiteBackendSelection(t *testing.T) {
 				t.Fatalf("Open = %v, want ErrBackendUnsupported", err)
 			}
 			msg := err.Error()
-			if !strings.Contains(msg, "postgres") || !strings.Contains(msg, "sqlite") {
-				t.Fatalf("error must name both supported backends, got %q", msg)
+			if !strings.Contains(msg, "sqlite") {
+				t.Fatalf("error must name the supported backend, got %q", msg)
+			}
+			if tc.wantPostgres && !strings.Contains(strings.ToLower(msg), "postgres") {
+				t.Fatalf("error must explain the removed postgres backend, got %q", msg)
 			}
 		})
 	}
@@ -128,15 +129,12 @@ func TestSQLiteBackendSelection(t *testing.T) {
 
 // TestSQLiteControlDBIsTheControlFile pins the control-handle accessor: it
 // reports the SQLite dialect and serves control tables (tenants/catalog), not
-// a tenant file (sessions/events), while Pool() stays nil.
+// a tenant file (sessions/events).
 func TestSQLiteControlDBIsTheControlFile(t *testing.T) {
 	ctx := context.Background()
 	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "control.db"))
 	if st.Backend() != BackendSQLite {
 		t.Fatalf("Backend() = %q, want sqlite", st.Backend())
-	}
-	if st.PoolForTest() != nil {
-		t.Fatal("Pool() must stay nil in SQLite mode")
 	}
 	control := st.ControlDB()
 	if control == nil {
@@ -855,13 +853,6 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "unsupported.db"))
 	tenant, session := mustCreateSQLiteScope(t, st)
 
-	assertUnsupported := func(name string, err error) {
-		t.Helper()
-		if !errors.Is(err, ErrUnsupported) {
-			t.Fatalf("%s = %v, want ErrUnsupported", name, err)
-		}
-	}
-
 	// Run/queue/lease, blob, durable-task and the parity-slice product surfaces
 	// (supervisor counters, checkpoint pruning, session info, AddRefTx with a
 	// caller transaction) are supported now. The deliberate refusals are
@@ -922,7 +913,6 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 	if sub, found, err := st.SubmissionOf(ctx, tenant, session, "request"); err != nil || !found || sub.Status != "committed" || sub.Seq == nil || *sub.Seq != 2 {
 		t.Fatalf("SubmissionOf = %+v found=%v err=%v", sub, found, err)
 	}
-	assertUnsupported("ApplyRLS", st.ApplyRLS(ctx))
 	if err := st.TenantScoped(ctx, tenant, func(TenantTx) error { return nil }); err != nil {
 		t.Fatalf("TenantScoped = %v, want supported", err)
 	}
@@ -934,16 +924,10 @@ func TestSQLiteUnsupportedFailsClosed(t *testing.T) {
 	if err := st.WithMCPOAuthRefreshLock(ctx, tenant, "server", time.Second, func(context.Context) error { return nil }); err != nil {
 		t.Fatalf("WithMCPOAuthRefreshLock = %v, want supported", err)
 	}
-	if st.PoolForTest() != nil {
-		t.Fatal("PoolForTest() must be nil for SQLite")
-	}
-	if err := st.RequirePostgres(); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("RequirePostgres() = %v, want ErrUnsupported", err)
-	}
 	if st.RLSEnabled() {
 		t.Fatal("RLSEnabled() must be false for SQLite")
 	}
-	caps := st.pool.Capabilities()
+	caps := sqliteBackendOf(t, st).control.Capabilities()
 	if !caps.Durable || !caps.Migrations || caps.RowLevelSecurity || caps.CrossProcessLeases || caps.ListenNotify {
 		t.Fatalf("SQLite capabilities = %+v", caps)
 	}

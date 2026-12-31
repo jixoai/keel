@@ -513,8 +513,8 @@ func TestLiteServeCoreSQLiteE2E(t *testing.T) {
 		t.Fatalf("reopen SQLite store: %v", err)
 	}
 	defer st.Close()
-	if st.Backend() != store.BackendSQLite || st.PoolForTest() != nil {
-		t.Fatalf("store backend = %q pool=%v, want sqlite with no PostgreSQL pool", st.Backend(), st.PoolForTest())
+	if st.Backend() != store.BackendSQLite {
+		t.Fatalf("store backend = %q, want sqlite", st.Backend())
 	}
 	if err := st.CheckReady(context.Background()); err != nil {
 		t.Fatalf("sqlite readiness: %v", err)

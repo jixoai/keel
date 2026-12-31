@@ -38,7 +38,7 @@ client / SSE
 
 A session's state is a strictly ordered sequence of events. `sessions.next_seq` allocates the next
 `seq` inside the same transaction that appends the row, so `(tenant_id, session_id, seq)` is the
-primary key and the order is the log's, not a timestamp's (`internal/store/schema.sql:52`).
+primary key and the order is the log's, not a timestamp's (`internal/store/sqliteadapter/schema.go:515`).
 
 Two consequences show up everywhere else in the design:
 
@@ -51,15 +51,14 @@ Two consequences show up everywhere else in the design:
 The ledger also drives live delivery. On the SQLite core, an append to a tenant file's `events`
 table fires the liustack cdc trigger, which writes one queue message in the same transaction;
 the store's per-tenant watcher follows it (`cdc.Watch("events")` + `queue.Follow`) and wakes that
-session's SSE subscribers with a coalescing signal (`internal/store/cdc_watch.go:446`). `cdc.ErrChangesLost`
+session's SSE subscribers with a coalescing signal (`internal/store/cdc_watch.go:509`). `cdc.ErrChangesLost`
 / `queue.ErrGap` wake every tenant subscriber coarsely, and each handler re-reads the ledger
 after its cursor (`internal/store/cdc_watch.go:25`, `internal/store/cdc_watch.go:26`). A dropped wake
 costs one 30s fallback scan (`internal/httpapi/server.go:1301`) or one heartbeat
-(`internal/httpapi/server.go:1292`), never data. The PostgreSQL `pg_notify`
-trigger (`internal/store/schema.sql:503`) and the hub's LISTEN path remain for a PostgreSQL
-backend, which production serving no longer uses: `serve` binds only SQLite
-(`internal/httpapi/hub.go:216`). Identity SSE keeps its `PRAGMA data_version` probe
-(`internal/store/tenant_watch.go:7`).
+(`internal/httpapi/server.go:1292`), never data. The hub's historical PostgreSQL LISTEN loop
+(`internal/httpapi/hub.go:186`) is a documented no-op: wakeups come only from the cdc/queue
+watcher. Identity SSE uses the same cdc/queue mechanism over the identity tables
+(`internal/store/tenant_watch.go:12`); the old `PRAGMA data_version` probe is gone (issue #749).
 
 ## 2. The kernel: four jobs, and nothing else
 
@@ -207,7 +206,7 @@ Two deliberate structures (`docs/LOADOUT.md:42`):
 **Pinning.** Every claimed run calls `Engine.Acquire()` and gets a lease carrying
 generation/revision; `pi-loop` is resolved from that lease (not from a global lookup), and
 `FinishRequest.Loadout` records `loadout_id`/`revision`/`generation`/`owner_epoch` in the run row
-(`internal/kernel/schema/0005-loadout-revision.sql`, `docs/LOADOUT.md:134`). The read-only query
+(`internal/store/sqliteadapter/schema.go:1073`, `docs/LOADOUT.md:134`). The read-only query
 `GET /v1/sessions/{id}/run/loadout` returns the pin.
 
 **Reload.** `Runtime.Reload` applies a new document: new runs use the new generation; in-flight

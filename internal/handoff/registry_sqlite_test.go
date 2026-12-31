@@ -22,10 +22,6 @@ func openSQLiteRegistry(t *testing.T, path string) (*store.Store, Registry) {
 	if err != nil {
 		t.Fatalf("open SQLite store: %v", err)
 	}
-	if st.PoolForTest() != nil {
-		st.Close()
-		t.Fatal("SQLite store exposed a PostgreSQL pool")
-	}
 	if st.ControlDB() == nil {
 		st.Close()
 		t.Fatal("SQLite store exposed no control database")
@@ -34,7 +30,7 @@ func openSQLiteRegistry(t *testing.T, path string) (*store.Store, Registry) {
 		st.Close()
 		t.Fatalf("store backend = %q, want sqlite", st.Backend())
 	}
-	reg, err := NewRegistry(ctx, st.ControlDB(), Dialect(st.Backend()), true)
+	reg, err := NewRegistry(ctx, st.ControlDB(), true)
 	if err != nil {
 		st.Close()
 		t.Fatalf("open SQLite handoff registry: %v", err)

@@ -90,24 +90,25 @@ test("storage event frames: snapshot applies the projections; a fact is a hint, 
     bindingsRevision: 7,
     mounts: [
       { name: "local", engine: "sqlite", core: true, boundScopes: ["core"], location: "/keel.db", health: "healthy" },
-      { name: "team-pg", engine: "postgres", location: "schema keel (dsn_env KEEL_TEAM_DSN)", health: "unavailable" },
+      { name: "team-sqlite", engine: "sqlite", location: "/var/lib/keel/team-sqlite.db", health: "unavailable" },
     ],
-    bindings: [{ scope: "board", mount: "team-pg", revision: 7 }],
+    bindings: [{ scope: "board", mount: "team-sqlite", revision: 7 }],
   })!;
   expect(snapshot.coreMount).toBe("local");
   expect(snapshot.bindingsRevision).toBe(7);
   expect(snapshot.mounts.length).toBe(2);
-  // The core flag survives from the name; the postgres mount keeps its redaction.
+  // The core flag survives from the name; a non-core sqlite mount keeps its
+  // redacted control path.
   expect(snapshot.mounts[1].core).toBe(false);
-  expect(snapshot.mounts[1].location).toContain("dsn_env KEEL_TEAM_DSN");
-  expect(snapshot.bindings[0].mount).toBe("team-pg");
+  expect(snapshot.mounts[1].location).toContain("/var/lib/keel/team-sqlite.db");
+  expect(snapshot.bindings[0].mount).toBe("team-sqlite");
   // A body without a core mount is malformed: the page keeps its projections.
   expect(parseStorageEventSnapshot({ mounts: [] })).toBeNull();
 
   // The fact carries what moved and nothing else.
-  expect(parseStorageEvent({ type: "mount", mount: "team-pg", health: "unavailable" })).toEqual({
+  expect(parseStorageEvent({ type: "mount", mount: "team-sqlite", health: "unavailable" })).toEqual({
     type: "mount",
-    mount: "team-pg",
+    mount: "team-sqlite",
     health: "unavailable",
   });
   expect(parseStorageEvent({ type: "bindings", revision: 9, scopes: ["board"] })).toEqual({

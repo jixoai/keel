@@ -27,7 +27,7 @@ func TestPartialsSSEBypass(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	log := testLogger()
-	klog, err := kernel.NewPGTestOnly(ctx, st.ControlDB())
+	klog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestPartialsSSEBypass(t *testing.T) {
 	partials := harnessext.NewPartialHub()
 
 	product := New(Config{
-		Sessions: NewPGSessionLister(st),
+		Sessions: NewSessionLister(st),
 		Partials: partials,
 		Logger:   log,
 	})

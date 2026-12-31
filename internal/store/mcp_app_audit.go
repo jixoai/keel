@@ -18,7 +18,7 @@ package store
 import (
 	"context"
 	"errors"
-	"fmt"
+
 	"strings"
 	"time"
 
@@ -56,18 +56,9 @@ func (s *Store) AppendMCPAppAudit(ctx context.Context, entry MCPAppAuditEntry) (
 	entry.Action = sanitizeAuditText(entry.Action, 64)
 	entry.Result = sanitizeAuditText(entry.Result, 32)
 	entry.Detail = sanitizeAuditText(entry.Detail, MCPAppAuditMaxDetail)
-	if s.sqlite != nil {
-		return s.sqlite.appendMCPAppAudit(ctx, entry)
-	}
-	row := s.pool.QueryRow(ctx,
-		`INSERT INTO mcp_app_audit (ts, tenant_id, session_id, server, app_id, action, result, detail)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		 RETURNING audit_id`,
-		entry.TS, entry.TenantID, entry.SessionID, entry.Server, entry.AppID, entry.Action, entry.Result, entry.Detail)
-	if err := row.Scan(&entry.AuditID); err != nil {
-		return MCPAppAuditEntry{}, fmt.Errorf("store: append mcp app audit: %w", err)
-	}
-	return entry, nil
+
+	return s.sqlite.appendMCPAppAudit(ctx, entry)
+
 }
 
 // ListMCPAppAudit returns audit rows in chronological order (audit_id > after),
@@ -79,33 +70,9 @@ func (s *Store) ListMCPAppAudit(ctx context.Context, tenantID *uuid.UUID, appID,
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
-	if s.sqlite != nil {
-		return s.sqlite.listMCPAppAudit(ctx, tenantID, appID, action, after, limit)
-	}
-	rows, err := s.pool.Query(ctx,
-		`SELECT audit_id, ts, tenant_id, session_id, server, app_id, action, result, detail
-		 FROM mcp_app_audit
-		 WHERE audit_id > $1
-		   AND ($2::uuid IS NULL OR tenant_id IS NULL OR tenant_id = $2)
-		   AND ($3 = '' OR app_id = $3)
-		   AND ($4 = '' OR action = $4)
-		 ORDER BY audit_id
-		 LIMIT $5`,
-		after, tenantID, sanitizeAuditText(appID, 128), sanitizeAuditText(action, 64), limit)
-	if err != nil {
-		return nil, fmt.Errorf("store: list mcp app audit: %w", err)
-	}
-	defer rows.Close()
-	out := make([]MCPAppAuditEntry, 0, limit)
-	for rows.Next() {
-		var entry MCPAppAuditEntry
-		if err := rows.Scan(&entry.AuditID, &entry.TS, &entry.TenantID, &entry.SessionID,
-			&entry.Server, &entry.AppID, &entry.Action, &entry.Result, &entry.Detail); err != nil {
-			return nil, fmt.Errorf("store: scan mcp app audit: %w", err)
-		}
-		out = append(out, entry)
-	}
-	return out, rows.Err()
+
+	return s.sqlite.listMCPAppAudit(ctx, tenantID, appID, action, after, limit)
+
 }
 
 // sanitizeAuditText removes control characters and cuts at a rune boundary.

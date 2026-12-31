@@ -7,13 +7,11 @@
 // and never imports internal/store, so descriptors and validation stay usable
 // by config loading before any adapter exists.
 //
-// v1 compiles exactly two engines: sqlite, the embedded default core engine,
-// and postgres, an external server reached through an operator-provided DSN.
-// A Registry advertises only the engines it was constructed with; configuring
-// an unreported kind fails validation before any connection is opened. Engine
-// settings are structurally separated (SQLiteSettings, PostgresSettings), so a
-// mount that mixes engine keys is rejected instead of silently ignoring one
-// side.
+// v1 compiles exactly one engine: sqlite — github.com/liustack/sqlite, the
+// embedded private SQLite that is Keel's built-in data engine. A Registry
+// advertises only the engines it was constructed with; configuring an
+// unreported kind (for example the removed "postgres" engine) fails validation
+// before any connection is opened.
 package storageengine
 
 import (
@@ -27,12 +25,9 @@ import (
 type Kind string
 
 const (
-	// KindSQLite is the embedded, file-backed SQLite engine. It is always
-	// compiled in and is the default core engine.
+	// KindSQLite is the embedded, file-backed liustack/sqlite engine. It is
+	// always compiled in and is the one built-in engine.
 	KindSQLite Kind = "sqlite"
-	// KindPostgres is PostgreSQL reached through an external DSN. Keel ships
-	// only the client; no server binary is bundled.
-	KindPostgres Kind = "postgres"
 )
 
 // Capabilities declares what an engine actually provides. The first five fields
@@ -44,20 +39,24 @@ type Capabilities struct {
 	Durable bool `json:"durable"`
 	// Migrations means the engine owns and applies its schema idempotently.
 	Migrations bool `json:"migrations"`
-	// RowLevelSecurity means the engine itself enforces tenant isolation
-	// (PostgreSQL RLS). SQLite reports false: isolation is the repository's
-	// tenant predicates.
+	// RowLevelSecurity means the engine itself enforces tenant isolation in the
+	// database. liustack/sqlite reports false: isolation is the repository's
+	// tenant predicates, the tenant-file boundary and the guard triggers.
 	RowLevelSecurity bool `json:"rowLevelSecurity"`
 	// CrossProcessLeases means a lease/lock is visible to another process.
+	// liustack/sqlite reports false: a process-local lease plus the writer lock
+	// is the supported single-process profile.
 	CrossProcessLeases bool `json:"crossProcessLeases"`
-	// ListenNotify means the engine can push change notifications to a
-	// listener (PostgreSQL NOTIFY).
+	// ListenNotify means a database-level pub/sub channel (SQL LISTEN/NOTIFY).
+	// liustack/sqlite reports false; it pushes change notifications through its
+	// own cdc/queue API instead, which is not SQL LISTEN/NOTIFY.
 	ListenNotify bool `json:"listenNotify"`
 	// Embedded means the engine runs inside the Keel process with no external
 	// service to install or configure.
 	Embedded bool `json:"embedded"`
 	// MultiProcess means more than one process may use the same engine
-	// location. SQLite is single-process for leases; PostgreSQL is not.
+	// location for leases. liustack/sqlite is single-process for leases; its
+	// cdc/queue Follow still sees commits made by other processes.
 	MultiProcess bool `json:"multiProcess"`
 	// RequiresDSN means an operator must supply a connection string through
 	// an environment variable before the engine can open anything.
@@ -114,9 +113,8 @@ type SettingField struct {
 }
 
 // Descriptor is the truthful, read-only description of one engine. Version is
-// empty when the version is only known after the engine opens a location (the
-// server reports its own); BuiltIn marks an engine that needs no external
-// service, which in v1 is sqlite alone.
+// empty when the version is only known after the engine opens a location;
+// BuiltIn marks the compiled-in engine that needs no external service (sqlite).
 type Descriptor struct {
 	Kind         Kind           `json:"kind"`
 	DisplayName  string         `json:"displayName"`
@@ -156,10 +154,10 @@ func NewRegistry(engines ...Engine) *Registry {
 }
 
 // Builtins returns the registry of engines compiled into this binary: sqlite
-// and postgres. It is constructed fresh on every call so callers cannot mutate
-// a shared set.
+// only. It is constructed fresh on every call so callers cannot mutate a
+// shared set.
 func Builtins() *Registry {
-	return NewRegistry(SQLiteEngine{}, PostgresEngine{})
+	return NewRegistry(SQLiteEngine{})
 }
 
 // Lookup returns the engine for kind and whether it is registered. A nil

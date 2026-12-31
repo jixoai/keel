@@ -5,31 +5,25 @@
 #   1. `bash -n` on every migrated shell script and `node --check` on the
 #      migrated E2E lanes;
 #   2. the compatibility wrapper against a stub keel binary: old flags
-#      (--addr=…, -addr …), KEEL_RLS=off, --config-file and --mcp must produce a
-#      project keel.toml with [server]/[storage]/[assembly]/[mcp];
+#      (--addr=…, -addr …), --config-file and --mcp must produce a project
+#      keel.toml with [server]/[storage]/[assembly]/[mcp]; a postgres:// DSN
+#      and --disable-rls are refused (SQLite is the only engine, issue #749);
 #   3. build keel and prove the generated config loads for real:
 #      - `keel doctor --project` succeeds on the SQLite-core project;
 #      - `keel serve --project … --config …` starts on a free loopback port
 #        against the generated SQLite core config, answers /v1/health and
-#        stops cleanly (skip with KEEL_CONFIG_SMOKE_SERVE=0);
-#   4. with KEEL_CONFIG_SMOKE_PG=1: also start a throwaway PostgreSQL cluster
-#      with the system tools and prove the generated SQLite core + NON-CORE
-#      external postgres mount config loads and serves.
+#        stops cleanly (skip with KEEL_CONFIG_SMOKE_SERVE=0).
 #
 # Usage:
 #   scripts/keel-config-smoke.sh
-#   KEEL_CONFIG_SMOKE_PG=1 scripts/keel-config-smoke.sh
 #   KEEL_CONFIG_SMOKE_SERVE=0 scripts/keel-config-smoke.sh   # syntax/wrapper only
 #
-# Requires: bash 3.2+, node (syntax step), go (serve step); PostgreSQL 18
-# tools only for the optional external-mount PG step.
+# Requires: bash 3.2+, node (syntax step), go (serve step). No PostgreSQL.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/keel-config-smoke.XXXXXX")"
 SERVE_PID=""
-PG_STARTED=0
-TEMP_PG_LIB=""
 FAILURES=0
 PORT=""
 
@@ -43,11 +37,6 @@ cleanup() {
     kill -TERM "$SERVE_PID" 2>/dev/null || true
     for _ in $(seq 1 50); do kill -0 "$SERVE_PID" 2>/dev/null || break; sleep 0.1; done
     kill -KILL "$SERVE_PID" 2>/dev/null || true
-  fi
-  if [[ "$PG_STARTED" == "1" && -n "$TEMP_PG_LIB" ]]; then
-    # shellcheck source=lib/temp-pg.sh
-    source "$TEMP_PG_LIB"
-    temp_pg_stop "$WORK/pg"
   fi
   rm -rf "$WORK"
   exit "$code"
@@ -125,7 +114,7 @@ chmod +x "$WORK/stub-keel"
 printf 'version = 1\n' >"$WORK/assembly.toml"
 printf '{"mcpServers":{}}\n' >"$WORK/mcp.json"
 if STUB_TOML="$WORK/keel.toml" STUB_GLOBAL="$WORK/global.toml" \
-  KEEL_RLS=off KEEL_DSN='postgres://smoke@127.0.0.1/smoke' \
+  KEEL_DSN="sqlite:$WORK/compat-legacy.db" \
   bash "$ROOT/scripts/lib/keel-serve-compat.sh" "$WORK/stub-keel" serve \
     --addr=127.0.0.1:13600 \
     --tenant=11111111-2222-3333-4444-555555555555 \
@@ -141,10 +130,7 @@ if STUB_TOML="$WORK/keel.toml" STUB_GLOBAL="$WORK/global.toml" \
     '[[storage.mounts]]' \
     'name = "local"' \
     'engine = "sqlite"' \
-    'name = "external-pg"' \
-    'engine = "postgres"' \
-    'dsn_env = "KEEL_SERVE_COMPAT_DSN"' \
-    'disable_rls = true' \
+    "path = \"$WORK/compat-legacy.db\"" \
     "file = \"$WORK/assembly.toml\"" \
     "config = \"$WORK/mcp.json\""; do
     if grep -F -q "$want" "$WORK/keel.toml"; then
@@ -182,6 +168,17 @@ else
   FAILURES=$((FAILURES + 1))
 fi
 
+# A postgres:// DSN was removed with the postgres engine: the wrapper must refuse it.
+if KEEL_DSN='postgres://smoke@127.0.0.1/smoke' bash "$ROOT/scripts/lib/keel-serve-compat.sh" "$WORK/stub-keel" serve --addr 127.0.0.1:13600 --auth local-only >/dev/null 2>"$WORK/pg-err.log"; then
+  say "FAIL wrapper accepted a postgres:// DSN"
+  FAILURES=$((FAILURES + 1))
+elif grep -q 'postgres:// DSN was removed' "$WORK/pg-err.log"; then
+  say "ok   wrapper rejects a postgres:// DSN"
+else
+  say "FAIL wrapper postgres DSN error is unclear: $(cat "$WORK/pg-err.log")"
+  FAILURES=$((FAILURES + 1))
+fi
+
 # A sqlite:<path> DSN is the core mount itself: the wrapper must emit a SQLite
 # core with no postgres mount, and the generated config must load.
 if STUB_TOML="$WORK/keel-sqlite.toml" STUB_GLOBAL="$WORK/global-sqlite.toml" \
@@ -207,52 +204,57 @@ else
   FAILURES=$((FAILURES + 1))
 fi
 
-say "== config generator (--dsn-env legacy alias => SQLite core + non-core postgres mount)"
-# The legacy --dsn-env spelling must never produce a postgres core mount: the
-# generator writes a SQLite core (default <dir>/runtime.db) plus a non-core
-# external postgres mount for board/superagent.
+say "== config generator (SQLite-only mount)"
+# The generator writes a SQLite core mount; a missing --sqlite-path is a clear
+# error, and no removed PG mount key or engine can appear in its output.
 # shellcheck source=lib/keel-project-config.sh
 source "$ROOT/scripts/lib/keel-project-config.sh"
 GEN_DIR="$WORK/generator"
 GEN_RESULT="$(keel_write_serve_project "$GEN_DIR" \
     --addr 127.0.0.1:13602 --auth local-only --tenant 11111111-2222-3333-4444-555555555555 \
-    --dsn-env KEEL_LEGACY_PG 2>"$WORK/gen-err.log")" && GEN_RC=0 || GEN_RC=$?
+    --sqlite-path "$GEN_DIR/core.db" 2>"$WORK/gen-err.log")" && GEN_RC=0 || GEN_RC=$?
 if [[ "$GEN_RC" == "0" ]]; then
   if grep -F -q 'core_mount = "local"' "$GEN_DIR/keel.toml" &&
      grep -F -q 'engine = "sqlite"' "$GEN_DIR/keel.toml" &&
-     grep -F -q "path = \"$GEN_DIR/runtime.db\"" "$GEN_DIR/keel.toml" &&
-     grep -F -q 'name = "external-pg"' "$GEN_DIR/keel.toml" &&
-     grep -F -q 'engine = "postgres"' "$GEN_DIR/keel.toml" &&
-     grep -F -q 'dsn_env = "KEEL_LEGACY_PG"' "$GEN_DIR/keel.toml" &&
-     ! grep -F -q 'core_mount = "external-pg"' "$GEN_DIR/keel.toml"; then
-    say "ok   --dsn-env generator writes SQLite core + non-core external postgres mount"
+     grep -F -q "path = \"$GEN_DIR/core.db\"" "$GEN_DIR/keel.toml" &&
+     ! grep -E -q 'engine = "postgres"|dsn_env|disable_rls' "$GEN_DIR/keel.toml"; then
+    say "ok   generator writes a SQLite-only mount"
   else
-    say "FAIL --dsn-env generator shape is wrong"
+    say "FAIL generator shape is wrong"
     cat "$GEN_DIR/keel.toml" >&2
     FAILURES=$((FAILURES + 1))
   fi
 else
-  say "FAIL --dsn-env generator exited non-zero: $(cat "$WORK/gen-err.log" 2>/dev/null)"
+  say "FAIL generator exited non-zero: $(cat "$WORK/gen-err.log" 2>/dev/null)"
   FAILURES=$((FAILURES + 1))
 fi
-# The JS generator uses the same shape (sqlitePath default when only dsnEnv is given).
+if keel_write_serve_project "$WORK/generator-missing" \
+    --addr 127.0.0.1:13603 --auth local-only >/dev/null 2>"$WORK/gen-missing.log"; then
+  say "FAIL generator accepted a missing --sqlite-path"
+  FAILURES=$((FAILURES + 1))
+elif grep -q 'sqlite-path is required' "$WORK/gen-missing.log"; then
+  say "ok   generator requires --sqlite-path"
+else
+  say "FAIL generator missing-path error is unclear: $(cat "$WORK/gen-missing.log")"
+  FAILURES=$((FAILURES + 1))
+fi
+# The JS generator uses the same shape.
 if command -v node >/dev/null 2>&1; then
   if node -e '
     const { writeServeProject } = require(process.argv[1]);
-    writeServeProject(process.argv[2], { addr: "127.0.0.1:13603", auth: "local-only", tenant: "11111111-2222-3333-4444-555555555555", dsnEnv: "KEEL_LEGACY_PG" });
+    writeServeProject(process.argv[2], { addr: "127.0.0.1:13604", auth: "local-only", tenant: "11111111-2222-3333-4444-555555555555", sqlitePath: process.argv[2] + "/core.db" });
   ' "$ROOT/scripts/lib/keel-project-config.mjs" "$WORK/gen-js" 2>"$WORK/gen-js-err.log"; then
     if grep -F -q 'engine = "sqlite"' "$WORK/gen-js/keel.toml" &&
-       grep -F -q 'engine = "postgres"' "$WORK/gen-js/keel.toml" &&
-       grep -F -q 'dsn_env = "KEEL_LEGACY_PG"' "$WORK/gen-js/keel.toml" &&
-       ! grep -F -q 'core_mount = "external-pg"' "$WORK/gen-js/keel.toml"; then
-      say "ok   JS --dsnEnv generator writes SQLite core + non-core external postgres mount"
+       grep -F -q 'core_mount = "local"' "$WORK/gen-js/keel.toml" &&
+       ! grep -E -q 'engine = "postgres"|dsn_env|disable_rls' "$WORK/gen-js/keel.toml"; then
+      say "ok   JS generator writes a SQLite-only mount"
     else
-      say "FAIL JS --dsnEnv generator shape is wrong"
+      say "FAIL JS generator shape is wrong"
       cat "$WORK/gen-js/keel.toml" >&2
       FAILURES=$((FAILURES + 1))
     fi
   else
-    say "FAIL JS --dsnEnv generator failed: $(cat "$WORK/gen-js-err.log" 2>/dev/null)"
+    say "FAIL JS generator failed: $(cat "$WORK/gen-js-err.log" 2>/dev/null)"
     FAILURES=$((FAILURES + 1))
   fi
 fi
@@ -325,73 +327,6 @@ else
         SERVE_PID=""
       fi
     fi
-  fi
-fi
-
-say "== external PostgreSQL mount (optional, KEEL_CONFIG_SMOKE_PG=1)"
-if [[ "${KEEL_CONFIG_SMOKE_PG:-0}" != "1" ]]; then
-  say "skip (set KEEL_CONFIG_SMOKE_PG=1 to prove a SQLite core + external postgres mount config loads)"
-elif [[ ! -x "$WORK/keel" ]]; then
-  say "skip (real serve build did not run; set KEEL_CONFIG_SMOKE_SERVE=1 too)"
-else
-  for tool in initdb pg_ctl psql lsof; do
-    command -v "$tool" >/dev/null 2>&1 || { fail "missing $tool for KEEL_CONFIG_SMOKE_PG=1"; exit 1; }
-  done
-  TEMP_PG_LIB="$ROOT/scripts/lib/temp-pg.sh"
-  # shellcheck source=lib/temp-pg.sh
-  source "$TEMP_PG_LIB"
-  PG_PORT=""
-  for candidate in $(seq 13770 13799); do
-    if ! lsof -nP -iTCP:"$candidate" -sTCP:LISTEN >/dev/null 2>&1; then PG_PORT="$candidate"; break; fi
-  done
-  if [[ -z "$PG_PORT" ]]; then
-    fail "no free PostgreSQL port in 13770-13799"
-  elif ! DSN="$(temp_pg_start "$WORK/pg" "$PG_PORT" keel_smoke)"; then
-    fail "initdb/pg_ctl failed; see $WORK/pg/initdb.log"
-    cat "$WORK/pg/initdb.log" >&2 2>/dev/null || true
-  else
-    PG_STARTED=1
-    if [[ -z "$DSN" ]]; then
-      fail "temp_pg_start returned no DSN"
-    else
-      # shellcheck source=lib/keel-project-config.sh
-      source "$ROOT/scripts/lib/keel-project-config.sh"
-      PG_PROJECT="$WORK/pg-project"
-      if ! keel_write_serve_project "$PG_PROJECT" \
-          --addr "127.0.0.1:13641" --auth local-only \
-          --tenant 11111111-2222-3333-4444-555555555555 \
-          --sqlite-path "$WORK/pg-core/keel.db" \
-          --external-pg-env KEEL_DSN --external-pg-name external-pg >/dev/null; then
-        fail "could not write the external-mount smoke config"
-      else
-        if grep -F -q 'core_mount = "local"' "$PG_PROJECT/keel.toml" &&
-           grep -F -q 'name = "external-pg"' "$PG_PROJECT/keel.toml" &&
-           grep -F -q 'engine = "postgres"' "$PG_PROJECT/keel.toml" &&
-           ! grep -F -q 'core_mount = "external-pg"' "$PG_PROJECT/keel.toml"; then
-          say "ok   external mount config keeps SQLite core + non-core postgres mount"
-        else
-          fail "external mount config shape is wrong: $(cat "$PG_PROJECT/keel.toml")"
-        fi
-        mkdir -p "$WORK/pg-home"
-        cp "$PG_PROJECT/global.toml" "$WORK/pg-home/config.toml"
-        if KEEL_HOME="$WORK/pg-home" KEEL_DSN="$DSN" KEEL_AUTH=local-only \
-            KEEL_SERVE_TENANT=11111111-2222-3333-4444-555555555555 \
-            "$WORK/keel" doctor --project "$PG_PROJECT" >"$WORK/pg-doctor.out" 2>&1; then
-          if grep -F -q 'core_mount=local engine=sqlite' "$WORK/pg-doctor.out" &&
-             grep -F -q 'mount external-pg' "$WORK/pg-doctor.out"; then
-            say "ok   keel doctor loaded the SQLite core + external postgres mount config"
-          else
-            fail "keel doctor output missed the SQLite core or external mount"
-            cat "$WORK/pg-doctor.out" >&2
-          fi
-        else
-          fail "keel doctor rejected the SQLite core + external postgres mount config"
-          cat "$WORK/pg-doctor.out" >&2
-        fi
-      fi
-    fi
-    temp_pg_stop "$WORK/pg"
-    PG_STARTED=0
   fi
 fi
 

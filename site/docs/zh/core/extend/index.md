@@ -25,7 +25,7 @@ Keel 只有两种扩展哲学，适用哪一种取决于**你要改的是什么�
 | 交付一个插件包（工具、hook、触发器、UI 或槽位贡献） | 带 `provides`/`contributes`/`slots` 的 `plugin.yaml` 包（`internal/pluginpkg/manifest.go:142`），经 `/v1/plugins` 安装 | [Harness 插件](/zh/harness/plugins/) · 冻结契约见 `docs/PLUGIN-EXTENSIBILITY.md:1` |
 | 为某个部署/模式/预设覆盖一个服务行 | 装配行覆盖：base → mode → preset → `config.toml`，按 row id 命中（`internal/assembly`、`docs/ASSEMBLY.md:41`） | [写一个服务描述符](/zh/core/extend/service-descriptor) |
 | 加新事件 kind | 仓内变更：`kindRegistry` + `internal/store` 常量 + 转录/SSE/R1 规则同步移动 | [事件与协议](/zh/core/events) |
-| 改存储或加表 | 仓内变更：`internal/store/schema.sql` 或带编号的内核迁移 | [存储与运行](/zh/core/storage) |
+| 改存储或加表 | 仓内变更：SQLite 适配器的版本化 schema（`internal/store/sqliteadapter/schema.go`、`schema_v*.go`） | [存储与运行](/zh/core/storage) |
 | 做 UI | Harness API + SSE（版本化 `/v1`，能力探测） | [Harness API 参考](/zh/core/agentapi) |
 
 ## 两条硬规则

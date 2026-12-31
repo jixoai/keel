@@ -477,7 +477,7 @@ func TestManagerCoreDSNIsAccepted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewLayout: %v", err)
 	}
-	cfg, err := StoreConfig(core, layout, nil)
+	cfg, err := StoreConfig(core, layout)
 	if err != nil {
 		t.Fatalf("StoreConfig: %v", err)
 	}

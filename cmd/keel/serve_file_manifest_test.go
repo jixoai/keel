@@ -28,9 +28,6 @@ func TestNewFileServiceWiresSQLiteManifest(t *testing.T) {
 		t.Fatalf("open sqlite store: %v", err)
 	}
 	t.Cleanup(st.Close)
-	if st.PoolForTest() != nil {
-		t.Fatal("SQLite store exposes a pool; this test is not exercising the nil-pool path")
-	}
 	tenant, session := uuid.New(), uuid.New()
 	if created, err := st.CreateTenantReport(ctx, tenant, "serve-file-manifest"); err != nil || !created {
 		t.Fatalf("create tenant: created=%v err=%v", created, err)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 
@@ -127,8 +126,8 @@ func TestDefinitionOwnsOnlyBoardRows(t *testing.T) {
 		!strings.Contains(tenantTables, "board_tenant_blob_keys") {
 		t.Fatalf("tenant tables = %v", def.TenantTables)
 	}
-	if len(def.PostgresMigrations) == 0 || len(def.SQLiteMigrations) == 0 {
-		t.Fatal("board definition has no migrations")
+	if len(def.SQLiteMigrations) == 0 {
+		t.Fatal("board definition has no SQLite migrations")
 	}
 }
 
@@ -136,61 +135,6 @@ func TestNewRequiresANamespace(t *testing.T) {
 	if _, err := boardconfigstore.New(nil); err == nil {
 		t.Fatal("New(nil) succeeded")
 	}
-}
-
-func TestPostgresBoardNamespace(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	ctx := context.Background()
-	schema := "boardcfg_" + strings.ReplaceAll(uuid.NewString()[:8], "-", "")
-	provider, err := pluginstorage.NewPostgres(pluginstorage.PostgresConfig{
-		DSN: dsn,
-		Schemas: map[pluginstorage.NamespaceName]string{
-			pluginstorage.NamespaceBoard: schema,
-		},
-	}, []pluginstorage.Definition{boardconfigstore.Definition()})
-	if err != nil {
-		t.Fatalf("new provider: %v", err)
-	}
-	defer provider.Close()
-	ns, err := provider.Open(ctx, pluginstorage.NamespaceBoard)
-	if err != nil {
-		t.Fatalf("open board namespace: %v", err)
-	}
-	store, err := boardconfigstore.New(ns)
-	if err != nil {
-		t.Fatalf("new store: %v", err)
-	}
-	exerciseStore(t, store)
-
-	// The core catalog does not carry the rows: the table exists only in the
-	// board namespace schema.
-	var inPublic bool
-	if err := ns.DB().QueryRow(ctx, `SELECT to_regclass('public.board_tenant_sync_entries') IS NOT NULL`).Scan(&inPublic); err != nil {
-		t.Fatalf("probe public: %v", err)
-	}
-	if inPublic {
-		t.Fatal("board_tenant_sync_entries exists in the public (core) schema")
-	}
-	t.Cleanup(func() {
-		cleanup, err := pluginstorage.NewPostgres(pluginstorage.PostgresConfig{
-			DSN: dsn,
-			Schemas: map[pluginstorage.NamespaceName]string{
-				pluginstorage.NamespaceBoard: schema,
-			},
-		}, []pluginstorage.Definition{boardconfigstore.Definition()})
-		if err != nil {
-			return
-		}
-		defer cleanup.Close()
-		handle, err := cleanup.Open(context.Background(), pluginstorage.NamespaceBoard)
-		if err != nil {
-			return
-		}
-		_, _ = handle.DB().Exec(context.Background(), `DROP SCHEMA IF EXISTS "`+schema+`" CASCADE`)
-	})
 }
 
 type fakeNamespace struct{ name pluginstorage.NamespaceName }

@@ -272,22 +272,6 @@ func TestSuperagentEnabledNeedsStoragePath(t *testing.T) {
 // namespace comes from the mount (its schema or its derived file), never from
 // the core DSN or a module key.
 func TestSuperagentStorageConfigFromBinding(t *testing.T) {
-	pgMount := storageengine.MountSpec{
-		Name: "team-pg", Engine: storageengine.KindPostgres,
-		Postgres: &storageengine.PostgresSettings{DSNEnv: "TEAM_DSN", Schema: "keel_team"},
-	}
-	pgLayout, err := storagemount.NewLayout(pgMount)
-	if err != nil {
-		t.Fatalf("NewLayout: %v", err)
-	}
-	pg := superagentStorageConfigForServe(superagentBinding{
-		Mount: pgMount, Layout: pgLayout, DSN: "postgres://team/db",
-	}, serveOptions{DisableRLS: true})
-	if pg.Backend != pluginstorage.KindPostgres || pg.DSN != "postgres://team/db" ||
-		pg.Schema != "keel_team_superagent" || !pg.DisableRLS {
-		t.Fatalf("postgres mapping = %+v", pg)
-	}
-
 	localMount := storageengine.MountSpec{
 		Name: "local", Engine: storageengine.KindSQLite,
 		SQLite: &storageengine.SQLiteSettings{Path: "/data/keel.db", BusyTimeout: 2 * time.Second},

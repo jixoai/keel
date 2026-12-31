@@ -89,9 +89,9 @@ TOML
 ./keel serve --project .
 ```
 
-外部 PostgreSQL 数据库是显式的 `[[storage.mounts]] engine = "postgres"` mount
-（`dsn_env` 只写环境变量名），不内嵌、不下载。真实部署用 `auth = "required"` +
-`keel admin bootstrap --project .` + 用户名/密码（见[运维](/zh/harness/operations)）。
+PostgreSQL 已删除（issue #749）：`engine = "postgres"` 与 `dsn_env` 在配置加载阶段被拒绝；需要
+独立命名空间文件时在 `[[storage.mounts]]` 里声明更多 `engine = "sqlite"` mount。真实部署用
+`auth = "required"` + `keel admin bootstrap --project .` + 用户名/密码（见[运维](/zh/harness/operations)）。
 
 ```bash
 # 3. 建会话、提交输入、读已提交事件
@@ -146,10 +146,10 @@ Core 主线由原理页与扩展路径组成：
 | [架构](/zh/core/architecture) | 账本、内核、服务图、loadout、handoff、背压分别是什么，边界在哪？ |
 | [事件与协议](/zh/core/events) | 事件种类有哪些？提交如何分类、如何幂等？SSE 保证什么？ |
 | [Harness API 参考](/zh/core/agentapi) | 每个 HTTP 面有哪些端点？请求/响应形状与错误码是什么？ |
-| [存储与运行](/zh/core/storage) | 数据怎么存（SQLite 默认 / 外部 PostgreSQL mount、分块、CAS）？请求怎么分池？内存预算多少？ |
+| [存储与运行](/zh/core/storage) | 数据怎么存（唯一内嵌的 liustack/SQLite 引擎、分块、CAS）？请求怎么分池？内存预算多少？ |
 | [Loadout 与装配](/zh/core/assembly) | base、mode、preset 与 `config.toml` 如何叠加？row id 覆盖的是什么？ |
 | [放置与队列](/zh/core/placement) | 组、租约与 queued 202 准入怎么计数？什么时候才是 429？ |
-| [租户与配额](/zh/core/tenancy) | `keel serve` 与 `cmd/runtime` 下的租户、RLS 与两套配额词汇怎么工作？ |
+| [租户与配额](/zh/core/tenancy) | `keel serve` 与 `cmd/runtime` 下的租户、租户文件边界与两套配额词汇怎么工作？ |
 | [文件与 Blob](/zh/core/files) | file manifest、tree object、CAS、GC 与缩略图之间是什么关系？ |
 | [会话查询](/zh/core/session-query) | search、export、deliverables、task panel 与 file preview 怎么读一个会话？ |
 | [扩展地图](/zh/core/extend/) | 我想改 X——该用哪个接缝？ |

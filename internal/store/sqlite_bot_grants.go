@@ -142,7 +142,7 @@ func (b *sqliteBackend) updateBotWithGrantReplacement(
 		if err != nil {
 			return err
 		}
-		oldAvatar, err := botAvatarBlobInTx(ctx, true, tx, record.TenantID, record.ID)
+		oldAvatar, err := botAvatarBlobInTx(ctx, tx, record.TenantID, record.ID)
 		if err != nil {
 			return err
 		}
@@ -161,7 +161,7 @@ func (b *sqliteBackend) updateBotWithGrantReplacement(
 			sqliteBoolArg(record.Archived), now, sqliteBoolArg(expectedArchived),
 			record.ProfileID.String()))
 		if err == nil {
-			return syncIdentityResourceBlob(ctx, true, tx, record.TenantID,
+			return syncIdentityResourceBlob(ctx, tx, record.TenantID,
 				resourceTypeBot, record.ID, oldAvatar, botAvatarBlobID(record.Avatar))
 		}
 		if !errors.Is(err, ErrNotFound) {

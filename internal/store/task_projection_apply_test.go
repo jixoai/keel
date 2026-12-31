@@ -1,7 +1,8 @@
 package store
 
 // Task-projection freshness primitives (jixoai/keel#137): the ledger/projection
-// head probe and the atomic event+card apply, on both dialects.
+// head probe and the atomic event+card apply on SQLite (the only backend, issue
+// #749).
 //
 // The probe tests pin the two sequences the repair compares. The atomicity
 // tests pin the property the repair relies on: the event row and its card row
@@ -120,95 +121,4 @@ func appendSQLiteEvent(t *testing.T, st *Store, tenant, session uuid.UUID, kind 
 		t.Fatalf("append %s: %v", kind, err)
 	}
 	return seq
-}
-
-// TestPostgresApplyTaskProjectionIsAtomic is the PostgreSQL form of the same
-// contract: the card half fails on the tenant-wide task uniqueness and the
-// event insert rolls back with it.
-func TestPostgresApplyTaskProjectionIsAtomic(t *testing.T) {
-	st := readyTestStore(t)
-	ctx := context.Background()
-	tenant, sessionA, sessionB := uuid.New(), uuid.New(), uuid.New()
-	taskID := uuid.New()
-	t.Cleanup(func() {
-		for _, statement := range []string{
-			`DELETE FROM task_events WHERE tenant_id = $1`,
-			`DELETE FROM task_cards WHERE tenant_id = $1`,
-			`DELETE FROM events WHERE tenant_id = $1`,
-			`DELETE FROM sessions WHERE tenant_id = $1`,
-			`DELETE FROM tenants WHERE tenant_id = $1`,
-		} {
-			if _, err := st.PoolForTest().Exec(context.Background(), statement, tenant); err != nil {
-				t.Logf("cleanup %q: %v", statement, err)
-			}
-		}
-	})
-	if created, err := st.CreateTenantReport(ctx, tenant, "pg-task-atomic"); err != nil || !created {
-		t.Fatalf("create tenant: created=%v err=%v", created, err)
-	}
-	for _, session := range []uuid.UUID{sessionA, sessionB} {
-		if err := st.CreateSession(ctx, tenant, session); err != nil {
-			t.Fatalf("create session: %v", err)
-		}
-	}
-	if err := st.UpsertTaskCardRow(ctx, TaskCardRow{
-		TenantID: tenant, SessionID: sessionA, TaskID: taskID,
-		Title: "already here", Status: "open", CreatedSeq: 1, UpdatedSeq: 1,
-	}); err != nil {
-		t.Fatalf("seed card: %v", err)
-	}
-	err := st.ApplyTaskProjection(ctx, tenant, sessionB, TaskEventRow{
-		TenantID: tenant, SessionID: sessionB, Seq: 7, TaskID: taskID,
-		Kind: "task.created", Payload: []byte(`{"taskId":"` + taskID.String() + `"}`),
-	}, &TaskCardRow{
-		TenantID: tenant, SessionID: sessionB, TaskID: taskID,
-		Title: "conflicting", Status: "open", CreatedSeq: 7, UpdatedSeq: 7,
-	})
-	if err == nil {
-		t.Fatalf("apply accepted a card that violates the tenant-wide task uniqueness")
-	}
-	if count, countErr := st.CountTaskEvents(ctx, tenant, sessionB); countErr != nil || count != 0 {
-		t.Fatalf("session B projection rows after the failed apply = %d (%v), want 0: the event row outlived its card row", count, countErr)
-	}
-}
-
-// TestPostgresTaskProjectionProbe is the PostgreSQL form of the probe test: a
-// session-scoped MAX over task kinds, bounded by beforeSeq.
-func TestPostgresTaskProjectionProbe(t *testing.T) {
-	st := readyTestStore(t)
-	ctx := context.Background()
-	tenant, session := uuid.New(), uuid.New()
-	t.Cleanup(func() {
-		for _, statement := range []string{
-			`DELETE FROM task_events WHERE tenant_id = $1`,
-			`DELETE FROM events WHERE tenant_id = $1`,
-			`DELETE FROM sessions WHERE tenant_id = $1`,
-			`DELETE FROM tenants WHERE tenant_id = $1`,
-		} {
-			if _, err := st.PoolForTest().Exec(context.Background(), statement, tenant); err != nil {
-				t.Logf("cleanup %q: %v", statement, err)
-			}
-		}
-	})
-	if created, err := st.CreateTenantReport(ctx, tenant, "pg-task-probe"); err != nil || !created {
-		t.Fatalf("create tenant: created=%v err=%v", created, err)
-	}
-	if err := st.CreateSession(ctx, tenant, session); err != nil {
-		t.Fatalf("create session: %v", err)
-	}
-	created := appendSQLiteEvent(t, st, tenant, session, "task.created")
-	updated := appendSQLiteEvent(t, st, tenant, session, "task.updated")
-	appendSQLiteEvent(t, st, tenant, session, "user.message")
-
-	head, err := st.TaskLedgerSeq(ctx, tenant, session, 0)
-	if err != nil || head != updated {
-		t.Fatalf("task ledger head = %d (%v), want %d", head, err, updated)
-	}
-	before, err := st.TaskLedgerSeq(ctx, tenant, session, updated)
-	if err != nil || before != created {
-		t.Fatalf("task ledger seq below %d = %d (%v), want %d", updated, before, err, created)
-	}
-	if seq, err := st.TaskProjectionSeq(ctx, tenant, session); err != nil || seq != 0 {
-		t.Fatalf("empty projection head = %d (%v), want 0", seq, err)
-	}
 }

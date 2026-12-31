@@ -103,7 +103,7 @@ A commit carries exactly one idempotency key, and the kind decides which space i
   is an error, not a silent ignore
 
 The uniqueness scope is `(tenant_id, session_id, dedupe_key)` — a partial unique index
-(`internal/store/schema.sql:127`). Consequences:
+(`internal/store/sqliteadapter/schema.go:518`). Consequences:
 
 - **Retrying the same input is safe.** `POST /v1/sessions/{id}/input` with the same `requestId`
   returns the same submission (verified response: `{"created":true,"requestId":"…","seq":1,…}`);
@@ -112,7 +112,7 @@ The uniqueness scope is `(tenant_id, session_id, dedupe_key)` — a partial uniq
 - **Tool side effects are at-least-once, the log is exactly-once.** The execution layer may run a
   tool twice (crash recovery, handoff), but a dedupe key can only be inserted once per session, so
   the final log holds exactly one result per `toolCallId`. Replay-safe ≠ exactly-once, and the
-  framework does not pretend otherwise (`docs/ARCHITECTURE.md:57`).
+  framework does not pretend otherwise (`docs/ARCHITECTURE.md:56`).
 - Comparing payloads ignores formatting: the same request with re-ordered keys or different
   whitespace is still the same request (`samePayload`/`canonicalJSON`, `internal/kernel/validate.go:717`).
 
@@ -153,7 +153,7 @@ it to answer a harder question: **is any input still unanswered?**
   assistant carrying `inputSeqs`, inputs are judged by the watermark; from that point on,
   `inputSeqs` decides. `runs.pending_input` and `runs.read_watermark` survive a takeover precisely
   so a drain/kill/exit does not swallow unread input
-  (`internal/store/schema.sql:579`, `docs/HANDOFF.md:156`).
+  (`internal/store/sqliteadapter/schema_v31.go:67`, `docs/HANDOFF.md:156`).
 
 ## 6. Settling: the status policy
 
@@ -180,7 +180,7 @@ events with a cursor. `GET /v1/sessions/{id}/events/stream?after=<seq>` is the S
 `id:` field of a frame is the event `seq`, so an SSE client resumes with `Last-Event-ID` (or
 `after`) and never misses committed events. On the SQLite core, session subscribers are woken by
 the store's per-tenant liustack cdc/queue watcher (`cdc.Watch("events")` + `queue.Follow`,
-`internal/store/cdc_watch.go:446`): each append coalesces into a per-session wake, a lost change
+`internal/store/cdc_watch.go:509`): each append coalesces into a per-session wake, a lost change
 signal (`cdc.ErrChangesLost` / `queue.ErrGap`) wakes every tenant subscriber coarsely, and each
 handler re-reads the ledger after its cursor (`internal/store/cdc_watch.go:25`,
 `internal/store/cdc_watch.go:26`). The fallback scan is 30s on SQLite
@@ -194,7 +194,7 @@ pages), `after=<seq>` the exclusive lower cursor (newer pages), and the two cann
 (400); `turns=<n>` is the turn boundaries per page — default 100, max 500
 (`internal/kernel/range.go:28`, `internal/kernel/range.go:29`). A turn boundary is a committed,
 non-guide `user.message` (the guide filter is in the boundary queries:
-`internal/kernel/sqlite_range.go:84`, `internal/kernel/pg_range.go:65`, `internal/kernel/mem_range.go:99`); guide input joins the
+`internal/kernel/sqlite_range.go:84`, `internal/kernel/mem_range.go:99`); guide input joins the
 running turn and never opens a segment, a session without boundaries is one implicit segment from
 seq 1, and the running open turn is the newest segment (`internal/kernel/range.go:12`). Each event
 is its own `id: <seq>` / `event: <kind>` frame, followed by a terminal `event: range` metadata

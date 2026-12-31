@@ -1,11 +1,7 @@
-// Storage backend selection and the fail-closed guard for unimplemented
-// operations.
-//
-// A deployment selects exactly one dialect. Backend is the explicit setting;
-// when it is empty the DSN scheme decides (postgres:// or sqlite:). There is no
-// default, no fallback and no shared "try one then the other" path: an unknown
-// name, an ambiguous DSN or a backend/DSN mismatch fails Open with
-// ErrBackendUnsupported before any connection is made.
+// Storage backend selection. SQLite (github.com/liustack/sqlite) is the one
+// compiled engine (issue #749): the PostgreSQL engine and its driver are gone,
+// and any selection that names another backend or a PostgreSQL DSN fails
+// Open with ErrBackendUnsupported before anything is opened.
 package store
 
 import (
@@ -22,10 +18,9 @@ import (
 type Backend string
 
 const (
-	// BackendPostgres is the full-feature PostgreSQL backend (pgadapter).
-	BackendPostgres Backend = "postgres"
 	// BackendSQLite is the embedded file-backed SQLite backend
-	// (sqliteadapter). It supports the core subset listed in sqlite_backend.go.
+	// (sqliteadapter, backed by github.com/liustack/sqlite). It is the only
+	// backend.
 	BackendSQLite Backend = "sqlite"
 )
 
@@ -34,47 +29,45 @@ const (
 var ErrBackendUnsupported = errors.New("store: unsupported storage backend")
 
 // unsupportedBackend renders a selection error that always names the supported
-// backends.
+// backend.
 func unsupportedBackend(format string, args ...any) error {
-	return fmt.Errorf("%w: %s (supported backends: %s, %s)",
-		ErrBackendUnsupported, fmt.Sprintf(format, args...), BackendPostgres, BackendSQLite)
+	return fmt.Errorf("%w: %s (supported backends: %s)",
+		ErrBackendUnsupported, fmt.Sprintf(format, args...), BackendSQLite)
 }
 
-// resolveBackend validates and returns the selected dialect.
+// resolveBackend validates and returns the selected dialect. SQLite is the only
+// compiled engine: empty Backend infers sqlite from a sqlite: DSN, an explicit
+// "sqlite" is accepted, and every other value (including the removed
+// "postgres") or a postgres:// DSN is refused.
 func (c Config) resolveBackend() (Backend, error) {
 	dsn := strings.TrimSpace(c.DSN)
 	configured := strings.ToLower(strings.TrimSpace(string(c.Backend)))
 	switch configured {
 	case "":
 		switch {
-		case isPostgresDSN(dsn):
-			return BackendPostgres, nil
 		case isSQLiteDSN(dsn):
 			return BackendSQLite, nil
+		case isRemovedPostgresDSN(dsn):
+			return "", unsupportedBackend("backend \"postgres\" was removed; use SQLite (sqlite:<path>)")
 		case dsn == "":
 			return "", unsupportedBackend("no backend or DSN was configured")
 		default:
 			return "", unsupportedBackend("cannot infer the backend from DSN %q", c.DSN)
 		}
-	case string(BackendPostgres):
-		if isSQLiteDSN(dsn) {
-			return "", unsupportedBackend("backend %q does not accept a SQLite DSN", BackendPostgres)
-		}
-		if dsn == "" {
-			return "", unsupportedBackend("backend %q requires a DSN", BackendPostgres)
-		}
-		return BackendPostgres, nil
 	case string(BackendSQLite):
-		if isPostgresDSN(dsn) {
+		if isRemovedPostgresDSN(dsn) {
 			return "", unsupportedBackend("backend %q does not accept a PostgreSQL DSN", BackendSQLite)
 		}
 		return BackendSQLite, nil
 	default:
+		if configured == "postgres" {
+			return "", unsupportedBackend("backend %q was removed; use SQLite", c.Backend)
+		}
 		return "", unsupportedBackend("unknown backend %q", c.Backend)
 	}
 }
 
-func isPostgresDSN(dsn string) bool {
+func isRemovedPostgresDSN(dsn string) bool {
 	lower := strings.ToLower(strings.TrimSpace(dsn))
 	return strings.HasPrefix(lower, "postgres://") || strings.HasPrefix(lower, "postgresql://")
 }
@@ -93,7 +86,7 @@ func sqlitePathFromDSN(dsn string) (string, error) {
 	}
 	lower := strings.ToLower(raw)
 	switch {
-	case isPostgresDSN(raw):
+	case isRemovedPostgresDSN(raw):
 		return "", unsupportedBackend("backend %q does not accept a PostgreSQL DSN", BackendSQLite)
 	case strings.HasPrefix(lower, "sqlite:"):
 		raw = strings.TrimSpace(raw[len("sqlite:"):])
@@ -144,26 +137,11 @@ func isASCIIAlpha(b byte) bool {
 	return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
 }
 
-// RequirePostgres reports ErrUnsupported when this Store is not backed by the
-// PostgreSQL adapter. Legacy operator-only paths that still unconditionally
-// construct PG-only components call it right after Open: the PostgreSQL handle
-// is nil on SQLite, and handing that typed-nil pool to those components would
-// panic instead of failing closed. Production boot paths do not call it:
-// cmd/runtime, cmd/keel admin and keel serve all run on the SQLite kernel
-// (streaming/lite storage); PostgreSQL remains only an external mount provider
-// for non-core namespaces (board/superagent/plugins).
-func (s *Store) RequirePostgres() error {
-	if s == nil || s.pool == nil || s.Backend() != BackendPostgres {
-		return fmt.Errorf("%w: this command requires the PostgreSQL backend; the runtime/admin operator graph is not ported to SQLite", ErrUnsupported)
-	}
-	return nil
-}
-
-// failClosedDB is the operator pool of a backend whose full Store surface is
-// not implemented. Any statement that is not routed through the explicitly
-// supported subset reaches this guard and returns ErrUnsupported. It never
-// forwards SQL to SQLite, so a PostgreSQL-shaped query cannot accidentally
-// succeed (or fail with a misleading "no such table") there.
+// failClosedDB is the control-level contract handle of the Store. Every SQLite
+// statement goes through the sqlite backend's typed methods; a caller that
+// bypasses them and sends raw SQL to this handle reaches the guard and returns
+// ErrUnsupported. It never forwards SQL to the SQLite file, so a
+// PostgreSQL-shaped query cannot accidentally succeed there.
 type failClosedDB struct {
 	backend Backend
 	caps    storage.Capabilities

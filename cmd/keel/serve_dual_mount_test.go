@@ -112,15 +112,12 @@ func TestBoardOnSecondSQLiteMount(t *testing.T) {
 	_, opts := dualMountProject(t, dir, true)
 	manager := openDualManager(t, opts)
 
-	boardMount, boardLayout, dsn, err := manager.BindingFor(storageregistry.ScopeBoard)
+	boardMount, boardLayout, err := manager.BindingFor(storageregistry.ScopeBoard)
 	if err != nil {
 		t.Fatalf("BindingFor(board): %v", err)
 	}
 	if boardMount.Name != "team-local" {
 		t.Fatalf("board mount = %q, want team-local", boardMount.Name)
-	}
-	if dsn != "" {
-		t.Fatalf("sqlite board carried a DSN: %q", dsn)
 	}
 	wantBoardFile := filepath.Join(dir, "team", "team.board.db")
 	if boardLayout.Board() != wantBoardFile {
@@ -135,7 +132,7 @@ func TestBoardOnSecondSQLiteMount(t *testing.T) {
 	// Opening the board module creates the adapter file and its configuration
 	// namespace on that mount.
 	cfg, err := boardConfigFromBinding(opts.Modules.Board,
-		boardBinding{Mount: boardMount, Layout: boardLayout, DSN: dsn})
+		boardBinding{Mount: boardMount, Layout: boardLayout})
 	if err != nil {
 		t.Fatalf("board config: %v", err)
 	}
@@ -180,7 +177,7 @@ func TestBoardOnSecondSQLiteMount(t *testing.T) {
 	// same board file, so the data is not silently orphaned on reopen.
 	manager.Close()
 	restarted := openDualManager(t, opts)
-	_, restartedLayout, _, err := restarted.BindingFor(storageregistry.ScopeBoard)
+	_, restartedLayout, err := restarted.BindingFor(storageregistry.ScopeBoard)
 	if err != nil {
 		t.Fatalf("BindingFor(board) after restart: %v", err)
 	}
@@ -212,7 +209,7 @@ func TestDisabledBoardCreatesNoFile(t *testing.T) {
 	if err != nil || surface != nil {
 		t.Fatalf("disabled board opened: %+v/%v", surface, err)
 	}
-	_, boardLayout, _, err := manager.BindingFor(storageregistry.ScopeBoard)
+	_, boardLayout, err := manager.BindingFor(storageregistry.ScopeBoard)
 	if err != nil {
 		t.Fatalf("BindingFor(board): %v", err)
 	}
@@ -292,7 +289,7 @@ func TestBoardNamespaceOwnsItsLedger(t *testing.T) {
 	dir := t.TempDir()
 	_, opts := dualMountProject(t, dir, true)
 	manager := openDualManager(t, opts)
-	_, boardLayout, _, err := manager.BindingFor(storageregistry.ScopeBoard)
+	_, boardLayout, err := manager.BindingFor(storageregistry.ScopeBoard)
 	if err != nil {
 		t.Fatalf("BindingFor(board): %v", err)
 	}

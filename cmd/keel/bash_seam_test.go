@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"os"
 	"testing"
 	"time"
 
@@ -110,21 +109,19 @@ func TestBashJobCommandsAdapterStartJobIsBackground(t *testing.T) {
 // TestBashJobCommandsAdapterMatchesTheToolSurfaceJobFacts is the consistency
 // check against a real JobManager: a job started through the sandbox adapter
 // (nohup's path) is visible through the adapter's list with exactly the facts
-// the tool surface's jobs action reads from manager.List. Skipped without
-// KEEL_TEST_DSN because job facts are Postgres rows.
+// the tool surface's jobs action reads from manager.List. Runs on a dedicated
+// SQLite store (job facts are tenant rows; issue #749 removed KEEL_TEST_DSN).
 func TestBashJobCommandsAdapterMatchesTheToolSurfaceJobFacts(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	st, err := store.Open(ctx, store.Config{DSN: dsn, MaxConns: 4, MinConns: 1})
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	defer st.Close()
+	st := openCollabTestStore(t)
 	tenantID, sessionID := uuid.New(), uuid.New()
+	if err := st.CreateTenant(ctx, tenantID, "bash-job-facts"); err != nil {
+		t.Fatalf("create tenant: %v", err)
+	}
+	if err := st.CreateSession(ctx, tenantID, sessionID); err != nil {
+		t.Fatalf("create session: %v", err)
+	}
 	manager, err := jobqueue.New(jobqueue.Options{
 		Store:         st,
 		Bridge:        bashbridge.New(bashbridge.Config{}),

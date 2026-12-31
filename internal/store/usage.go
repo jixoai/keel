@@ -60,36 +60,10 @@ func (s *Store) AppendUsage(ctx context.Context, record UsageRecord) (bool, erro
 		record.CacheWriteTokens < 0 || record.ReasoningTokens < 0 {
 		return false, errors.New("store: usage token counts must be >= 0")
 	}
-	if s.sqlite != nil {
-		record.Status = status
-		return s.sqlite.appendUsage(ctx, record)
-	}
-	tag, err := s.pool.Exec(ctx,
-		`INSERT INTO usage_ledger (
-		    tenant_id, session_id, request_id, seq, provider, model,
-		    input_tokens, output_tokens, cache_read_tokens,
-		    cache_write_tokens, reasoning_tokens, status)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-		 ON CONFLICT (tenant_id, session_id, request_id) DO UPDATE
-		 SET seq = EXCLUDED.seq,
-		     provider = EXCLUDED.provider,
-		     model = EXCLUDED.model,
-		     input_tokens = EXCLUDED.input_tokens,
-		     output_tokens = EXCLUDED.output_tokens,
-		     cache_read_tokens = EXCLUDED.cache_read_tokens,
-		     cache_write_tokens = EXCLUDED.cache_write_tokens,
-		     reasoning_tokens = EXCLUDED.reasoning_tokens,
-		     status = EXCLUDED.status,
-		     created_at = now()
-		 WHERE usage_ledger.status = 'unaccounted' AND EXCLUDED.status = 'settled'`,
-		record.TenantID, record.SessionID, record.RequestID, record.Seq,
-		record.Provider, record.Model,
-		record.InputTokens, record.OutputTokens, record.CacheReadTokens,
-		record.CacheWriteTokens, record.ReasoningTokens, status)
-	if err != nil {
-		return false, fmt.Errorf("store: append usage: %w", err)
-	}
-	return tag.RowsAffected() == 1, nil
+
+	record.Status = status
+	return s.sqlite.appendUsage(ctx, record)
+
 }
 
 // UsageQuery filters a ledger aggregation. Empty Provider/Model and a nil
@@ -121,57 +95,7 @@ type UsageTotals struct {
 // SumUsage aggregates the ledger by session, provider, and model. The tenant
 // id is always required; the other filters narrow the result.
 func (s *Store) SumUsage(ctx context.Context, query UsageQuery) ([]UsageTotals, error) {
-	if s.sqlite != nil {
-		return s.sqlite.sumUsage(ctx, query)
-	}
-	conditions := []string{"tenant_id = $1"}
-	args := []any{query.TenantID}
-	add := func(condition string, value any) {
-		args = append(args, value)
-		conditions = append(conditions, fmt.Sprintf(condition, len(args)))
-	}
-	if query.SessionID != nil {
-		add("session_id = $%d", *query.SessionID)
-	}
-	if query.Provider != "" {
-		add("provider = $%d", query.Provider)
-	}
-	if query.Model != "" {
-		add("model = $%d", query.Model)
-	}
 
-	rows, err := s.pool.Query(ctx,
-		`SELECT tenant_id, session_id, provider, model, COUNT(*),
-		        COUNT(*) FILTER (WHERE status = 'unaccounted'),
-		        COALESCE(SUM(input_tokens), 0),
-		        COALESCE(SUM(output_tokens), 0),
-		        COALESCE(SUM(cache_read_tokens), 0),
-		        COALESCE(SUM(cache_write_tokens), 0),
-		        COALESCE(SUM(reasoning_tokens), 0)
-		 FROM usage_ledger
-		 WHERE `+strings.Join(conditions, " AND ")+`
-		 GROUP BY tenant_id, session_id, provider, model
-		 ORDER BY session_id, provider, model`, args...)
-	if err != nil {
-		return nil, fmt.Errorf("store: sum usage: %w", err)
-	}
-	defer rows.Close()
+	return s.sqlite.sumUsage(ctx, query)
 
-	out := make([]UsageTotals, 0, 8)
-	for rows.Next() {
-		var totals UsageTotals
-		if err := rows.Scan(
-			&totals.TenantID, &totals.SessionID, &totals.Provider, &totals.Model,
-			&totals.Entries, &totals.UnaccountedEntries, &totals.InputTokens,
-			&totals.OutputTokens, &totals.CacheReadTokens,
-			&totals.CacheWriteTokens, &totals.ReasoningTokens,
-		); err != nil {
-			return nil, fmt.Errorf("store: scan usage: %w", err)
-		}
-		out = append(out, totals)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("store: scan usage: %w", err)
-	}
-	return out, nil
 }

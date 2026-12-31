@@ -17,7 +17,7 @@
                  └───────────┬───────────────────┘
                              │ LogStore（窄持久化 seam）
                   ┌──────────┴──────────┐
-              MemStore（测试）        PGStore（生产，sessions 行锁）
+              MemStore（测试）        SQLiteStore（生产，sessions 行锁）
 ```
 
 ## API 面
@@ -32,7 +32,7 @@
 | `Committer` | `Commit` + `Lookup`：写入与「该 generation 是否已提交」查询 |
 | `Reader` | `LoadEvents` + `UnresolvedToolCalls`：读侧投影 |
 | `LeaseManager` | `Claim` / `ClaimScope` / `Renew` / `Finish` / `Release` / `LeaseState` |
-| `LogStore` / `SessionTxn` | 持久化 seam（MemStore / PGStore 实现），**不交给任何插件** |
+| `LogStore` / `SessionTxn` | 持久化 seam（MemStore / SQLiteStore 实现），**不交给任何插件** |
 | `Limits` / `AuditFunc` / `Options.OnCommit` | 可选准入与审计/提交观察钩子（内核不内置配额与指标策略） |
 | `Error` + 哨兵错误 | `errors.Is(err, kernel.ErrStaleEpoch)` 等；`Error` 携带 op/scope/kind/token 供审计 |
 
@@ -88,13 +88,13 @@ edge 端接入要求（本 change 显式登记的行为变更）：`POST /v1/ses
 
 与 `internal/store` 同款策略（同样的错误码、同样的退避与预算），覆盖内核的运行路径：
 
-- 判定：`40P01`（死锁）/`40001`（序列化失败）/`55P03`（锁不可用）。适配器用
-  `pgFail` 给这类错误打上可重试标记，内核用 `isRetryableTx` 识别，永不过度重试其他错误。
+- 判定：适配器把序列化失败/死锁/锁不可用归一化为 `storage.ErrTransient`，内核用
+  `isRetryableTx` 识别，永不过度重试其他错误。
 - **`Commit` 整体重放**（最多 6 次，20–145ms 递增退避）：重放安全来自请求自带的幂等键
   ——同一 requestId/generationId/toolCallId 要么只追加一次，要么直接返回已提交事实。
   事务从 `BeginSession` 重新开始，校验全部重做，暂态失败不产生任何半成品；重试期间不刷审计，
   预算耗尽时只记一条 store-failure 审计。
-- **`Claim`/`ClaimScope`/`Renew`/`Finish`/`Release` 由 `PGStore.retryTx` 重放**：这些操作
+- **`Claim`/`ClaimScope`/`Renew`/`Finish`/`Release` 由 SQLite 内核的事务重试重放**：这些操作
   是 owner+epoch 条件更新，重放不可能双写；claim 的候选重扫与租约重放是两层独立机制。
 - 证据：`TestPGRetryTxReplaysTransientFailures`（重放 3 次内成功、永久错误立即上抛、预算
   耗尽返回最后一次瞬态错误）、`TestPGFailClassification`（码表）、
@@ -137,7 +137,7 @@ assistant 直接返回）挡住。也就是说：机制是「提交期去重 + t
 
 - 实现：一条 kind 过滤的倒序查询
   （`kind='assistant.message' AND payload @? '$.content[*] ? (@.type=="toolCall" && @.id==...)'
-  ORDER BY seq DESC LIMIT 1`），配 `internal/kernel/schema/0002` 的两个偏索引：
+  ORDER BY seq DESC LIMIT 1`），配 `internal/store/sqliteadapter` 的配对偏索引：
   `events_assistant_scan (tenant_id, session_id, seq DESC) WHERE kind='assistant.message'`
   与 `events_assistant_tool_calls`（GIN jsonb_path_ops，同谓词）。计划器在会话维度查询上
   选前者（EXPLAIN 实测走 `events_assistant_scan`），因此**回扫只在 assistant 消息之间步进**，
@@ -175,30 +175,25 @@ edge 层把 `ErrNotFound` 映射成 404。
 - **agent loop 语义**：消息如何生成、压缩策略、prompt 组装都在服务侧；内核只认事实。
 - **SSE / blob / HTTP**：传输与流式读取不在内核。
 - **投影与 checkpoint**：checkpoint 只是投影，内核不读它做真值。
-- **多节点共识**：单主 PG + 租约（Non-Goal）。
+- **多节点共识**：单主 + 租约（Non-Goal；PostgreSQL 已随 #749 删除）。
 - **外部 backend 会话**（`state_owner=external` 等）由 external-gateway 工作流负责登记。
 
 ## schema
 
-`internal/kernel/schema/` 是本工作流的新增迁移，全部为增量、由
-`kernel.NewPG(ctx, store.ControlDB())` 在启动时按文件名字典序幂等应用（与
-`store.Migrate` 共用 advisory lock）。`NewPG` 消费 `storage.DB` 契约句柄而不是
-pgx pool；SQL 与租约语义仍是 PostgreSQL 专属，因此构造时要求
-`CrossProcessLeases` 能力。SQLite 句柄不声明该能力，所以 lite 构建走
-`kernel.NewSQLite`（同一套 fenced 租约语义，多文件 fan-out；见 `docs/SQLITE.md`）。
-未声明该能力的后端在跑任何 SQL 前即以 `storage.ErrUnsupported` 失败关闭：
-
-- `0001-kernel-fencing.sql`：`sessions` 三列（租约权威）+ `runs` 两列镜像 + 1 个索引。
-- `0002-tool-call-index.sql`：配对查找的两个偏索引（assistant 扫描 btree + 工具调用 GIN）。
+SQLite 是唯一内核后端（issue #749 删除了 PostgreSQL 内核与
+`internal/kernel/schema/` 的 PG 迁移文件）：`kernel.NewSQLite(ctx, st, ...)` 在启动时
+应用 SQLite 租户文件迁移（`internal/store/sqliteadapter/schema*.go`）并绑定同一套
+fenced 租约语义（多文件 fan-out；见 `docs/SQLITE.md`）。fencing 列、外部会话标记、
+loadout/read watermark 与待读输入列、配对查找的偏索引都在
+`internal/store/sqliteadapter` 的租户 schema 版本里；不再有 PG DDL 或
+`storage.ErrUnsupported` 的 CrossProcessLeases 拒绝路径。
 
 ## 测试
 
-`go test ./internal/kernel`：内存实现全量跑；设置 `KEEL_TEST_DSN` 时同一套用例也跑
-PostgreSQL 实现（沿用仓库 gated integration 模式，无 DSN 自动 skip）。
-默认套件同时跑 SQLite 子集（会话日志 + 六种 fenced
-租约 + 边缘 user.message 唤醒 + RunPinStore（loadout pin/read watermark）+ 同事务
-blob refs，见 `sqlite_test.go` / `sqlite_leases_test.go` / `sqlite_edge_wake_test.go` /
-`sqlite_pins_test.go` / `sqlite_blobrefs_test.go`）。
+`go test ./internal/kernel`：内存实现全量跑；SQLite 实现（唯一生产后端）也跑同一套语义：
+会话日志 + 六种 fenced 租约 + 边缘 user.message 唤醒 + RunPinStore（loadout pin/read
+watermark）+ 同事务 blob refs（见 `sqlite_test.go` / `sqlite_leases_test.go` /
+`sqlite_edge_wake_test.go` / `sqlite_pins_test.go`）。没有 `KEEL_TEST_DSN` 门。
 
 覆盖：重复 requestId / generationId / toolCallId、孤儿结果、重复结果、错误挂载、
 缺结果重试与幂等收敛、双 owner claim、旧 epoch 晚提交（含审计）、过期回收、

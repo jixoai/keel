@@ -62,24 +62,12 @@ func (s *Store) UpsertMCPAppContext(ctx context.Context, entry MCPAppContext) er
 	if entry.UpdatedAt.IsZero() {
 		entry.UpdatedAt = time.Now().UTC()
 	}
-	if s.sqlite != nil {
-		entry.AppID = appID
-		entry.Content = content
-		entry.Structured = structured
-		return s.sqlite.upsertMCPAppContext(ctx, entry)
-	}
-	_, err = s.pool.Exec(ctx,
-		`INSERT INTO mcp_app_contexts (tenant_id, session_id, app_id, content, structured, updated_at)
-		 VALUES ($1, $2, $3, $4, $5, $6)
-		 ON CONFLICT (tenant_id, session_id, app_id)
-		 DO UPDATE SET content = EXCLUDED.content,
-		               structured = EXCLUDED.structured,
-		               updated_at = EXCLUDED.updated_at`,
-		entry.TenantID, entry.SessionID, appID, content, structured, entry.UpdatedAt)
-	if err != nil {
-		return fmt.Errorf("store: upsert mcp app context: %w", err)
-	}
-	return nil
+
+	entry.AppID = appID
+	entry.Content = content
+	entry.Structured = structured
+	return s.sqlite.upsertMCPAppContext(ctx, entry)
+
 }
 
 // ListMCPAppContexts returns a session's app contexts, oldest first. The runner
@@ -88,29 +76,9 @@ func (s *Store) ListMCPAppContexts(ctx context.Context, tenantID, sessionID uuid
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
 		return nil, errors.New("store: mcp app context requires tenant and session")
 	}
-	if s.sqlite != nil {
-		return s.sqlite.listMCPAppContexts(ctx, tenantID, sessionID)
-	}
-	rows, err := s.pool.Query(ctx,
-		`SELECT tenant_id, session_id, app_id, content, structured, updated_at
-		   FROM mcp_app_contexts
-		  WHERE tenant_id = $1 AND session_id = $2
-		  ORDER BY updated_at, app_id`,
-		tenantID, sessionID)
-	if err != nil {
-		return nil, fmt.Errorf("store: list mcp app contexts: %w", err)
-	}
-	defer rows.Close()
-	out := make([]MCPAppContext, 0, 4)
-	for rows.Next() {
-		var entry MCPAppContext
-		if err := rows.Scan(&entry.TenantID, &entry.SessionID, &entry.AppID,
-			&entry.Content, &entry.Structured, &entry.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("store: scan mcp app context: %w", err)
-		}
-		out = append(out, entry)
-	}
-	return out, rows.Err()
+
+	return s.sqlite.listMCPAppContexts(ctx, tenantID, sessionID)
+
 }
 
 // boundContextDocument validates one JSON document and bounds its bytes. An

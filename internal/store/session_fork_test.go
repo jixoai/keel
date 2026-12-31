@@ -2,10 +2,10 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -94,14 +94,16 @@ func TestSessionForkCleanupHelpers(t *testing.T) {
 	if err := st.EnsureSessionActive(ctx, tenant, child); err != nil {
 		t.Fatal(err)
 	}
-	var archivedAt *time.Time
-	if err := st.PoolForTest().QueryRow(ctx,
-		`SELECT archived_at FROM sessions WHERE tenant_id = $1 AND session_id = $2`,
-		tenant, child).Scan(&archivedAt); err != nil {
+	var archivedAt sql.NullInt64
+	if err := st.TenantRead(ctx, tenant, func(q TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT archived_at FROM sessions WHERE tenant_id = ?1 AND session_id = ?2`,
+			tenant.String(), child.String()).Scan(&archivedAt)
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if archivedAt != nil {
-		t.Fatalf("session still archived at %v", archivedAt)
+	if archivedAt.Valid {
+		t.Fatalf("session still archived at %d", archivedAt.Int64)
 	}
 
 	// An empty session is deleted; one with an event is not.
@@ -112,10 +114,7 @@ func TestSessionForkCleanupHelpers(t *testing.T) {
 	if err := st.CreateSession(ctx, tenant, withEvent); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.PoolForTest().Exec(ctx,
-		`INSERT INTO events (tenant_id, session_id, seq, kind, payload)
-		 VALUES ($1, $2, 1, 'user.message', '{"text":"x"}'::jsonb)`,
-		tenant, withEvent); err != nil {
+	if _, err := st.AppendEvent(ctx, tenant, withEvent, "user.message", map[string]string{"text": "x"}); err != nil {
 		t.Fatal(err)
 	}
 	if deleted, err := st.DeleteSessionIfEmpty(ctx, tenant, withEvent); err != nil || deleted {

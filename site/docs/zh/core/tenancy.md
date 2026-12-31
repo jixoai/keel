@@ -1,45 +1,32 @@
 ---
 title: 多租户、RLS 与配额
-description: 租户如何隔离与限额——SQLite core 的每租户文件、外部 PostgreSQL 命名空间的 tenant_id + RLS、按维度各有一套词汇的两类配额，以及租户管理 API。
+description: 租户如何隔离与限额——唯一 SQLite 引擎的每租户文件、显式 tenant_id 谓词加 guard trigger、按维度各有一套词汇的两类配额，以及租户管理 API。
 ---
 
 # 多租户、RLS 与配额
 
-Keel 是多租户的。**SQLite 内核**以每租户一个文件作为物理边界，每条语句仍带 `tenant_id`，数据库 guard
-trigger 拒绝其他租户。外部 **PostgreSQL mount**（仅 board/superagent/plugins 命名空间，绝不做 core）
-每个命名空间用独立 schema，每行带 `tenant_id` 与复合键（`README.md:162`）。三层机制把租户分开——
-schema 谓词纪律、租户文件边界（SQLite）或 RLS 策略（PostgreSQL 命名空间），以及两套配额词汇在
-三个执行点上生效。
+Keel 是多租户的。**SQLite 是唯一存储引擎**（issue #749 删除了 PostgreSQL）：每租户一个文件就是
+物理边界，每条语句仍带 `tenant_id`，数据库 guard trigger 拒绝其他租户。board 与插件命名空间是各自
+独立的 SQLite 文件，每行带 `tenant_id` 与复合键（`README.md:162`）。三层机制把租户分开——schema
+谓词纪律、租户文件边界，以及两套配额词汇在三个执行点上生效。
 
 ## 1. 租户行
 
-`tenants` 保存身份与边缘限额（`internal/store/schema.sql:5`），以及配置文档和每次写入都会变动的
-revision（`internal/store/schema.sql:16`）。`quota_storage_bytes` 通过 `ALTER` 追加，让既有库收敛而不是
-重建（`internal/store/schema.sql:1238`）。
+`tenants` 保存身份与边缘限额（`internal/store/sqliteadapter/schema.go:318`），以及配置文档和每次写入都会变动的
+revision（`internal/store/sqliteadapter/schema.go:423`）。`quota_storage_bytes` 是控制 schema 的列，让既有库收敛而不是
+重建（`internal/store/sqliteadapter/schema.go:323`）。
 
-## 2. 行级安全默认开启
+## 2. 没有 RLS 的隔离
 
-以下 RLS 陈述描述 PostgreSQL 命名空间存储（以及现已仅测试使用的遗留 core catalog）：外部
-PostgreSQL 命名空间各自应用 `tenant_isolation` 策略（`internal/pluginstorage/postgres.go:343`）。
-
-- 应用不以表属主身份连接：它 `SET ROLE` 到专用非属主角色（`keel_app`，创建时
-  `NOLOGIN NOSUPERUSER NOBYPASSRLS`），因为属主与超级用户会绕过 RLS（`internal/store/rls.go:46`、
-  `internal/store/rls.go:327`）。
-- 每张租户表都 `ENABLE` + `FORCE ROW LEVEL SECURITY`，并有一条 `tenant_isolation` 策略，其
-  `USING`/`WITH CHECK` 把 `tenant_id` 与 `current_setting('app.tenant_id', true)` 比较。missing-ok
-  形式让未设置的变量取 NULL，因此忘记谓词的查询返回**零行**而不是别的租户的数据；运维路径显式用
-  `app.bypass_rls = 'on'` 放行（`internal/store/rls.go:360`）。
-- 受保护表清单只在一处维护（`internal/store/rls.go:66`）。`plugins` 被刻意排除：插件启用是进程事实而
-  不是租户事实，租户角色在它上面没有任何授权（`internal/store/rls.go:54`）。
-- 迁移幂等、用 advisory lock 串行化、对并发目录写错误重试；无法创建角色的集群会**明确失败**，而不是
-  留着 `FORCE` RLS 却没有可用的角色（`internal/store/rls.go:183`）。
-- `postgres` mount 上的 `disable_rls = true` 是托管集群禁止 `CREATE ROLE` 时的显式逃生门，
-  不会被推断出来。旧的 `KEEL_RLS=off` 输入已删除。
+SQLite 没有行级安全。租户文件就是边界，租户守卫 authorizer 在运行时连接上拒绝 DDL/ATTACH，guard
+trigger 拒绝标着其他 tenant 的行；存储层每条查询仍显式带 `tenant_id` 谓词，缺失或不匹配即 fail
+closed（`docs/SQLITE.md`）。旧的 PostgreSQL 命名空间存储（board/superagent/plugins 的
+`tenant_isolation` 策略、`keel_app` 角色与 `rls.go`）已随 issue #749 删除。
 
 ## 3. 配额：两套词汇，三个执行点
 
 run 与事件预算在租户配置文档里；流、带宽与存储预算在 `tenants` 行里。这个分工是刻意的，代码写明了规则：
-「每个维度只有一套配额词汇」（`internal/store/byte_usage.go:181`）。
+「每个维度只有一套配额词汇」（`internal/store/byte_usage.go:113`）。
 
 | 词汇 | 维度 | 执行点 | 拒绝方式 |
 |---|---|---|---|
@@ -47,7 +34,7 @@ run 与事件预算在租户配置文档里；流、带宽与存储预算在 `te
 | `tenants` 配额列 | `quota_streams`、`quota_bytes_per_sec`、`quota_storage_bytes` | 进程边缘，在任何账本行存在之前 | `429` / `413`（`internal/quota/edge.go:9`） |
 
 run 并发由放置闸门做持久准入，内核只保留 event-rate 桶；这个分工是刻意的，一个 run 不会被计两次
-（`cmd/keel/serve.go:988`、`internal/quota/limits.go:227`）。存储的租户文档覆盖部署默认值，并以 2 秒
+（`cmd/keel/serve.go:977`、`internal/quota/limits.go:227`）。存储的租户文档覆盖部署默认值，并以 2 秒
 缓存重读（`internal/quota/limits.go:58`、`internal/quota/limits.go:244`）；读取或解析失败时拒绝准入而
 不是猜一个配额（`internal/quota/limits.go:20`）。存储配额是对 blobs 表的实时测量，所以删掉 blob 就真的
 释放配额（`internal/quota/edge.go:24`）。放置的细节见[放置与组](/zh/core/placement)。

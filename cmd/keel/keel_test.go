@@ -187,7 +187,7 @@ func TestServeRejectsPostgresCoreAtBoot(t *testing.T) {
 	for _, opts := range []serveOptions{
 		{DSN: "postgres://ignored", AuthMode: authModeOff, Addr: "127.0.0.1:13750", Insecure: true},
 		{DSN: "postgresql://ignored", AuthMode: authModeOff, Addr: "127.0.0.1:13750", Insecure: true},
-		{DSN: "sqlite:" + filepath.Join(t.TempDir(), "x.db"), Backend: store.BackendPostgres, AuthMode: authModeOff, Addr: "127.0.0.1:13750", Insecure: true},
+		{DSN: "sqlite:" + filepath.Join(t.TempDir(), "x.db"), Backend: store.Backend("postgres"), AuthMode: authModeOff, Addr: "127.0.0.1:13750", Insecure: true},
 	} {
 		err := runServe(context.Background(), opts)
 		if err == nil {

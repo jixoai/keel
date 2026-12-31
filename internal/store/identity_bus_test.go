@@ -1,14 +1,14 @@
 package store
 
-// Cross-process identity wakeups (#118). Identity rows (accounts, Bots,
-// TeamBots) live in the tenant file; a second Store is the two-process
-// topology (its own pools, its own bus, only the file shared). The identity
-// stream keeps its own tenant data_version probe; session SSE uses the
-// liustack cdc/queue watcher and the two watches are independent.
+// Cross-process identity wakeups (#118, #749). Identity rows (accounts, Bots,
+// TeamBots, identity tables) live in the tenant file; a second Store is the
+// two-process topology (its own pools, its own bus, only the file shared). The
+// identity stream uses the liustack cdc/queue watcher over identityCDCTables
+// (tenant_watch.go); session SSE uses its own cdc/queue watcher over events and
+// the two watches are independent.
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"path/filepath"
@@ -21,11 +21,8 @@ import (
 // openIdentityWakePair opens two Stores over the same control file and warms
 // the second Store's tenant file before the caller subscribes the first one.
 // The first open of a tenant file commits the adapter's guard-trigger refresh
-// transaction, which is an ordinary commit from the probe's point of view.
-// Doing it after the probe starts leaves a wake that a later no-op assertion
-// (a rollback) would misattribute to the no-op. _race slows that cold open
-// enough for a poll interval to separate it from the test's real write, which
-// is why the un-warmed test is flaky there.
+// transaction; warming first keeps that setup commit out of the measured wake
+// window.
 func openIdentityWakePair(t *testing.T) (stA, stB *Store, tenant uuid.UUID, control string) {
 	t.Helper()
 	ctx := context.Background()
@@ -39,57 +36,27 @@ func openIdentityWakePair(t *testing.T) (stA, stB *Store, tenant uuid.UUID, cont
 	return stA, stB, tenant, control
 }
 
-// tenantDataVersion opens one plain connection to the tenant file and returns
-// its data_version reader. It is the assertion seam: the probe is one
-// connection's view, this reader is another's, and both must agree that a
-// rollback commits nothing.
-func tenantDataVersion(t *testing.T, control string, tenant uuid.UUID) *sql.Conn {
-	t.Helper()
-	dsn := "file:" + filepath.ToSlash(tenantFilePath(control, tenant)) + "?_pragma=busy_timeout(5000)"
-	db, err := sql.Open("sqlite", dsn)
-	if err != nil {
-		t.Fatalf("open raw tenant connection: %v", err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	db.SetMaxOpenConns(1)
-	conn, err := db.Conn(context.Background())
-	if err != nil {
-		t.Fatalf("acquire raw tenant connection: %v", err)
-	}
-	t.Cleanup(func() { _ = conn.Close() })
-	return conn
-}
-
-// readDataVersion reads PRAGMA data_version on the same raw connection. A
-// fresh connection would always report a new value, so the read is pinned.
-func readDataVersion(t *testing.T, conn *sql.Conn) int64 {
-	t.Helper()
-	var version int64
-	if err := conn.QueryRowContext(context.Background(), "PRAGMA data_version").Scan(&version); err != nil {
-		t.Fatalf("read data_version: %v", err)
-	}
-	return version
-}
-
 func TestSQLiteCrossStoreIdentityWakeup(t *testing.T) {
 	ctx := context.Background()
-	stA, stB, tenant, control := openIdentityWakePair(t)
+	stA, stB, tenant, _ := openIdentityWakePair(t)
 	backend := sqliteBackendOf(t, stA)
 
 	wake, cancel := stA.SubscribeIdentityEvents(tenant)
 	defer cancel()
-	waitForWatch(t, "tenant probe", func() bool { return backend.activeWatches() == 1 })
-	// The probe's own start publishes one identity wake (its baseline is taken
-	// at startup, so a commit before that baseline would otherwise be silent).
-	// Consume it, so the next wake is unambiguously the write's.
+	waitForWatch(t, "identity cdc watcher", func() bool { return backend.identityCDCActiveWatches() == 1 })
+	// The watcher's own start publishes one identity wake (its queue.Last
+	// baseline is taken at startup, so a commit before that baseline would
+	// otherwise be silent). Consume it, so the next wake is unambiguously the
+	// write's.
 	select {
 	case <-wake:
 	case <-time.After(2 * time.Second):
-		t.Fatal("the probe start did not publish its baseline wake")
+		t.Fatal("the watcher start did not publish its baseline wake")
 	}
 
 	// A TeamBot is a tenant-file identity row written by the second Store. The
-	// first Store's probe must see the commit; no in-process handler runs here.
+	// first Store's cdc watcher must see the commit; no in-process handler runs
+	// here.
 	if _, err := stB.CreateTeamBot(ctx, TeamBotRecord{
 		TenantID: tenant, ID: "team-identity-watch", Name: "Identity Watch",
 		Mission: "cross-store probe", Roster: json.RawMessage(`[{"botId":"owner","role":"captain"}]`),
@@ -103,27 +70,21 @@ func TestSQLiteCrossStoreIdentityWakeup(t *testing.T) {
 		t.Fatal("the second store's identity write did not wake the first store's identity subscriber")
 	}
 
-	// Settle: the write's commit is consumed and no further data_version bump
-	// may be pending. A leftover from setup or the WAL check would otherwise
-	// land in the rollback window and be misread as a rollback wake.
+	// Settle: the write's change is consumed and no further trigger message may
+	// be pending. A leftover from setup would otherwise land in the rollback
+	// window and be misread as a rollback wake.
 	select {
 	case <-wake:
 		t.Fatal("a second wake arrived after the committed write settled")
 	case <-time.After(700 * time.Millisecond):
 	}
 
-	// A rolled-back identity write commits nothing, so data_version is unchanged
-	// both for the probe and for an independent connection on the file.
-	raw := tenantDataVersion(t, control, tenant)
-	before := readDataVersion(t, raw)
+	// A rolled-back identity write leaves no trigger change message, so no wake
+	// is delivered.
 	tx, err := stB.BeginTenantTransaction(ctx, tenant)
 	if err != nil {
 		t.Fatalf("begin tenant transaction: %v", err)
 	}
-	// Index-bound placeholder (question-mark form), not the dollar form: SQLite
-	// core assigns a dollar-numbered marker by first appearance, so the
-	// index-bound spelling is the portable one (change #125's gate requires it
-	// for SQLite-executed SQL). modernc binds both forms by index.
 	if _, err := tx.Exec(ctx, `UPDATE team_bots SET name = 'rolled-back' WHERE tenant_id = ?1`, tenant.String()); err != nil {
 		_ = tx.Rollback(ctx)
 		t.Fatalf("update in rolled-back transaction: %v", err)
@@ -131,19 +92,16 @@ func TestSQLiteCrossStoreIdentityWakeup(t *testing.T) {
 	if err := tx.Rollback(ctx); err != nil {
 		t.Fatalf("rollback: %v", err)
 	}
-	if after := readDataVersion(t, raw); after != before {
-		t.Fatalf("the rollback changed data_version (%d -> %d): a commit path is rolling back incorrectly", before, after)
-	}
 	select {
 	case <-wake:
-		t.Fatal("a rolled-back identity write woke the probe")
+		t.Fatal("a rolled-back identity write woke the cdc watcher")
 	case <-time.After(600 * time.Millisecond):
 	}
 
-	// An identity subscriber alone keeps the data_version probe alive; the last
-	// cancel stops it.
+	// An identity subscriber alone keeps the cdc watcher alive; the last cancel
+	// stops it.
 	cancel()
-	waitForWatch(t, "identity probe stop", func() bool { return backend.activeWatches() == 0 })
+	waitForWatch(t, "identity cdc watcher stop", func() bool { return backend.identityCDCActiveWatches() == 0 })
 }
 
 func TestSQLiteIdentityAndSessionWatchersAreDecoupled(t *testing.T) {
@@ -156,13 +114,13 @@ func TestSQLiteIdentityAndSessionWatchersAreDecoupled(t *testing.T) {
 	defer cancelIdentity()
 	_, cancelSession := st.SubscribeSessionEvents(tenant, session)
 	defer cancelSession()
-	// Identity and session SSE are decoupled now: identity keeps the file
-	// data_version probe, session uses the cdc/queue watcher. Cancelling either
-	// stops only its own watch.
-	waitForWatch(t, "identity probe", func() bool { return backend.activeWatches() == 1 })
+	// Identity and session SSE are decoupled: each runs its own cdc/queue
+	// watcher (identity tables vs events). Cancelling either stops only its own
+	// watch.
+	waitForWatch(t, "identity cdc watcher", func() bool { return backend.identityCDCActiveWatches() == 1 })
 	waitForWatch(t, "session cdc watcher", func() bool { return backend.cdcActiveWatches() == 1 })
 	cancelIdentity()
-	waitForWatch(t, "identity probe stop", func() bool { return backend.activeWatches() == 0 })
+	waitForWatch(t, "identity cdc watcher stop", func() bool { return backend.identityCDCActiveWatches() == 0 })
 	if backend.cdcActiveWatches() != 1 {
 		t.Fatalf("identity cancel stopped the cdc watcher (active=%d)", backend.cdcActiveWatches())
 	}
@@ -171,10 +129,10 @@ func TestSQLiteIdentityAndSessionWatchersAreDecoupled(t *testing.T) {
 }
 
 // TestSQLiteTenantWatchRecoversAfterProbeDeath pins the recovery contract: a
-// probe can exit on its own (a failed PRAGMA read, a closed pool) without an
+// watcher can exit on its own (a Follow error, a closed handle) without an
 // explicit cancel. The dead entry must leave the map so no later subscriber
 // shares a watcher that will never fire, and live subscribers must get a fresh
-// probe without reconnecting.
+// watcher without reconnecting.
 func TestSQLiteTenantWatchRecoversAfterProbeDeath(t *testing.T) {
 	ctx := context.Background()
 	control := filepath.Join(t.TempDir(), "control.db")
@@ -191,12 +149,12 @@ func TestSQLiteTenantWatchRecoversAfterProbeDeath(t *testing.T) {
 
 	wake, cancel := st.SubscribeIdentityEvents(tenant)
 	defer cancel()
-	waitForWatch(t, "initial probe", func() bool { return backend.activeWatches() == 1 })
+	waitForWatch(t, "initial identity cdc watcher", func() bool { return backend.identityCDCActiveWatches() == 1 })
 	drainWakes(wake)
 
-	var first *tenantEventWatch
+	var first *tenantIdentityWatch
 	var stopFirst func()
-	waitForWatch(t, "first probe entry published", func() bool {
+	waitForWatch(t, "first identity watcher entry published", func() bool {
 		st.watchMu.Lock()
 		defer st.watchMu.Unlock()
 		first = st.watchTenants[tenant]
@@ -206,24 +164,24 @@ func TestSQLiteTenantWatchRecoversAfterProbeDeath(t *testing.T) {
 		stopFirst = first.stop
 		return true
 	})
-	// Kill the probe the way a failed data_version read does: the adapter closes
-	// wake and the store's fanout goroutine exits. No subscriber canceled.
+	// Kill the watcher the way a Follow error/handle close does: its stop
+	// cancels Follow and the goroutine exits. No subscriber canceled.
 	stopFirst()
 
-	waitForWatch(t, "replacement probe for the live subscriber", func() bool {
+	waitForWatch(t, "replacement identity watcher for the live subscriber", func() bool {
 		st.watchMu.Lock()
 		current := st.watchTenants[tenant]
 		live := current != nil && current != first && !current.dead
 		st.watchMu.Unlock()
-		return live && backend.activeWatches() == 1
+		return live && backend.identityCDCActiveWatches() == 1
 	})
-	// A replacement baselines at the current data_version, so it publishes one
-	// coarse wake covering commits made while no probe ran. Consume it before
-	// writing, so the next wake is unambiguously the write's.
+	// A replacement baselines at queue.Last, so it publishes one coarse wake
+	// covering commits made while no watcher ran. Consume it before writing, so
+	// the next wake is unambiguously the write's.
 	select {
 	case <-wake:
 	case <-time.After(2 * time.Second):
-		t.Fatal("the replacement probe did not publish the outage-covering wake")
+		t.Fatal("the replacement watcher did not publish the outage-covering wake")
 	}
 
 	if _, err := stB.CreateTeamBot(ctx, TeamBotRecord{
@@ -231,12 +189,12 @@ func TestSQLiteTenantWatchRecoversAfterProbeDeath(t *testing.T) {
 		Mission: "recovery probe", Roster: json.RawMessage(`[{"botId":"owner","role":"captain"}]`),
 		Revision: 1, ContentHash: "hash-after-death",
 	}); err != nil {
-		t.Fatalf("write through the second store after the probe died: %v", err)
+		t.Fatalf("write through the second store after the watcher died: %v", err)
 	}
 	select {
 	case <-wake:
 	case <-time.After(2 * time.Second):
-		t.Fatal("the replacement probe did not wake the live subscriber")
+		t.Fatal("the replacement watcher did not wake the live subscriber")
 	}
 	// The wake is a signal, never delivery: the row must be readable from the
 	// first Store after it.
@@ -256,14 +214,14 @@ func TestSQLiteTenantWatchRecoversAfterProbeDeath(t *testing.T) {
 	}
 
 	// A later subscriber also recovers: cancel the replacement, then subscribe
-	// again and prove a fresh probe fires.
+	// again and prove a fresh watcher fires.
 	cancel()
-	waitForWatch(t, "replacement probe stop", func() bool {
-		return backend.activeWatches() == 0 && st.watchTenantCount() == 0
+	waitForWatch(t, "replacement watcher stop", func() bool {
+		return backend.identityCDCActiveWatches() == 0 && st.watchTenantCount() == 0
 	})
 	again, cancelAgain := st.SubscribeIdentityEvents(tenant)
 	defer cancelAgain()
-	waitForWatch(t, "fresh probe for a later subscriber", func() bool { return backend.activeWatches() == 1 })
+	waitForWatch(t, "fresh watcher for a later subscriber", func() bool { return backend.identityCDCActiveWatches() == 1 })
 	drainWakes(again)
 	if _, err := stB.CreateTeamBot(ctx, TeamBotRecord{
 		TenantID: tenant, ID: "team-after-reconnect", Name: "After Reconnect",
@@ -275,15 +233,15 @@ func TestSQLiteTenantWatchRecoversAfterProbeDeath(t *testing.T) {
 	select {
 	case <-again:
 	case <-time.After(2 * time.Second):
-		t.Fatal("a later subscriber did not start a working probe")
+		t.Fatal("a later subscriber did not start a working watcher")
 	}
 }
 
 // TestSQLiteTenantWatchRecoversAfterStartFailure pins the startup-failure
-// contract: a probe whose start fails must not leave a dead entry that later
+// contract: a watcher whose start fails must not leave a dead entry that later
 // subscribers share. The entry retries with bounded backoff, and when a start
 // finally succeeds it publishes one coarse wake so a write committed during the
-// outage is not silently absorbed by the new probe's baseline.
+// outage is not silently absorbed by the new watcher's baseline.
 func TestSQLiteTenantWatchRecoversAfterStartFailure(t *testing.T) {
 	ctx := context.Background()
 	control := filepath.Join(t.TempDir(), "control.db")
@@ -295,7 +253,7 @@ func TestSQLiteTenantWatchRecoversAfterStartFailure(t *testing.T) {
 		t.Fatalf("warm second store's tenant file: %v", err)
 	}
 
-	// Queue one injected start failure: the probe that would have started is
+	// Queue one injected start failure: the watcher that would have started is
 	// stopped and the entry retries.
 	st.watchMu.Lock()
 	if st.failWatch == nil {
@@ -335,18 +293,18 @@ func TestSQLiteTenantWatchRecoversAfterStartFailure(t *testing.T) {
 	// Release the retry only after the outage write is committed, so the probe
 	// cannot have baselined past it unnoticed.
 	close(retryRelease)
-	waitForWatch(t, "probe recovers after a failed start", func() bool {
+	waitForWatch(t, "watcher recovers after a failed start", func() bool {
 		st.watchMu.Lock()
 		current := st.watchTenants[tenant]
 		live := current != nil && current.stop != nil && !current.retry
 		st.watchMu.Unlock()
-		return live && backend.activeWatches() == 1
+		return live && backend.identityCDCActiveWatches() == 1
 	})
 	// The recovery wake covers writes the failed start could not observe.
 	select {
 	case <-wake:
 	case <-time.After(2 * time.Second):
-		t.Fatal("a recovered probe did not publish the outage-covering wake")
+		t.Fatal("a recovered watcher did not publish the outage-covering wake")
 	}
 	bots, err := st.ListTeamBots(ctx, tenant, true, 10)
 	if err != nil {
@@ -363,7 +321,7 @@ func TestSQLiteTenantWatchRecoversAfterStartFailure(t *testing.T) {
 		t.Fatalf("the outage write is not visible after the recovery wake: %+v", bots)
 	}
 
-	// The recovered probe still fires for a later commit.
+	// The recovered watcher still fires for a later commit.
 	drainWakes(wake)
 	if _, err := stB.CreateTeamBot(ctx, TeamBotRecord{
 		TenantID: tenant, ID: "team-after-start-failure", Name: "After Start Failure",
@@ -375,7 +333,7 @@ func TestSQLiteTenantWatchRecoversAfterStartFailure(t *testing.T) {
 	select {
 	case <-wake:
 	case <-time.After(2 * time.Second):
-		t.Fatal("the recovered probe did not wake the live subscriber")
+		t.Fatal("the recovered watcher did not wake the live subscriber")
 	}
 	bots, err = st.ListTeamBots(ctx, tenant, true, 10)
 	if err != nil {
@@ -389,15 +347,15 @@ func TestSQLiteTenantWatchRecoversAfterStartFailure(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("the recovered probe's wake did not accompany a visible row: %+v", bots)
+		t.Fatalf("the recovered watcher's wake did not accompany a visible row: %+v", bots)
 	}
 }
 
-// TestSQLiteTenantWatchStartBaselineWakes pins the startup window: the probe
-// reads PRAGMA data_version once when it starts and then polls for changes. A
-// commit made after the subscriber's own read but before that baseline produces
-// no later change, so the start itself must publish one wake. The test commits
-// inside that exact window (the adapter's startup seam) and requires the wake.
+// TestSQLiteTenantWatchStartBaselineWakes pins the startup window: the watcher
+// takes queue.Last as its baseline after cdc.Watch. A commit made after the
+// subscriber's own read but before that baseline produces no later change, so
+// the start itself must publish one wake. The test commits inside that exact
+// window (the startup seam) and requires the wake.
 func TestSQLiteTenantWatchStartBaselineWakes(t *testing.T) {
 	ctx := context.Background()
 	control := filepath.Join(t.TempDir(), "control.db")
@@ -409,9 +367,9 @@ func TestSQLiteTenantWatchStartBaselineWakes(t *testing.T) {
 		t.Fatalf("warm second store's tenant file: %v", err)
 	}
 
-	// Commit exactly between the probe connection opening and its baseline read.
-	backend.beforeBaseline = func() {
-		backend.beforeBaseline = nil
+	// Commit exactly between cdc.Watch and queue.Last (the baseline read).
+	backend.beforeIdentityCDCLast = func() {
+		backend.beforeIdentityCDCLast = nil
 		if _, err := stB.CreateTeamBot(ctx, TeamBotRecord{
 			TenantID: tenant, ID: "team-in-start-window", Name: "In Start Window",
 			Mission:  "written inside the probe's baseline window",
@@ -429,7 +387,7 @@ func TestSQLiteTenantWatchStartBaselineWakes(t *testing.T) {
 	select {
 	case <-wake:
 	case <-time.After(2 * time.Second):
-		t.Fatal("the probe start did not publish a wake covering a commit made before its baseline")
+		t.Fatal("the watcher start did not publish a wake covering a commit made before its baseline")
 	}
 	// The fact is not the delivery: the row is readable through the first Store.
 	bots, err := st.ListTeamBots(ctx, tenant, true, 10)
@@ -446,7 +404,7 @@ func TestSQLiteTenantWatchStartBaselineWakes(t *testing.T) {
 	if !found {
 		t.Fatalf("the start wake did not accompany a visible row: %+v", bots)
 	}
-	// The probe keeps working afterwards: a later commit still wakes.
+	// The watcher keeps working afterwards: a later commit still wakes.
 	drainWakes(wake)
 	if _, err := stB.CreateTeamBot(ctx, TeamBotRecord{
 		TenantID: tenant, ID: "team-after-start-window", Name: "After Start Window",
@@ -458,7 +416,7 @@ func TestSQLiteTenantWatchStartBaselineWakes(t *testing.T) {
 	select {
 	case <-wake:
 	case <-time.After(2 * time.Second):
-		t.Fatal("the probe did not wake for a commit after its baseline")
+		t.Fatal("the watcher did not wake for a commit after its baseline")
 	}
 }
 

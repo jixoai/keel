@@ -6,7 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -22,11 +22,10 @@ import (
 
 func testStore(t *testing.T) *store.Store {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	st, err := store.Open(context.Background(), store.Config{DSN: dsn})
+	st, err := store.Open(context.Background(), store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "agent.db"),
+	})
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -34,31 +33,60 @@ func testStore(t *testing.T) *store.Store {
 	return st
 }
 
-// testKernel builds the contract kernel over the test store: the runner's
-// production write and read seam.
-func testKernel(t *testing.T, st *store.Store) *kernel.Kernel {
+// agentTenantExec runs a test-only statement in one scoped tenant transaction
+// on the tenant file (SQLite is the only backend, issue #749).
+func agentTenantExec(t *testing.T, st *store.Store, tenant uuid.UUID, sqlText string, args ...any) {
 	t.Helper()
-	pg, err := kernel.NewPGTestOnly(context.Background(), st.ControlDB())
+	err := st.TenantScoped(context.Background(), tenant, func(tx store.TenantTx) error {
+		_, err := tx.Exec(context.Background(), sqlText, args...)
+		return err
+	})
 	if err != nil {
-		t.Fatalf("open kernel pg store: %v", err)
+		t.Fatalf("tenant exec %q: %v", sqlText, err)
 	}
-	return kernel.New(pg, kernel.Options{})
 }
 
-// brokenKernel is a kernel whose pool is closed: every read and write fails
+// agentTenantInt reads one integer from the tenant file.
+func agentTenantInt(t *testing.T, st *store.Store, tenant uuid.UUID, sqlText string, args ...any) int {
+	t.Helper()
+	var n int
+	err := st.TenantRead(context.Background(), tenant, func(q store.TenantQuerier) error {
+		return q.QueryRow(context.Background(), sqlText, args...).Scan(&n)
+	})
+	if err != nil {
+		t.Fatalf("tenant query %q: %v", sqlText, err)
+	}
+	return n
+}
+
+// testKernel builds the contract kernel over the test store: the runner's
+// production write and read seam (SQLite is the only backend, issue #749).
+func testKernel(t *testing.T, st *store.Store) *kernel.Kernel {
+	t.Helper()
+	sqliteLog, err := kernel.NewSQLite(st)
+	if err != nil {
+		t.Fatalf("open kernel sqlite store: %v", err)
+	}
+	return kernel.New(sqliteLog, kernel.Options{})
+}
+
+// brokenKernel is a kernel whose store is closed: every read and write fails
 // with a store error (the deterministic stand-in for a transient outage).
 func brokenKernel(t *testing.T) *kernel.Kernel {
 	t.Helper()
-	st, err := store.Open(context.Background(), store.Config{DSN: os.Getenv("KEEL_TEST_DSN")})
+	st, err := store.Open(context.Background(), store.Config{
+		Backend: store.BackendSQLite,
+		DSN:     "sqlite:" + filepath.Join(t.TempDir(), "broken-agent.db"),
+	})
 	if err != nil {
 		t.Fatalf("open broken store: %v", err)
 	}
-	pg, err := kernel.NewPGTestOnly(context.Background(), st.ControlDB())
+	sqliteLog, err := kernel.NewSQLite(st)
 	if err != nil {
 		t.Fatalf("open broken kernel: %v", err)
 	}
 	st.Close()
-	return kernel.New(pg, kernel.Options{})
+	return kernel.New(sqliteLog, kernel.Options{})
 }
 
 func newSession(t *testing.T, st *store.Store) (uuid.UUID, uuid.UUID) {

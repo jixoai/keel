@@ -6,8 +6,9 @@ package main
 // The board surface already polls the board file's head (keel-board's Wait,
 // 50ms), so its subtest is a regression guard. The identity surface (Bots and
 // TeamBots, plus accounts and permission groups) used to publish only in the
-// process that handled the write; the tenant file's data_version probe now
-// wakes the identity stream with the coarse `all` fact.
+// process that handled the write; the store's liustack cdc/queue watcher over
+// the tenant's identity tables now wakes the identity stream with the coarse
+// `all` fact (issue #749 replaced the PRAGMA data_version probe).
 //
 // The writer is a real child OS process (the test binary re-executed as a
 // helper). It opens the same control/tenant/board files serve opened, reports

@@ -90,7 +90,7 @@ var SupportedProtocolVersions = []string{ProtocolVersion}
 ## 4. 状态所有权：打标记，绝不伪造
 
 外部会话存在同一张 `sessions` 表里，但带着把她们排除在原生机制之外的标记
-（`internal/store/schema.sql:32`）：
+（`internal/store/sqliteadapter/schema.go:640`）：
 
 | 标记 | 含义 |
 |---|---|

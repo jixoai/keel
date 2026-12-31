@@ -18,11 +18,11 @@
 # PATH, because nsh builds the app's Rust crates.
 #
 # Usage:
-#   KEEL_TEST_DSN='postgres://…' scripts/board-phase2-gates.sh
+#   scripts/board-phase2-gates.sh
 #   scripts/board-phase2-gates.sh --check-only   # mapping/syntax self-check only
 #
 # Environment:
-#   KEEL_TEST_DSN              required for a real run; used by go test -p 1 ./...
+#   (no DSN: SQLite is the only engine, issue #749 removed KEEL_TEST_DSN)
 #   KEEL_BOARD_BASE            default 4cbc3e50
 #   KEEL_BOARD_CONTRACT        default f00097e7
 #   EXPECTED_TUI_TESTS         default 540
@@ -38,7 +38,7 @@ usage() {
 keel-board-sync-v2 Phase 2 final gates (16.1/16.2)
 
 Usage:
-  KEEL_TEST_DSN='postgres://…' scripts/board-phase2-gates.sh
+  scripts/board-phase2-gates.sh
   scripts/board-phase2-gates.sh --check-only
   scripts/board-phase2-gates.sh --help
 
@@ -121,10 +121,6 @@ node_version=$(node --version)
 go_version=$(go version)
 nsh_version=$(nsh --version 2>/dev/null || true)
 openspec_version=$(openspec --version 2>/dev/null || true)
-
-if [ "$check_only" -eq 0 ] && [ -z "${KEEL_TEST_DSN:-}" ]; then
-  die "KEEL_TEST_DSN is required for go test -p 1 ./... (the real-PostgreSQL suites must run, not skip)"
-fi
 
 if [ "$check_only" -eq 0 ]; then
   tracked_dirty=$(git status --porcelain --untracked-files=no)
@@ -290,7 +286,7 @@ const rules = [
   { re: /^internal\/boardintegration\/pg_helpers_test\.go$/, cov: "`go test` boardintegration PG helpers" },
   { re: /^internal\/boardintegration\/surface\.go$/, cov: "`go test` boardintegration HTTP/RBAC surface" },
   { re: /^internal\/boardintegration\/sync_/, cov: "`go test` boardintegration sync/admin/runtime PG" },
-  { re: /^internal\/boardintegration\//, cov: "`go test -p 1 ./...` (KEEL_TEST_DSN)" },
+  { re: /^internal\/boardintegration\//, cov: "`go test -p 1 ./...` (SQLite)" },
   { re: /^internal\/harnessapi\//, cov: "`go test` harnessapi 404 + worker report/ask" },
   { re: /^internal\/store\/relations/, cov: "`go test` store relations/orphan PG" },
   { re: /^scripts\/archive\/retired-superagent\/.*README\.md$/, cov: "retired-surface check + `openspec validate`" },
@@ -779,9 +775,9 @@ fi
 # 4. The full TUI runs only after the UI suite has completely exited.
 run_full_tui
 
-# 5. Go unit/integration with the real PostgreSQL suites, then OpenSpec.
-run_block "go-test" "$repo_root" "$raw_dir/go-tests.log" "KEEL_TEST_DSN=*** go test -p 1 ./... -count=1" \
-  env KEEL_TEST_DSN="$KEEL_TEST_DSN" go test -p 1 ./... -count=1
+# 5. Go unit/integration (SQLite is the only engine; issue #749 removed PostgreSQL), then OpenSpec.
+run_block "go-test" "$repo_root" "$raw_dir/go-tests.log" "go test -p 1 ./... -count=1" \
+  go test -p 1 ./... -count=1
 run_block "openspec-validate" "$repo_root" "$raw_dir/openspec-validate.log" "openspec validate keel-board-sync-v2 --strict" \
   openspec validate keel-board-sync-v2 --strict
 
@@ -863,7 +859,7 @@ pin_tmp="$raw_dir/phase-2-pin.txt"
   printf -- '- expected: %s screenshots, %s/%s matrix cells\n\n' "$expected_ui_screenshots" "$expected_ui_matrix" "$expected_ui_matrix"
 
   printf '## Go and OpenSpec\n\n'
-  printf -- '- `go test -p 1 ./... -count=1` (KEEL_TEST_DSN set): exit **%s**; [go-tests.log](%s/go-tests.log)\n' "$go_status" "$raw_name"
+  printf -- '- `go test -p 1 ./... -count=1` (SQLite): exit **%s**; [go-tests.log](%s/go-tests.log)\n' "$go_status" "$raw_name"
   printf -- '- `openspec validate keel-board-sync-v2 --strict`: exit **%s**; [openspec-validate.log](%s/openspec-validate.log)\n\n' "$openspec_status" "$raw_name"
 
   printf '## File coverage\n\n'

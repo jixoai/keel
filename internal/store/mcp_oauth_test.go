@@ -1,6 +1,7 @@
-// MCP OAuth persistence: encryption at rest, pending browser steps, and the
-// PostgreSQL refresh lock. Skipped when KEEL_TEST_DSN is unset, like the other
-// store integration tests.
+// MCP OAuth persistence: encryption at rest and pending browser steps over
+// SQLite (issue #749: SQLite is the only backend; the in-process refresh lock
+// and its absence of cross-process exclusivity are covered by the SQLite
+// tests).
 
 package store
 
@@ -9,30 +10,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/jixoai/keel/internal/store/pgadapter"
-	"github.com/jixoai/keel/internal/store/storage"
+	"github.com/jixoai/keel/internal/store/sqliteadapter"
 )
 
 func mcpOAuthTestStore(t *testing.T) (*Store, uuid.UUID) {
 	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	st, err := Open(context.Background(), Config{DSN: dsn})
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	t.Cleanup(st.Close)
+	st := openSQLiteTestStore(t, filepath.Join(t.TempDir(), "mcp-oauth.db"))
 	tenant := uuid.New()
 	if err := st.CreateTenant(context.Background(), tenant, "mcp-oauth-test"); err != nil {
 		t.Fatal(err)
@@ -127,9 +118,11 @@ func TestMCPOAuthCredentialsEncryptedAtRest(t *testing.T) {
 
 	// The row holds ciphertext, never the tokens.
 	var raw []byte
-	if err := st.pool.QueryRow(ctx,
-		`SELECT payload FROM mcp_oauth_credentials WHERE tenant_id = $1 AND server = $2`,
-		tenant, server).Scan(&raw); err != nil {
+	if err := st.TenantRead(ctx, tenant, func(q TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT payload FROM mcp_oauth_credentials WHERE tenant_id = ?1 AND server = ?2`,
+			tenant.String(), server).Scan(&raw)
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if bytes.Contains(raw, []byte("access-token-secret")) || bytes.Contains(raw, []byte("refresh-token-secret")) {
@@ -342,63 +335,6 @@ func TestMCPOAuthRefreshLockCallbackError(t *testing.T) {
 	}
 }
 
-// TestMCPOAuthRefreshLockDoesNotExhaustMainPool reproduces the P0 deadlock:
-// with MaxConns=2, two lock holders used to take both main-pool connections and
-// then block loading state on the same pool. Lock connections now come from a
-// separate pool, so every refresh completes.
-func TestMCPOAuthRefreshLockDoesNotExhaustMainPool(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	st, err := Open(ctx, Config{
-		DSN:               dsn,
-		MaxConns:          2,
-		MinConns:          1,
-		MCPOAuthLockConns: 2,
-		AcquireTimeout:    2 * time.Second,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer st.Close()
-	box := testSecretBox(t)
-	var wg sync.WaitGroup
-	errs := make(chan error, 8)
-	for i := 0; i < 8; i++ {
-		tenant := uuid.New()
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			errs <- st.WithMCPOAuthRefreshLock(ctx, tenant, "shared-server", 5*time.Second, func(lockCtx context.Context) error {
-				// The callback uses the main pool while the lock connection is held.
-				_, err := st.LoadMCPOAuthCredentials(lockCtx, tenant, "shared-server", box)
-				if err != nil && !errors.Is(err, ErrMCPOAuthNotFound) {
-					return err
-				}
-				return st.SaveMCPOAuthCredentials(lockCtx, MCPOAuthCredentials{
-					TenantID: tenant, Server: "shared-server", Payload: []byte(`{"tokens":{"access_token":"x"}}`),
-				}, box)
-			})
-		}()
-	}
-	completed := make(chan struct{})
-	go func() { wg.Wait(); close(completed) }()
-	select {
-	case <-completed:
-	case <-ctx.Done():
-		t.Fatal("refresh locks deadlocked while callbacks used the main pool")
-	}
-	close(errs)
-	for err := range errs {
-		if err != nil {
-			t.Errorf("lock: %v", err)
-		}
-	}
-}
-
 // TestMCPOAuthPendingAtomicConsume proves exactly one concurrent completion can
 // spend a pending browser step.
 func TestMCPOAuthPendingAtomicConsume(t *testing.T) {
@@ -456,26 +392,28 @@ func TestMCPOAuthPendingSingleActive(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	var active int
-	if err := st.pool.QueryRow(ctx,
-		`SELECT count(*) FROM mcp_oauth_pending WHERE tenant_id=$1 AND server=$2 AND consumed_at IS NULL`,
-		tenant, server).Scan(&active); err != nil {
-		t.Fatal(err)
-	}
+	active := tenantScalarInt(t, st, tenant,
+		`SELECT count(*) FROM mcp_oauth_pending WHERE tenant_id=?1 AND server=?2 AND consumed_at IS NULL`,
+		tenant.String(), server)
 	if active != 1 {
 		t.Errorf("active pendings = %d, want 1", active)
 	}
 }
 
 // insertMCPOAuthPending writes a pending row directly, so retention tests can
-// date the terminal state in the past (Start/Consume always stamp now()).
+// date the terminal state in the past (Start/Consume always stamp the current
+// time). SQLite stores timestamps as INTEGER Unix microseconds.
 func insertMCPOAuthPending(t *testing.T, st *Store, tenant uuid.UUID, server, state string, expires time.Time, consumedAt *time.Time) {
 	t.Helper()
-	if _, err := st.pool.Exec(context.Background(),
+	var consumed any
+	if consumedAt != nil {
+		consumed = consumedAt.UTC().UnixMicro()
+	}
+	if err := st.rawTenantExec(context.Background(), tenant,
 		`INSERT INTO mcp_oauth_pending
-		 (tenant_id, server, state, code_verifier, redirect_uri, authorization_url, expires_at, consumed_at)
-		 VALUES ($1, $2, $3, 'verifier', 'https://app.example/callback', 'https://auth.example/authorize', $4, $5)`,
-		tenant, server, state, expires, consumedAt); err != nil {
+		 (tenant_id, server, state, code_verifier, redirect_uri, authorization_url, expires_at, consumed_at, created_at)
+		 VALUES (?1, ?2, ?3, 'verifier', 'https://app.example/callback', 'https://auth.example/authorize', ?4, ?5, ?6)`,
+		tenant.String(), server, state, expires.UTC().UnixMicro(), consumed, time.Now().UTC().UnixMicro()); err != nil {
 		t.Fatalf("insert pending %s: %v", server, err)
 	}
 }
@@ -600,11 +538,11 @@ func TestMCPOAuthPendingPruneConcurrent(t *testing.T) {
 				// One row per server: the partial unique index allows a single
 				// unconsumed row per (tenant, server), even when it is expired.
 				server := fmt.Sprintf("%s-old-%d-%d", prefix, i, j)
-				if _, err := st.pool.Exec(ctx,
+				if err := st.rawTenantExec(ctx, tenant,
 					`INSERT INTO mcp_oauth_pending
-					 (tenant_id, server, state, code_verifier, redirect_uri, authorization_url, expires_at)
-					 VALUES ($1, $2, $3, 'verifier', 'https://app.example/callback', 'https://auth.example/authorize', $4)`,
-					tenant, server, uuid.NewString(), time.Now().Add(-2*time.Hour)); err != nil {
+					 (tenant_id, server, state, code_verifier, redirect_uri, authorization_url, expires_at, created_at)
+					 VALUES (?1, ?2, ?3, 'verifier', 'https://app.example/callback', 'https://auth.example/authorize', ?4, ?5)`,
+					tenant.String(), server, uuid.NewString(), time.Now().Add(-2*time.Hour).UTC().UnixMicro(), time.Now().UTC().UnixMicro()); err != nil {
 					errs <- err
 					return
 				}
@@ -624,11 +562,13 @@ func TestMCPOAuthPendingPruneConcurrent(t *testing.T) {
 		t.Fatal(err)
 	}
 	var dead, active int
-	if err := st.pool.QueryRow(ctx,
-		`SELECT count(*) FILTER (WHERE (consumed_at IS NOT NULL AND consumed_at <= $3) OR expires_at <= $3),
-		        count(*) FILTER (WHERE consumed_at IS NULL)
-		 FROM mcp_oauth_pending WHERE tenant_id = $1 AND server LIKE $2`,
-		tenant, prefix+"%", cutoff).Scan(&dead, &active); err != nil {
+	if err := st.TenantRead(ctx, tenant, func(q TenantQuerier) error {
+		return q.QueryRow(ctx,
+			`SELECT sum(CASE WHEN (consumed_at IS NOT NULL AND consumed_at <= ?3) OR expires_at <= ?3 THEN 1 ELSE 0 END),
+			        sum(CASE WHEN consumed_at IS NULL THEN 1 ELSE 0 END)
+			 FROM mcp_oauth_pending WHERE tenant_id = ?1 AND server LIKE ?2`,
+			tenant.String(), prefix+"%", cutoff.UTC().UnixMicro()).Scan(&dead, &active)
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if dead != 0 {
@@ -637,72 +577,6 @@ func TestMCPOAuthPendingPruneConcurrent(t *testing.T) {
 	// One surviving active step per churn server plus the untouched one.
 	if active != 5 {
 		t.Errorf("active pending rows = %d, want 5", active)
-	}
-}
-
-// TestMCPOAuthLockPoolBudgetAndTimeouts pins the lock-pool design: a separate
-// pool with no minimum connections (created on demand), capped by
-// MCPOAuthLockConns, with statement_timeout=0 so lock_timeout alone bounds a
-// wait. The main pool keeps the runtime-wide statement timeout.
-func TestMCPOAuthLockPoolBudgetAndTimeouts(t *testing.T) {
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	st, err := Open(ctx, Config{DSN: dsn, MCPOAuthLockConns: 2})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer st.Close()
-
-	before := st.lockPoolPG().Stat()
-	if before.MaxConns() != 2 {
-		t.Errorf("lock pool max conns = %d, want the configured 2", before.MaxConns())
-	}
-	// MinConns is zero (store.go), so no connection exists before the first
-	// refresh: the pool's budget is spent on demand, never pre-warmed.
-	if before.TotalConns() != 0 {
-		t.Errorf("lock pool opened %d connections before first use, want 0", before.TotalConns())
-	}
-	if mainMax := st.PoolForTest().Stat().MaxConns(); mainMax != 24 {
-		t.Errorf("main pool max conns = %d, want the default 24 (separate budget)", mainMax)
-	}
-
-	var held int32
-	err = st.WithMCPOAuthRefreshLock(ctx, uuid.New(), "budget-server", time.Second, func(lockCtx context.Context) error {
-		held = st.lockPoolPG().Stat().TotalConns()
-		conn, err := st.lockPoolPG().Acquire(lockCtx)
-		if err != nil {
-			return err
-		}
-		defer conn.Release()
-		var lockTimeout, mainTimeout int
-		if err := conn.QueryRow(lockCtx,
-			`SELECT setting::int FROM pg_settings WHERE name = 'statement_timeout'`).Scan(&lockTimeout); err != nil {
-			return err
-		}
-		if lockTimeout != 0 {
-			t.Errorf("lock connection statement_timeout = %d, want 0", lockTimeout)
-		}
-		if err := st.PoolForTest().QueryRow(lockCtx,
-			`SELECT setting::int FROM pg_settings WHERE name = 'statement_timeout'`).Scan(&mainTimeout); err != nil {
-			return err
-		}
-		if mainTimeout != 5000 {
-			t.Errorf("main pool statement_timeout = %d, want 5000", mainTimeout)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if held != 1 {
-		t.Errorf("lock pool connections held by one refresh = %d, want 1", held)
-	}
-	if after := st.lockPoolPG().Stat(); after.TotalConns() > after.MaxConns() {
-		t.Errorf("lock pool exceeded its budget: %d > %d", after.TotalConns(), after.MaxConns())
 	}
 }
 
@@ -719,16 +593,20 @@ func TestMCPOAuthCredentialsBoundToRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	var sealed []byte
-	if err := st.pool.QueryRow(ctx,
-		`SELECT payload FROM mcp_oauth_credentials WHERE tenant_id=$1 AND server=$2`,
-		tenant, server).Scan(&sealed); err != nil {
+	if err := st.TenantRead(ctx, tenant, func(q TenantQuerier) error {
+		return q.QueryRow(ctx, `SELECT payload FROM mcp_oauth_credentials WHERE tenant_id=?1 AND server=?2`,
+			tenant.String(), server).Scan(&sealed)
+	}); err != nil {
 		t.Fatal(err)
 	}
 	// Simulate someone with database write access moving the ciphertext.
 	otherTenant := uuid.New()
-	if _, err := st.pool.Exec(ctx,
-		`INSERT INTO mcp_oauth_credentials (tenant_id, server, payload) VALUES ($1,$2,$3)`,
-		otherTenant, server, sealed); err != nil {
+	if created, err := st.CreateTenantReport(ctx, otherTenant, "other-tenant"); err != nil || !created {
+		t.Fatalf("create other tenant: created=%v err=%v", created, err)
+	}
+	if err := st.rawTenantExec(ctx, otherTenant,
+		`INSERT INTO mcp_oauth_credentials (tenant_id, server, payload, created_at, updated_at) VALUES (?1,?2,?3,?4,?4)`,
+		otherTenant.String(), server, sealed, time.Now().UTC().UnixMicro()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.LoadMCPOAuthCredentials(ctx, otherTenant, server, box); err == nil {
@@ -736,197 +614,37 @@ func TestMCPOAuthCredentialsBoundToRow(t *testing.T) {
 	}
 }
 
-// retryFakeResult is a storage.Result with a fixed RowsAffected.
-type retryFakeResult int64
-
-func (r retryFakeResult) RowsAffected() int64 { return int64(r) }
-
-// retryFakeDB fails Exec/Begin with a chosen SQLSTATE a bounded number of
-// times, then succeeds. It proves the MCP OAuth pending retry classification
-// and attempt budget without a PostgreSQL server.
-type retryFakeDB struct {
-	storage.DB
-	execFailures int
-	execCalls    int
-	rows         int64
-
-	beginFailures int
-	beginCalls    int
-	txExecFails   int
-	txExecCalls   int
-	txPermanent   error
-}
-
-func (d *retryFakeDB) Exec(context.Context, string, ...any) (storage.Result, error) {
-	d.execCalls++
-	if d.execFailures > 0 {
-		d.execFailures--
-		return nil, pgadapter.Classify(&pgconn.PgError{Code: "40P01"})
-	}
-	return retryFakeResult(d.rows), nil
-}
-
-func (d *retryFakeDB) Begin(context.Context) (storage.Tx, error) {
-	d.beginCalls++
-	if d.beginFailures > 0 {
-		d.beginFailures--
-		return nil, pgadapter.Classify(&pgconn.PgError{Code: "40P01"})
-	}
-	return &retryFakeTx{db: d}, nil
-}
-
-type retryFakeTx struct {
-	storage.Tx
-	db *retryFakeDB
-}
-
-func (t *retryFakeTx) Exec(context.Context, string, ...any) (storage.Result, error) {
-	t.db.txExecCalls++
-	if t.db.txPermanent != nil {
-		return nil, t.db.txPermanent
-	}
-	if t.db.txExecFails > 0 {
-		t.db.txExecFails--
-		return nil, pgadapter.Classify(&pgconn.PgError{Code: "40P01"})
-	}
-	return retryFakeResult(1), nil
-}
-
-func (t *retryFakeTx) Commit(context.Context) error   { return nil }
-func (t *retryFakeTx) Rollback(context.Context) error { return nil }
-
-func TestMCPOAuthPendingRetryClassification(t *testing.T) {
-	for _, code := range []string{"40P01", "40001", "55P03", "57014"} {
-		calls := 0
-		err := retryMCPOAuthPending(context.Background(), func() error {
-			calls++
-			if calls < 3 {
-				return fmt.Errorf("wrapped: %w", pgadapter.Classify(&pgconn.PgError{Code: code}))
-			}
-			return nil
-		})
-		if err != nil {
-			t.Errorf("code %s: retry returned %v, want nil after 3 calls", code, err)
-		}
-		if calls != 3 {
-			t.Errorf("code %s: calls = %d, want 3", code, calls)
-		}
-	}
-}
-
-func TestMCPOAuthPendingRetryStopsOnPermanentFailure(t *testing.T) {
-	calls := 0
-	permanent := pgadapter.Classify(&pgconn.PgError{Code: "23505"})
-	err := retryMCPOAuthPending(context.Background(), func() error {
-		calls++
-		return fmt.Errorf("wrapped: %w", permanent)
+// rawTenantExec runs one statement in a tenant write transaction.
+func (s *Store) rawTenantExec(ctx context.Context, tenantID uuid.UUID, query string, args ...any) error {
+	return s.sqlite.(*sqliteBackend).withTenantWrite(ctx, tenantID, func(tx *sqliteadapter.Tx) error {
+		_, err := tx.Exec(ctx, query, args...)
+		return err
 	})
-	if err == nil || !errors.Is(err, storage.ErrConflict) {
-		t.Fatalf("error = %v, want wrapped ErrConflict", err)
-	}
-	if calls != 1 {
-		t.Fatalf("calls = %d, want 1 (no replay for a permanent failure)", calls)
-	}
 }
 
-func TestMCPOAuthPendingRetryBudgetIsBounded(t *testing.T) {
-	calls := 0
-	transient := pgadapter.Classify(&pgconn.PgError{Code: "40P01"})
-	err := retryMCPOAuthPending(context.Background(), func() error {
-		calls++
-		return fmt.Errorf("wrapped: %w", transient)
-	})
-	if err == nil || !errors.Is(err, storage.ErrTransient) {
-		t.Fatalf("error = %v, want wrapped ErrTransient", err)
-	}
-	if calls != mcpOAuthPendingRetryAttempts {
-		t.Fatalf("calls = %d, want the %d-attempt budget", calls, mcpOAuthPendingRetryAttempts)
-	}
+type sqliteRow struct {
+	row TenantQuerier
+	err error
 }
 
-func TestMCPOAuthPendingRetryHonorsCancellation(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	calls := 0
-	err := retryMCPOAuthPending(ctx, func() error {
-		calls++
-		return pgadapter.Classify(&pgconn.PgError{Code: "40P01"})
-	})
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("error = %v, want context.Canceled", err)
+func (r *sqliteRow) Scan(dest ...any) error {
+	if r.err != nil {
+		return r.err
 	}
-	if calls != 1 {
-		t.Fatalf("calls = %d, want 1 after cancellation", calls)
+	if r.row == nil {
+		return errors.New("no row")
 	}
+	return r.row.QueryRow(context.Background(), "SELECT 1").Scan(dest...)
 }
 
-func TestMCPOAuthPendingPruneReplaysTransientFailure(t *testing.T) {
-	db := &retryFakeDB{execFailures: 2, rows: 7}
-	st := &Store{pool: db}
-	removed, err := st.PruneMCPOAuthPending(context.Background(), time.Now())
-	if err != nil {
-		t.Fatalf("prune: %v", err)
+// tenantScalarInt reads one integer through the tenant's read path.
+func tenantScalarInt(t *testing.T, st *Store, tenant uuid.UUID, query string, args ...any) int {
+	t.Helper()
+	var value int
+	if err := st.TenantRead(context.Background(), tenant, func(q TenantQuerier) error {
+		return q.QueryRow(context.Background(), query, args...).Scan(&value)
+	}); err != nil {
+		t.Fatal(err)
 	}
-	if removed != 7 {
-		t.Fatalf("removed = %d, want 7 from the successful replay", removed)
-	}
-	if db.execCalls != 3 {
-		t.Fatalf("exec calls = %d, want 3 (two deadlocks + one success)", db.execCalls)
-	}
-}
-
-func TestMCPOAuthPendingStartReplaysWholeTransaction(t *testing.T) {
-	db := &retryFakeDB{txExecFails: 1}
-	st := &Store{pool: db}
-	err := st.StartMCPOAuthPending(context.Background(), MCPOAuthPending{
-		TenantID: uuid.New(), Server: "retry-server", State: uuid.NewString(),
-		CodeVerifier: "verifier", RedirectURL: "https://app.example/callback",
-		AuthorizationURL: "https://auth.example/authorize", ExpiresAt: time.Now().Add(time.Minute),
-	})
-	if err != nil {
-		t.Fatalf("start: %v", err)
-	}
-	if db.beginCalls != 2 {
-		t.Fatalf("begin calls = %d, want 2 (one aborted transaction + one replay)", db.beginCalls)
-	}
-	// Each attempt runs advisory lock, supersede and insert: 3 Execs per
-	// transaction, and the first transaction's deadlock aborts it at the first.
-	if db.txExecCalls != 4 {
-		t.Fatalf("tx exec calls = %d, want 4 (1 failed + 3 on the replay)", db.txExecCalls)
-	}
-}
-
-func TestMCPOAuthPendingStartReplaysBeginFailure(t *testing.T) {
-	db := &retryFakeDB{beginFailures: 1}
-	st := &Store{pool: db}
-	err := st.StartMCPOAuthPending(context.Background(), MCPOAuthPending{
-		TenantID: uuid.New(), Server: "retry-server", State: uuid.NewString(),
-		CodeVerifier: "verifier", RedirectURL: "https://app.example/callback",
-		AuthorizationURL: "https://auth.example/authorize", ExpiresAt: time.Now().Add(time.Minute),
-	})
-	if err != nil {
-		t.Fatalf("start: %v", err)
-	}
-	if db.beginCalls != 2 {
-		t.Fatalf("begin calls = %d, want 2 (one transient begin failure + one successful begin)", db.beginCalls)
-	}
-	if db.txExecCalls != 3 {
-		t.Fatalf("tx exec calls = %d, want 3 on the successful attempt", db.txExecCalls)
-	}
-}
-
-func TestMCPOAuthPendingStartDoesNotRetryPermanentFailure(t *testing.T) {
-	db := &retryFakeDB{txPermanent: pgadapter.Classify(&pgconn.PgError{Code: "23505"})}
-	st := &Store{pool: db}
-	err := st.StartMCPOAuthPending(context.Background(), MCPOAuthPending{
-		TenantID: uuid.New(), Server: "retry-server", State: uuid.NewString(),
-		CodeVerifier: "verifier", RedirectURL: "https://app.example/callback",
-		AuthorizationURL: "https://auth.example/authorize", ExpiresAt: time.Now().Add(time.Minute),
-	})
-	if !errors.Is(err, storage.ErrConflict) {
-		t.Fatalf("start error = %v, want wrapped ErrConflict", err)
-	}
-	if db.beginCalls != 1 || db.txExecCalls != 1 {
-		t.Fatalf("begin/tx exec calls = %d/%d, want 1/1 (permanent failure is not replayed)", db.beginCalls, db.txExecCalls)
-	}
+	return value
 }

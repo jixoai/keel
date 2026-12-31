@@ -60,21 +60,22 @@ test("TUI: 存储——核心挂载卡显示名称/引擎/位置/版本，引擎
   expect(text).toContain("/var/lib/keel/keel.db");
   expect(app.shows("id:settings-storage-core-name")).toBe(true);
   expect(app.shows("id:settings-storage-core-revision")).toBe(true);
-  // ② Both compiled-in engines are on the page with their display names.
-  expect(text).toContain("SQLite (embedded)");
-  expect(text).toContain("PostgreSQL (external)");
+  // ② The one compiled engine (liustack/sqlite) is on the page with its
+  // display name; the removed postgres engine is never rendered.
+  expect(text).toContain("liustack/SQLite (embedded)");
+  expect(text).not.toContain("PostgreSQL");
   expect(app.shows("id:settings-storage-engine-sqlite")).toBe(true);
-  expect(app.shows("id:settings-storage-engine-postgres")).toBe(true);
-  // PostgreSQL's RLS/multi-process facts are the descriptor's, not hardcoded
-  // copy about "which engine is better".
-  expect(joined(app)).toContain("多进程");
+  expect(app.shows("id:settings-storage-engine-postgres")).toBe(false);
+  // The capability facts are the descriptor's (embedded, single-process, no
+  // RLS, no LISTEN/NOTIFY), not hardcoded copy.
+  expect(joined(app)).toContain("单进程");
   expect(app.shows("id:settings-storage-engines")).toBe(true);
 });
 
 test("TUI: 存储——1440 与 900 宽度下核心/引擎/挂载卡标题栏保持设计宽度，不逐字换行也不压住内容", async () => {
   const app = await openAt("list", 1440, 900);
   await app.waitFor("id:settings-storage-mounts-heading");
-  await app.waitFor("id:settings-storage-mount-team-pg");
+  await app.waitFor("id:settings-storage-mount-team-sqlite");
 
   // The desktop capture's width: every card's left rail is a real column, the
   // mounts rail has no obsolete manual refresh control.
@@ -87,7 +88,7 @@ test("TUI: 存储——1440 与 900 宽度下核心/引擎/挂载卡标题栏保
   // width. The TUI target fixes its viewport at open, so this is a second app.
   const narrow = await openAt("list", 900, 900);
   await narrow.waitFor("id:settings-storage-mounts-heading");
-  await narrow.waitFor("id:settings-storage-mount-team-pg");
+  await narrow.waitFor("id:settings-storage-mount-team-sqlite");
   expectHeaderRail(narrow, "settings-storage-core", "settings-storage-core-health");
   expectHeaderRail(narrow, "settings-storage-engines");
   expectHeaderRail(narrow, "settings-storage-mounts");
@@ -97,21 +98,22 @@ test("TUI: 存储——1440 与 900 宽度下核心/引擎/挂载卡标题栏保
 test("TUI: 存储——mount 行给出脱敏位置、使用方与健康；未检查的 mount 自动测试一次", async () => {
   const app = await openSection("list");
   await app.waitFor("id:settings-storage-mount-local");
-  await app.waitFor("id:settings-storage-mount-team-pg");
+  await app.waitFor("id:settings-storage-mount-team-sqlite");
   await app.waitFor("id:settings-storage-mount-archive");
 
-  // A PostgreSQL mount shows the schema + dsn_env NAME, never a DSN value.
+  // A SQLite mount shows its redacted control path, never a secret.
   const text = joined(app);
-  expect(text).toContain("schema keel (dsn_env KEEL_TEAM_DSN)");
+  expect(text).toContain("/var/lib/keel/team-sqlite.db");
+  expect(text).not.toContain("dsn_env");
   // Who uses the mount is the API's `boundScopes`, one badge each.
-  expect(app.shows("id:mount-scope-team-pg-board")).toBe(true);
-  expect(app.shows("id:mount-scope-team-pg-superagent")).toBe(true);
+  expect(app.shows("id:mount-scope-team-sqlite-board")).toBe(true);
+  expect(app.shows("id:mount-scope-team-sqlite-superagent")).toBe(true);
   // The unbound archive mount says so, and is degraded rather than blocking.
   expect(app.shows("id:mount-health-archive")).toBe(true);
   expect(text).toContain("未绑定");
   // Health is readable as a word (colour is not the only channel).
   expect(app.shows("id:mount-health-local")).toBe(true);
-  expect(app.shows("id:mount-health-team-pg")).toBe(true);
+  expect(app.shows("id:mount-health-team-sqlite")).toBe(true);
 });
 
 test("TUI: 存储——每个 mount 的「测试连接」失败只落在该行，页面其余部分照常", async () => {
@@ -119,7 +121,7 @@ test("TUI: 存储——每个 mount 的「测试连接」失败只落在该行�
   await app.waitFor("id:settings-storage-mount-archive");
   // The probe answered 503 with a readable reason.
   await app.waitFor("id:mount-probe-error-archive", { timeout: 10_000 });
-  expect(joined(app)).toContain("connect: connection refused");
+  expect(joined(app)).toContain("database file is not writable");
   // The other mounts still render and the binding matrix is untouched.
   expect(app.shows("id:settings-storage-mount-local")).toBe(true);
   expect(app.shows("id:settings-storage-bindings")).toBe(true);
@@ -145,7 +147,7 @@ test("TUI: 存储——绑定矩阵 core 锁定，board/superagent 可选择并�
   await app.press("text:local（core）");
   await app.press("id:settings-storage-save");
   await app.waitFor("id:settings-storage-save-confirm");
-  expect(joined(app)).toContain("board：team-pg → local");
+  expect(joined(app)).toContain("board：team-sqlite → local");
   // The confirm explains that data is not moved.
   expect(joined(app)).toContain("不会搬运数据");
   await app.press("id:settings-storage-save-confirm-confirm");
@@ -185,7 +187,7 @@ test("TUI: 存储——400（未知 mount）保留服务端的拒绝原句", asy
   await app.press("id:settings-storage-save-confirm-confirm");
 
   await app.waitFor("id:settings-storage-save-error", { timeout: 10_000 });
-  expect(joined(app)).toContain("ghost-pg");
+  expect(joined(app)).toContain("ghost-sqlite");
 });
 
 test("TUI: 存储——403 是设计好的只读态，写入控件禁用并说明原因", async () => {
@@ -228,10 +230,11 @@ test("TUI: 存储——新增 mount 只给 TOML 片段与复制按钮，不写�
   expect(app.shows("id:settings-storage-toml-body")).toBe(true);
   expect(app.shows("id:settings-storage-copy-toml")).toBe(true);
   // The engine choice builds the sample; no engine is offered that the
-  // registry does not compile in.
+  // registry does not compile in (liustack/sqlite is the one compiled engine).
   await app.press("id:settings-storage-new-engine");
-  await app.press("text:SQLite (embedded)");
+  expect(joined(app)).toContain("liustack/SQLite (embedded)");
   expect(joined(app)).toContain('engine = "sqlite"');
+  expect(joined(app)).not.toContain("postgres");
 });
 
 test("TUI: 存储——390 窄屏徽标换行且无横向溢出", async () => {

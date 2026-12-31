@@ -479,7 +479,6 @@ func applyProjectConfig(opts serveOptions, project *deploymentconfig.Project) (s
 		opts.Storage = storagemount.Config{
 			CoreMount:    config.Storage.CoreMount,
 			Mounts:       append([]storageengine.MountSpec(nil), config.Storage.Mounts...),
-			DSNs:         project.Secrets.MountDSNs,
 			IdentityFile: storageIdentityFile(project),
 		}
 		// The legacy single-store fields stay populated so admin, daemon and the
@@ -487,7 +486,6 @@ func applyProjectConfig(opts serveOptions, project *deploymentconfig.Project) (s
 		opts.Backend = selection.Backend
 		opts.DSN = selection.DSN
 		opts.SQLiteTenantDir = selection.SQLiteTenantDir
-		opts.DisableRLS = selection.DisableRLS
 		opts.SQLiteBusyTimeout = selection.BusyTimeout
 		opts.SQLiteWALLimit = selection.WALLimit
 		opts.SQLiteFailClosedOnSyncError = selection.FailClosed

@@ -32,7 +32,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
+
 	"time"
 
 	"github.com/google/uuid"
@@ -146,61 +146,14 @@ func (s *Store) ClaimCommandInvocation(ctx context.Context, row CommandInvocatio
 	if row.Status == "" {
 		row.Status = CommandStatusRunning
 	}
-	if s.sqlite != nil {
-		return s.sqlite.claimCommandInvocation(ctx, row, lease)
-	}
-	created, err := scanCommandInvocation(s.pool.QueryRow(ctx,
-		`INSERT INTO command_invocations
-		    (tenant_id, session_id, request_id, command, source, actor, status,
-		     decision_id, args_hash, args_bytes, lease_until)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, '')::uuid, $9, $10,
-		         now() + make_interval(secs => $11))
-		 ON CONFLICT (tenant_id, session_id, request_id) DO NOTHING
-		 RETURNING `+commandInvocationColumns,
-		row.TenantID, row.SessionID, row.RequestID, row.Command, row.Source, row.Actor, row.Status,
-		row.DecisionID, row.ArgsHash, row.ArgsBytes, leaseSeconds(lease)))
-	if err == nil {
-		return created, true, nil
-	}
-	if !errors.Is(err, ErrNotFound) {
-		return CommandInvocation{}, false, fmt.Errorf("store: claim command invocation: %w", err)
-	}
-	existing, found, err := s.GetCommandInvocation(ctx, row.TenantID, row.SessionID, row.RequestID)
-	if err != nil {
-		return CommandInvocation{}, false, err
-	}
-	if !found {
-		return CommandInvocation{}, false, fmt.Errorf("store: command invocation %q vanished after a conflict", row.RequestID)
-	}
-	if existing.Status == CommandStatusRunning {
-		// An expired lease belongs to a crashed/abandoned executor. The
-		// conditional UPDATE is the CAS: exactly one replay reclaims it.
-		reclaimed, err := scanCommandInvocation(s.pool.QueryRow(ctx,
-			`UPDATE command_invocations
-			    SET status = 'running',
-			        lease_until = now() + make_interval(secs => $4),
-			        updated_at = now()
-			  WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3
-			    AND status = 'running'
-			    AND (lease_until IS NULL OR lease_until <= now())
-			  RETURNING `+commandInvocationColumns,
-			row.TenantID, row.SessionID, row.RequestID, leaseSeconds(lease)))
-		if err == nil {
-			return reclaimed, true, nil
-		}
-		if !errors.Is(err, ErrNotFound) {
-			return CommandInvocation{}, false, fmt.Errorf("store: reclaim command invocation: %w", err)
-		}
-		// A live lease: read the row again (the winner may have advanced it).
-		existing, found, err = s.GetCommandInvocation(ctx, row.TenantID, row.SessionID, row.RequestID)
-		if err != nil {
-			return CommandInvocation{}, false, err
-		}
-		if !found {
-			return CommandInvocation{}, false, fmt.Errorf("store: command invocation %q disappeared", row.RequestID)
-		}
-	}
-	return existing, false, nil
+
+	return s.sqlite.claimCommandInvocation(ctx, row, lease)
+
+	// An expired lease belongs to a crashed/abandoned executor. The
+	// conditional UPDATE is the CAS: exactly one replay reclaims it.
+
+	// A live lease: read the row again (the winner may have advanced it).
+
 }
 
 // ClaimDecisionResult is the CAS that turns one pending destructive decision's
@@ -208,50 +161,16 @@ func (s *Store) ClaimCommandInvocation(ctx context.Context, row CommandInvocatio
 // caller that gets owned=true may call the tool; every other replay waits for
 // the terminal row.
 func (s *Store) ClaimDecisionResult(ctx context.Context, tenantID, sessionID uuid.UUID, requestID string, lease time.Duration) (CommandInvocation, bool, error) {
-	if s.sqlite != nil {
-		return s.sqlite.claimCommandDecisionResult(ctx, tenantID, sessionID, requestID, lease)
-	}
-	claimed, err := scanCommandInvocation(s.pool.QueryRow(ctx,
-		`UPDATE command_invocations
-		    SET status = 'running',
-		        lease_until = now() + make_interval(secs => $4),
-		        updated_at = now()
-		  WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3
-		    AND status = 'pending_decision'
-		  RETURNING `+commandInvocationColumns,
-		tenantID, sessionID, requestID, leaseSeconds(lease)))
-	if err == nil {
-		return claimed, true, nil
-	}
-	if !errors.Is(err, ErrNotFound) {
-		return CommandInvocation{}, false, fmt.Errorf("store: claim command decision result: %w", err)
-	}
-	existing, found, err := s.GetCommandInvocation(ctx, tenantID, sessionID, requestID)
-	if err != nil {
-		return CommandInvocation{}, false, err
-	}
-	if !found {
-		return CommandInvocation{}, false, fmt.Errorf("store: command invocation %q not found", requestID)
-	}
-	return existing, false, nil
+
+	return s.sqlite.claimCommandDecisionResult(ctx, tenantID, sessionID, requestID, lease)
+
 }
 
 // RenewCommandInvocation renews a live execution's lease.
 func (s *Store) RenewCommandInvocation(ctx context.Context, tenantID, sessionID uuid.UUID, requestID string, lease time.Duration) (bool, error) {
-	if s.sqlite != nil {
-		return s.sqlite.renewCommandInvocation(ctx, tenantID, sessionID, requestID, lease)
-	}
-	tag, err := s.pool.Exec(ctx,
-		`UPDATE command_invocations
-		    SET lease_until = now() + make_interval(secs => $4),
-		        updated_at = now()
-		  WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3
-		    AND status = 'running'`,
-		tenantID, sessionID, requestID, leaseSeconds(lease))
-	if err != nil {
-		return false, fmt.Errorf("store: renew command invocation: %w", err)
-	}
-	return tag.RowsAffected() == 1, nil
+
+	return s.sqlite.renewCommandInvocation(ctx, tenantID, sessionID, requestID, lease)
+
 }
 
 // TransitionCommandInvocation persists a state transition only from the status
@@ -262,43 +181,17 @@ func (s *Store) TransitionCommandInvocation(ctx context.Context, row CommandInvo
 	if row.TenantID == uuid.Nil || row.SessionID == uuid.Nil || row.RequestID == "" {
 		return false, errors.New("store: command invocation needs tenant, session and requestId")
 	}
-	if s.sqlite != nil {
-		return s.sqlite.transitionCommandInvocation(ctx, row, from)
-	}
-	tag, err := s.pool.Exec(ctx,
-		`UPDATE command_invocations
-		    SET status = $5, decision_id = NULLIF($6, '')::uuid, duration_ms = $7,
-		        event_seq = $8, result = $9, truncated = $10, error_code = $11, error_message = $12,
-		        lease_until = CASE WHEN $5 = 'running' THEN lease_until ELSE NULL END,
-		        updated_at = now()
-		  WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3 AND status = $4`,
-		row.TenantID, row.SessionID, row.RequestID, from, row.Status, row.DecisionID,
-		row.DurationMs, row.EventSeq, nullableJSON(row.Result), row.Truncated,
-		row.ErrorCode, row.ErrorMessage)
-	if err != nil {
-		return false, fmt.Errorf("store: transition command invocation: %w", err)
-	}
-	return tag.RowsAffected() == 1, nil
+
+	return s.sqlite.transitionCommandInvocation(ctx, row, from)
+
 }
 
 // GetCommandInvocation reads one row. A foreign tenant/session answers found
 // false, never another row.
 func (s *Store) GetCommandInvocation(ctx context.Context, tenantID, sessionID uuid.UUID, requestID string) (CommandInvocation, bool, error) {
-	if s.sqlite != nil {
-		return s.sqlite.getCommandInvocation(ctx, tenantID, sessionID, requestID)
-	}
-	row, err := scanCommandInvocation(s.pool.QueryRow(ctx,
-		`SELECT `+commandInvocationColumns+`
-		   FROM command_invocations
-		  WHERE tenant_id = $1 AND session_id = $2 AND request_id = $3`,
-		tenantID, sessionID, requestID))
-	if errors.Is(err, ErrNotFound) {
-		return CommandInvocation{}, false, nil
-	}
-	if err != nil {
-		return CommandInvocation{}, false, fmt.Errorf("store: get command invocation: %w", err)
-	}
-	return row, true, nil
+
+	return s.sqlite.getCommandInvocation(ctx, tenantID, sessionID, requestID)
+
 }
 
 // leaseSeconds renders a lease for make_interval(secs => ...). A non-positive

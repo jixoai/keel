@@ -1,6 +1,7 @@
 // End-to-end: HTTP sign-in stores the grant, the callback reconnects the same
 // process's MCP manager, and an agent tool call then reaches the MCP server with
-// the new access token. Skipped without KEEL_TEST_DSN.
+// the new access token. Runs on a temporary SQLite control/tenant store
+// (issue #749 removed PostgreSQL and the KEEL_TEST_DSN gate).
 
 package httpapi
 
@@ -13,7 +14,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -28,14 +28,8 @@ import (
 const e2eAccessToken = "e2e-access-token"
 
 func TestMCPOAuthEndToEndSignInReconnectAndToolCall(t *testing.T) {
-	dsn := skipUnlessDSN(t)
-	_ = dsn
 	ctx := context.Background()
-	st, err := store.Open(ctx, store.Config{DSN: dsn})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(st.Close)
+	st := openHTTPAPIStore(t)
 	tenant := uuid.New()
 	if err := st.CreateTenant(ctx, tenant, "mcp-oauth-e2e"); err != nil {
 		t.Fatal(err)
@@ -111,7 +105,7 @@ func TestMCPOAuthEndToEndSignInReconnectAndToolCall(t *testing.T) {
 	serverURL := mcpServer.URL + "/mcp"
 
 	storage := func(tenantID uuid.UUID, server string) oauth.ServerStore {
-		return oauth.NewPostgresStore(st, box, tenantID, server)
+		return oauth.NewStore(st, box, tenantID, server)
 	}
 	var challengeMu sync.Mutex
 	var challengeServer string
@@ -162,8 +156,8 @@ func TestMCPOAuthEndToEndSignInReconnectAndToolCall(t *testing.T) {
 			}
 			return MCPOAuthServer{URL: serverURL, Settings: oauth.Settings{}}, nil
 		},
-		NewStore: func(tenantID uuid.UUID, name string) *oauth.PostgresStore {
-			return oauth.NewPostgresStore(st, box, tenantID, name)
+		NewStore: func(tenantID uuid.UUID, name string) *oauth.Store {
+			return oauth.NewStore(st, box, tenantID, name)
 		},
 		ClientName: "keel-e2e",
 		AdminKey:   testAdminKey,
@@ -223,14 +217,4 @@ func TestMCPOAuthEndToEndSignInReconnectAndToolCall(t *testing.T) {
 	if atomic.LoadInt32(&toolCalls) != 1 {
 		t.Errorf("tool calls = %d", toolCalls)
 	}
-}
-
-// skipUnlessDSN returns the test DSN or skips.
-func skipUnlessDSN(t *testing.T) string {
-	t.Helper()
-	dsn := os.Getenv("KEEL_TEST_DSN")
-	if dsn == "" {
-		t.Skip("KEEL_TEST_DSN not set")
-	}
-	return dsn
 }

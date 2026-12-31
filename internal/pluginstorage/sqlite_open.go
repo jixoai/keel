@@ -15,7 +15,9 @@ package pluginstorage
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/url"
@@ -40,6 +42,17 @@ var sqliteNamespaceCapabilities = storage.Capabilities{
 }
 
 var sqliteCapabilities = sqliteNamespaceCapabilities
+
+const namespaceLedgerTable = "namespace_migrations"
+
+func migrationChecksum(migration Migration) string {
+	hash := sha256.New()
+	for _, statement := range migration.Statements {
+		_, _ = hash.Write([]byte(strings.TrimSpace(statement)))
+		_, _ = hash.Write([]byte{0})
+	}
+	return hex.EncodeToString(hash.Sum(nil))
+}
 
 const (
 	defaultSQLiteBusyTimeout = 5 * time.Second

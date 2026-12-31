@@ -126,7 +126,7 @@ scripts/real-model-e2e.sh --with-failure
    （`auto|a6api|s2api`）：`auto` 优先 A6API 变量、否则 S2API 变量。
 2. 起隔离库：`cmd/runtime` 的内核只绑定 `github.com/liustack/sqlite`，所以默认在
    证据目录里新建一个专用 SQLite 控制文件（文件名含 `e2e`；租户文件在
-   `<file>.tenants/`，退出时一并删除，不需要 PostgreSQL）。`KEEL_E2E_DSN` 可指向
+   `<file>.tenants/`，退出时一并删除；SQLite 是唯一引擎，不需要 PostgreSQL）。`KEEL_E2E_DSN` 可指向
    已有的专用 `sqlite:<path>`（文件名必须含 e2e/test）。
 3. 选一个**空闲端口**（避开 13610–13799 与占用端口）启动 runtime，
    以 `/v1/health` 的 `pid` 核对端口归属，防止连到别人的进程。

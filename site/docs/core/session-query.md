@@ -59,7 +59,7 @@ and truncated (`internal/sessiontitle/sessiontitle.go:1`). A hit and its list ro
 disagree.
 
 **Current boundary.** The message predicate matches the payload's top-level `text` only
-(`internal/harnessapi/session_query_pg.go:65`, `:88`). An assistant message persisted as
+(`internal/harnessapi/session_query_sqlite.go:73`, `:75`). An assistant message persisted as
 `{role, content:[{type:"text",…}]}` — the runner's real shape — is exported (§2) but is not matched by
 message search. Search for a user message or export the session when that matters.
 
@@ -78,17 +78,17 @@ curl -sS -G "$API/v1/sessions/<id>/export" -H "Authorization: Bearer $KEY" \
 Export is a **bounded read of transcript text**, not a dump of the session. Only `user.message` and
 `assistant.message` are exported, and an event with no text is dropped; tool payloads, selections,
 attachments and the rest of the ledger never appear
-(`internal/harnessapi/session_query_pg.go:329`, `:306`, `:310`).
+(`internal/harnessapi/session_query_sqlite.go:306`, `:332`, `:384`).
 
 Assistant text is derived from content blocks: every `type:"text"` block is joined with newlines, and
-the legacy top-level `text` is the fallback (`internal/harnessapi/session_query_pg.go:329`). A
+the legacy top-level `text` is the fallback (`internal/harnessapi/session_query_sqlite.go:384`). A
 tool-only assistant message has no text and is excluded. This is the fix behind the export returning
 only user messages in earlier builds.
 
 | Bound | Value | Enforced at |
 |---|---|---|
 | Messages per page | 200 default, 500 max | `internal/harnessapi/session_query.go:54` |
-| Characters per message | 32,768 (`textTruncated` when cut) | `internal/harnessapi/session_query_pg.go:381` |
+| Characters per message | 32,768 (`textTruncated` when cut) | `internal/harnessapi/session_query_sqlite_seam.go:53` |
 | Bytes per page | 512KiB; the page stops at the last message that fits | `internal/harnessapi/session_query.go:473` |
 
 Each page reports `nextAfterSeq`, `hasMore` and `truncated`; `hasMore` is true when either the row
