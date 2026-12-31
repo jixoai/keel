@@ -26,7 +26,7 @@
 // with a right-edge default. Every Keel sheet names its side explicitly (and
 // switches bottom/right by viewport), so no Keel use case is replaced; B4 keeps
 // the Sheet migration and does not duplicate `Drawer`.
-import type { JSX } from "nsh";
+import { computed, type JSX } from "nsh";
 import { Sheet as GlassSheet, type DialogLayer, type OverlayPlacement } from "../../solid-glass";
 import { glassIconName } from "./icon-alias";
 import type { IconName } from "../../icons";
@@ -49,9 +49,16 @@ export function Sheet(props: {
   layer?: DialogLayer;
   testID?: string;
 }) {
+  // The native Dialog re-runs its whole tree whenever a tracked dependency of
+  // `open` changes (its memo compares node identity, not the boolean). A
+  // caller's `open` getter that derives from state which also reads draft
+  // signals (e.g. `state() !== "closed"` on the New task sheet) would tear the
+  // dialog down and rebuild it on every keystroke. A value-equality computed
+  // keeps the prop a stable boolean while still following real open/close.
+  const openValue = computed(() => Boolean(props.open ?? true));
   return (
     <GlassSheet
-      open={props.open ?? true}
+      open={openValue()}
       side={props.side as OverlayPlacement | undefined}
       onOpenChange={(open) => props.onOpenChange?.(open)}
       title={props.title}

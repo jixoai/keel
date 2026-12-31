@@ -489,6 +489,25 @@ function NewTaskSheet(props: { onCreated: (id: string) => void; facts?: BoardNew
     port,
   );
   const state = () => controller.state();
+  // Why the submit is disabled, in the user's words. The machine state owns
+  // the answer (no-channel / channel-missing / invalid), so a stopped Create
+  // button names its reason instead of sitting silent (issue #747: "连创建都
+  // 创建不了"). Two faces intentionally return "": `label-invalid` already
+  // shows the field-level `board-new-task-label-error` under the label inputs
+  // (same sentence twice would be noise), and `error` carries the server's
+  // own failure in `board-new-task-error`.
+  const blockedReason = () => {
+    switch (state()) {
+      case "no-channel":
+        return t("board.newTask.blockedNoChannel");
+      case "channel-missing":
+        return t("board.newTask.blockedChannelMissing");
+      case "invalid":
+        return newTaskText().trim() ? "" : t("board.newTask.textRequired");
+      default:
+        return "";
+    }
+  };
   const submit = () => {
     if (!valid()) return;
     controller.dispatch({ type: "submit" });
@@ -500,7 +519,11 @@ function NewTaskSheet(props: { onCreated: (id: string) => void; facts?: BoardNew
   return (
     <Sheet
       testID="board-new-task-sheet"
-      open={state() !== "closed"}
+      // Open/closed is the sheet store's own fact. It must not be derived
+      // through `state()`: that reads the draft signals, so every keystroke
+      // would re-run the native dialog and rebuild it, dropping the field
+      // the user is typing into (issue #747).
+      open={newTaskSheet.open()}
       side={boardViewMobile() ? "bottom" : "right"}
       width={NEW_TASK_SHEET_WIDTH}
       fullscreen={boardViewMobile()}
@@ -648,6 +671,14 @@ function NewTaskSheet(props: { onCreated: (id: string) => void; facts?: BoardNew
                 onChange={(value) => newTaskLease.set(Number(value ?? "900"))}
               />
             </View>
+          </If>
+          <If when={!!blockedReason()}>
+            <StateNote
+              testID="board-new-task-reason"
+              tone="info"
+              icon="info"
+              text={blockedReason()}
+            />
           </If>
           <If when={boardStore.actionError()?.move === "create"}>
             <StateNote

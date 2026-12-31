@@ -1304,8 +1304,11 @@ export function normalizeNewTaskChannel(active: string, choices: BoardChannelVie
 
 const PAGE_LIMIT = 50;
 
-/** A 32-byte base64url token, generated in this tab. The server only stores
- * its SHA-256; localStorage never sees it. */
+/** A 32-byte base64url token (43 characters, unpadded), generated in this
+ * tab. The server validates the exact wire form ("a claim token is 32 bytes in
+ * base64url: 43 characters"); a per-byte modulo string is only 32 chars and
+ * every claim/create-with-claim answered 400 (issue #747). The server only
+ * stores its SHA-256; localStorage never sees it. */
 function newClaimToken(): string {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
   const bytes = new Uint8Array(32);
@@ -1317,8 +1320,23 @@ function newClaimToken(): string {
       bytes[index] = Math.floor(Math.random() * 256);
     }
   }
+  // Standard base64url of 32 bytes: 32 = 3×10 + 2, so 10 full 3-byte groups
+  // (40 chars) plus a final 2-byte group (3 chars: 2×6 + 4 bits with 2 zero
+  // padding bits dropped) = 43 chars, exactly what the board's validator wants.
   let out = "";
-  for (let index = 0; index < bytes.length; index += 1) out += alphabet[bytes[index] % alphabet.length];
+  let index = 0;
+  for (; index + 2 < bytes.length; index += 3) {
+    const n = (bytes[index] << 16) | (bytes[index + 1] << 8) | bytes[index + 2];
+    out += alphabet[(n >> 18) & 63] + alphabet[(n >> 12) & 63] + alphabet[(n >> 6) & 63] + alphabet[n & 63];
+  }
+  const remaining = bytes.length - index;
+  if (remaining === 1) {
+    const n = bytes[index];
+    out += alphabet[(n >> 2) & 63] + alphabet[(n & 3) << 4];
+  } else if (remaining === 2) {
+    const n = (bytes[index] << 8) | bytes[index + 1];
+    out += alphabet[(n >> 10) & 63] + alphabet[(n >> 4) & 63] + alphabet[(n & 15) << 2];
+  }
   return out;
 }
 

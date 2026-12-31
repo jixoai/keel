@@ -501,6 +501,45 @@ test("WEB: 390 触控——同一组控件都清过 44px 下限（sg tab 30 高 
   expect(heightOf(view, "id:board-new-task-submit")).toBeGreaterThanOrEqual(44);
 }, 120_000);
 
+// ---- issue #747: fresh-install create path on a real browser ----------------
+
+test("WEB: 新建任务 Sheet 键入首字符不重挂（open 来自 sheet store，不是草稿派生状态）(issue #747)", async () => {
+  // The native NSH Dialog re-runs its memo whenever a tracked dependency of
+  // `open` changes and rebuilds the modal (dropping the textarea). The sheet
+  // used `state() !== "closed"`, and the derived state reads the draft text,
+  // so the first keystroke tore the dialog down. Driving a real browser here
+  // is the only target that can see the DOM teardown.
+  const view = await harness(1440, "no-channels");
+  if (!(await browserTarget(view))) return;
+  await view.waitFor("id:board-empty-create-channel", { timeout: 20_000 });
+  await view.press("id:board-empty-create-channel");
+  await view.waitFor("id:board-new-channel-path", { timeout: 20_000 });
+  await view.type("id:board-new-channel-path", "inbox");
+  await view.press("id:board-new-channel-submit");
+  await view.waitFor("id:board-new-task-text", { timeout: 20_000 });
+  // The queue behind must leave the zero-channel face once the channel exists.
+  await view.waitUntil(() => view.shows("id:board-queue-empty") && !view.shows("id:board-queue-empty-channels"), { timeout: 20_000 });
+  // Type into the field: on the unfixed code the first keystroke tears the
+  // native dialog down (its `open` read the draft-reading derived state), so
+  // the field is replaced and the value stays empty.
+  await view.type("id:board-new-task-text", "Rep");
+  expect(view.value("id:board-new-task-text")).toBe("Rep");
+  // Once filled the reason note is gone and the submit is enabled.
+  expect(view.shows("id:board-new-task-reason")).toBe(false);
+  await view.press("id:board-new-task-submit");
+  await view.waitFor("id:board-task-page", { timeout: 20_000 });
+}, 120_000);
+
+test("WEB: 新建任务禁用时说明原因（未填说明/无频道）(issue #747)", async () => {
+  const view = await openBoard(1440);
+  if (!(await browserTarget(view))) return;
+  await view.press("id:board-new-task");
+  await view.waitFor("id:board-new-task-text", { timeout: 20_000 });
+  // Empty text: the machine's `invalid` face names the missing sentence.
+  await view.waitFor("id:board-new-task-reason", { timeout: 20_000 });
+  expect(view.texts().join("\n")).toContain("请先用一句话描述任务");
+}, 120_000);
+
 // ---- issue #197: P1 visual conformance -------------------------------------
 
 test("WEB: 新建任务 Sheet——桌面 480px，390 全屏 100vh (issue #197)", async () => {

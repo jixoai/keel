@@ -790,117 +790,129 @@ function QueueEmpty(props: {
   onShowAll: () => void;
   onBackProject: () => void;
 }) {
-  if (props.channels === 0) {
-    if (props.canCreateChannel) {
-      return (
+  // Every face is an <If>/<Else> branch, never a body-level `return`: NSH
+  // runs a component body once and reads props through getters only, so an
+  // early `return` freezes the first answer and the zero-channel face stays
+  // on screen after the reader creates the first channel (issue #747).
+  const noChannels = () => props.channels === 0;
+  const projectEmpty = () => boardViewProjectFilter() && !!props.query.project;
+  const filteredEmpty = () => !noChannels() && !props.archived && !projectEmpty() && props.filtered;
+  const defaultEmpty = () => !noChannels() && !props.archived && !projectEmpty() && !props.filtered;
+  return (
+    <>
+      <If when={noChannels()}>
+        <If
+          when={props.canCreateChannel}
+          else={
+            <PageEmpty
+              mobile={boardViewMobile()}
+              testID="board-queue-empty-channels"
+              icon="lock"
+              title={t("board.queue.noAccessTitle")}
+              description={t("board.queue.noAccessDescription")}
+              primaryLabel={t("board.migration.copy")}
+              buttonSize="field"
+              onPrimary={() => void copyText(t("board.queue.noAccessRequest"))}
+              secondaryLabel={t("board.queue.backWorkspace")}
+              onSecondary={() => boardViewWorkspace()}
+            />
+          }
+        >
+          <PageEmpty
+            mobile={boardViewMobile()}
+            testID="board-queue-empty-channels"
+            icon="inbox"
+            title={t("board.queue.emptyChannelsTitle")}
+            description={t("board.queue.emptyChannelsDescription")}
+            primaryLabel={t("board.channel.create")}
+            primaryTestID="board-empty-create-channel"
+            buttonSize="field"
+            onPrimary={props.onCreateChannel}
+            secondaryLabel={t("board.queue.backWorkspace")}
+            onSecondary={() => boardViewWorkspace()}
+          />
+        </If>
+      </If>
+      <If when={!noChannels() && props.archived}>
         <PageEmpty
           mobile={boardViewMobile()}
-          testID="board-queue-empty-channels"
-          icon="inbox"
-          title={t("board.queue.emptyChannelsTitle")}
-          description={t("board.queue.emptyChannelsDescription")}
-          primaryLabel={t("board.channel.create")}
-          primaryTestID="board-empty-create-channel"
+          testID="board-queue-empty-archived"
+          icon="layers"
+          title={t("board.queue.archivedTitle")}
+          description={
+            boardStore.archiveUnsupported()
+              ? t("board.queue.archivedUnsupported")
+              : t("board.queue.archivedLegacy")
+          }
+          primaryLabel={t("board.queue.backQueue")}
           buttonSize="field"
-          onPrimary={props.onCreateChannel}
-          secondaryLabel={t("board.queue.backWorkspace")}
-          onSecondary={() => boardViewWorkspace()}
+          onPrimary={props.onClear}
         />
-      );
-    }
-    return (
-      <PageEmpty
-        mobile={boardViewMobile()}
-        testID="board-queue-empty-channels"
-        icon="lock"
-        title={t("board.queue.noAccessTitle")}
-        description={t("board.queue.noAccessDescription")}
-        primaryLabel={t("board.migration.copy")}
-        buttonSize="field"
-        onPrimary={() => void copyText(t("board.queue.noAccessRequest"))}
-        secondaryLabel={t("board.queue.backWorkspace")}
-        onSecondary={() => boardViewWorkspace()}
-      />
-    );
-  }
-  if (props.archived) {
-    return (
-      <PageEmpty
-        mobile={boardViewMobile()}
-        testID="board-queue-empty-archived"
-        icon="layers"
-        title={t("board.queue.archivedTitle")}
-        description={
-          boardStore.archiveUnsupported()
-            ? t("board.queue.archivedUnsupported")
-            : t("board.queue.archivedLegacy")
-        }
-        primaryLabel={t("board.queue.backQueue")}
-        buttonSize="field"
-        onPrimary={props.onClear}
-      />
-    );
-  }
-  if (boardViewProjectFilter() && props.query.project) {
-    // The Project filter is a client-side intersection over the loaded queue.
-    // The copy names that window instead of claiming the Project has no work
-    // at all; load-more stays reachable while the queue has more pages.
-    return (
-      <PageEmpty
-        mobile={boardViewMobile()}
-        testID="board-queue-empty-project"
-        icon="inbox"
-        title={t("board.project.emptyTitle")}
-        description={t("board.project.emptyBody")}
-        primaryLabel={boardStore.hasMore() ? t("board.queue.loadMore") : t("board.project.clear")}
-        primaryTestID={boardStore.hasMore() ? "board-project-load-more" : "board-project-clear"}
-        buttonSize="field"
-        onPrimary={() => (boardStore.hasMore() ? void boardStore.loadMore() : props.onClear())}
-        secondaryLabel={t("board.project.back")}
-        secondaryTestID="board-project-empty-back"
-        onSecondary={props.onBackProject}
-      />
-    );
-  }
-  if (props.filtered) {
-    const summary = boardQuerySummary(props.query, (id) => boardActorName(boardStore.cache(), id), projectDisplayName);
-    return (
-      <PageEmpty
-        mobile={boardViewMobile()}
-        testID="board-queue-empty-filtered"
-        icon="search"
-        title={t("board.queue.filteredTitle")}
-        description={summary ? t("board.queue.filteredSummary", { summary }) : t("board.queue.filteredNone")}
-        primaryLabel={t("board.filter.clearA11y")}
-        buttonSize="field"
-        onPrimary={props.onClear}
-        secondaryLabel={boardViewReadOnly() || !boardViewVisibility("newTask") ? undefined : t("board.action.newTask")}
-        secondaryTestID="board-queue-empty-new-task"
-        onSecondary={boardViewReadOnly() || !boardViewVisibility("newTask") ? undefined : props.onNewTask}
-      />
-    );
-  }
-  // Host-owned no-task guidance replaces only this default zero-row branch;
-  // the filtered/archived/no-channel/project faces keep their own copy.
-  const emptySlot = () => boardViewSlot("empty");
-  return (
-    <If when={!!emptySlot()} else={
-      <PageEmpty
-        mobile={boardViewMobile()}
-        testID="board-queue-empty"
-        icon="inbox"
-        title={t("board.queue.emptyTitle")}
-        description={t("board.queue.emptyDescription")}
-        primaryLabel={boardViewReadOnly() || !boardViewVisibility("newTask") ? undefined : t("board.action.newTask")}
-        primaryTestID="board-queue-empty-new-task"
-        buttonSize="field"
-        onPrimary={boardViewReadOnly() || !boardViewVisibility("newTask") ? undefined : props.onNewTask}
-        secondaryLabel={t("board.queue.viewCompleted")}
-        onSecondary={props.onShowAll}
-      />
-    }>
-      {emptySlot()}
-    </If>
+      </If>
+      <If when={!noChannels() && !props.archived && projectEmpty()}>
+        {/* The Project filter is a client-side intersection over the loaded
+            queue. The copy names that window instead of claiming the Project
+            has no work at all; load-more stays reachable while the queue has
+            more pages. */}
+        <PageEmpty
+          mobile={boardViewMobile()}
+          testID="board-queue-empty-project"
+          icon="inbox"
+          title={t("board.project.emptyTitle")}
+          description={t("board.project.emptyBody")}
+          primaryLabel={boardStore.hasMore() ? t("board.queue.loadMore") : t("board.project.clear")}
+          primaryTestID={boardStore.hasMore() ? "board-project-load-more" : "board-project-clear"}
+          buttonSize="field"
+          onPrimary={() => (boardStore.hasMore() ? void boardStore.loadMore() : props.onClear())}
+          secondaryLabel={t("board.project.back")}
+          secondaryTestID="board-project-empty-back"
+          onSecondary={props.onBackProject}
+        />
+      </If>
+      <If when={filteredEmpty()}>
+        <PageEmpty
+          mobile={boardViewMobile()}
+          testID="board-queue-empty-filtered"
+          icon="search"
+          title={t("board.queue.filteredTitle")}
+          description={
+            boardQuerySummary(props.query, (id) => boardActorName(boardStore.cache(), id), projectDisplayName)
+              ? t("board.queue.filteredSummary", {
+                  summary: boardQuerySummary(props.query, (id) => boardActorName(boardStore.cache(), id), projectDisplayName),
+                })
+              : t("board.queue.filteredNone")
+          }
+          primaryLabel={t("board.filter.clearA11y")}
+          buttonSize="field"
+          onPrimary={props.onClear}
+          secondaryLabel={boardViewReadOnly() || !boardViewVisibility("newTask") ? undefined : t("board.action.newTask")}
+          secondaryTestID="board-queue-empty-new-task"
+          onSecondary={boardViewReadOnly() || !boardViewVisibility("newTask") ? undefined : props.onNewTask}
+        />
+      </If>
+      <If when={defaultEmpty()}>
+        {/* Host-owned no-task guidance replaces only this default zero-row
+            branch; the filtered/archived/no-channel/project faces keep their
+            own copy. */}
+        <If when={!!boardViewSlot("empty")} else={
+          <PageEmpty
+            mobile={boardViewMobile()}
+            testID="board-queue-empty"
+            icon="inbox"
+            title={t("board.queue.emptyTitle")}
+            description={t("board.queue.emptyDescription")}
+            primaryLabel={boardViewReadOnly() || !boardViewVisibility("newTask") ? undefined : t("board.action.newTask")}
+            primaryTestID="board-queue-empty-new-task"
+            buttonSize="field"
+            onPrimary={boardViewReadOnly() || !boardViewVisibility("newTask") ? undefined : props.onNewTask}
+            secondaryLabel={t("board.queue.viewCompleted")}
+            onSecondary={props.onShowAll}
+          />
+        }>
+          {boardViewSlot("empty")}
+        </If>
+      </If>
+    </>
   );
 }
 

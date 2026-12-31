@@ -1,0 +1,33 @@
+REQ GET http://127.0.0.1:13633/v1/board/me 
+REQ GET http://127.0.0.1:13633/v1/board/channels?limit=100 
+REQ GET http://127.0.0.1:13633/v1/board/actors?limit=200 
+REQ GET http://127.0.0.1:13633/v1/board/tasks?state=open&limit=50 
+RES 200 http://127.0.0.1:13633/v1/board/me :: {"account":{"id":"00000000-0000-0000-0000-00000000a002","username":"local-admin","displayName":"Local Admin"},"bot":null,"actor":"account:00000000-0000-0000-0000-00000000a002","actorName":"Local Admin","tenant":"11111111-2222-3333-4444-555555555555","can":{"board":{"read":true,"write":true,"manage":true}},"channels":{}}
+
+RES 200 http://127.0.0.1:13633/v1/board/channels?limit=100 :: {"channels":[],"cursor":"0","next":null}
+
+RES 200 http://127.0.0.1:13633/v1/board/actors?limit=200 :: {"actors":[],"cursor":"0"}
+
+REQ GET http://127.0.0.1:13633/v1/board/events?after=0 
+REQ GET http://127.0.0.1:13633/v1/board/channels/manage 
+RES 200 http://127.0.0.1:13633/v1/board/tasks?state=open&limit=50 :: {"tasks":[],"cursor":"0"}
+
+RES 200 http://127.0.0.1:13633/v1/board/channels/manage :: {"channels":[]}
+
+STEP fresh {"sheet":0,"value":null,"active":"DIV:board-page","queueState":["board-queue-state-empty-no-channels"],"emptyChannels":true,"emptyQueue":false,"queueBehind":"Open | Completed | Failed | Canceled | All | All open | Waiting | Ready | Claimed | Needs reply | Filters | No task channels yet | Tasks are iso","reason":null}
+REQ POST http://127.0.0.1:13633/v1/board/channels {"path":"inbox"}
+REQ GET http://127.0.0.1:13633/v1/board/channels?limit=100 
+RES 201 http://127.0.0.1:13633/v1/board/channels :: {"channel":{"path":"inbox","lastIndex":0,"messages":0,"threads":0},"created":true}
+
+REQ GET http://127.0.0.1:13633/v1/board/channels/manage 
+RES 200 http://127.0.0.1:13633/v1/board/channels?limit=100 :: {"channels":[{"archived":false,"lastIndex":0,"messages":0,"path":"inbox","threads":0}],"cursor":"2","next":null}
+RES 200 http://127.0.0.1:13633/v1/board/channels/manage :: {"channels":[{"path":"inbox","lastIndex":0,"messages":0,"threads":0,"archived":false,"owners":[{"subjectType":"account","subjectId":"00000000-0000-0000-0000-00000000a002","accountId":"00000000-0000-0000-0000-00000000a002","username":"local-admin","displayName":"Local Admin","canRemove":false}]}]}
+
+STEP after-channel {"sheet":1,"value":"","active":"DIV:","queueState":["board-queue-state-empty"],"emptyChannels":true,"emptyQueue":false,"queueBehind":"Open | Completed | Failed | Canceled | All | All open | Waiting | Ready | Claimed | Needs reply | Filters | No task channels yet | Tasks are iso","reason":null}
+STEP typing [{"key":"R","sheet":2,"value":"R","active":"DIV:","queueState":["board-queue-state-empty"],"emptyChannels":true,"emptyQueue":false,"queueBehind":"Open | Completed | Failed | Canceled | All | All open | Waiting | Ready | Claimed | Needs reply | Filters | No task channels yet | Tasks are iso","reason":null,"sameTextarea":true},{"key":"e","sheet":2,"value":"R","active":"DIV:","queueState":["board-queue-state-empty"],"emptyChannels":true,"emptyQueue":false,"queueBehind":"Open | Completed | Failed | Canceled | All | All open | Waiting | Ready | Claimed | Needs reply | Filters | No task channels yet | Tasks are iso","reason":null,"sameTextarea":true},{"key":"p","sheet":2,"value":"R","active":"DIV:","queueState":["board-queue-state-empty"],"emptyChannels":true,"emptyQueue":false,"queueBehind":"Open | Completed | Failed | Canceled | All | All open | Waiting | Ready | Claimed | Needs reply | Filters | No task channels yet | Tasks are iso","reason":null,"sameTextarea":true},{"key":"l","sheet":2,"value":"R","active":"DIV:","queueState":["board-queue-state-empty"],"emptyChannels":true,"emptyQueue":false,"queueBehind":"Open | Completed | Failed | Canceled | All | All open | Waiting | Ready | Claimed | Needs reply | Filters | No task channels yet | Tasks are iso","reason":null,"sameTextarea":true},{"key":"y","sheet":2,"value":"R","active":"DIV:","queueState":["board-queue-state-empty"],"emptyChannels":true,"emptyQueue":false,"queueBehind":"Open | Completed | Failed | Canceled | All | All open | Waiting | Ready | Claimed | Needs reply | Filters | No task channels yet | Tasks are iso","reason":null,"sameTextarea":true}]
+STEP typing-settled {"sheet":1,"value":"R","active":"DIV:","queueState":["board-queue-state-empty"],"emptyChannels":true,"emptyQueue":false,"queueBehind":"Open | Completed | Failed | Canceled | All | All open | Waiting | Ready | Claimed | Needs reply | Filters | No task channels yet | Tasks are iso","reason":null}
+REQ POST http://127.0.0.1:13633/v1/board/tasks {"channel":"inbox","text":"R","labels":{},"for":null,"claim":true,"lease":900,"token":"Jxk1HvHpfrbs4-Rys3z1XZp0Gs8RXrPB","id":"ui-new-1798667161051-1"}
+RES 400 http://127.0.0.1:13633/v1/board/tasks :: {"error":{"code":"invalid_request","message":"token: a claim token is 32 bytes in base64url: 43 characters"}}
+
+STEP submit {"sheet":1,"value":"R","active":"DIV:","queueState":["board-queue-state-empty"],"emptyChannels":true,"emptyQueue":false,"queueBehind":"Open | Completed | Failed | Canceled | All | All open | Waiting | Ready | Claimed | Needs reply | Filters | No task channels yet | Tasks are iso","reason":null}
+BODY after submit: Task board | Navigation | Work | Board | Teams | System | Settings | Keel | Light | 02 / Tasks · Queue | Task queue | Live | Waiting for events | New task | Shortcuts | Oldest first: who can take it, who is on it, where it is stuck. Live updates; no page refresh needed. | Queue | Sync | Automation | Open | Completed | Failed | Canceled | All | All open | Waiting | Ready | Claimed | Needs reply | Filters | No task channels yet | Tasks are isolated by channel. Create the first channel, | then create and track tasks here. | Create channel | Back to workspace | New task | A task is a thread root; the channel decides who can see it. | Channel | inbox | Task description | Assign to | Pool (anyone with edit permission) | Claim immediately after creating | Dependencies (20) | Claim lea

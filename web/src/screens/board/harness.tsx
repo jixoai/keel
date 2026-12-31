@@ -51,7 +51,7 @@ import { AppHeaderMeta, appRouteTitle, shellLabels } from "../app-chrome";
 import { mobilePrimaryMax, navigatePrimaryNav, primaryNavItems } from "../books/nav-model";
 import { seedEvidenceChrome } from "../evidence-chrome";
 import { BoardPage, GonePage } from "./page";
-import { channelManageSheet, newScheduleSheet, newWatcherSheet } from "./state";
+import { channelManageSheet, newScheduleSheet, newTaskSheet, newWatcherSheet } from "./state";
 
 const scenario = (): string => {
   // Static evidence launches carry the state in the page query; a TUI/test
@@ -120,16 +120,17 @@ const emptyProjectDetail: ProjectDetail = {
   members: [{ botId: "bot-without-board-content" }],
   sessionIds: [],
 };
+const emptyProjectScenario = () => scenario() === "project-empty" || scenario() === "project-empty-archived";
 const projectApi: WorkApi = {
   async listProjects() {
     if (scenario() === "project-slow") await new Promise((resolve) => setTimeout(resolve, 500));
     if (scenario() === "project-error") throw failure(500, "项目读取失败", "internal", "req-project-500");
-    if (scenario() === "project-empty") return [{ ...emptyProjectDetail.project }];
+    if (emptyProjectScenario()) return [{ ...emptyProjectDetail.project }];
     return [projectRecord];
   },
   async getProjectDetail(projectId: string) {
     if (scenario() === "project-slow") await new Promise((resolve) => setTimeout(resolve, 500));
-    if (scenario() === "project-empty") return emptyProjectDetail;
+    if (emptyProjectScenario()) return emptyProjectDetail;
     if (projectId !== PROJECT_ID) throw new KeelApiError(404, "没有找到这个项目。", [], undefined, "not_found");
     return projectDetail;
   },
@@ -391,7 +392,7 @@ function transport(): BoardApi {
     base.boardSchedules = never;
     return base;
   }
-  if (name === "no-channels" || name === "no-channels-reader") {
+  if (name === "no-channels" || name === "no-channels-reader" || name === "new-task-no-channel") {
     // A fresh install: no channel yet, but the writer can create the first one
     // (POST /channels) and then create a task in it (issue #146).
     let created: BoardChannelView[] = [];
@@ -691,7 +692,9 @@ function Harness() {
           ? "channel=ops"
           : scenario() === "channel-meta-empty"
             ? "channel=work"
-            : scenario() === "project-empty"
+            : scenario() === "project-empty-archived"
+              ? "archived=1&project=project-empty"
+              : scenario() === "project-empty"
               ? "project=project-empty"
               : scenario() === "project-cold" || scenario() === "project-cold-no-read"
                 ? ""
@@ -716,6 +719,12 @@ function Harness() {
         await boardStore.ensureChannelAdmin();
         channelManageSheet.show();
       }, 50);
+    }
+    if (scenario() === "new-task-no-channel" || scenario() === "new-task-channel-missing") {
+      // Open the sheet without the regular header entry normalizing its
+      // channel: the no-channel and channel-missing disabled reasons need the
+      // sheet to sit in those machine faces (issue #747 review).
+      setTimeout(() => newTaskSheet.show(), 50);
     }
     if (scenario() === "automation-create-schedule") {
       setTimeout(() => newScheduleSheet.show(), 50);

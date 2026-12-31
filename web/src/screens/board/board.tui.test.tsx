@@ -209,6 +209,45 @@ test("TUI: Project 筛选空态说明已读取窗口，并给出返回项目", a
   await closeFilters(view);
 }, 120_000);
 
+test("TUI: 归档 + Project 同时筛选的空队列只显示归档空态 (issue #747 review P2)", async () => {
+  // Both filters are on and the queue is empty. `boardQueueStateOf` gives the
+  // archived face priority over the Project window; the rendered branches
+  // must agree, or two zero-row empty states appear at once.
+  const view = await harness(1440, "project-empty-archived");
+  await view.waitFor("id:board-queue-empty-archived", { timeout: 20_000 });
+  expect(view.shows("id:board-queue-empty-project")).toBe(false);
+  expect(view.shows("id:board-queue-empty-filtered")).toBe(false);
+  expect(view.shows("id:board-queue-empty")).toBe(false);
+  expect(view.texts().join("\n")).toContain("还没有归档任务");
+}, 120_000);
+
+test("TUI: 新建任务禁用原因覆盖无频道/未选频道/缺说明/label 非法（文案不重复）(issue #747 review P3)", async () => {
+  // Each disabled face names why Create is stopped; the label error is shown
+  // once at the field, not repeated in the reason note.
+  const noChannel = await harness(1440, "new-task-no-channel");
+  await noChannel.waitFor("id:board-new-task-reason", { timeout: 20_000 });
+  expect(noChannel.texts().join("\n")).toContain("当前没有可用的任务频道");
+  expect(noChannel.enabled("id:board-new-task-submit")).toBe(false);
+
+  const missing = await harness(1440, "new-task-channel-missing");
+  await missing.waitFor("id:board-new-task-reason", { timeout: 20_000 });
+  expect(missing.texts().join("\n")).toContain("还没有选择频道");
+  expect(missing.enabled("id:board-new-task-submit")).toBe(false);
+
+  const label = await harness(1440, "success");
+  await label.waitFor("id:board-queue", { timeout: 20_000 });
+  await label.press("id:board-new-task");
+  await label.waitFor("id:board-new-task-text", { timeout: 20_000 });
+  expect(label.texts().join("\n")).toContain("请先用一句话描述任务");
+  expect(label.enabled("id:board-new-task-submit")).toBe(false);
+  await label.type("id:board-new-task-text", "一句话任务");
+  await label.type("id:board-new-task-label-key", "board.read");
+  await label.waitFor("id:board-new-task-label-error", { timeout: 20_000 });
+  expect(label.texts().join("\n")).toContain("系统标签由任务状态维护");
+  expect(label.shows("id:board-new-task-reason")).toBe(false);
+  expect(label.enabled("id:board-new-task-submit")).toBe(false);
+}, 120_000);
+
 test("TUI: Project 筛选缺少 project.read 时给权限面，不显示未过滤队列", async () => {
   const view = await harness(1440, "project-permission");
   await view.waitFor("id:board-project-permission", { timeout: 20_000 });
@@ -699,7 +738,15 @@ test("TUI: 五态——loading/empty/error/disabled/404/迁移/只读权限", as
   await noChannels.type("id:board-new-channel-path", "team/tasks");
   await noChannels.press("id:board-new-channel-submit");
   await noChannels.waitFor("id:board-new-task-text", { timeout: 20_000 });
+  // Issue #747: after the first channel exists the queue behind the sheet must
+  // leave the zero-channel empty face (a body-level early return in QueueEmpty
+  // froze the first answer, so it kept saying "no task channels yet").
+  await noChannels.waitUntil(() => noChannels.shows("id:board-queue-empty") && !noChannels.shows("id:board-queue-empty-channels"), { timeout: 20_000 });
+  // Note: the TUI host's `type` sets the value once and the terminal draws no
+  // field text, so this case cannot see the per-keystroke dialog teardown.
+  // The real-browser gate in board.web.test.tsx covers that (issue #747).
   await noChannels.type("id:board-new-task-text", "默认开启后的第一个任务");
+  expect(noChannels.shows("id:board-new-task-text")).toBe(true);
   await noChannels.press("id:board-new-task-submit");
   await noChannels.waitFor("id:board-task-page", { timeout: 20_000 });
   expect(noChannels.texts().join("\n")).toContain("默认开启后的第一个任务");
