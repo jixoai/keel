@@ -615,12 +615,21 @@ test("composer-access-mode machine: honest faces + select effect + refusal", () 
     [{ readOnly: true }, "readonly"],
     [{ saving: true }, "saving"],
     [{ error: "denied" }, "error"],
+    // A failed read wins over the unsupported classification: a transport error
+    // is an honest retryable error, not "this deployment does not support".
+    [{ mode: null, loadError: "boom" }, "error"],
     [{ loading: true }, "loading"],
     [{ mode: undefined }, "unsupported"],
+    [{ mode: undefined, loadError: "boom" }, "error"],
     [{}, "editable"],
   ] as const) {
     expect(composerAccessModeStateOf(f(over) as never)).toBe(expected);
     expect(composerAccessMode.transition("loading", { type: "facts", facts: f(over) as never }).state).toBe(expected);
+  }
+  // A retry is only offered from the error state.
+  expect(composerAccessMode.transition("error", { type: "retry" }).effects).toEqual([{ type: "retry-load" }]);
+  for (const other of ["loading", "saving", "unsupported", "readonly", "editable"] as const) {
+    expect(composerAccessMode.transition(other, { type: "retry" }).error).toBe("not-error");
   }
   expect(ACCESS_MODE_OPTIONS).toEqual(["full", "auto", "ask"]);
   expect(composerAccessMode.transition("editable", { type: "select", mode: "full" })).toEqual({

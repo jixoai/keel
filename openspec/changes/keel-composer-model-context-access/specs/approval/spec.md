@@ -7,8 +7,14 @@
 A session MUST carry an `accessMode` in the closed set `ask` (default) |
 `auto` | `full`, exposed on `GET /v1/sessions/{id}` and written through
 `PATCH /v1/sessions/{id}/access-mode` (`session.write`, session resource,
-metadata action not refused by freeze, audited as `session.access_mode`). An
-unknown value MUST be refused with 400 `invalid_access_mode`.
+metadata action not refused by freeze, audited as `session.access_mode`). The
+write MUST be human-only: an authenticated human principal (including the local
+desktop administrator) is required; a bot or service key holding
+`session.write` MUST be refused 403 `machine_principal_forbidden`, an
+anonymous call 401, and an unwired authorization surface 503 `access_unwired`.
+The audit write is fail-closed: a failed audit MUST roll the mode back and
+answer 500 `audit_failed`. An unknown value MUST be refused with 400
+`invalid_access_mode`.
 
 #### Scenario: default and round-trip
 
@@ -50,7 +56,18 @@ own `approve` tool questions MUST NOT be auto-answered by any mode.
 
 - **WHEN** the session mode is `full`
 - **THEN** a host-exec guardian command or a destructive MCP tool is allowed
-  without a decision row and the auto-allow is recorded in the audit trail
+  without a decision row and the auto-allow is recorded as a completed allow in
+  the approval provenance (actor `access_mode`, channel `mode`, status
+  answered, option allow), visible through the session approvals API
+- **AND** when the provenance seam is unwired or its write fails the action is
+  refused (fail closed), never allowed unaudited
+
+#### Scenario: a bot cannot lift its own gate
+
+- **WHEN** a bot or service key holding `session.write` on the session calls
+  the access-mode PATCH
+- **THEN** the request is refused 403 `machine_principal_forbidden` and the
+  stored mode is unchanged
 
 #### Scenario: deny and agent questions unchanged
 

@@ -11,6 +11,17 @@ package httpapi
 // unfreeze), so this route is not freeze-guarded. Every accepted change is
 // audited in auth_events as `session.access_mode` (before/after mode, actor);
 // an unchanged write is an idempotent `changed:false` with no second audit row.
+//
+// Human-only: switching a session to `full` lifts the human confirmation gate
+// for host commands, sandboxes and destructive MCP tools. A bot or service
+// credential holding session.write (the tenant-admin and bot-operator presets
+// carry it, and a Bot's Harness may name it) must never escalate its own
+// session: the handler requires an authenticated human principal and refuses a
+// machine key outright (the same rule as policy and plugin approvals). It also
+// requires the authorization surface to be wired, so an auth-less runtime
+// (cmd/runtime) cannot reach the route. The audit row is fail-closed: when the
+// audit write fails the mode change is rolled back and the request answers 500,
+// never a silent success.
 
 import (
 	"context"
@@ -28,6 +39,12 @@ import (
 const (
 	// codeAccessModeInvalid is the stable refusal code for an unknown mode.
 	codeAccessModeInvalid = "invalid_access_mode"
+	// codeAccessModeMachineForbidden is the stable refusal code for a machine
+	// principal (bot or service key) attempting an access-mode change.
+	codeAccessModeMachineForbidden = "machine_principal_forbidden"
+	// codeAccessModeAuditFailed is the stable refusal code when the audit row
+	// could not be written and the mode was rolled back.
+	codeAccessModeAuditFailed = "audit_failed"
 	// auditSessionAccessMode is the auth_events kind of an accepted mode change.
 	auditSessionAccessMode = "session.access_mode"
 )
@@ -59,6 +76,9 @@ func (s *Server) patchSessionAccessMode(w http.ResponseWriter, r *http.Request) 
 		writeErr(w, http.StatusServiceUnavailable, errors.New("store is not wired"))
 		return
 	}
+	if !s.authorizeSessionAccessModeWrite(w, r, tenantID) {
+		return
+	}
 	var body sessionAccessModeBody
 	if err := decodeBody(w, r, s.cfg.MaxBody, &body); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
@@ -75,26 +95,11 @@ func (s *Server) patchSessionAccessMode(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	// A read is allowed on an archived session; a metadata write needs the
-	// session to exist. The store's write path reports ErrNoSession for a
-	// missing or foreign session (404, no existence leak).
-	current, err := s.cfg.Store.GetSessionAccessMode(r.Context(), tenantID, sessionID)
-	if err != nil {
-		if errors.Is(err, store.ErrNoSession) || errors.Is(err, store.ErrNotFound) {
-			writeErr(w, http.StatusNotFound, store.ErrNoSession)
-			return
-		}
-		writeErr(w, http.StatusInternalServerError, err)
-		return
-	}
-	if current == mode {
-		writeJSON(w, http.StatusOK, map[string]any{
-			"sessionId":  sessionID.String(),
-			"accessMode": current,
-			"changed":    false,
-		})
-		return
-	}
-	persisted, changed, err := s.cfg.Store.SetSessionAccessMode(r.Context(), tenantID, sessionID, mode)
+	// session to exist. The store's transition reports ErrNoSession for a
+	// missing or foreign session (404, no existence leak) and returns the
+	// before/after pair read and written inside one transaction, so the audit
+	// row can never carry a stale "before" under concurrent writers.
+	before, persisted, changed, err := s.cfg.Store.TransitionSessionAccessMode(r.Context(), tenantID, sessionID, mode)
 	if err != nil {
 		switch {
 		case errors.Is(err, store.ErrInvalidAccessMode):
@@ -107,7 +112,17 @@ func (s *Server) patchSessionAccessMode(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if changed {
-		s.auditSessionAccessMode(r, tenantID, sessionID, current, persisted)
+		if err := s.auditSessionAccessMode(r, tenantID, sessionID, before, persisted); err != nil {
+			// Fail closed: a mode change without its audit row is rolled back
+			// and reported as an error, so a retry can write both again.
+			if _, _, _, rollbackErr := s.cfg.Store.TransitionSessionAccessMode(context.WithoutCancel(r.Context()), tenantID, sessionID, before); rollbackErr != nil {
+				s.cfg.Logger.Error("session access mode audit failed and rollback failed",
+					"tenant_id", tenantID, "session_id", sessionID, "err", rollbackErr)
+			}
+			writeInputCode(w, http.StatusInternalServerError, codeAccessModeAuditFailed,
+				"the access-mode audit row could not be written; the change was rolled back")
+			return
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"sessionId":  sessionID.String(),
@@ -116,30 +131,83 @@ func (s *Server) patchSessionAccessMode(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
+// authorizeSessionAccessModeWrite enforces "who may change the mode": an
+// authenticated human principal (browser session or the local desktop
+// administrator) with the authorization surface wired. A machine key (bot or
+// service) is refused outright even when its account holds session.write and an
+// editor relation: a bot must never lift the human confirmation gate for its
+// own session. A principal from another tenant is refused. The outer accessgate
+// still decides the session.write key + relation for the human; this check is
+// the human-only rule it cannot express.
+func (s *Server) authorizeSessionAccessModeWrite(w http.ResponseWriter, r *http.Request, tenantID uuid.UUID) bool {
+	edge, ok := auth.PrincipalFromContext(r.Context())
+	if !ok || edge.AccountID == uuid.Nil {
+		writeInputCode(w, http.StatusUnauthorized, "authentication_required",
+			"authentication required to change a session's access mode")
+		return false
+	}
+	if edge.IsMachine() {
+		writeInputCode(w, http.StatusForbidden, codeAccessModeMachineForbidden,
+			"a machine key cannot change a session's access mode; a human must decide")
+		return false
+	}
+	if edge.TenantID != uuid.Nil && edge.TenantID != tenantID {
+		writeInputCode(w, http.StatusForbidden, "tenant_mismatch",
+			"the principal belongs to another tenant")
+		return false
+	}
+	if s.cfg.Access == nil {
+		writeInputCode(w, http.StatusServiceUnavailable, "access_unwired",
+			"the authorization surface is not wired in this deployment")
+		return false
+	}
+	return true
+}
+
 // auditSessionAccessMode records one accepted mode change in auth_events:
-// before and after mode plus the actor; never any session content.
-func (s *Server) auditSessionAccessMode(r *http.Request, tenantID, sessionID uuid.UUID, before, after string) {
-	if s.cfg.Store == nil || s.cfg.Logger == nil {
-		return
+// before and after mode plus the actor identity (account, kind, bot id, key
+// id); never any session content. A write failure is returned to the caller,
+// which rolls the mode back and answers 500 (fail closed).
+func (s *Server) auditSessionAccessMode(r *http.Request, tenantID, sessionID uuid.UUID, before, after string) error {
+	if s.cfg.Store == nil {
+		return errors.New("store is not wired for the access-mode audit")
+	}
+	detail := map[string]any{
+		"sessionId": sessionID.String(),
+		"before":    before,
+		"after":     after,
 	}
 	event := store.AuthEvent{
 		TenantID: tenantID,
 		Kind:     auditSessionAccessMode,
 		Result:   store.AuthResultOK,
-		Detail: map[string]any{
-			"sessionId": sessionID.String(),
-			"before":    before,
-			"after":     after,
-		},
+		Detail:   detail,
 	}
-	if principal, ok := auth.PrincipalFromContext(r.Context()); ok && principal.AccountID != uuid.Nil {
-		actor := principal.AccountID
-		event.ActorAccountID = &actor
+	if principal, ok := auth.PrincipalFromContext(r.Context()); ok {
+		if principal.AccountID != uuid.Nil {
+			actor := principal.AccountID
+			event.ActorAccountID = &actor
+			detail["actorAccountId"] = principal.AccountID.String()
+		}
+		detail["actorKind"] = principal.Kind
+		if principal.BotID != "" {
+			detail["botId"] = principal.BotID
+		}
+		if principal.KeyID != uuid.Nil {
+			detail["keyId"] = principal.KeyID.String()
+		}
 	}
-	if _, err := s.cfg.Store.RecordAuthEvent(context.WithoutCancel(r.Context()), event); err != nil {
-		s.cfg.Logger.Warn("audit session access mode",
-			"tenant_id", tenantID, "session_id", sessionID, "err", err)
+	if _, err := recordAccessModeAuditEvent(s.cfg.Store, context.WithoutCancel(r.Context()), event); err != nil {
+		return err
 	}
+	return nil
+}
+
+// recordAccessModeAuditEvent is the audit write seam: production is
+// (*store.Store).RecordAuthEvent; a white-box test swaps it to prove the
+// fail-closed rollback when the audit store refuses the row.
+var recordAccessModeAuditEvent = func(st *store.Store, ctx context.Context, event store.AuthEvent) (int64, error) {
+	return st.RecordAuthEvent(ctx, event)
 }
 
 // sessionAccessModeOf reads a session's mode for the session view projection:

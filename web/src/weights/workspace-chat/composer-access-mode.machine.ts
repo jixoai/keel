@@ -28,19 +28,23 @@ export interface ComposerAccessModeFacts {
   readonly saving: boolean;
   /** The last write's refusal message, when it failed. */
   readonly error?: string;
+  /** The open-session read failed (network/5xx): a retryable error face,
+   * distinct from a deployment that answered without the field. */
+  readonly loadError?: string | null;
 }
 
 export type ComposerAccessModeEvent =
   | { readonly type: "facts"; readonly facts: ComposerAccessModeFacts }
-  | { readonly type: "select"; readonly mode: SessionAccessMode };
+  | { readonly type: "select"; readonly mode: SessionAccessMode }
+  | { readonly type: "retry" };
 
-export type ComposerAccessModeEffectType = "save-access-mode";
+export type ComposerAccessModeEffectType = "save-access-mode" | "retry-load";
 
 export function composerAccessModeStateOf(facts: ComposerAccessModeFacts): ComposerAccessModeState {
   if (facts.unsupported) return "unsupported";
   if (facts.readOnly) return "readonly";
   if (facts.saving) return "saving";
-  if (facts.error) return "error";
+  if (facts.error || facts.loadError) return "error";
   if (facts.loading) return "loading";
   // The open-session read answered without a mode: this deployment does not
   // carry the field, so the control honestly reports unsupported.
@@ -64,6 +68,9 @@ export const machine: WeightMachine<ComposerAccessModeState, ComposerAccessModeE
         if (state !== "editable" && state !== "error") return { state, error: "not-editable" };
         return { state, effects: [{ type: "save-access-mode", detail: event.mode }] };
       }
+      case "retry":
+        if (state !== "error") return { state, error: "not-error" };
+        return { state, effects: [{ type: "retry-load" }] };
       default:
         return { state, error: "unknown-event" };
     }

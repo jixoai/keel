@@ -271,10 +271,12 @@ function Body(props: { weight: string; state: string }) {
     return <ComposerContextReadout />;
   }
   if (weight() === "composer-access-mode") {
-    store.sessionAccessMode.set(state() === "editable" || state() === "error" || state() === "saving" ? "ask" : null);
+    const loadError = state() === "error" && host.params.loadError === "1";
+    store.sessionAccessMode.set(state() === "editable" || (state() === "error" && !loadError) || state() === "saving" ? "ask" : null);
     store.sessionAccessModeLoaded.set(state() !== "loading");
+    store.sessionAccessModeLoadError.set(loadError ? "会话读取失败（测试夹具）" : null);
     store.sessionAccessModeSaving.set(state() === "saving");
-    composerAccessModeError.set(state() === "error" ? "权限不足：需要 session.write" : undefined);
+    composerAccessModeError.set(state() === "error" && !loadError ? "权限不足：需要 session.write" : undefined);
     if (state() === "readonly") setEffectivePermissions({ "session.read": "team" }, false);
     else if (state() === "editable" || state() === "error" || state() === "saving") setEffectivePermissions({ "session.read": "team", "session.write": "team" }, false);
     return <ComposerAccessModeControl />;

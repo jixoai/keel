@@ -640,9 +640,22 @@ type ToolTiming struct {
 type ContextStats struct {
 	// Messages is the number of messages in the final model context.
 	Messages int `json:"messages"`
-	// Tokens is the last provider request's input size (the closest objective
-	// proxy for context size; zero when the provider reported no usage).
+	// Tokens is the last completed request's context size: input + output +
+	// cache read + cache write (the true context, matching the compaction and
+	// client calculators; zero when the provider reported no usable usage).
 	Tokens int `json:"tokens"`
+}
+
+// contextTokensOf derives the context size from a provider usage block:
+// input + output + cache read + cache write. The four input-side counters are
+// mutually exclusive (provider decoders subtract cache subsets where the
+// provider reports cache separately); reasoning tokens are already inside
+// output, so they are not added again.
+func contextTokensOf(u *agentcore.Usage) int {
+	if u == nil {
+		return 0
+	}
+	return u.InputTokens + u.OutputTokens + u.CacheReadTokens + u.CacheWriteTokens
 }
 
 // Stop reason values the runner can produce beyond pi's set.
@@ -1571,7 +1584,19 @@ func (r *Runner) run(ctx context.Context, lease kernel.Lease, span telemetry.Spa
 				if assistant.Usage != nil {
 					summary.Tokens.Input += assistant.Usage.InputTokens
 					summary.Tokens.Output += assistant.Usage.OutputTokens
-					summary.Context.Tokens = assistant.Usage.InputTokens
+					// The final context size is the request's full context: input
+					// (the uncached remainder), output, and cache read/write. This
+					// matches compaction.calculateContextTokens and the client's
+					// usage fallback; reporting only InputTokens undercounts a
+					// prompt-cached provider (Anthropic reports cache separately;
+					// OpenAI/Responses subtract it from input). An error/aborted
+					// answer is not a usable measurement and never advances the
+					// context size (mirroring compaction.usageApplies).
+					if assistant.StopReason != agentcore.StopReasonError && assistant.StopReason != agentcore.StopReasonAborted {
+						if total := contextTokensOf(assistant.Usage); total > 0 {
+							summary.Context.Tokens = total
+						}
+					}
 				}
 				if assistant.StopReason != "" {
 					summary.StopReason = assistant.StopReason

@@ -323,7 +323,13 @@ func (t *Transport) Decide(ctx context.Context, request hostexec.GuardianRequest
 			DecidedBy: accessModeDecidedBy,
 			Reason:    "session access mode is full",
 		}
-		t.recordAccessModeAllow(request, sessionID, outcome)
+		// Fail closed: an auto-allow without its durable completed provenance
+		// row is refused rather than allowed silently (change
+		// keel-composer-model-context-access, #745 P1-2).
+		if err := t.recordAccessModeAllow(request, sessionID, outcome); err != nil {
+			t.settle(request.ID, hostexec.GuardianDecision{Reason: "access-mode allow provenance failed"}, err)
+			return hostexec.GuardianDecision{}, fmt.Errorf("%w: access-mode allow provenance: %v", hostexec.ErrGuardianUnavailable, err)
+		}
 		return outcome, nil
 	}
 	// Register the pending request BEFORE the durable decision is opened. The
@@ -683,10 +689,10 @@ const accessModeDecidedBy = "session:access_mode:full"
 // opened; the approval provenance row records the auto-allow with
 // Actor=access_mode so "who let this through" stays answerable, keyed by a
 // derived decision id (tenant, session, request) so a repeat is one fact.
-func (t *Transport) recordAccessModeAllow(request hostexec.GuardianRequest, sessionID uuid.UUID, outcome hostexec.GuardianDecision) {
+func (t *Transport) recordAccessModeAllow(request hostexec.GuardianRequest, sessionID uuid.UUID, outcome hostexec.GuardianDecision) error {
 	approvals := t.approvalService()
 	if approvals == nil {
-		return
+		return errors.New("the approval provenance service is not wired")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), guardianProvenanceTimeout)
 	defer cancel()
@@ -695,12 +701,13 @@ func (t *Transport) recordAccessModeAllow(request hostexec.GuardianRequest, sess
 		requestID = uuid.NewString()
 	}
 	decisionID := harnessext.DecisionIDFor(request.TenantID, sessionID, requestID)
-	_, _, err := approvals.Open(ctx, approval.Record{
+	_, _, err := approvals.RecordAutoAllow(ctx, approval.Record{
 		TenantID:   request.TenantID.String(),
 		SessionID:  sessionID.String(),
 		DecisionID: decisionID.String(),
 		Kind:       hostexec.GuardianKind,
 		Mode:       approval.Mode(hostexec.GuardianKind),
+		OptionID:   hostexec.AllowOption,
 		Actor:      "access_mode",
 		Channel:    approval.ChannelMode,
 		Context: map[string]string{
@@ -719,8 +726,9 @@ func (t *Transport) recordAccessModeAllow(request hostexec.GuardianRequest, sess
 		},
 	})
 	if err != nil {
-		t.logger.Warn("host-exec access-mode allow provenance failed", "request_id", request.ID, "err", err)
+		return err
 	}
+	return nil
 }
 
 func (t *Transport) recordOpen(request hostexec.GuardianRequest, decision harnessext.Decision, sessionID uuid.UUID) {

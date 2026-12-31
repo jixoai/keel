@@ -347,6 +347,41 @@ func (s *Service) RecordAnswer(ctx context.Context, row Record) (Record, bool, e
 	return row, false, nil
 }
 
+// RecordAutoAllow records an auto-allow decided by the session's access mode
+// (change keel-composer-model-context-access, #745): a completed allow with no
+// human question. The row is a normal answered provenance row (actor
+// "access_mode", channel "mode", optionId the allow option) — never an open
+// question — so the approval list shows it with its outcome instead of leaving
+// it "open" forever. It is idempotent on the decision id.
+func (s *Service) RecordAutoAllow(ctx context.Context, row Record) (Record, bool, error) {
+	if err := validateIDs(row); err != nil {
+		return Record{}, false, err
+	}
+	if strings.TrimSpace(row.OptionID) == "" {
+		return Record{}, false, fmt.Errorf("%w: an auto-allow needs its allow option id", ErrInvalid)
+	}
+	row.Status = StatusAnswered
+	row.Validated = true
+	row.Escape = false
+	if row.Actor == "" {
+		row.Actor = "access_mode"
+	}
+	if row.Channel == "" {
+		row.Channel = ChannelMode
+	}
+	now := s.now()
+	if row.OpenedAt == nil {
+		row.OpenedAt = timePtr(now)
+	}
+	if row.DeliveredAt == nil {
+		row.DeliveredAt = timePtr(now)
+	}
+	if row.AnsweredAt == nil {
+		row.AnsweredAt = timePtr(now)
+	}
+	return s.RecordAnswer(ctx, row)
+}
+
 // RecordOutcome records a terminal non-answer (timed_out or cancelled). It is
 // idempotent and refuses to overwrite a human answer.
 func (s *Service) RecordOutcome(ctx context.Context, row Record) (Record, bool, error) {

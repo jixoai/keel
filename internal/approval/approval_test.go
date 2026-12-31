@@ -289,3 +289,38 @@ func TestBackfillIsHonestAboutMissingContext(t *testing.T) {
 		t.Fatalf("backfill validation = validated=%v escape=%v", record.Validated, record.Escape)
 	}
 }
+
+func TestRecordAutoAllowIsACompletedOutcome(t *testing.T) {
+	service, clock := testService(t)
+	ctx := context.Background()
+	row := testRecord()
+	row.Kind = KindGuardian
+	row.Mode = ModeConfirm
+	row.OptionID = "allow"
+	row.Actor = "access_mode"
+	row.Channel = ChannelMode
+	stored, duplicate, err := service.RecordAutoAllow(ctx, row)
+	if err != nil || duplicate {
+		t.Fatalf("RecordAutoAllow = duplicate %v err %v", duplicate, err)
+	}
+	if stored.Status != StatusAnswered || stored.OptionID != "allow" || !stored.Validated ||
+		stored.Escape || stored.AnsweredAt == nil {
+		t.Fatalf("auto-allow record = %+v, want completed validated allow", stored)
+	}
+	// A second call is idempotent on the decision id.
+	again, duplicateAgain, err := service.RecordAutoAllow(ctx, row)
+	if err != nil || !duplicateAgain || again.Status != StatusAnswered {
+		t.Fatalf("repeat RecordAutoAllow = duplicate %v err %v record %+v", duplicateAgain, err, again)
+	}
+	// The completed row is visible through List (no open question left behind).
+	rows, err := service.List(ctx, testTenant, testSession)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("list = %d/%v, want 1", len(rows), err)
+	}
+	// Without the allow option id the call is refused (fail closed).
+	missing := testRecord()
+	if _, _, err := service.RecordAutoAllow(ctx, missing); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("RecordAutoAllow without option = %v, want ErrInvalid", err)
+	}
+	_ = clock
+}

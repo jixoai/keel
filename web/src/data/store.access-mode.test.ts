@@ -151,6 +151,30 @@ test("access mode: a refused write keeps the previous value and rejects honestly
   }
 });
 
+test("access mode: a failed open-session read is an honest load error, not unsupported", async () => {
+  const stub = installStub();
+  try {
+    store.skipBootForTest();
+    store.useHTTPForTest(
+      new KeelHttp("", async (input) => {
+        const url = new URL(String(input), "http://stub");
+        if (url.pathname === `/v1/sessions/${SESSION}`) {
+          return new Response(JSON.stringify({ error: "boom" }), { status: 503 });
+        }
+        return new Response(JSON.stringify({ sessions: [] }), { status: 200, headers: { "content-type": "application/json" } });
+      }),
+    );
+    await store.openSession(SESSION);
+    expect(store.sessionAccessModeLoaded()).toBe(true);
+    expect(store.sessionAccessMode()).toBeNull();
+    expect(store.sessionAccessModeLoadError()).not.toBeNull();
+  } finally {
+    stub.close();
+    store.closeSession();
+    store.useHTTPForTest(null);
+  }
+});
+
 test("access mode: a deployment without the field reports unsupported honestly", async () => {
   const stub = installStub();
   stub.exposeMode = false;

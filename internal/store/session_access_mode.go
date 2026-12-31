@@ -62,19 +62,33 @@ func (s *Store) GetSessionAccessMode(ctx context.Context, tenantID, sessionID uu
 // changed. The mode must be one of the closed vocabulary; an unknown value is
 // ErrInvalidAccessMode. A missing or foreign session is ErrNoSession.
 func (s *Store) SetSessionAccessMode(ctx context.Context, tenantID, sessionID uuid.UUID, mode string) (string, bool, error) {
+	_, after, changed, err := s.TransitionSessionAccessMode(ctx, tenantID, sessionID, mode)
+	if err != nil {
+		return "", false, err
+	}
+	return after, changed, nil
+}
+
+// TransitionSessionAccessMode writes the mode and returns the before value,
+// the persisted after value and whether it changed. The before read and the
+// update share one transaction (PostgreSQL row lock / SQLite write slot), so
+// the audit row the caller writes next always carries the exact before/after
+// pair even under concurrent writers. An unchanged write returns
+// before==after, changed=false and writes nothing.
+func (s *Store) TransitionSessionAccessMode(ctx context.Context, tenantID, sessionID uuid.UUID, mode string) (string, string, bool, error) {
 	mode = NormalizeAccessMode(mode)
 	if !ValidAccessMode(mode) {
-		return "", false, ErrInvalidAccessMode
+		return "", "", false, ErrInvalidAccessMode
 	}
 	if tenantID == uuid.Nil || sessionID == uuid.Nil {
-		return "", false, ErrNoSession
+		return "", "", false, ErrNoSession
 	}
 	if s.sqlite != nil {
-		return s.sqlite.setSessionAccessMode(ctx, tenantID, sessionID, mode)
+		return s.sqlite.transitionSessionAccessMode(ctx, tenantID, sessionID, mode)
 	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return "", false, fmt.Errorf("store: set session access mode begin: %w", err)
+		return "", "", false, fmt.Errorf("store: set session access mode begin: %w", err)
 	}
 	defer tx.Rollback(ctx)
 	var current string
@@ -82,51 +96,39 @@ func (s *Store) SetSessionAccessMode(ctx context.Context, tenantID, sessionID uu
 		`SELECT COALESCE(access_mode, 'ask') FROM sessions WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE`,
 		tenantID, sessionID).Scan(&current)
 	if errors.Is(err, ErrNotFound) {
-		return "", false, ErrNoSession
+		return "", "", false, ErrNoSession
 	}
 	if err != nil {
-		return "", false, fmt.Errorf("store: set session access mode lock: %w", err)
+		return "", "", false, fmt.Errorf("store: set session access mode lock: %w", err)
 	}
 	current = NormalizeAccessMode(current)
 	if current == mode {
 		if err := tx.Commit(ctx); err != nil {
-			return "", false, fmt.Errorf("store: set session access mode commit: %w", err)
+			return "", "", false, fmt.Errorf("store: set session access mode commit: %w", err)
 		}
-		return current, false, nil
+		return current, current, false, nil
 	}
 	if _, err := tx.Exec(ctx,
 		`UPDATE sessions SET access_mode = $3, updated_at = now() WHERE tenant_id = $1 AND session_id = $2`,
 		tenantID, sessionID, mode); err != nil {
-		return "", false, fmt.Errorf("store: set session access mode update: %w", err)
+		return "", "", false, fmt.Errorf("store: set session access mode update: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return "", false, fmt.Errorf("store: set session access mode commit: %w", err)
+		return "", "", false, fmt.Errorf("store: set session access mode commit: %w", err)
 	}
-	return mode, true, nil
+	return current, mode, true, nil
 }
 
-// SetChildAccessMode applies a parent's access mode to a freshly created
-// child session (sub-agent spawn or fork). A child created by the same
-// transaction that inserted it starts at the default; this is the one
-// inheritance write. It is idempotent and a missing child is a no-op since the
-// create path already inserted it.
-func (s *Store) SetChildAccessMode(ctx context.Context, tenantID, childSessionID uuid.UUID, mode string) error {
-	mode = NormalizeAccessMode(mode)
-	if !ValidAccessMode(mode) || mode == AccessModeAsk {
-		return nil
+// inheritedAccessMode reads the parent's mode for a child about to be created
+// in the same flow. A missing parent (an unusable parent already refused by
+// the caller) or a read error before creation resolves to the default `ask`:
+// the row is born at the safe default, never a guessed mode.
+func (s *Store) inheritedAccessMode(ctx context.Context, tenantID, parentSessionID uuid.UUID) string {
+	mode, err := s.GetSessionAccessMode(ctx, tenantID, parentSessionID)
+	if err != nil {
+		return AccessModeAsk
 	}
-	if tenantID == uuid.Nil || childSessionID == uuid.Nil {
-		return nil
-	}
-	if s.sqlite != nil {
-		return s.sqlite.setChildAccessMode(ctx, tenantID, childSessionID, mode)
-	}
-	if _, err := s.pool.Exec(ctx,
-		`UPDATE sessions SET access_mode = $3 WHERE tenant_id = $1 AND session_id = $2`,
-		tenantID, childSessionID, mode); err != nil {
-		return fmt.Errorf("store: inherit session access mode: %w", err)
-	}
-	return nil
+	return NormalizeAccessMode(mode)
 }
 
 // ErrInvalidAccessMode is the typed refusal for an unknown access mode value.

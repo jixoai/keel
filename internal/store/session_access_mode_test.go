@@ -141,4 +141,57 @@ func TestSessionAccessModeInheritedByChild(t *testing.T) {
 	if mode, err := st.GetSessionAccessMode(ctx, tenant, askChild); err != nil || mode != store.AccessModeAsk {
 		t.Fatalf("default child mode = %q/%v, want ask", mode, err)
 	}
+	// CreateSpawnedSession with a member Bot also inherits the parent's mode in
+	// the same create (change #745: no visible default window).
+	memberProfile, err := st.CreateProfile(ctx, store.ProfileRecord{
+		TenantID: tenant, ID: uuid.New(), AccountID: account.ID, RoleID: role.ID,
+	})
+	if err != nil {
+		t.Fatalf("create member profile: %v", err)
+	}
+	memberBot, err := st.CreateBot(ctx, store.BotRecord{
+		TenantID: tenant, ID: "member-" + tenant.String()[:8], Name: "Member",
+		ProfileID: memberProfile.ID, ModelKind: "text",
+		DefaultModel: json.RawMessage(`{"providerId":"magpie","modelId":"qwen"}`),
+		Harness:      json.RawMessage(`{}`),
+	})
+	if err != nil {
+		t.Fatalf("create member bot: %v", err)
+	}
+	spawned := uuid.New()
+	if err := st.CreateSpawnedSession(ctx, tenant, parent, spawned, memberBot.ID); err != nil {
+		t.Fatalf("CreateSpawnedSession: %v", err)
+	}
+	if mode, err := st.GetSessionAccessMode(ctx, tenant, spawned); err != nil || mode != store.AccessModeFull {
+		t.Fatalf("spawned child mode = %q/%v, want full (inherited atomically)", mode, err)
+	}
+	// A fork (bindingless spawn) of the full parent inherits too.
+	fork := uuid.New()
+	if err := st.CreateSpawnedSession(ctx, tenant, parent, fork, ""); err != nil {
+		t.Fatalf("CreateSpawnedSession fork: %v", err)
+	}
+	if mode, err := st.GetSessionAccessMode(ctx, tenant, fork); err != nil || mode != store.AccessModeFull {
+		t.Fatalf("fork child mode = %q/%v, want full (inherited)", mode, err)
+	}
+}
+
+func TestTransitionSessionAccessModeReturnsBeforeAfter(t *testing.T) {
+	ctx := context.Background()
+	st, tenant := openAccessModeStore(t)
+	session := uuid.New()
+	if err := st.CreateSession(ctx, tenant, session); err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	before, after, changed, err := st.TransitionSessionAccessMode(ctx, tenant, session, store.AccessModeAuto)
+	if err != nil || !changed || before != store.AccessModeAsk || after != store.AccessModeAuto {
+		t.Fatalf("transition = before %q after %q changed %v err %v, want ask->auto changed", before, after, changed, err)
+	}
+	// An unchanged transition reports before==after and changed=false.
+	before, after, changed, err = st.TransitionSessionAccessMode(ctx, tenant, session, store.AccessModeAuto)
+	if err != nil || changed || before != store.AccessModeAuto || after != store.AccessModeAuto {
+		t.Fatalf("repeat transition = before %q after %q changed %v err %v, want auto/auto/false", before, after, changed, err)
+	}
+	if _, _, _, err := st.TransitionSessionAccessMode(ctx, tenant, session, "bogus"); !errors.Is(err, store.ErrInvalidAccessMode) {
+		t.Fatalf("invalid transition err = %v, want ErrInvalidAccessMode", err)
+	}
 }

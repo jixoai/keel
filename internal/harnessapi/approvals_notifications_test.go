@@ -203,6 +203,57 @@ func TestApprovalAnswerRecordsValidatedProvenance(t *testing.T) {
 	}
 }
 
+// TestAutoAllowProvenanceIsVisibleWithOutcome pins P1-2 (change
+// keel-composer-model-context-access, #745): an access-mode auto-allow writes a
+// completed provenance row with no decision row, and the approvals API lists it
+// with its outcome (never as an open question), and the single-row read returns
+// it by decision id (not 404).
+func TestAutoAllowProvenanceIsVisibleWithOutcome(t *testing.T) {
+	server, st, broker, service := newApprovalAPI(t)
+	tenant, session := uuid.New(), uuid.New()
+	ensureGuardSession(t, st, tenant, session)
+	decisionID := harnessext.DecisionIDFor(tenant, session, "auto-allow-req-1")
+	if _, _, err := service.RecordAutoAllow(context.Background(), approval.Record{
+		TenantID: tenant.String(), SessionID: session.String(), DecisionID: decisionID.String(),
+		Kind: approval.KindGuardian, Mode: approval.ModeConfirm, OptionID: "allow",
+		Actor: "access_mode", Channel: approval.ChannelMode,
+		Context: map[string]string{"accessMode": "auto", "decision": "allow", "decidedBy": "session:access_mode:auto"},
+	}); err != nil {
+		t.Fatalf("record auto-allow: %v", err)
+	}
+	// No human decision question was opened.
+	if decisions, err := broker.List(context.Background(), tenant, session); err != nil || len(decisions) != 0 {
+		t.Fatalf("auto-allow decision rows = %d/%v, want 0", len(decisions), err)
+	}
+	var listed struct {
+		Approvals []struct {
+			Decision   *harnessext.Decision `json:"decision,omitempty"`
+			Provenance approval.Record      `json:"provenance"`
+			AutoAllow  bool                 `json:"autoAllowed"`
+		} `json:"approvals"`
+		Count int `json:"count"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet,
+		server.URL+"/v1/sessions/"+session.String()+"/approvals", tenant, nil, &listed); code != http.StatusOK || listed.Count != 1 {
+		t.Fatalf("approval list = %d %+v", code, listed)
+	}
+	row := listed.Approvals[0]
+	if row.Provenance.Status != approval.StatusAnswered || row.Provenance.OptionID != "allow" ||
+		row.Provenance.Actor != "access_mode" || row.Provenance.Channel != approval.ChannelMode || !row.AutoAllow {
+		t.Fatalf("auto-allow row = %+v, want completed allow with access_mode channel", row)
+	}
+	// The single-row read resolves the provenance by decision id (no 404).
+	var single struct {
+		Provenance approval.Record `json:"provenance"`
+		AutoAllow  bool            `json:"autoAllowed"`
+	}
+	if code := doJSON(t, server.Client(), http.MethodGet,
+		server.URL+"/v1/sessions/"+session.String()+"/approvals/"+decisionID.String(), tenant, nil, &single); code != http.StatusOK ||
+		single.Provenance.Status != approval.StatusAnswered || !single.AutoAllow {
+		t.Fatalf("auto-allow single read = %d %+v", code, single)
+	}
+}
+
 func TestApprovalOtherEscapeIsNotValidated(t *testing.T) {
 	server, st, _, _ := newApprovalAPI(t)
 	tenant, session := uuid.New(), uuid.New()

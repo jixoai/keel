@@ -1927,6 +1927,8 @@
   "composer.accessMode.triggerA11y": "Access mode: %{mode}",
   "composer.accessMode.readOnlyA11y": "Access mode: %{mode}, read-only",
   "composer.accessMode.unsupported": "This deployment does not support access mode",
+  "composer.accessMode.retry": "Retry",
+  "composer.accessMode.loadFailed": "Access mode could not be read; retry",
   "composer.accessMode.unsupportedShort": "Unsupported",
   "composer.accessMode.error.noSession": "No open session",
   "composer.accessMode.error.unsupported": "This deployment does not support access mode",

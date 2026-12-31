@@ -118,6 +118,7 @@ func (s *Server) listApprovals(w http.ResponseWriter, r *http.Request) {
 			provenance[record.DecisionID] = record
 		}
 	}
+	seen := make(map[string]bool, len(decisions))
 	for _, decision := range decisions {
 		// Server-owned policy approvals are never exposed on the generic
 		// session approvals surface (defense in depth beside the derived-session guard).
@@ -127,8 +128,32 @@ func (s *Server) listApprovals(w http.ResponseWriter, r *http.Request) {
 		row := map[string]any{"decision": decision}
 		if record, ok := provenance[decision.DecisionID]; ok {
 			row["provenance"] = record
+			seen[decision.DecisionID] = true
 		}
 		rows = append(rows, row)
+	}
+	// Provenance rows with no decision row (an access-mode auto-allow, change
+	// keel-composer-model-context-access #745) are completed outcomes, not
+	// questions: list them with their provenance so "who let this through"
+	// stays answerable through the same API instead of being invisible or
+	// looking open forever.
+	if s.cfg.Approvals != nil {
+		records, err := s.cfg.Approvals.List(r.Context(), tenantID, sessionID)
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err)
+			return
+		}
+		// Newest-first from the service; decisions were appended first above, so
+		// collect the orphan provenance rows in the same newest-first order.
+		for _, record := range records {
+			if seen[record.DecisionID] {
+				continue
+			}
+			if policyconsent.IsDecisionKind(record.Kind) {
+				continue
+			}
+			rows = append(rows, map[string]any{"provenance": record, "autoAllowed": record.Channel == approval.ChannelMode})
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"approvals": rows, "count": len(rows)})
 }
@@ -154,17 +179,37 @@ func (s *Server) getApproval(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	decision, found := s.cfg.Decisions.Get(r.Context(), tenantID, sessionID, decisionID)
-	if !found || policyconsent.IsDecisionKind(decision.Kind) {
+	var record approval.Record
+	haveRecord := false
+	if s.cfg.Approvals != nil {
+		foundRecord, ok, err := s.cfg.Approvals.Get(r.Context(), tenantID, sessionID, decisionID)
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err)
+			return
+		}
+		if ok {
+			record, haveRecord = foundRecord, true
+		}
+	}
+	if found && policyconsent.IsDecisionKind(decision.Kind) {
 		writeErr(w, http.StatusNotFound, errors.New("decision not found"))
 		return
 	}
-	body := map[string]any{"decision": decision}
-	if s.cfg.Approvals != nil {
-		if record, ok, err := s.cfg.Approvals.Get(r.Context(), tenantID, sessionID, decisionID); err != nil {
-			writeErr(w, http.StatusInternalServerError, err)
-			return
-		} else if ok {
-			body["provenance"] = record
+	if !found && !(haveRecord && !policyconsent.IsDecisionKind(record.Kind)) {
+		writeErr(w, http.StatusNotFound, errors.New("decision not found"))
+		return
+	}
+	body := map[string]any{}
+	if found {
+		body["decision"] = decision
+	}
+	if haveRecord {
+		body["provenance"] = record
+		if !found {
+			// An auto-allow provenance row with no decision row: surface the
+			// completed outcome explicitly (never a phantom open question).
+			body["autoAllowed"] = record.Channel == approval.ChannelMode
+			body["decisionId"] = decisionID.String()
 		}
 	}
 	writeJSON(w, http.StatusOK, body)

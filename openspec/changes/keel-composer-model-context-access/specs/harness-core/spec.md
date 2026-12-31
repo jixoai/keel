@@ -5,10 +5,13 @@
 ### Requirement: Session access mode is durable and inherited
 
 The session record MUST persist `accessMode` (`ask|auto|full`, default `ask`)
-on PostgreSQL and SQLite (tenant schema migration v35). Reads and writes MUST
-be tenant-scoped; a foreign or missing session MUST be `ErrNoSession`. Child
-sessions created by `CreateSessionLikeParent` or `CreateSpawnedSession` MUST
-start with their parent's mode.
+on SQLite (tenant schema migration v35; SQLite is the only engine, #749).
+Reads and writes MUST be tenant-scoped; a foreign or missing session MUST be
+`ErrNoSession`. Child sessions created by `CreateSessionLikeParent` or
+`CreateSpawnedSession` MUST start with their parent's mode, written in the same
+INSERT/first transaction as the child row (never a separate inheriting write);
+the store exposes `TransitionSessionAccessMode` returning the exact
+before/after pair read and written in one transaction.
 
 #### Scenario: round-trip
 
@@ -17,8 +20,9 @@ start with their parent's mode.
 
 #### Scenario: inheritance
 
-- **WHEN** a parent session in `full` mode creates a sub-agent child
-- **THEN** the child session reports `full`
+- **WHEN** a parent session in `full` mode creates a sub-agent child (spawned
+  with a member Bot, or a bindingless fork)
+- **THEN** the child session reports `full` from the moment it exists
 
 #### Scenario: foreign tenant invisible
 

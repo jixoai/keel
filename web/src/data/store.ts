@@ -750,6 +750,10 @@ class KeelStore {
   /** Whether the open-session read answered (with or without an `accessMode`
    * field): distinguishes still-loading from a deployment that has no route. */
   readonly sessionAccessModeLoaded = signal(false);
+  /** The open-session read's failure message, when the read itself failed
+   * (network / 5xx): distinguishes an honest error (with retry) from a
+   * deployment that answered without the field (unsupported). */
+  readonly sessionAccessModeLoadError = signal<string | null>(null);
   readonly partial = signal<string | undefined>(undefined);
   readonly notice = signal<Notice | null>(null);
   readonly showPartials = signal(true);
@@ -4599,7 +4603,17 @@ class KeelStore {
    * fixture has no HTTP route; the TUI/evidence transport calls this). */
   applySessionAccessModeForTest(sessionId: string, mode: SessionAccessMode | null): void {
     if (this.activeId() !== sessionId) return;
+    this.sessionAccessModeLoadError.set(null);
     this.sessionAccessMode.set(mode);
+    this.sessionAccessModeLoaded.set(true);
+  }
+
+  /** Test/host seam: install a failed open-session access-mode read (an
+   * error face with retry, distinct from the unsupported face). */
+  applySessionAccessModeLoadErrorForTest(sessionId: string, message: string | null): void {
+    if (this.activeId() !== sessionId) return;
+    this.sessionAccessMode.set(null);
+    this.sessionAccessModeLoadError.set(message);
     this.sessionAccessModeLoaded.set(true);
   }
 
@@ -4618,6 +4632,7 @@ class KeelStore {
     this.sessionAccessMode.set(null);
     this.sessionAccessModeSaving.set(false);
     this.sessionAccessModeLoaded.set(false);
+    this.sessionAccessModeLoadError.set(null);
     // A reload / a switch back to this session restores the destructive
     // commands this tab still owes an answer to (their args never reach the
     // server's audit row, so this copy is the only one able to replay).
@@ -5097,6 +5112,7 @@ class KeelStore {
     this.sessionAccessMode.set(null);
     this.sessionAccessModeSaving.set(false);
     this.sessionAccessModeLoaded.set(false);
+    this.sessionAccessModeLoadError.set(null);
     this.partial.set(undefined);
     this.busy.set(false);
     this.stopping.set(false);
@@ -5389,15 +5405,21 @@ class KeelStore {
       return;
     }
     if (token !== this.openToken || this.activeId() !== sessionId) return;
+    this.sessionAccessModeLoadError.set(null);
     let response: PendingInputsResponse | null;
     try {
       response = await client.pendingInputs(sessionId);
-    } catch {
+    } catch (error) {
       // The read is an enrichment of a working chat, not a gate: a failed
       // read leaves the optimistic stack in place and the live events keep
-      // converging it. A deployment that refuses the read has no access-mode
-      // field either: the control reports the honest unsupported face.
-      if (token === this.openToken && this.activeId() === sessionId) this.sessionAccessModeLoaded.set(true);
+      // converging it. The access-mode control distinguishes this honest
+      // failure (error + retry) from a deployment that answered without the
+      // field (unsupported): a transport error must never be shown as
+      // "this deployment does not support access mode".
+      if (token === this.openToken && this.activeId() === sessionId) {
+        this.sessionAccessModeLoadError.set(errorMessageOf(error));
+        this.sessionAccessModeLoaded.set(true);
+      }
       return;
     }
     if (token !== this.openToken || this.activeId() !== sessionId || !response) return;
@@ -5411,6 +5433,7 @@ class KeelStore {
     // The session's persisted access mode rides the same read: a server without
     // the field leaves the control in its honest unsupported state (`null`).
     this.sessionAccessMode.set(response.accessMode ?? null);
+    this.sessionAccessModeLoadError.set(null);
     this.sessionAccessModeLoaded.set(true);
     this.pendingInputCards.set(response.pendingInputs);
     this.frozenInputs.set(response.frozenRequestIds ?? []);

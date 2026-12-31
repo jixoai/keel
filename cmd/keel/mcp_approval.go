@@ -129,34 +129,40 @@ func (g *mcpApprovalGate) Approve(ctx context.Context, request toolsurface.MCPAp
 	// mcp.use authorization gate still runs before the tool call. ask and auto
 	// keep the human decision (the tool is destructive by definition).
 	if mode := accessmode.ModeOf(ctx, deps.accessModes, tenantID, sessionID); mode == accessmode.Full {
-		if deps.provenance != nil {
-			requestID, argumentsDigest, argumentsSummary, redacted := mcpApprovalIdentity(ctx, scope, request)
-			decisionID := harnessext.DecisionIDFor(tenantID, sessionID, requestID)
-			if _, _, err := deps.provenance.Open(ctx, approval.Record{
-				TenantID:   tenantID.String(),
-				SessionID:  sessionID.String(),
-				DecisionID: decisionID.String(),
-				RunID:      scope.RunID,
-				AttemptID:  scope.AttemptID,
-				Kind:       approval.KindPrefix + approval.ModeConfirm,
-				Mode:       approval.ModeConfirm,
-				Actor:      "access_mode",
-				Channel:    approval.ChannelMode,
-				Context: map[string]string{
-					"server":            request.Server,
-					"tool":              request.Tool,
-					"arguments":         argumentsSummary,
-					"argumentsDigest":   argumentsDigest,
-					"argumentsRedacted": fmt.Sprintf("%t", redacted),
-					"attemptId":         scope.AttemptID,
-					"toolCallId":        agentcore.ToolCallIDFromContext(ctx),
-					"accessMode":        mode,
-					"decision":          "allow",
-					"decidedBy":         "session:access_mode:full",
-				},
-			}); err != nil {
-				deps.log.Warn("mcp access-mode allow provenance failed", "err", err)
-			}
+		// Fail closed: a full-mode allow must leave its durable completed
+		// provenance row; without the provenance seam or on a write error the
+		// destructive call is refused instead of allowed unaudited (change
+		// keel-composer-model-context-access, #745 P1-2).
+		if deps.provenance == nil {
+			return fmt.Errorf("%w: the approval provenance service is not wired", errMCPApprovalUnavailable)
+		}
+		requestID, argumentsDigest, argumentsSummary, redacted := mcpApprovalIdentity(ctx, scope, request)
+		decisionID := harnessext.DecisionIDFor(tenantID, sessionID, requestID)
+		if _, _, err := deps.provenance.RecordAutoAllow(ctx, approval.Record{
+			TenantID:   tenantID.String(),
+			SessionID:  sessionID.String(),
+			DecisionID: decisionID.String(),
+			RunID:      scope.RunID,
+			AttemptID:  scope.AttemptID,
+			Kind:       approval.KindPrefix + approval.ModeConfirm,
+			Mode:       approval.ModeConfirm,
+			OptionID:   mcpApprovalAllowOption,
+			Actor:      "access_mode",
+			Channel:    approval.ChannelMode,
+			Context: map[string]string{
+				"server":            request.Server,
+				"tool":              request.Tool,
+				"arguments":         argumentsSummary,
+				"argumentsDigest":   argumentsDigest,
+				"argumentsRedacted": fmt.Sprintf("%t", redacted),
+				"attemptId":         scope.AttemptID,
+				"toolCallId":        agentcore.ToolCallIDFromContext(ctx),
+				"accessMode":        mode,
+				"decision":          "allow",
+				"decidedBy":         "session:access_mode:full",
+			},
+		}); err != nil {
+			return fmt.Errorf("mcp: access-mode allow provenance: %w", err)
 		}
 		return nil
 	}

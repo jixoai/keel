@@ -703,6 +703,41 @@ func TestGuardianKindIsDedicatedInApprovalVocabulary(t *testing.T) {
 	}
 }
 
+// TestGuardianDenyRuleWinsInFullAccessMode pins the deny-before-guardian
+// contract in `full` mode (change keel-composer-model-context-access, #745):
+// a deny rule still refuses the command, no guardian decision opens and no
+// auto-allow provenance row is written.
+func TestGuardianDenyRuleWinsInFullAccessMode(t *testing.T) {
+	f := newGuardianFixture(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	f.source.policy = access.PermissionPolicy{
+		TenantID: f.tenant, Kind: access.PolicyKindShellHostExec,
+		Subject: access.PolicySubject{Kind: execpolicy.SubjectBot, ID: f.botID},
+		Default: execpolicy.ModeAllow,
+		Rules:   []execpolicy.Rule{{Mode: execpolicy.ModeDeny, Name: "node"}},
+	}
+	f.source.set = true
+	if _, _, err := f.store.SetSessionAccessMode(ctx, f.tenant, f.parent, store.AccessModeFull); err != nil {
+		t.Fatalf("set parent full: %v", err)
+	}
+	stdout, stderr, _, _ := f.runChild(ctx, 10*time.Second, "node --version")
+	if strings.Contains(stdout, "node-version-1") {
+		t.Fatalf("full-mode deny rule ran node: stdout=%q stderr=%q", stdout, stderr)
+	}
+	if !strings.Contains(stderr, "denied") {
+		t.Fatalf("full-mode deny stderr = %q, want a denial", stderr)
+	}
+	decisions, err := f.broker.List(ctx, f.tenant, f.parent)
+	if err != nil || len(decisions) != 0 {
+		t.Fatalf("full-mode deny decisions = %d/%v, want 0", len(decisions), err)
+	}
+	records, err := f.approvals.List(ctx, f.tenant, f.parent)
+	if err != nil || len(records) != 0 {
+		t.Fatalf("full-mode deny provenance = %d/%v, want 0", len(records), err)
+	}
+}
+
 // TestGuardianFullAccessModeAllowsWithoutDecision pins the session access mode
 // contract (change keel-composer-model-context-access, #745): a `full` authority
 // session allows the guardian command without opening a human decision, and the
@@ -737,10 +772,37 @@ func TestGuardianFullAccessModeAllowsWithoutDecision(t *testing.T) {
 	for _, record := range records {
 		if record.Actor == "access_mode" && record.Channel == approval.ChannelMode && record.Context["accessMode"] == store.AccessModeFull {
 			found = true
+			if record.Status != approval.StatusAnswered || record.OptionID != hostexec.AllowOption || !record.Validated {
+				t.Fatalf("auto-allow provenance is not a completed allow: %+v", record)
+			}
 		}
 	}
 	if !found {
 		t.Fatalf("access-mode auto-allow provenance missing: %+v", records)
+	}
+}
+
+// TestGuardianFullAccessModeFailsClosedWithoutProvenance pins P1-2: with the
+// approval provenance service unwired a full-mode auto-allow is refused
+// (guardian_unavailable), never allowed without its durable audit row.
+func TestGuardianFullAccessModeFailsClosedWithoutProvenance(t *testing.T) {
+	f := newGuardianFixture(t)
+	f.setBotGuardian(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if _, _, err := f.store.SetSessionAccessMode(ctx, f.tenant, f.parent, store.AccessModeFull); err != nil {
+		t.Fatalf("set parent full: %v", err)
+	}
+	f.transport.Bind(f.broker, nil, testLogger())
+	stdout, stderr, _, _ := f.runChild(ctx, 10*time.Second, "node --version")
+	if strings.Contains(stdout, "node-version-1") {
+		t.Fatalf("full-mode without provenance allowed the command: stdout=%q stderr=%q", stdout, stderr)
+	}
+	if !strings.Contains(stderr, hostexec.ReasonGuardianUnavailable) {
+		t.Fatalf("full-mode without provenance stderr = %q, want guardian_unavailable", stderr)
+	}
+	if records, err := f.approvals.List(ctx, f.tenant, f.parent); err != nil || len(records) != 0 {
+		t.Fatalf("full-mode without provenance rows = %d/%v, want 0", len(records), err)
 	}
 }
 

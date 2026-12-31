@@ -283,6 +283,18 @@ test("TUI: ComposerAccessModeControl — loading / editable / saving / error / u
   await error.waitFor("id:composer-access-mode-error");
   expect(screenOf(error)).toContain("权限不足");
 
+  // A failed open-session read is an honest retryable error face, never the
+  // "unsupported" deployment message (change #745 P2).
+  const loadError = await open("./weights.harness.tsx", {
+    locale: "zh-CN",
+    localeSettings: { languages: ["zh-CN"] },
+    host: { params: { weight: "composer-access-mode", state: "error", loadError: "1" } },
+  });
+  await loadError.waitFor("id:composer-access-mode-error");
+  expect(loadError.enabled("id:composer-access-mode")).toBe(true);
+  expect(screenOf(loadError)).toContain("读取失败");
+  expect(screenOf(loadError)).not.toContain("不支持");
+
   const unsupported = await openWeight("composer-access-mode", "unsupported");
   await unsupported.waitFor("id:composer-access-mode");
   expect(unsupported.enabled("id:composer-access-mode")).toBe(false);

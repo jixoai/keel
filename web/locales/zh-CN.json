@@ -1927,6 +1927,8 @@
   "composer.accessMode.triggerA11y": "访问模式：%{mode}",
   "composer.accessMode.readOnlyA11y": "访问模式：%{mode}，只读",
   "composer.accessMode.unsupported": "当前部署不支持访问模式",
+  "composer.accessMode.retry": "重试",
+  "composer.accessMode.loadFailed": "访问模式读取失败，重试",
   "composer.accessMode.unsupportedShort": "不支持",
   "composer.accessMode.error.noSession": "没有打开的会话",
   "composer.accessMode.error.unsupported": "当前部署不支持访问模式",

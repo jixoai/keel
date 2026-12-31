@@ -15,7 +15,7 @@ unknown / unsupported / error face instead of inventing a value.
 
 `SessionModelChip` MUST NOT render in the shell header (`WorkspaceHeaderActions`
 in `web/App.tsx`). The composer dock MUST provide a model control
-(`composer-model-chip`, `composer-model-button`) that opens the existing
+(`composer-model-chip`) that opens the existing
 `SessionModelPicker` dialog through `openModelPicker()`. The picker dialog,
 its `model-picker` machine and its settings action MUST stay unchanged; the
 command palette entry MAY stay.

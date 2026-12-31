@@ -61,6 +61,7 @@ type guardianFixture struct {
 	transport  *Transport
 	name       string
 	audit      *auditCapture
+	root       string
 }
 
 type auditCapture struct {
@@ -178,7 +179,7 @@ func newGuardianFixture(t *testing.T, st *store.Store, timeoutMS int64) *guardia
 			TenantID: tenant, AccountID: account, SessionID: parent,
 		},
 		service: service, broker: broker, approvals: provenance, transport: transport,
-		name: created.Name, audit: capture,
+		name: created.Name, audit: capture, root: root,
 	}
 }
 
@@ -1350,6 +1351,77 @@ func TestGuardianAccessModeAutoStillAsksForWrite(t *testing.T) {
 	}
 }
 
+// TestGuardianAccessModeFullDenyRuleWins pins deny-before-guardian in `full`
+// mode (change keel-composer-model-context-access, #745): a deny command rule
+// still refuses the command at evaluation, so the transport is never consulted
+// and no auto-allow provenance row is written.
+func TestGuardianAccessModeFullDenyRuleWins(t *testing.T) {
+	f := newGuardianFixture(t, openSQLiteStore(t), 5000)
+	ctx := context.Background()
+	if _, _, err := f.store.SetSessionAccessMode(ctx, f.tenant, f.parent, store.AccessModeFull); err != nil {
+		t.Fatalf("set parent full: %v", err)
+	}
+	// The transport's own Decide would allow a `full` mode command; a deny rule
+	// evaluated by the sandbox policy must refuse before the transport is asked.
+	outcome, err := f.transport.Decide(ctx, sandbox.GuardianRequest{
+		ID: "full-deny-probe", TenantID: f.tenant, SandboxID: uuid.New(), SandboxName: "guarded",
+		Owner: sandbox.Owner{TenantID: f.tenant, AccountID: f.account},
+		Kind:  "command", Subject: "rm", Resolved: "rm", Rule: "rm",
+		CallerSessionID: f.child, Deadline: time.Now().Add(5 * time.Second),
+	})
+	if err != nil || !outcome.Allowed || outcome.DecidedBy != "session:access_mode:full" {
+		t.Fatalf("full-mode transport probe = %+v err=%v, want allow by mode (premise)", outcome, err)
+	}
+	// A second sandbox whose command policy explicitly denies `cat`: the deny
+	// rule must refuse the command before the guardian transport is consulted,
+	// even though the session's mode is `full`.
+	denyDef := sandbox.Definition{
+		Name: "deny-full",
+		Kind: sandbox.KindHost,
+		Owner: sandbox.Owner{
+			TenantID: f.tenant, AccountID: f.account,
+		},
+		Mounts: []sandbox.Mount{{Point: "/host", HostPath: f.root, ReadOnly: true}},
+		Commands: sandbox.CommandPolicy{
+			Default: sandbox.ModeDeny,
+			Rules:   []sandbox.CommandRule{{Mode: sandbox.ModeAllow, Name: "ls"}, {Mode: sandbox.ModeDeny, Name: "cat"}},
+		},
+		GuardianTimeoutMS: 5000,
+	}
+	denySandbox, err := f.service.Create(ctx, f.caller, denyDef)
+	if err != nil {
+		t.Fatalf("create deny sandbox: %v", err)
+	}
+	runOut := make(chan runOutcome, 1)
+	go func() {
+		result, runErr := f.service.Run(ctx, f.caller, denySandbox.Name, sandbox.RunRequest{Command: "cat /host/x.txt"})
+		runOut <- runOutcome{result: result, err: runErr}
+	}()
+	denied := awaitRun(t, runOut)
+	if denied.err == nil {
+		t.Fatalf("full-mode deny-rule run succeeded: %+v", denied.result)
+	}
+	if !hasDenial(denied.result, sandbox.DenialCommandRule) && !hasDenial(denied.result, sandbox.DenialCommandNotInView) {
+		t.Fatalf("full-mode deny-rule denials = %+v, want command_rule_denied/command_not_in_view", denied.result.Denials)
+	}
+	if strings.Contains(denied.result.Stdout, "GUARDED-CONTENT") {
+		t.Fatalf("full-mode deny-rule leaked content: %q", denied.result.Stdout)
+	}
+	// Only the probe's row exists; the refused run added no auto-allow row.
+	records, err := f.approvals.List(ctx, f.tenant, f.parent)
+	if err != nil {
+		t.Fatalf("list provenance: %v", err)
+	}
+	for _, record := range records {
+		if record.Context["requestId"] == "full-deny-probe" {
+			continue
+		}
+		if record.Actor == "access_mode" {
+			t.Fatalf("full-mode deny-rule run wrote an auto-allow row: %+v", record)
+		}
+	}
+}
+
 // TestGuardianAccessModeFullAllowsCommand pins that a `full` parent session
 // auto-allows a guardian command without opening a decision row.
 func TestGuardianAccessModeFullAllowsCommand(t *testing.T) {
@@ -1370,5 +1442,35 @@ func TestGuardianAccessModeFullAllowsCommand(t *testing.T) {
 	decisions, err := f.broker.List(ctx, f.tenant, f.parent)
 	if err != nil || len(decisions) != 0 {
 		t.Fatalf("full-mode command decisions = %d/%v, want 0", len(decisions), err)
+	}
+	records, err := f.approvals.List(ctx, f.tenant, f.parent)
+	if err != nil || len(records) != 1 {
+		t.Fatalf("full-mode command provenance = %d/%v, want 1", len(records), err)
+	}
+	if records[0].Status != approval.StatusAnswered || records[0].OptionID != AllowOption || records[0].Channel != approval.ChannelMode {
+		t.Fatalf("full-mode provenance is not a completed allow: %+v", records[0])
+	}
+}
+
+// TestGuardianAccessModeFullFailsClosedWithoutProvenance pins P1-2: with the
+// approval provenance service unwired, a full-mode auto-allow is refused
+// (guardian_unavailable) rather than allowed without its durable audit row.
+func TestGuardianAccessModeFullFailsClosedWithoutProvenance(t *testing.T) {
+	f := newGuardianFixture(t, openSQLiteStore(t), 5000)
+	ctx := context.Background()
+	if _, _, err := f.store.SetSessionAccessMode(ctx, f.tenant, f.parent, store.AccessModeFull); err != nil {
+		t.Fatalf("set parent full: %v", err)
+	}
+	f.transport.Bind(f.broker, nil, testLogger())
+	run := f.run(t, ctx, "cat /host/x.txt")
+	outcome := awaitRun(t, run)
+	if outcome.err == nil || !hasDenial(outcome.result, sandbox.DenialGuardianUnavailable) {
+		t.Fatalf("full-mode without provenance run = %+v err=%v, want guardian_unavailable", outcome.result, outcome.err)
+	}
+	if strings.Contains(outcome.result.Stdout, "GUARDED-CONTENT") {
+		t.Fatalf("full-mode without provenance leaked content: %q", outcome.result.Stdout)
+	}
+	if records, err := f.approvals.List(ctx, f.tenant, f.parent); err != nil || len(records) != 0 {
+		t.Fatalf("full-mode without provenance rows = %d/%v, want 0", len(records), err)
 	}
 }

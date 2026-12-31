@@ -4571,6 +4571,10 @@ func verifySessionOwnerTargetsSQLite(ctx context.Context, tx storage.Tx, ownersh
 func (b *sqliteBackend) createOwnedSession(ctx context.Context, ownership SessionOwnership) error {
 	ownership.BotID = strings.TrimSpace(ownership.BotID)
 	ownership.TeamBotID = strings.TrimSpace(ownership.TeamBotID)
+	accessMode := NormalizeAccessMode(ownership.AccessMode)
+	if !ValidAccessMode(accessMode) {
+		return invalidIdentity("create owned session", "unknown access mode %q", ownership.AccessMode)
+	}
 	switch {
 	case ownership.TenantID == uuid.Nil || ownership.SessionID == uuid.Nil:
 		return invalidIdentity("create owned session", "tenant and session ids are required")
@@ -4592,11 +4596,11 @@ func (b *sqliteBackend) createOwnedSession(ctx context.Context, ownership Sessio
 		}
 		tag, err := tx.Exec(ctx,
 			`INSERT INTO sessions
-			    (tenant_id, session_id, bot_id, account_id, created_by_account_id, team_bot_id, created_at, updated_at)
-			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
+			    (tenant_id, session_id, bot_id, account_id, created_by_account_id, team_bot_id, access_mode, created_at, updated_at)
+			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)
 			 ON CONFLICT (tenant_id, session_id) DO NOTHING`,
 			ownership.TenantID.String(), ownership.SessionID.String(), ownership.BotID,
-			ownership.AccountID.String(), ownership.CreatedByAccountID.String(), team, now)
+			ownership.AccountID.String(), ownership.CreatedByAccountID.String(), team, accessMode, now)
 		if err != nil {
 			return identityWriteError("create owned session", err)
 		}
@@ -4683,17 +4687,21 @@ func (b *sqliteBackend) createOwnedSession(ctx context.Context, ownership Sessio
 	return nil
 }
 
-func (b *sqliteBackend) createAccountOwnedSession(ctx context.Context, tenantID, sessionID, accountID uuid.UUID) error {
+func (b *sqliteBackend) createAccountOwnedSession(ctx context.Context, tenantID, sessionID, accountID uuid.UUID, accessMode string) error {
+	accessMode = NormalizeAccessMode(accessMode)
+	if !ValidAccessMode(accessMode) {
+		return invalidIdentity("create account session", "unknown access mode %q", accessMode)
+	}
 	if tenantID == uuid.Nil || sessionID == uuid.Nil || accountID == uuid.Nil {
 		return invalidIdentity("create account session", "tenant, session and account ids are required")
 	}
 	now := microsNow()
 	err := b.withTenantWriteTx(ctx, tenantID, func(tx storage.Tx) error {
 		tag, err := tx.Exec(ctx,
-			`INSERT INTO sessions (tenant_id, session_id, created_at, updated_at)
-			 VALUES (?1, ?2, ?3, ?3)
+			`INSERT INTO sessions (tenant_id, session_id, access_mode, created_at, updated_at)
+			 VALUES (?1, ?2, ?3, ?4, ?4)
 			 ON CONFLICT (tenant_id, session_id) DO NOTHING`,
-			tenantID.String(), sessionID.String(), now)
+			tenantID.String(), sessionID.String(), accessMode, now)
 		if err != nil {
 			return identityWriteError("create account session", err)
 		}

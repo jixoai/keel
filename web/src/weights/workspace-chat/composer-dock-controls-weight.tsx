@@ -223,13 +223,17 @@ const accessModeHintOf = (mode: SessionAccessMode): string => {
 export function composerAccessModeFactsOf(): ComposerAccessModeFacts {
   const loaded = store.sessionAccessModeLoaded();
   const mode = store.sessionAccessMode();
+  const loadError = store.sessionAccessModeLoadError();
   return {
     mode,
     loading: !loaded,
-    unsupported: loaded && !mode,
+    // Only a read that answered WITHOUT the field is unsupported; a failed read
+    // is an honest error with retry, never "this deployment does not support".
+    unsupported: loaded && !mode && !loadError,
     readOnly: permissionsLoaded() && !can("session.write"),
     saving: store.sessionAccessModeSaving(),
     error: composerAccessModeError(),
+    loadError,
   };
 }
 
@@ -249,10 +253,17 @@ export function ComposerAccessModeControl() {
       },
     );
   };
+  const retryLoad = () => {
+    composerAccessModeError.set(undefined);
+    void store.refreshPendingInputs();
+  };
   const controller = createDerivedController<ComposerAccessModeState, Parameters<typeof accessModeMachine.transition>[1]>(
     accessModeMachine,
     () => composerAccessModeStateOf(facts()),
-    { "save-access-mode": (effect) => save(effect.detail as SessionAccessMode) },
+    {
+      "save-access-mode": (effect) => save(effect.detail as SessionAccessMode),
+      "retry-load": () => retryLoad(),
+    },
   );
   const state = (): ComposerAccessModeState => controller.state();
   const mode = () => store.sessionAccessMode();
@@ -261,7 +272,18 @@ export function ComposerAccessModeControl() {
     if (state() !== "editable" && state() !== "error") return;
     controller.dispatch({ type: "select", mode: next });
   };
-  const errorText = () => composerAccessModeError();
+  const errorText = () => composerAccessModeError() ?? store.sessionAccessModeLoadError() ?? undefined;
+  const isLoadError = () => !composerAccessModeError() && !!store.sessionAccessModeLoadError();
+  // A refusal belongs to the session it happened on: opening or closing a
+  // session clears the stale error (change keel-composer-model-context-access,
+  // #745 P3).
+  let lastAccessErrorSession: string | null = store.activeId();
+  effect(() => {
+    const active = store.activeId();
+    if (active === lastAccessErrorSession) return;
+    lastAccessErrorSession = active;
+    composerAccessModeError.set(undefined);
+  });
   const faces = () => {
     if (state() === "loading" || state() === "saving") {
       return (
@@ -301,6 +323,21 @@ export function ComposerAccessModeControl() {
           disabled
           accessibilityLabel={t("composer.accessMode.unsupported")}
           tooltip={t("composer.accessMode.unsupported")}
+          style={touchTargetStyle(touch())}
+        />
+      );
+    }
+    if (state() === "error" && isLoadError()) {
+      return (
+        <Button
+          testID="composer-access-mode"
+          variant="ghost"
+          size="sm"
+          icon="refresh"
+          label={t("composer.accessMode.retry")}
+          accessibilityLabel={t("composer.accessMode.loadFailed")}
+          tooltip={errorText() || t("composer.accessMode.loadFailed")}
+          onPress={() => controller.dispatch({ type: "retry" })}
           style={touchTargetStyle(touch())}
         />
       );

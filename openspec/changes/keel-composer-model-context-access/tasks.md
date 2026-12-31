@@ -23,31 +23,48 @@
 ## 2. Backend: session access mode contract
 
 - [x] 2.1 Store: `sessions.access_mode` column (`ask|auto|full`, default
-      `ask`) in `internal/store/schema.sql` (PG `ADD COLUMN IF NOT EXISTS`) and
-      SQLite tenant migration v35 (`internal/store/sqliteadapter/schema_v35.go`,
-      `tenantSpec.version = 35`). Add `requiredColumns` entry if the readiness
-      contract lists session columns.
-- [x] 2.2 Store API: `GetSessionAccessMode`, `SetSessionAccessMode` (returns
-      changed); inheritance in `CreateSessionLikeParent` / `CreateSpawnedSession`
-      (child starts at the parent's mode); `internal/accessmode` leaf package
-      owns the vocabulary + `ModeOf` safe default.
+      `ask`) in SQLite tenant migration v35
+      (`internal/store/sqliteadapter/schema_v35.go`, `tenantSpec.version = 35`,
+      `requiredColumns` in `internal/store/ready.go`); SQLite is the only engine
+      (#749), so no PostgreSQL DDL.
+- [x] 2.2 Store API: `GetSessionAccessMode`, `SetSessionAccessMode`,
+      `TransitionSessionAccessMode` (returns the exact before/after pair read
+      and written in one transaction); inheritance in
+      `CreateSessionLikeParent` / `CreateSpawnedSession` written in the same
+      INSERT as the child row (never a separate inheriting write);
+      `internal/accessmode` leaf package owns the vocabulary + `ModeOf` safe
+      default (with fail-closed tests).
 - [x] 2.3 HTTP: `PATCH /v1/sessions/{id}/access-mode` (session.write, session
-      resource) in `internal/httpapi`; `accessgate` matrix row + session
-      metadata classification (frozen session keeps its policy); `GET
-      /v1/sessions/{id}` returns `accessMode`; audit `session.access_mode`.
+      resource) in `internal/httpapi`; **human-only** (bot/service key → 403
+      `machine_principal_forbidden`, anonymous → 401, unwired access surface →
+      503 `access_unwired`); `accessgate` matrix row + session metadata
+      classification (frozen session keeps its policy); `GET /v1/sessions/{id}`
+      returns `accessMode`; audit `session.access_mode` is fail-closed (write
+      failure rolls the mode back → 500 `audit_failed`) and records actor
+      kind/bot id/key id.
 - [x] 2.4 Enforcement: `hostexecguardian.Transport.Decide` consults the
       authority session's access mode (`full` → allow; `auto` → auto-allow
       non-destructive file actions only; `ask` → today); `sandboxguardian`
       (`full` / `auto` non-destructive file read); MCP approval gate
       (`cmd/keel/mcp_approval.go`) consults the run session's mode (`full` →
-      allow without a question; `auto`/`ask` → human decision). Audit every
-      auto-allow with `Actor="access_mode"` and `Channel="mode"`.
-- [x] 2.5 Tests: store SQLite round-trip + inheritance + tenant boundary;
-      httpapi PATCH/session view round-trip + invalid value 400 + frozen/unfrozen;
-      hostexecguardian mode tests (full allows without a decision, auto asks);
-      sandboxguardian mode tests (full allows command, auto allows read but asks
-      for write); mcpApprovalGate mode tests (`full` allows, `ask`/`auto` asks).
-      `gofmt`, `go vet`, targeted `go test`.
+      allow without a question; `auto`/`ask` → human decision). Every
+      auto-allow is recorded as a completed allow provenance row
+      (`RecordAutoAllow`, `Status=answered`, `OptionID=allow`,
+      `Actor="access_mode"`, `Channel="mode"`, no open decision row), listed by
+      `GET /v1/sessions/{id}/approvals` with `autoAllowed:true`, and the
+      auto-allow is fail-closed when the provenance seam is missing or its
+      write fails.
+- [x] 2.5 Tests: store SQLite round-trip + inheritance (spawned/fork) +
+      transition before/after + tenant boundary; httpapi tests through the real
+      accessgate + principal context (human 200, bot/service 403
+      machine_principal_forbidden, zero-grant human 403 forbidden, foreign
+      tenant refused, missing/unwired access surface, audit-failure rollback,
+      frozen session); hostexecguardian/sandboxguardian mode tests (full allows
+      without a decision, deny rule wins in full, auto asks, provenance
+      fail-closed); mcpApprovalGate mode tests (`full` allows with completed
+      provenance, fail-closed without provenance, `ask`/`auto` asks); approvals
+      API lists/gets auto-allow provenance; `gofmt`, `go vet`, targeted
+      `go test`.
 
 ## 3. Chat-surface: carry real context tokens
 
@@ -91,7 +108,8 @@
 - [x] 5.1 Packaged web build; `evidence/capture.mjs` + `summary.json` +
       `report.html` + `shots/` (1280 dark/light, 390 dark, 768 busy, picker
       from composer, access menu open + 完全访问 selected); server closed and
-      port free after; Chromium closed.
+      port free after; Chromium closed. The summary pins the commit, dirty
+      state, built asset hashes and notes the fixture-only transport.
 - [x] 5.2 Commit explicit paths, push branch, open PR (Refs #745), no merge.
 - [x] 5.3 Independent review required (project forbids Codex; reviewer subagent).
 

@@ -36,6 +36,7 @@
 //
 // Port 13697 (13600~13799); the server is in-process and closed in finally; the
 // browser is closed in finally. Writes shots/, summary.json and report.html.
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -130,10 +131,43 @@ function startServer(root, port) {
   });
 }
 
+// The packaged build must match the commit under test: the summary pins the
+// commit hash, its dirty state, and the SHA-256 of every built JS/HTML asset so
+// the evidence is bound to real code (not just a build timestamp).
+const commitOf = () => {
+  try {
+    return execFileSync("git", ["-C", join(HERE, "../../../.."), "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  } catch {
+    return null;
+  }
+};
+const dirtyOf = () => {
+  try {
+    return execFileSync("git", ["-C", join(HERE, "../../../.."), "status", "--porcelain"], { encoding: "utf8" }).trim().length > 0;
+  } catch {
+    return null;
+  }
+};
+const buildFiles = () =>
+  readdirSync(PACKAGE)
+    .filter((name) => /^(index\.html|app\..+\.js)$/.test(name))
+    .sort()
+    .map((name) => ({ name, sha256: sha256File(join(PACKAGE, name)) }));
+
 const summary = {
   change: "keel-composer-model-context-access",
   issue: 745,
-  package: { path: PACKAGE, builtAt: new Date().toISOString(), indexSha256: sha256File(join(PACKAGE, "index.html")) },
+  code: { commit: commitOf(), dirty: dirtyOf(), capturedAt: new Date().toISOString() },
+  package: {
+    path: PACKAGE,
+    builtAt: new Date().toISOString(),
+    indexSha256: sha256File(join(PACKAGE, "index.html")),
+    assets: buildFiles(),
+  },
+  // The fixture transport has no HTTP server: the access-mode control is driven
+  // through the fixture's in-memory write/readback and the picker opens from
+  // the packaged UI; the server contract itself is covered by Go tests.
+  fixtureOnly: true,
   runs: [],
   checks: [],
   failures: [],
@@ -429,7 +463,8 @@ const shotsHtml = summary.runs
 const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>#745 composer dock controls evidence</title>
 <style>body{font:14px/1.5 -apple-system,sans-serif;margin:24px;max-width:1200px}h1{font-size:20px}table{border-collapse:collapse;width:100%;margin:16px 0}td,th{border:1px solid #ddd;padding:4px 8px;text-align:left;vertical-align:top}tr.bad{background:#fee}tr.ok td:first-child{color:#087a0b}figure{margin:16px 0}img{max-width:100%;border:1px solid #ccc;border-radius:8px}code{font-size:11px;word-break:break-all}</style></head><body>
 <h1>#745 · 对话框控件（模型 / 上下文容量 / 访问模式）证据</h1>
-<p>打包产物：<code>${esc(PACKAGE)}</code> · index sha256 <code>${esc(summary.package.indexSha256)}</code> · 断言 ${summary.checks.length} 条，失败 ${failures.length} 条。</p>
+<p>打包产物：<code>${esc(PACKAGE)}</code> · index sha256 <code>${esc(summary.package.indexSha256)}</code> · 代码提交 <code>${esc(summary.code.commit ?? "unknown")}</code>${summary.code.dirty ? "（工作区有未提交改动）" : ""} · 断言 ${summary.checks.length} 条，失败 ${failures.length} 条。</p>
+<p>说明：本证据在 fixture 传输下采集（无 HTTP 服务）；访问模式写入经 fixture 的内存回读，服务端契约由 Go 测试覆盖。</p>
 <table><thead><tr><th>结果</th><th>断言</th><th>场景</th><th>实测</th></tr></thead><tbody>${rows}</tbody></table>
 <h2>截图</h2>${shotsHtml}
 </body></html>

@@ -444,6 +444,32 @@ func TestMCPApprovalFullAccessModeAllowsWithoutDecision(t *testing.T) {
 	if records[0].Actor != "access_mode" || records[0].Channel != approval.ChannelMode || records[0].Context["accessMode"] != "full" {
 		t.Fatalf("full-mode provenance = %+v, want access_mode channel", records[0])
 	}
+	// The auto-allow is a completed outcome, not an open question.
+	if records[0].Status != approval.StatusAnswered || records[0].OptionID != mcpApprovalAllowOption || !records[0].Validated {
+		t.Fatalf("full-mode provenance = %+v, want completed allow", records[0])
+	}
+}
+
+// TestMCPApprovalFullAccessModeFailsClosedWithoutProvenance pins P1-2: a full
+// session with the provenance service unwired must refuse the destructive call
+// instead of allowing it unaudited.
+func TestMCPApprovalFullAccessModeFailsClosedWithoutProvenance(t *testing.T) {
+	gate, broker, _, scope := newMCPApprovalTestGate(t)
+	sessionUUID, _ := uuid.Parse(scope.SessionID)
+	gate.bindAccessModes(fakeAccessModes{modes: map[uuid.UUID]string{sessionUUID: "full"}})
+	// Rebind without the provenance service.
+	gate.bind(broker, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	ctx = agentcore.WithToolRunScope(ctx, scope)
+	ctx = agentcore.WithToolCallID(ctx, "call-full-noprov-1")
+	if err := gate.Approve(ctx, toolsurface.MCPApprovalRequest{Server: "filesystem", Tool: "delete_file", Destructive: true}); err == nil {
+		t.Fatal("full-mode approve without provenance = nil, want a refusal")
+	}
+	if decisions, err := broker.List(context.Background(), mustUUID(t, scope.TenantID), sessionUUID); err != nil || len(decisions) != 0 {
+		t.Fatalf("full-mode without provenance decisions = %d/%v, want 0", len(decisions), err)
+	}
 }
 
 // TestMCPApprovalAutoModeStillAsks pins that `auto` keeps the human decision for

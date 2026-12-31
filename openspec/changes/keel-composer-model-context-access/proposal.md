@@ -36,7 +36,7 @@ Three composer-dock gaps on main:
   the quiet model line (`shellSubtitle`), so the model name stays readable on
   390 without the header chip.
 - The composer dock gains a model control
-  (`composer-model-chip`, `composer-model-button`) built on the kit `Button`
+  (`composer-model-chip`) built on the kit `Button`
   (icon + readable name on pointer layouts, icon/truncated both) that calls the
   existing `openModelPicker()` and therefore reuses `SessionModelPicker`'s
   dialog and `model-picker` machine unchanged. The command palette entry
@@ -47,7 +47,8 @@ Three composer-dock gaps on main:
 - A truthful `context-usage` indicator: **used** = the latest assistant turn's
   context size (`run.finished` `context.tokens`, falling back to the latest
   completed `assistant.message` `usage` context tokens: input + output + cache
-  read + cache write, mirroring `internal/compaction/tokens.go:193`), **window**
+  read + cache write, the same sum the server writes into `run.finished`
+  `context.tokens` and the compaction calculator uses), **window**
   = the open session's effective model `properties.contextWindow` (session
   selection else tenant selection, resolved through `store.models()`).
 - Shows `已用 / 上限 / 剩余` plus a compact percentage meter (kit `Progress`);
@@ -67,7 +68,8 @@ New per-session field `accessMode` on the SQLite/PG tenant session row:
 
 - **Persistence**: `sessions.access_mode` (`text NOT NULL DEFAULT 'ask'`, CHECK
   in `ask|auto|full`); SQLite tenant migration v35; PostgreSQL
-  `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` in `internal/store/schema.sql`.
+  tenant schema v35 (`internal/store/sqliteadapter/schema_v35.go`); SQLite is the
+  only engine (#749).
   Sub-agent/fork children inherit the parent's mode (`CreateSessionLikeParent`,
   `CreateSpawnedSession`).
 - **API**:
@@ -78,7 +80,13 @@ New per-session field `accessMode` on the SQLite/PG tenant session row:
     declared as a session metadata action like freeze/unfreeze so a frozen
     session does not flip its approval policy; audited to `auth_events` as
     `session.access_mode`), returns `{"sessionId", "accessMode", "changed"}`.
-  - Unknown values are a 400 `invalid_access_mode`; missing session is 404.
+    The write is **human-only**: a bot or service key is refused 403
+    `machine_principal_forbidden` even when it holds `session.write`, an
+    anonymous caller answers 401, and an unwired authorization surface answers
+    503 `access_unwired`. The audit write is fail-closed: when it fails the
+    mode change is rolled back and the request answers 500 `audit_failed`.
+  - Unknown values are a 400 `invalid_access_mode`; a missing or foreign
+    session is a 403 at the gate (no existence leak).
 - **Enforcement** (one gate, no fake control):
   - `internal/hostexecguardian.Transport.Decide` (session bash guardian rules)
     reads the mode of the **authority (parent) session** the decision would be
@@ -89,23 +97,29 @@ New per-session field `accessMode` on the SQLite/PG tenant session row:
     non-destructive guardian requests (file `read`/`stat`/`lstat`/`readlink`/
     `readdir`, i.e. `!isWriteAction`) auto-allow; `ask` (default) asks a human
     for every guardian decision exactly as today.
-  - `internal/toolsurface/mcp.go` destructive MCP gate: the MCP approval gate
-    (`cmd/keel/mcp_approval.go`) consults the session's mode — `full` approves
+  - `cmd/keel/mcp_approval.go` destructive MCP gate: the MCP approval gate
+    consults the session's mode — `full` approves
     without a human question, `auto` keeps asking (the tool is destructive by
     definition), `ask` asks. Non-destructive MCP tools never asked before and
     still do not.
   - The `approve` tool's own questions (the agent explicitly asking a human)
     are never auto-answered: `full`/`auto` do not answer the agent's own
     `approve` calls; that is the agent asking, not a policy confirmation.
-  - Every auto-allow is audited (`approval.Record` with
-    `Actor="access_mode"`, plus the guardian's structured event) so "who let
-    this through" stays answerable.
+  - Every auto-allow is recorded as a completed allow provenance row
+    (`approval.Service.RecordAutoAllow`: `Status=answered`, `OptionID=allow`,
+    `Actor="access_mode"`, `Channel="mode"`, no open decision row) and is
+    listed by `GET /v1/sessions/{id}/approvals` with `autoAllowed:true`
+    (and readable singly by decision id), so "who let this through" stays
+    answerable through the product API. The auto-allow is fail-closed: a
+    missing provenance seam or write error refuses the action instead of
+    allowing it unaudited.
 - **Default `ask`** preserves today's behaviour byte-for-byte for every
   existing session (the migration backfills `ask`).
 
 ### 4. Composer dock access-mode control
 
-- Segmented (kit `Segmented`, `size="sm"`, `accessibilityLabel`) with three
+- A kit `DropdownMenu` (trigger `composer-access-mode`, items
+  `composer-access-mode-full|auto|ask`) with three
   options whose labels are exactly Owner's words: 完全访问 / 自动 / 询问 (en:
   Full access / Auto / Ask), each with an accessible description; `testID`s
   `composer-access-mode`, `composer-access-mode-full|auto|ask`.

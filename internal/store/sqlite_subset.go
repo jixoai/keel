@@ -91,8 +91,7 @@ type sqliteSubset interface {
 	// Per-session access mode (sqlite_session_access_mode.go, tenant schema v35,
 	// change keel-composer-model-context-access, #745).
 	getSessionAccessMode(context.Context, uuid.UUID, uuid.UUID) (string, error)
-	setSessionAccessMode(context.Context, uuid.UUID, uuid.UUID, string) (string, bool, error)
-	setChildAccessMode(context.Context, uuid.UUID, uuid.UUID, string) error
+	transitionSessionAccessMode(context.Context, uuid.UUID, uuid.UUID, string) (string, string, bool, error)
 	// Session fork fact (sqlite_session_fork.go, tenant schema v19). The
 	// PostgreSQL semantics are preserved: found=false is a non-fork session and
 	// ErrNoSession is a missing row.
