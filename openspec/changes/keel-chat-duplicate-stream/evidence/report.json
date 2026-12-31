@@ -1,0 +1,2419 @@
+{
+  "change": "keel-chat-duplicate-stream",
+  "issue": 759,
+  "baseCommit": "983849172ff2ec66c10fb33365af80c25898d84b",
+  "code": {
+    "commit": "c8e9f7ace522e2a7c7d727480e90e4c4aa60c9be",
+    "head": "c8e9f7ace522e2a7c7d727480e90e4c4aa60c9be",
+    "dirty": [],
+    "cleanAtCapture": true,
+    "capturedAt": "2026-12-31T16:55:17.593Z"
+  },
+  "packages": {
+    "before": {
+      "path": "/tmp/keel-759-before/Keel",
+      "indexSha256": "75c8a318a4c72a08adc98f8c505b81a9402865c63bb7d8d8dd72485a91b30cf4",
+      "assets": [
+        {
+          "name": "app.6f54011348.js",
+          "sha256": "1b68e96841aa7411a016c13febfa1c0fc7ed59974ccd642be77bbfcdeab3c28d"
+        },
+        {
+          "name": "index.html",
+          "sha256": "75c8a318a4c72a08adc98f8c505b81a9402865c63bb7d8d8dd72485a91b30cf4"
+        }
+      ]
+    },
+    "after": {
+      "path": "/tmp/keel-759-after/Keel",
+      "indexSha256": "bd1c3011f67bb200e2eca9c2b785e69f5bc4e872e3e3e923bbde309d118ca660",
+      "assets": [
+        {
+          "name": "app.7dc50d96cd.js",
+          "sha256": "5308fdea3335904400c11af34c5e08a9dc72960911a74ead07733fd5c37c958a"
+        },
+        {
+          "name": "index.html",
+          "sha256": "bd1c3011f67bb200e2eca9c2b785e69f5bc4e872e3e3e923bbde309d118ca660"
+        }
+      ]
+    }
+  },
+  "runs": [
+    {
+      "name": "before/streaming/1280-dark",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "scene": "streaming",
+      "shots": [
+        "shots/before-streaming-1280-dark.png",
+        "shots/before-streaming-1280-dark-hover-reply.png"
+      ],
+      "probe": {
+        "schemeClass": "nsh-scheme-dark",
+        "background": "rgb(13, 13, 13)",
+        "luminance": 0.05098039215686274,
+        "copyTexts": 1,
+        "copyAnswers": 1,
+        "copyCode": 0,
+        "paragraphs": 2,
+        "captionRepeats": 2,
+        "settledParagraphs": 0,
+        "settledNested": 0,
+        "running": 1,
+        "hover": {
+          "labels": [
+            "复制",
+            "工作中 6 秒",
+            "思考过程",
+            "工具调用组",
+            "复制回答"
+          ],
+          "copy": 1,
+          "copyAnswer": 1
+        },
+        "text": "请给我一份发布检查清单\nKeel\n#1\n工作中 6 秒\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n我来把这条视频交给 video-knowledge-miner，让它按 skill 中的 S1–S7 流程处理。\n我来把这条视频交给 video-knowledge-miner，让它按 skill 中的 S1–S7 流程处理。\n运行中\n复制回答"
+      },
+      "checks": [
+        {
+          "name": "before streaming: paragraph rendered twice (defect reproduced)",
+          "ok": true,
+          "detail": {
+            "paragraphs": 2
+          },
+          "run": "before/streaming/1280-dark"
+        },
+        {
+          "name": "before streaming: both 复制 and 复制回答 present (double copy)",
+          "ok": true,
+          "detail": {
+            "copyTexts": 1,
+            "copyAnswers": 1
+          },
+          "run": "before/streaming/1280-dark"
+        },
+        {
+          "name": "before streaming: hovering the reply surfaces BOTH copies (defect reproduced)",
+          "ok": true,
+          "detail": {
+            "hover": {
+              "labels": [
+                "复制",
+                "工作中 6 秒",
+                "思考过程",
+                "工具调用组",
+                "复制回答"
+              ],
+              "copy": 1,
+              "copyAnswer": 1
+            }
+          },
+          "run": "before/streaming/1280-dark"
+        },
+        {
+          "name": "before/streaming/1280-dark: app rendered the dark appearance",
+          "ok": true,
+          "detail": {
+            "schemeClass": "nsh-scheme-dark",
+            "background": "rgb(13, 13, 13)",
+            "luminance": 0.05098039215686274
+          },
+          "run": "before/streaming/1280-dark"
+        },
+        {
+          "name": "before/streaming/1280-dark: no horizontal overflow",
+          "ok": true,
+          "detail": {
+            "scrollWidth": 1280,
+            "clientWidth": 1280
+          },
+          "run": "before/streaming/1280-dark"
+        }
+      ]
+    },
+    {
+      "name": "before/streaming/1280-light",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "light",
+      "scene": "streaming",
+      "shots": [
+        "shots/before-streaming-1280-light.png",
+        "shots/before-streaming-1280-light-hover-reply.png"
+      ],
+      "probe": {
+        "schemeClass": "nsh-scheme-light",
+        "background": "rgb(228, 230, 235)",
+        "luminance": 0.901709019607843,
+        "copyTexts": 1,
+        "copyAnswers": 1,
+        "copyCode": 0,
+        "paragraphs": 2,
+        "captionRepeats": 2,
+        "settledParagraphs": 0,
+        "settledNested": 0,
+        "running": 1,
+        "hover": {
+          "labels": [
+            "复制",
+            "工作中 6 秒",
+            "思考过程",
+            "工具调用组",
+            "复制回答"
+          ],
+          "copy": 1,
+          "copyAnswer": 1
+        },
+        "text": "请给我一份发布检查清单\nKeel\n#1\n工作中 6 秒\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n我来把这条视频交给 video-knowledge-miner，让它按 skill 中的 S1–S7 流程处理。\n我来把这条视频交给 video-knowledge-miner，让它按 skill 中的 S1–S7 流程处理。\n运行中\n复制回答"
+      },
+      "checks": [
+        {
+          "name": "before streaming: paragraph rendered twice (defect reproduced)",
+          "ok": true,
+          "detail": {
+            "paragraphs": 2
+          },
+          "run": "before/streaming/1280-light"
+        },
+        {
+          "name": "before streaming: both 复制 and 复制回答 present (double copy)",
+          "ok": true,
+          "detail": {
+            "copyTexts": 1,
+            "copyAnswers": 1
+          },
+          "run": "before/streaming/1280-light"
+        },
+        {
+          "name": "before streaming: hovering the reply surfaces BOTH copies (defect reproduced)",
+          "ok": true,
+          "detail": {
+            "hover": {
+              "labels": [
+                "复制",
+                "工作中 6 秒",
+                "思考过程",
+                "工具调用组",
+                "复制回答"
+              ],
+              "copy": 1,
+              "copyAnswer": 1
+            }
+          },
+          "run": "before/streaming/1280-light"
+        },
+        {
+          "name": "before/streaming/1280-light: app rendered the light appearance",
+          "ok": true,
+          "detail": {
+            "schemeClass": "nsh-scheme-light",
+            "background": "rgb(228, 230, 235)",
+            "luminance": 0.901709019607843
+          },
+          "run": "before/streaming/1280-light"
+        },
+        {
+          "name": "before/streaming/1280-light: no horizontal overflow",
+          "ok": true,
+          "detail": {
+            "scrollWidth": 1280,
+            "clientWidth": 1280
+          },
+          "run": "before/streaming/1280-light"
+        }
+      ]
+    },
+    {
+      "name": "before/streaming/390-dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "scene": "streaming",
+      "shots": [
+        "shots/before-streaming-390-dark.png",
+        "shots/before-streaming-390-dark-hover-reply.png"
+      ],
+      "probe": {
+        "schemeClass": "nsh-scheme-dark",
+        "background": "rgb(13, 13, 13)",
+        "luminance": 0.05098039215686274,
+        "copyTexts": 1,
+        "copyAnswers": 1,
+        "copyCode": 0,
+        "paragraphs": 2,
+        "captionRepeats": 2,
+        "settledParagraphs": 0,
+        "settledNested": 0,
+        "running": 1,
+        "hover": {
+          "labels": [
+            "复制",
+            "工作中 6 秒",
+            "思考过程",
+            "工具调用组",
+            "复制回答"
+          ],
+          "copy": 1,
+          "copyAnswer": 1
+        },
+        "text": "请给我一份发布检查清单\nKeel\n#1\n工作中 6 秒\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n我来把这条视频交给 video-knowledge-miner，\n让它按 skill 中的 S1–S7 流程处理。\n我来把这条视频交给 video-knowledge-miner，\n让它按 skill 中的 S1–S7 流程处理。\n运行中\n复制回答"
+      },
+      "checks": [
+        {
+          "name": "before streaming: paragraph rendered twice (defect reproduced)",
+          "ok": true,
+          "detail": {
+            "paragraphs": 2
+          },
+          "run": "before/streaming/390-dark"
+        },
+        {
+          "name": "before streaming: both 复制 and 复制回答 present (double copy)",
+          "ok": true,
+          "detail": {
+            "copyTexts": 1,
+            "copyAnswers": 1
+          },
+          "run": "before/streaming/390-dark"
+        },
+        {
+          "name": "before streaming: hovering the reply surfaces BOTH copies (defect reproduced)",
+          "ok": true,
+          "detail": {
+            "hover": {
+              "labels": [
+                "复制",
+                "工作中 6 秒",
+                "思考过程",
+                "工具调用组",
+                "复制回答"
+              ],
+              "copy": 1,
+              "copyAnswer": 1
+            }
+          },
+          "run": "before/streaming/390-dark"
+        },
+        {
+          "name": "before/streaming/390-dark: app rendered the dark appearance",
+          "ok": true,
+          "detail": {
+            "schemeClass": "nsh-scheme-dark",
+            "background": "rgb(13, 13, 13)",
+            "luminance": 0.05098039215686274
+          },
+          "run": "before/streaming/390-dark"
+        },
+        {
+          "name": "before/streaming/390-dark: no horizontal overflow",
+          "ok": true,
+          "detail": {
+            "scrollWidth": 390,
+            "clientWidth": 390
+          },
+          "run": "before/streaming/390-dark"
+        }
+      ]
+    },
+    {
+      "name": "before/streaming/390-light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "scene": "streaming",
+      "shots": [
+        "shots/before-streaming-390-light.png",
+        "shots/before-streaming-390-light-hover-reply.png"
+      ],
+      "probe": {
+        "schemeClass": "nsh-scheme-light",
+        "background": "rgb(228, 230, 235)",
+        "luminance": 0.901709019607843,
+        "copyTexts": 1,
+        "copyAnswers": 1,
+        "copyCode": 0,
+        "paragraphs": 2,
+        "captionRepeats": 2,
+        "settledParagraphs": 0,
+        "settledNested": 0,
+        "running": 1,
+        "hover": {
+          "labels": [
+            "复制",
+            "工作中 6 秒",
+            "思考过程",
+            "工具调用组",
+            "复制回答"
+          ],
+          "copy": 1,
+          "copyAnswer": 1
+        },
+        "text": "请给我一份发布检查清单\nKeel\n#1\n工作中 6 秒\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n我来把这条视频交给 video-knowledge-miner，\n让它按 skill 中的 S1–S7 流程处理。\n我来把这条视频交给 video-knowledge-miner，\n让它按 skill 中的 S1–S7 流程处理。\n运行中\n复制回答"
+      },
+      "checks": [
+        {
+          "name": "before streaming: paragraph rendered twice (defect reproduced)",
+          "ok": true,
+          "detail": {
+            "paragraphs": 2
+          },
+          "run": "before/streaming/390-light"
+        },
+        {
+          "name": "before streaming: both 复制 and 复制回答 present (double copy)",
+          "ok": true,
+          "detail": {
+            "copyTexts": 1,
+            "copyAnswers": 1
+          },
+          "run": "before/streaming/390-light"
+        },
+        {
+          "name": "before streaming: hovering the reply surfaces BOTH copies (defect reproduced)",
+          "ok": true,
+          "detail": {
+            "hover": {
+              "labels": [
+                "复制",
+                "工作中 6 秒",
+                "思考过程",
+                "工具调用组",
+                "复制回答"
+              ],
+              "copy": 1,
+              "copyAnswer": 1
+            }
+          },
+          "run": "before/streaming/390-light"
+        },
+        {
+          "name": "before/streaming/390-light: app rendered the light appearance",
+          "ok": true,
+          "detail": {
+            "schemeClass": "nsh-scheme-light",
+            "background": "rgb(228, 230, 235)",
+            "luminance": 0.901709019607843
+          },
+          "run": "before/streaming/390-light"
+        },
+        {
+          "name": "before/streaming/390-light: no horizontal overflow",
+          "ok": true,
+          "detail": {
+            "scrollWidth": 390,
+            "clientWidth": 390
+          },
+          "run": "before/streaming/390-light"
+        }
+      ]
+    },
+    {
+      "name": "before/settled/1280-dark",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "scene": "settled",
+      "shots": [
+        "shots/before-settled-1280-dark.png"
+      ],
+      "probe": {
+        "schemeClass": "nsh-scheme-dark",
+        "background": "rgb(13, 13, 13)",
+        "luminance": 0.05098039215686274,
+        "copyTexts": 1,
+        "copyAnswers": 1,
+        "copyCode": 1,
+        "paragraphs": 0,
+        "captionRepeats": 0,
+        "settledParagraphs": 1,
+        "settledNested": 1,
+        "running": 0,
+        "hover": null,
+        "text": "请给我一份发布检查清单\nKeel\n#1\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n发布检查\n第一行说明。\nsecond line\n项目\n状态\n构建\n通过\n签名\n待定\nconst\n \nready\n = \ntrue\n;\nconsole\n.\nlog\n(ready);\n•\n中文与 English 混排\n◦\n嵌套列表\n◦\n第二项\n引用一行\n见 \n文档\n。\n完成, 6.4s, ↑10 ↓5"
+      },
+      "checks": [
+        {
+          "name": "before settled: paragraph renders once",
+          "ok": true,
+          "detail": {
+            "settledParagraphs": 1,
+            "settledNested": 1
+          },
+          "run": "before/settled/1280-dark"
+        },
+        {
+          "name": "before settled: one 复制回答 + one 复制",
+          "ok": true,
+          "detail": {
+            "copyAnswers": 1,
+            "copyTexts": 1
+          },
+          "run": "before/settled/1280-dark"
+        },
+        {
+          "name": "before/settled/1280-dark: app rendered the dark appearance",
+          "ok": true,
+          "detail": {
+            "schemeClass": "nsh-scheme-dark",
+            "background": "rgb(13, 13, 13)",
+            "luminance": 0.05098039215686274
+          },
+          "run": "before/settled/1280-dark"
+        },
+        {
+          "name": "before/settled/1280-dark: no horizontal overflow",
+          "ok": true,
+          "detail": {
+            "scrollWidth": 1280,
+            "clientWidth": 1280
+          },
+          "run": "before/settled/1280-dark"
+        }
+      ]
+    },
+    {
+      "name": "before/settled/1280-light",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "light",
+      "scene": "settled",
+      "shots": [
+        "shots/before-settled-1280-light.png"
+      ],
+      "probe": {
+        "schemeClass": "nsh-scheme-light",
+        "background": "rgb(228, 230, 235)",
+        "luminance": 0.901709019607843,
+        "copyTexts": 1,
+        "copyAnswers": 1,
+        "copyCode": 1,
+        "paragraphs": 0,
+        "captionRepeats": 0,
+        "settledParagraphs": 1,
+        "settledNested": 1,
+        "running": 0,
+        "hover": null,
+        "text": "请给我一份发布检查清单\nKeel\n#1\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n发布检查\n第一行说明。\nsecond line\n项目\n状态\n构建\n通过\n签名\n待定\nconst\n \nready\n = \ntrue\n;\nconsole\n.\nlog\n(ready);\n•\n中文与 English 混排\n◦\n嵌套列表\n◦\n第二项\n引用一行\n见 \n文档\n。\n完成, 6.4s, ↑10 ↓5"
+      },
+      "checks": [
+        {
+          "name": "before settled: paragraph renders once",
+          "ok": true,
+          "detail": {
+            "settledParagraphs": 1,
+            "settledNested": 1
+          },
+          "run": "before/settled/1280-light"
+        },
+        {
+          "name": "before settled: one 复制回答 + one 复制",
+          "ok": true,
+          "detail": {
+            "copyAnswers": 1,
+            "copyTexts": 1
+          },
+          "run": "before/settled/1280-light"
+        },
+        {
+          "name": "before/settled/1280-light: app rendered the light appearance",
+          "ok": true,
+          "detail": {
+            "schemeClass": "nsh-scheme-light",
+            "background": "rgb(228, 230, 235)",
+            "luminance": 0.901709019607843
+          },
+          "run": "before/settled/1280-light"
+        },
+        {
+          "name": "before/settled/1280-light: no horizontal overflow",
+          "ok": true,
+          "detail": {
+            "scrollWidth": 1280,
+            "clientWidth": 1280
+          },
+          "run": "before/settled/1280-light"
+        }
+      ]
+    },
+    {
+      "name": "before/settled/390-dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "scene": "settled",
+      "shots": [
+        "shots/before-settled-390-dark.png"
+      ],
+      "probe": {
+        "schemeClass": "nsh-scheme-dark",
+        "background": "rgb(13, 13, 13)",
+        "luminance": 0.05098039215686274,
+        "copyTexts": 1,
+        "copyAnswers": 1,
+        "copyCode": 1,
+        "paragraphs": 0,
+        "captionRepeats": 0,
+        "settledParagraphs": 1,
+        "settledNested": 1,
+        "running": 0,
+        "hover": null,
+        "text": "请给我一份发布检查清单\nKeel\n#1\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n发布检查\n第一行说明。\nsecond line\n项目\n状态\n构建\n通过\n签名\n待定\nconst\n \nready\n = \ntrue\n;\nconsole\n.\nlog\n(ready);\n•\n中文与 English 混排\n◦\n嵌套列表\n◦\n第二项\n引用一行\n见 \n文档\n。\n完成, 6.4s, ↑10 ↓5"
+      },
+      "checks": [
+        {
+          "name": "before settled: paragraph renders once",
+          "ok": true,
+          "detail": {
+            "settledParagraphs": 1,
+            "settledNested": 1
+          },
+          "run": "before/settled/390-dark"
+        },
+        {
+          "name": "before settled: one 复制回答 + one 复制",
+          "ok": true,
+          "detail": {
+            "copyAnswers": 1,
+            "copyTexts": 1
+          },
+          "run": "before/settled/390-dark"
+        },
+        {
+          "name": "before/settled/390-dark: app rendered the dark appearance",
+          "ok": true,
+          "detail": {
+            "schemeClass": "nsh-scheme-dark",
+            "background": "rgb(13, 13, 13)",
+            "luminance": 0.05098039215686274
+          },
+          "run": "before/settled/390-dark"
+        },
+        {
+          "name": "before/settled/390-dark: no horizontal overflow",
+          "ok": true,
+          "detail": {
+            "scrollWidth": 390,
+            "clientWidth": 390
+          },
+          "run": "before/settled/390-dark"
+        }
+      ]
+    },
+    {
+      "name": "before/settled/390-light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "scene": "settled",
+      "shots": [
+        "shots/before-settled-390-light.png"
+      ],
+      "probe": {
+        "schemeClass": "nsh-scheme-light",
+        "background": "rgb(228, 230, 235)",
+        "luminance": 0.901709019607843,
+        "copyTexts": 1,
+        "copyAnswers": 1,
+        "copyCode": 1,
+        "paragraphs": 0,
+        "captionRepeats": 0,
+        "settledParagraphs": 1,
+        "settledNested": 1,
+        "running": 0,
+        "hover": null,
+        "text": "请给我一份发布检查清单\nKeel\n#1\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n发布检查\n第一行说明。\nsecond line\n项目\n状态\n构建\n通过\n签名\n待定\nconst\n \nready\n = \ntrue\n;\nconsole\n.\nlog\n(ready);\n•\n中文与 English 混排\n◦\n嵌套列表\n◦\n第二项\n引用一行\n见 \n文档\n。\n完成, 6.4s, ↑10 ↓5"
+      },
+      "checks": [
+        {
+          "name": "before settled: paragraph renders once",
+          "ok": true,
+          "detail": {
+            "settledParagraphs": 1,
+            "settledNested": 1
+          },
+          "run": "before/settled/390-light"
+        },
+        {
+          "name": "before settled: one 复制回答 + one 复制",
+          "ok": true,
+          "detail": {
+            "copyAnswers": 1,
+            "copyTexts": 1
+          },
+          "run": "before/settled/390-light"
+        },
+        {
+          "name": "before/settled/390-light: app rendered the light appearance",
+          "ok": true,
+          "detail": {
+            "schemeClass": "nsh-scheme-light",
+            "background": "rgb(228, 230, 235)",
+            "luminance": 0.901709019607843
+          },
+          "run": "before/settled/390-light"
+        },
+        {
+          "name": "before/settled/390-light: no horizontal overflow",
+          "ok": true,
+          "detail": {
+            "scrollWidth": 390,
+            "clientWidth": 390
+          },
+          "run": "before/settled/390-light"
+        }
+      ]
+    },
+    {
+      "name": "after/streaming/1280-dark",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "scene": "streaming",
+      "shots": [
+        "shots/after-streaming-1280-dark.png",
+        "shots/after-streaming-1280-dark-hover-reply.png"
+      ],
+      "probe": {
+        "schemeClass": "nsh-scheme-dark",
+        "background": "rgb(13, 13, 13)",
+        "luminance": 0.05098039215686274,
+        "copyTexts": 0,
+        "copyAnswers": 1,
+        "copyCode": 0,
+        "paragraphs": 1,
+        "captionRepeats": 1,
+        "settledParagraphs": 0,
+        "settledNested": 0,
+        "running": 1,
+        "hover": {
+          "labels": [
+            "工作中 6 秒",
+            "思考过程",
+            "工具调用组",
+            "复制回答"
+          ],
+          "copy": 0,
+          "copyAnswer": 1
+        },
+        "text": "请给我一份发布检查清单\nKeel\n#1\n工作中 6 秒\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n我来把这条视频交给 video-knowledge-miner，让它按 skill 中的 S1–S7 流程处理。\n运行中\n复制回答"
+      },
+      "checks": [
+        {
+          "name": "after streaming: paragraph renders once",
+          "ok": true,
+          "detail": {
+            "paragraphs": 1
+          },
+          "run": "after/streaming/1280-dark"
+        },
+        {
+          "name": "after streaming: hovering the reply reveals only the one 复制回答",
+          "ok": true,
+          "detail": {
+            "hover": {
+              "labels": [
+                "工作中 6 秒",
+                "思考过程",
+                "工具调用组",
+                "复制回答"
+              ],
+              "copy": 0,
+              "copyAnswer": 1
+            }
+          },
+          "run": "after/streaming/1280-dark"
+        },
+        {
+          "name": "after streaming: tool card stays in the turn",
+          "ok": true,
+          "detail": {
+            "text": "请给我一份发布检查清单\nKeel\n#1\n工作中 6 秒\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n我来把这条视频交给 video-knowledge-miner，让它按 skill 中的 S1–S7 流程处理。\n运行中\n复制回答"
+          },
+          "run": "after/streaming/1280-dark"
+        },
+        {
+          "name": "after streaming: exactly one 复制回答",
+          "ok": true,
+          "detail": {
+            "copyAnswers": 1,
+            "copyTexts": 0
+          },
+          "run": "after/streaming/1280-dark"
+        },
+        {
+          "name": "after streaming: no user 复制 (suppressed while running with an answer)",
+          "ok": true,
+          "detail": {
+            "copyTexts": 0
+          },
+          "run": "after/streaming/1280-dark"
+        },
+        {
+          "name": "after streaming: caption does not repeat the paragraph",
+          "ok": true,
+          "detail": {
+            "captionRepeats": 1
+          },
+          "run": "after/streaming/1280-dark"
+        },
+        {
+          "name": "after/streaming/1280-dark: app rendered the dark appearance",
+          "ok": true,
+          "detail": {
+            "schemeClass": "nsh-scheme-dark",
+            "background": "rgb(13, 13, 13)",
+            "luminance": 0.05098039215686274
+          },
+          "run": "after/streaming/1280-dark"
+        },
+        {
+          "name": "after/streaming/1280-dark: no horizontal overflow",
+          "ok": true,
+          "detail": {
+            "scrollWidth": 1280,
+            "clientWidth": 1280
+          },
+          "run": "after/streaming/1280-dark"
+        }
+      ]
+    },
+    {
+      "name": "after/streaming/1280-light",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "light",
+      "scene": "streaming",
+      "shots": [
+        "shots/after-streaming-1280-light.png",
+        "shots/after-streaming-1280-light-hover-reply.png"
+      ],
+      "probe": {
+        "schemeClass": "nsh-scheme-light",
+        "background": "rgb(228, 230, 235)",
+        "luminance": 0.901709019607843,
+        "copyTexts": 0,
+        "copyAnswers": 1,
+        "copyCode": 0,
+        "paragraphs": 1,
+        "captionRepeats": 1,
+        "settledParagraphs": 0,
+        "settledNested": 0,
+        "running": 1,
+        "hover": {
+          "labels": [
+            "工作中 6 秒",
+            "思考过程",
+            "工具调用组",
+            "复制回答"
+          ],
+          "copy": 0,
+          "copyAnswer": 1
+        },
+        "text": "请给我一份发布检查清单\nKeel\n#1\n工作中 6 秒\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n我来把这条视频交给 video-knowledge-miner，让它按 skill 中的 S1–S7 流程处理。\n运行中\n复制回答"
+      },
+      "checks": [
+        {
+          "name": "after streaming: paragraph renders once",
+          "ok": true,
+          "detail": {
+            "paragraphs": 1
+          },
+          "run": "after/streaming/1280-light"
+        },
+        {
+          "name": "after streaming: hovering the reply reveals only the one 复制回答",
+          "ok": true,
+          "detail": {
+            "hover": {
+              "labels": [
+                "工作中 6 秒",
+                "思考过程",
+                "工具调用组",
+                "复制回答"
+              ],
+              "copy": 0,
+              "copyAnswer": 1
+            }
+          },
+          "run": "after/streaming/1280-light"
+        },
+        {
+          "name": "after streaming: tool card stays in the turn",
+          "ok": true,
+          "detail": {
+            "text": "请给我一份发布检查清单\nKeel\n#1\n工作中 6 秒\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n我来把这条视频交给 video-knowledge-miner，让它按 skill 中的 S1–S7 流程处理。\n运行中\n复制回答"
+          },
+          "run": "after/streaming/1280-light"
+        },
+        {
+          "name": "after streaming: exactly one 复制回答",
+          "ok": true,
+          "detail": {
+            "copyAnswers": 1,
+            "copyTexts": 0
+          },
+          "run": "after/streaming/1280-light"
+        },
+        {
+          "name": "after streaming: no user 复制 (suppressed while running with an answer)",
+          "ok": true,
+          "detail": {
+            "copyTexts": 0
+          },
+          "run": "after/streaming/1280-light"
+        },
+        {
+          "name": "after streaming: caption does not repeat the paragraph",
+          "ok": true,
+          "detail": {
+            "captionRepeats": 1
+          },
+          "run": "after/streaming/1280-light"
+        },
+        {
+          "name": "after/streaming/1280-light: app rendered the light appearance",
+          "ok": true,
+          "detail": {
+            "schemeClass": "nsh-scheme-light",
+            "background": "rgb(228, 230, 235)",
+            "luminance": 0.901709019607843
+          },
+          "run": "after/streaming/1280-light"
+        },
+        {
+          "name": "after/streaming/1280-light: no horizontal overflow",
+          "ok": true,
+          "detail": {
+            "scrollWidth": 1280,
+            "clientWidth": 1280
+          },
+          "run": "after/streaming/1280-light"
+        }
+      ]
+    },
+    {
+      "name": "after/streaming/390-dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "scene": "streaming",
+      "shots": [
+        "shots/after-streaming-390-dark.png",
+        "shots/after-streaming-390-dark-hover-reply.png"
+      ],
+      "probe": {
+        "schemeClass": "nsh-scheme-dark",
+        "background": "rgb(13, 13, 13)",
+        "luminance": 0.05098039215686274,
+        "copyTexts": 0,
+        "copyAnswers": 1,
+        "copyCode": 0,
+        "paragraphs": 1,
+        "captionRepeats": 1,
+        "settledParagraphs": 0,
+        "settledNested": 0,
+        "running": 1,
+        "hover": {
+          "labels": [
+            "工作中 6 秒",
+            "思考过程",
+            "工具调用组",
+            "复制回答"
+          ],
+          "copy": 0,
+          "copyAnswer": 1
+        },
+        "text": "请给我一份发布检查清单\nKeel\n#1\n工作中 6 秒\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n我来把这条视频交给 video-knowledge-miner，\n让它按 skill 中的 S1–S7 流程处理。\n运行中\n复制回答"
+      },
+      "checks": [
+        {
+          "name": "after streaming: paragraph renders once",
+          "ok": true,
+          "detail": {
+            "paragraphs": 1
+          },
+          "run": "after/streaming/390-dark"
+        },
+        {
+          "name": "after streaming: hovering the reply reveals only the one 复制回答",
+          "ok": true,
+          "detail": {
+            "hover": {
+              "labels": [
+                "工作中 6 秒",
+                "思考过程",
+                "工具调用组",
+                "复制回答"
+              ],
+              "copy": 0,
+              "copyAnswer": 1
+            }
+          },
+          "run": "after/streaming/390-dark"
+        },
+        {
+          "name": "after streaming: tool card stays in the turn",
+          "ok": true,
+          "detail": {
+            "text": "请给我一份发布检查清单\nKeel\n#1\n工作中 6 秒\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n我来把这条视频交给 video-knowledge-miner，\n让它按 skill 中的 S1–S7 流程处理。\n运行中\n复制回答"
+          },
+          "run": "after/streaming/390-dark"
+        },
+        {
+          "name": "after streaming: exactly one 复制回答",
+          "ok": true,
+          "detail": {
+            "copyAnswers": 1,
+            "copyTexts": 0
+          },
+          "run": "after/streaming/390-dark"
+        },
+        {
+          "name": "after streaming: no user 复制 (suppressed while running with an answer)",
+          "ok": true,
+          "detail": {
+            "copyTexts": 0
+          },
+          "run": "after/streaming/390-dark"
+        },
+        {
+          "name": "after streaming: caption does not repeat the paragraph",
+          "ok": true,
+          "detail": {
+            "captionRepeats": 1
+          },
+          "run": "after/streaming/390-dark"
+        },
+        {
+          "name": "after/streaming/390-dark: app rendered the dark appearance",
+          "ok": true,
+          "detail": {
+            "schemeClass": "nsh-scheme-dark",
+            "background": "rgb(13, 13, 13)",
+            "luminance": 0.05098039215686274
+          },
+          "run": "after/streaming/390-dark"
+        },
+        {
+          "name": "after/streaming/390-dark: no horizontal overflow",
+          "ok": true,
+          "detail": {
+            "scrollWidth": 390,
+            "clientWidth": 390
+          },
+          "run": "after/streaming/390-dark"
+        }
+      ]
+    },
+    {
+      "name": "after/streaming/390-light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "scene": "streaming",
+      "shots": [
+        "shots/after-streaming-390-light.png",
+        "shots/after-streaming-390-light-hover-reply.png"
+      ],
+      "probe": {
+        "schemeClass": "nsh-scheme-light",
+        "background": "rgb(228, 230, 235)",
+        "luminance": 0.901709019607843,
+        "copyTexts": 0,
+        "copyAnswers": 1,
+        "copyCode": 0,
+        "paragraphs": 1,
+        "captionRepeats": 1,
+        "settledParagraphs": 0,
+        "settledNested": 0,
+        "running": 1,
+        "hover": {
+          "labels": [
+            "工作中 6 秒",
+            "思考过程",
+            "工具调用组",
+            "复制回答"
+          ],
+          "copy": 0,
+          "copyAnswer": 1
+        },
+        "text": "请给我一份发布检查清单\nKeel\n#1\n工作中 6 秒\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n我来把这条视频交给 video-knowledge-miner，\n让它按 skill 中的 S1–S7 流程处理。\n运行中\n复制回答"
+      },
+      "checks": [
+        {
+          "name": "after streaming: paragraph renders once",
+          "ok": true,
+          "detail": {
+            "paragraphs": 1
+          },
+          "run": "after/streaming/390-light"
+        },
+        {
+          "name": "after streaming: hovering the reply reveals only the one 复制回答",
+          "ok": true,
+          "detail": {
+            "hover": {
+              "labels": [
+                "工作中 6 秒",
+                "思考过程",
+                "工具调用组",
+                "复制回答"
+              ],
+              "copy": 0,
+              "copyAnswer": 1
+            }
+          },
+          "run": "after/streaming/390-light"
+        },
+        {
+          "name": "after streaming: tool card stays in the turn",
+          "ok": true,
+          "detail": {
+            "text": "请给我一份发布检查清单\nKeel\n#1\n工作中 6 秒\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n我来把这条视频交给 video-knowledge-miner，\n让它按 skill 中的 S1–S7 流程处理。\n运行中\n复制回答"
+          },
+          "run": "after/streaming/390-light"
+        },
+        {
+          "name": "after streaming: exactly one 复制回答",
+          "ok": true,
+          "detail": {
+            "copyAnswers": 1,
+            "copyTexts": 0
+          },
+          "run": "after/streaming/390-light"
+        },
+        {
+          "name": "after streaming: no user 复制 (suppressed while running with an answer)",
+          "ok": true,
+          "detail": {
+            "copyTexts": 0
+          },
+          "run": "after/streaming/390-light"
+        },
+        {
+          "name": "after streaming: caption does not repeat the paragraph",
+          "ok": true,
+          "detail": {
+            "captionRepeats": 1
+          },
+          "run": "after/streaming/390-light"
+        },
+        {
+          "name": "after/streaming/390-light: app rendered the light appearance",
+          "ok": true,
+          "detail": {
+            "schemeClass": "nsh-scheme-light",
+            "background": "rgb(228, 230, 235)",
+            "luminance": 0.901709019607843
+          },
+          "run": "after/streaming/390-light"
+        },
+        {
+          "name": "after/streaming/390-light: no horizontal overflow",
+          "ok": true,
+          "detail": {
+            "scrollWidth": 390,
+            "clientWidth": 390
+          },
+          "run": "after/streaming/390-light"
+        }
+      ]
+    },
+    {
+      "name": "after/settled/1280-dark",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "dark",
+      "scene": "settled",
+      "shots": [
+        "shots/after-settled-1280-dark.png"
+      ],
+      "probe": {
+        "schemeClass": "nsh-scheme-dark",
+        "background": "rgb(13, 13, 13)",
+        "luminance": 0.05098039215686274,
+        "copyTexts": 1,
+        "copyAnswers": 1,
+        "copyCode": 1,
+        "paragraphs": 0,
+        "captionRepeats": 0,
+        "settledParagraphs": 1,
+        "settledNested": 1,
+        "running": 0,
+        "hover": null,
+        "text": "请给我一份发布检查清单\nKeel\n#1\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n发布检查\n第一行说明。\nsecond line\n项目\n状态\n构建\n通过\n签名\n待定\nconst\n \nready\n = \ntrue\n;\nconsole\n.\nlog\n(ready);\n•\n中文与 English 混排\n◦\n嵌套列表\n◦\n第二项\n引用一行\n见 \n文档\n。\n完成, 6.4s, ↑10 ↓5"
+      },
+      "checks": [
+        {
+          "name": "after settled: paragraph renders once",
+          "ok": true,
+          "detail": {
+            "settledParagraphs": 1,
+            "settledNested": 1
+          },
+          "run": "after/settled/1280-dark"
+        },
+        {
+          "name": "after settled: one 复制回答 + one 复制",
+          "ok": true,
+          "detail": {
+            "copyAnswers": 1,
+            "copyTexts": 1
+          },
+          "run": "after/settled/1280-dark"
+        },
+        {
+          "name": "after settled: caption does not repeat the answer",
+          "ok": true,
+          "detail": {
+            "captionRepeats": 0
+          },
+          "run": "after/settled/1280-dark"
+        },
+        {
+          "name": "after/settled/1280-dark: app rendered the dark appearance",
+          "ok": true,
+          "detail": {
+            "schemeClass": "nsh-scheme-dark",
+            "background": "rgb(13, 13, 13)",
+            "luminance": 0.05098039215686274
+          },
+          "run": "after/settled/1280-dark"
+        },
+        {
+          "name": "after/settled/1280-dark: no horizontal overflow",
+          "ok": true,
+          "detail": {
+            "scrollWidth": 1280,
+            "clientWidth": 1280
+          },
+          "run": "after/settled/1280-dark"
+        }
+      ]
+    },
+    {
+      "name": "after/settled/1280-light",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "theme": "light",
+      "scene": "settled",
+      "shots": [
+        "shots/after-settled-1280-light.png"
+      ],
+      "probe": {
+        "schemeClass": "nsh-scheme-light",
+        "background": "rgb(228, 230, 235)",
+        "luminance": 0.901709019607843,
+        "copyTexts": 1,
+        "copyAnswers": 1,
+        "copyCode": 1,
+        "paragraphs": 0,
+        "captionRepeats": 0,
+        "settledParagraphs": 1,
+        "settledNested": 1,
+        "running": 0,
+        "hover": null,
+        "text": "请给我一份发布检查清单\nKeel\n#1\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n发布检查\n第一行说明。\nsecond line\n项目\n状态\n构建\n通过\n签名\n待定\nconst\n \nready\n = \ntrue\n;\nconsole\n.\nlog\n(ready);\n•\n中文与 English 混排\n◦\n嵌套列表\n◦\n第二项\n引用一行\n见 \n文档\n。\n完成, 6.4s, ↑10 ↓5"
+      },
+      "checks": [
+        {
+          "name": "after settled: paragraph renders once",
+          "ok": true,
+          "detail": {
+            "settledParagraphs": 1,
+            "settledNested": 1
+          },
+          "run": "after/settled/1280-light"
+        },
+        {
+          "name": "after settled: one 复制回答 + one 复制",
+          "ok": true,
+          "detail": {
+            "copyAnswers": 1,
+            "copyTexts": 1
+          },
+          "run": "after/settled/1280-light"
+        },
+        {
+          "name": "after settled: caption does not repeat the answer",
+          "ok": true,
+          "detail": {
+            "captionRepeats": 0
+          },
+          "run": "after/settled/1280-light"
+        },
+        {
+          "name": "after/settled/1280-light: app rendered the light appearance",
+          "ok": true,
+          "detail": {
+            "schemeClass": "nsh-scheme-light",
+            "background": "rgb(228, 230, 235)",
+            "luminance": 0.901709019607843
+          },
+          "run": "after/settled/1280-light"
+        },
+        {
+          "name": "after/settled/1280-light: no horizontal overflow",
+          "ok": true,
+          "detail": {
+            "scrollWidth": 1280,
+            "clientWidth": 1280
+          },
+          "run": "after/settled/1280-light"
+        }
+      ]
+    },
+    {
+      "name": "after/settled/390-dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "scene": "settled",
+      "shots": [
+        "shots/after-settled-390-dark.png"
+      ],
+      "probe": {
+        "schemeClass": "nsh-scheme-dark",
+        "background": "rgb(13, 13, 13)",
+        "luminance": 0.05098039215686274,
+        "copyTexts": 1,
+        "copyAnswers": 1,
+        "copyCode": 1,
+        "paragraphs": 0,
+        "captionRepeats": 0,
+        "settledParagraphs": 1,
+        "settledNested": 1,
+        "running": 0,
+        "hover": null,
+        "text": "请给我一份发布检查清单\nKeel\n#1\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n发布检查\n第一行说明。\nsecond line\n项目\n状态\n构建\n通过\n签名\n待定\nconst\n \nready\n = \ntrue\n;\nconsole\n.\nlog\n(ready);\n•\n中文与 English 混排\n◦\n嵌套列表\n◦\n第二项\n引用一行\n见 \n文档\n。\n完成, 6.4s, ↑10 ↓5"
+      },
+      "checks": [
+        {
+          "name": "after settled: paragraph renders once",
+          "ok": true,
+          "detail": {
+            "settledParagraphs": 1,
+            "settledNested": 1
+          },
+          "run": "after/settled/390-dark"
+        },
+        {
+          "name": "after settled: one 复制回答 + one 复制",
+          "ok": true,
+          "detail": {
+            "copyAnswers": 1,
+            "copyTexts": 1
+          },
+          "run": "after/settled/390-dark"
+        },
+        {
+          "name": "after settled: caption does not repeat the answer",
+          "ok": true,
+          "detail": {
+            "captionRepeats": 0
+          },
+          "run": "after/settled/390-dark"
+        },
+        {
+          "name": "after/settled/390-dark: app rendered the dark appearance",
+          "ok": true,
+          "detail": {
+            "schemeClass": "nsh-scheme-dark",
+            "background": "rgb(13, 13, 13)",
+            "luminance": 0.05098039215686274
+          },
+          "run": "after/settled/390-dark"
+        },
+        {
+          "name": "after/settled/390-dark: no horizontal overflow",
+          "ok": true,
+          "detail": {
+            "scrollWidth": 390,
+            "clientWidth": 390
+          },
+          "run": "after/settled/390-dark"
+        }
+      ]
+    },
+    {
+      "name": "after/settled/390-light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "scene": "settled",
+      "shots": [
+        "shots/after-settled-390-light.png"
+      ],
+      "probe": {
+        "schemeClass": "nsh-scheme-light",
+        "background": "rgb(228, 230, 235)",
+        "luminance": 0.901709019607843,
+        "copyTexts": 1,
+        "copyAnswers": 1,
+        "copyCode": 1,
+        "paragraphs": 0,
+        "captionRepeats": 0,
+        "settledParagraphs": 1,
+        "settledNested": 1,
+        "running": 0,
+        "hover": null,
+        "text": "请给我一份发布检查清单\nKeel\n#1\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n发布检查\n第一行说明。\nsecond line\n项目\n状态\n构建\n通过\n签名\n待定\nconst\n \nready\n = \ntrue\n;\nconsole\n.\nlog\n(ready);\n•\n中文与 English 混排\n◦\n嵌套列表\n◦\n第二项\n引用一行\n见 \n文档\n。\n完成, 6.4s, ↑10 ↓5"
+      },
+      "checks": [
+        {
+          "name": "after settled: paragraph renders once",
+          "ok": true,
+          "detail": {
+            "settledParagraphs": 1,
+            "settledNested": 1
+          },
+          "run": "after/settled/390-light"
+        },
+        {
+          "name": "after settled: one 复制回答 + one 复制",
+          "ok": true,
+          "detail": {
+            "copyAnswers": 1,
+            "copyTexts": 1
+          },
+          "run": "after/settled/390-light"
+        },
+        {
+          "name": "after settled: caption does not repeat the answer",
+          "ok": true,
+          "detail": {
+            "captionRepeats": 0
+          },
+          "run": "after/settled/390-light"
+        },
+        {
+          "name": "after/settled/390-light: app rendered the light appearance",
+          "ok": true,
+          "detail": {
+            "schemeClass": "nsh-scheme-light",
+            "background": "rgb(228, 230, 235)",
+            "luminance": 0.901709019607843
+          },
+          "run": "after/settled/390-light"
+        },
+        {
+          "name": "after/settled/390-light: no horizontal overflow",
+          "ok": true,
+          "detail": {
+            "scrollWidth": 390,
+            "clientWidth": 390
+          },
+          "run": "after/settled/390-light"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "name": "before streaming: paragraph rendered twice (defect reproduced)",
+      "ok": true,
+      "detail": {
+        "paragraphs": 2
+      },
+      "run": "before/streaming/1280-dark"
+    },
+    {
+      "name": "before streaming: both 复制 and 复制回答 present (double copy)",
+      "ok": true,
+      "detail": {
+        "copyTexts": 1,
+        "copyAnswers": 1
+      },
+      "run": "before/streaming/1280-dark"
+    },
+    {
+      "name": "before streaming: hovering the reply surfaces BOTH copies (defect reproduced)",
+      "ok": true,
+      "detail": {
+        "hover": {
+          "labels": [
+            "复制",
+            "工作中 6 秒",
+            "思考过程",
+            "工具调用组",
+            "复制回答"
+          ],
+          "copy": 1,
+          "copyAnswer": 1
+        }
+      },
+      "run": "before/streaming/1280-dark"
+    },
+    {
+      "name": "before/streaming/1280-dark: app rendered the dark appearance",
+      "ok": true,
+      "detail": {
+        "schemeClass": "nsh-scheme-dark",
+        "background": "rgb(13, 13, 13)",
+        "luminance": 0.05098039215686274
+      },
+      "run": "before/streaming/1280-dark"
+    },
+    {
+      "name": "before/streaming/1280-dark: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280
+      },
+      "run": "before/streaming/1280-dark"
+    },
+    {
+      "name": "before streaming: paragraph rendered twice (defect reproduced)",
+      "ok": true,
+      "detail": {
+        "paragraphs": 2
+      },
+      "run": "before/streaming/1280-light"
+    },
+    {
+      "name": "before streaming: both 复制 and 复制回答 present (double copy)",
+      "ok": true,
+      "detail": {
+        "copyTexts": 1,
+        "copyAnswers": 1
+      },
+      "run": "before/streaming/1280-light"
+    },
+    {
+      "name": "before streaming: hovering the reply surfaces BOTH copies (defect reproduced)",
+      "ok": true,
+      "detail": {
+        "hover": {
+          "labels": [
+            "复制",
+            "工作中 6 秒",
+            "思考过程",
+            "工具调用组",
+            "复制回答"
+          ],
+          "copy": 1,
+          "copyAnswer": 1
+        }
+      },
+      "run": "before/streaming/1280-light"
+    },
+    {
+      "name": "before/streaming/1280-light: app rendered the light appearance",
+      "ok": true,
+      "detail": {
+        "schemeClass": "nsh-scheme-light",
+        "background": "rgb(228, 230, 235)",
+        "luminance": 0.901709019607843
+      },
+      "run": "before/streaming/1280-light"
+    },
+    {
+      "name": "before/streaming/1280-light: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280
+      },
+      "run": "before/streaming/1280-light"
+    },
+    {
+      "name": "before streaming: paragraph rendered twice (defect reproduced)",
+      "ok": true,
+      "detail": {
+        "paragraphs": 2
+      },
+      "run": "before/streaming/390-dark"
+    },
+    {
+      "name": "before streaming: both 复制 and 复制回答 present (double copy)",
+      "ok": true,
+      "detail": {
+        "copyTexts": 1,
+        "copyAnswers": 1
+      },
+      "run": "before/streaming/390-dark"
+    },
+    {
+      "name": "before streaming: hovering the reply surfaces BOTH copies (defect reproduced)",
+      "ok": true,
+      "detail": {
+        "hover": {
+          "labels": [
+            "复制",
+            "工作中 6 秒",
+            "思考过程",
+            "工具调用组",
+            "复制回答"
+          ],
+          "copy": 1,
+          "copyAnswer": 1
+        }
+      },
+      "run": "before/streaming/390-dark"
+    },
+    {
+      "name": "before/streaming/390-dark: app rendered the dark appearance",
+      "ok": true,
+      "detail": {
+        "schemeClass": "nsh-scheme-dark",
+        "background": "rgb(13, 13, 13)",
+        "luminance": 0.05098039215686274
+      },
+      "run": "before/streaming/390-dark"
+    },
+    {
+      "name": "before/streaming/390-dark: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 390,
+        "clientWidth": 390
+      },
+      "run": "before/streaming/390-dark"
+    },
+    {
+      "name": "before streaming: paragraph rendered twice (defect reproduced)",
+      "ok": true,
+      "detail": {
+        "paragraphs": 2
+      },
+      "run": "before/streaming/390-light"
+    },
+    {
+      "name": "before streaming: both 复制 and 复制回答 present (double copy)",
+      "ok": true,
+      "detail": {
+        "copyTexts": 1,
+        "copyAnswers": 1
+      },
+      "run": "before/streaming/390-light"
+    },
+    {
+      "name": "before streaming: hovering the reply surfaces BOTH copies (defect reproduced)",
+      "ok": true,
+      "detail": {
+        "hover": {
+          "labels": [
+            "复制",
+            "工作中 6 秒",
+            "思考过程",
+            "工具调用组",
+            "复制回答"
+          ],
+          "copy": 1,
+          "copyAnswer": 1
+        }
+      },
+      "run": "before/streaming/390-light"
+    },
+    {
+      "name": "before/streaming/390-light: app rendered the light appearance",
+      "ok": true,
+      "detail": {
+        "schemeClass": "nsh-scheme-light",
+        "background": "rgb(228, 230, 235)",
+        "luminance": 0.901709019607843
+      },
+      "run": "before/streaming/390-light"
+    },
+    {
+      "name": "before/streaming/390-light: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 390,
+        "clientWidth": 390
+      },
+      "run": "before/streaming/390-light"
+    },
+    {
+      "name": "before settled: paragraph renders once",
+      "ok": true,
+      "detail": {
+        "settledParagraphs": 1,
+        "settledNested": 1
+      },
+      "run": "before/settled/1280-dark"
+    },
+    {
+      "name": "before settled: one 复制回答 + one 复制",
+      "ok": true,
+      "detail": {
+        "copyAnswers": 1,
+        "copyTexts": 1
+      },
+      "run": "before/settled/1280-dark"
+    },
+    {
+      "name": "before/settled/1280-dark: app rendered the dark appearance",
+      "ok": true,
+      "detail": {
+        "schemeClass": "nsh-scheme-dark",
+        "background": "rgb(13, 13, 13)",
+        "luminance": 0.05098039215686274
+      },
+      "run": "before/settled/1280-dark"
+    },
+    {
+      "name": "before/settled/1280-dark: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280
+      },
+      "run": "before/settled/1280-dark"
+    },
+    {
+      "name": "before settled: paragraph renders once",
+      "ok": true,
+      "detail": {
+        "settledParagraphs": 1,
+        "settledNested": 1
+      },
+      "run": "before/settled/1280-light"
+    },
+    {
+      "name": "before settled: one 复制回答 + one 复制",
+      "ok": true,
+      "detail": {
+        "copyAnswers": 1,
+        "copyTexts": 1
+      },
+      "run": "before/settled/1280-light"
+    },
+    {
+      "name": "before/settled/1280-light: app rendered the light appearance",
+      "ok": true,
+      "detail": {
+        "schemeClass": "nsh-scheme-light",
+        "background": "rgb(228, 230, 235)",
+        "luminance": 0.901709019607843
+      },
+      "run": "before/settled/1280-light"
+    },
+    {
+      "name": "before/settled/1280-light: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280
+      },
+      "run": "before/settled/1280-light"
+    },
+    {
+      "name": "before settled: paragraph renders once",
+      "ok": true,
+      "detail": {
+        "settledParagraphs": 1,
+        "settledNested": 1
+      },
+      "run": "before/settled/390-dark"
+    },
+    {
+      "name": "before settled: one 复制回答 + one 复制",
+      "ok": true,
+      "detail": {
+        "copyAnswers": 1,
+        "copyTexts": 1
+      },
+      "run": "before/settled/390-dark"
+    },
+    {
+      "name": "before/settled/390-dark: app rendered the dark appearance",
+      "ok": true,
+      "detail": {
+        "schemeClass": "nsh-scheme-dark",
+        "background": "rgb(13, 13, 13)",
+        "luminance": 0.05098039215686274
+      },
+      "run": "before/settled/390-dark"
+    },
+    {
+      "name": "before/settled/390-dark: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 390,
+        "clientWidth": 390
+      },
+      "run": "before/settled/390-dark"
+    },
+    {
+      "name": "before settled: paragraph renders once",
+      "ok": true,
+      "detail": {
+        "settledParagraphs": 1,
+        "settledNested": 1
+      },
+      "run": "before/settled/390-light"
+    },
+    {
+      "name": "before settled: one 复制回答 + one 复制",
+      "ok": true,
+      "detail": {
+        "copyAnswers": 1,
+        "copyTexts": 1
+      },
+      "run": "before/settled/390-light"
+    },
+    {
+      "name": "before/settled/390-light: app rendered the light appearance",
+      "ok": true,
+      "detail": {
+        "schemeClass": "nsh-scheme-light",
+        "background": "rgb(228, 230, 235)",
+        "luminance": 0.901709019607843
+      },
+      "run": "before/settled/390-light"
+    },
+    {
+      "name": "before/settled/390-light: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 390,
+        "clientWidth": 390
+      },
+      "run": "before/settled/390-light"
+    },
+    {
+      "name": "after streaming: paragraph renders once",
+      "ok": true,
+      "detail": {
+        "paragraphs": 1
+      },
+      "run": "after/streaming/1280-dark"
+    },
+    {
+      "name": "after streaming: hovering the reply reveals only the one 复制回答",
+      "ok": true,
+      "detail": {
+        "hover": {
+          "labels": [
+            "工作中 6 秒",
+            "思考过程",
+            "工具调用组",
+            "复制回答"
+          ],
+          "copy": 0,
+          "copyAnswer": 1
+        }
+      },
+      "run": "after/streaming/1280-dark"
+    },
+    {
+      "name": "after streaming: tool card stays in the turn",
+      "ok": true,
+      "detail": {
+        "text": "请给我一份发布检查清单\nKeel\n#1\n工作中 6 秒\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n我来把这条视频交给 video-knowledge-miner，让它按 skill 中的 S1–S7 流程处理。\n运行中\n复制回答"
+      },
+      "run": "after/streaming/1280-dark"
+    },
+    {
+      "name": "after streaming: exactly one 复制回答",
+      "ok": true,
+      "detail": {
+        "copyAnswers": 1,
+        "copyTexts": 0
+      },
+      "run": "after/streaming/1280-dark"
+    },
+    {
+      "name": "after streaming: no user 复制 (suppressed while running with an answer)",
+      "ok": true,
+      "detail": {
+        "copyTexts": 0
+      },
+      "run": "after/streaming/1280-dark"
+    },
+    {
+      "name": "after streaming: caption does not repeat the paragraph",
+      "ok": true,
+      "detail": {
+        "captionRepeats": 1
+      },
+      "run": "after/streaming/1280-dark"
+    },
+    {
+      "name": "after/streaming/1280-dark: app rendered the dark appearance",
+      "ok": true,
+      "detail": {
+        "schemeClass": "nsh-scheme-dark",
+        "background": "rgb(13, 13, 13)",
+        "luminance": 0.05098039215686274
+      },
+      "run": "after/streaming/1280-dark"
+    },
+    {
+      "name": "after/streaming/1280-dark: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280
+      },
+      "run": "after/streaming/1280-dark"
+    },
+    {
+      "name": "after streaming: paragraph renders once",
+      "ok": true,
+      "detail": {
+        "paragraphs": 1
+      },
+      "run": "after/streaming/1280-light"
+    },
+    {
+      "name": "after streaming: hovering the reply reveals only the one 复制回答",
+      "ok": true,
+      "detail": {
+        "hover": {
+          "labels": [
+            "工作中 6 秒",
+            "思考过程",
+            "工具调用组",
+            "复制回答"
+          ],
+          "copy": 0,
+          "copyAnswer": 1
+        }
+      },
+      "run": "after/streaming/1280-light"
+    },
+    {
+      "name": "after streaming: tool card stays in the turn",
+      "ok": true,
+      "detail": {
+        "text": "请给我一份发布检查清单\nKeel\n#1\n工作中 6 秒\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n我来把这条视频交给 video-knowledge-miner，让它按 skill 中的 S1–S7 流程处理。\n运行中\n复制回答"
+      },
+      "run": "after/streaming/1280-light"
+    },
+    {
+      "name": "after streaming: exactly one 复制回答",
+      "ok": true,
+      "detail": {
+        "copyAnswers": 1,
+        "copyTexts": 0
+      },
+      "run": "after/streaming/1280-light"
+    },
+    {
+      "name": "after streaming: no user 复制 (suppressed while running with an answer)",
+      "ok": true,
+      "detail": {
+        "copyTexts": 0
+      },
+      "run": "after/streaming/1280-light"
+    },
+    {
+      "name": "after streaming: caption does not repeat the paragraph",
+      "ok": true,
+      "detail": {
+        "captionRepeats": 1
+      },
+      "run": "after/streaming/1280-light"
+    },
+    {
+      "name": "after/streaming/1280-light: app rendered the light appearance",
+      "ok": true,
+      "detail": {
+        "schemeClass": "nsh-scheme-light",
+        "background": "rgb(228, 230, 235)",
+        "luminance": 0.901709019607843
+      },
+      "run": "after/streaming/1280-light"
+    },
+    {
+      "name": "after/streaming/1280-light: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280
+      },
+      "run": "after/streaming/1280-light"
+    },
+    {
+      "name": "after streaming: paragraph renders once",
+      "ok": true,
+      "detail": {
+        "paragraphs": 1
+      },
+      "run": "after/streaming/390-dark"
+    },
+    {
+      "name": "after streaming: hovering the reply reveals only the one 复制回答",
+      "ok": true,
+      "detail": {
+        "hover": {
+          "labels": [
+            "工作中 6 秒",
+            "思考过程",
+            "工具调用组",
+            "复制回答"
+          ],
+          "copy": 0,
+          "copyAnswer": 1
+        }
+      },
+      "run": "after/streaming/390-dark"
+    },
+    {
+      "name": "after streaming: tool card stays in the turn",
+      "ok": true,
+      "detail": {
+        "text": "请给我一份发布检查清单\nKeel\n#1\n工作中 6 秒\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n我来把这条视频交给 video-knowledge-miner，\n让它按 skill 中的 S1–S7 流程处理。\n运行中\n复制回答"
+      },
+      "run": "after/streaming/390-dark"
+    },
+    {
+      "name": "after streaming: exactly one 复制回答",
+      "ok": true,
+      "detail": {
+        "copyAnswers": 1,
+        "copyTexts": 0
+      },
+      "run": "after/streaming/390-dark"
+    },
+    {
+      "name": "after streaming: no user 复制 (suppressed while running with an answer)",
+      "ok": true,
+      "detail": {
+        "copyTexts": 0
+      },
+      "run": "after/streaming/390-dark"
+    },
+    {
+      "name": "after streaming: caption does not repeat the paragraph",
+      "ok": true,
+      "detail": {
+        "captionRepeats": 1
+      },
+      "run": "after/streaming/390-dark"
+    },
+    {
+      "name": "after/streaming/390-dark: app rendered the dark appearance",
+      "ok": true,
+      "detail": {
+        "schemeClass": "nsh-scheme-dark",
+        "background": "rgb(13, 13, 13)",
+        "luminance": 0.05098039215686274
+      },
+      "run": "after/streaming/390-dark"
+    },
+    {
+      "name": "after/streaming/390-dark: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 390,
+        "clientWidth": 390
+      },
+      "run": "after/streaming/390-dark"
+    },
+    {
+      "name": "after streaming: paragraph renders once",
+      "ok": true,
+      "detail": {
+        "paragraphs": 1
+      },
+      "run": "after/streaming/390-light"
+    },
+    {
+      "name": "after streaming: hovering the reply reveals only the one 复制回答",
+      "ok": true,
+      "detail": {
+        "hover": {
+          "labels": [
+            "工作中 6 秒",
+            "思考过程",
+            "工具调用组",
+            "复制回答"
+          ],
+          "copy": 0,
+          "copyAnswer": 1
+        }
+      },
+      "run": "after/streaming/390-light"
+    },
+    {
+      "name": "after streaming: tool card stays in the turn",
+      "ok": true,
+      "detail": {
+        "text": "请给我一份发布检查清单\nKeel\n#1\n工作中 6 秒\n推理\n思考 · 持续了 2 秒\n1 个工具，全部完成\n我来把这条视频交给 video-knowledge-miner，\n让它按 skill 中的 S1–S7 流程处理。\n运行中\n复制回答"
+      },
+      "run": "after/streaming/390-light"
+    },
+    {
+      "name": "after streaming: exactly one 复制回答",
+      "ok": true,
+      "detail": {
+        "copyAnswers": 1,
+        "copyTexts": 0
+      },
+      "run": "after/streaming/390-light"
+    },
+    {
+      "name": "after streaming: no user 复制 (suppressed while running with an answer)",
+      "ok": true,
+      "detail": {
+        "copyTexts": 0
+      },
+      "run": "after/streaming/390-light"
+    },
+    {
+      "name": "after streaming: caption does not repeat the paragraph",
+      "ok": true,
+      "detail": {
+        "captionRepeats": 1
+      },
+      "run": "after/streaming/390-light"
+    },
+    {
+      "name": "after/streaming/390-light: app rendered the light appearance",
+      "ok": true,
+      "detail": {
+        "schemeClass": "nsh-scheme-light",
+        "background": "rgb(228, 230, 235)",
+        "luminance": 0.901709019607843
+      },
+      "run": "after/streaming/390-light"
+    },
+    {
+      "name": "after/streaming/390-light: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 390,
+        "clientWidth": 390
+      },
+      "run": "after/streaming/390-light"
+    },
+    {
+      "name": "after settled: paragraph renders once",
+      "ok": true,
+      "detail": {
+        "settledParagraphs": 1,
+        "settledNested": 1
+      },
+      "run": "after/settled/1280-dark"
+    },
+    {
+      "name": "after settled: one 复制回答 + one 复制",
+      "ok": true,
+      "detail": {
+        "copyAnswers": 1,
+        "copyTexts": 1
+      },
+      "run": "after/settled/1280-dark"
+    },
+    {
+      "name": "after settled: caption does not repeat the answer",
+      "ok": true,
+      "detail": {
+        "captionRepeats": 0
+      },
+      "run": "after/settled/1280-dark"
+    },
+    {
+      "name": "after/settled/1280-dark: app rendered the dark appearance",
+      "ok": true,
+      "detail": {
+        "schemeClass": "nsh-scheme-dark",
+        "background": "rgb(13, 13, 13)",
+        "luminance": 0.05098039215686274
+      },
+      "run": "after/settled/1280-dark"
+    },
+    {
+      "name": "after/settled/1280-dark: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280
+      },
+      "run": "after/settled/1280-dark"
+    },
+    {
+      "name": "after settled: paragraph renders once",
+      "ok": true,
+      "detail": {
+        "settledParagraphs": 1,
+        "settledNested": 1
+      },
+      "run": "after/settled/1280-light"
+    },
+    {
+      "name": "after settled: one 复制回答 + one 复制",
+      "ok": true,
+      "detail": {
+        "copyAnswers": 1,
+        "copyTexts": 1
+      },
+      "run": "after/settled/1280-light"
+    },
+    {
+      "name": "after settled: caption does not repeat the answer",
+      "ok": true,
+      "detail": {
+        "captionRepeats": 0
+      },
+      "run": "after/settled/1280-light"
+    },
+    {
+      "name": "after/settled/1280-light: app rendered the light appearance",
+      "ok": true,
+      "detail": {
+        "schemeClass": "nsh-scheme-light",
+        "background": "rgb(228, 230, 235)",
+        "luminance": 0.901709019607843
+      },
+      "run": "after/settled/1280-light"
+    },
+    {
+      "name": "after/settled/1280-light: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280
+      },
+      "run": "after/settled/1280-light"
+    },
+    {
+      "name": "after settled: paragraph renders once",
+      "ok": true,
+      "detail": {
+        "settledParagraphs": 1,
+        "settledNested": 1
+      },
+      "run": "after/settled/390-dark"
+    },
+    {
+      "name": "after settled: one 复制回答 + one 复制",
+      "ok": true,
+      "detail": {
+        "copyAnswers": 1,
+        "copyTexts": 1
+      },
+      "run": "after/settled/390-dark"
+    },
+    {
+      "name": "after settled: caption does not repeat the answer",
+      "ok": true,
+      "detail": {
+        "captionRepeats": 0
+      },
+      "run": "after/settled/390-dark"
+    },
+    {
+      "name": "after/settled/390-dark: app rendered the dark appearance",
+      "ok": true,
+      "detail": {
+        "schemeClass": "nsh-scheme-dark",
+        "background": "rgb(13, 13, 13)",
+        "luminance": 0.05098039215686274
+      },
+      "run": "after/settled/390-dark"
+    },
+    {
+      "name": "after/settled/390-dark: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 390,
+        "clientWidth": 390
+      },
+      "run": "after/settled/390-dark"
+    },
+    {
+      "name": "after settled: paragraph renders once",
+      "ok": true,
+      "detail": {
+        "settledParagraphs": 1,
+        "settledNested": 1
+      },
+      "run": "after/settled/390-light"
+    },
+    {
+      "name": "after settled: one 复制回答 + one 复制",
+      "ok": true,
+      "detail": {
+        "copyAnswers": 1,
+        "copyTexts": 1
+      },
+      "run": "after/settled/390-light"
+    },
+    {
+      "name": "after settled: caption does not repeat the answer",
+      "ok": true,
+      "detail": {
+        "captionRepeats": 0
+      },
+      "run": "after/settled/390-light"
+    },
+    {
+      "name": "after/settled/390-light: app rendered the light appearance",
+      "ok": true,
+      "detail": {
+        "schemeClass": "nsh-scheme-light",
+        "background": "rgb(228, 230, 235)",
+        "luminance": 0.901709019607843
+      },
+      "run": "after/settled/390-light"
+    },
+    {
+      "name": "after/settled/390-light: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 390,
+        "clientWidth": 390
+      },
+      "run": "after/settled/390-light"
+    },
+    {
+      "name": "provenance: after package bound to the committed head, tree clean at capture",
+      "ok": true,
+      "detail": {
+        "commit": "c8e9f7ace522e2a7c7d727480e90e4c4aa60c9be",
+        "head": "c8e9f7ace522e2a7c7d727480e90e4c4aa60c9be",
+        "dirty": []
+      },
+      "run": "all"
+    },
+    {
+      "name": "no unexpected console/page errors",
+      "ok": true,
+      "detail": {
+        "count": 0,
+        "sample": []
+      },
+      "run": "all"
+    },
+    {
+      "name": "no failed network requests",
+      "ok": true,
+      "detail": {
+        "count": 0,
+        "sample": []
+      },
+      "run": "all"
+    }
+  ],
+  "failures": [],
+  "console": [],
+  "harnessNoise": [
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:13618/",
+      "run": "before/streaming/1280-dark"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:13618/",
+      "run": "before/streaming/1280-light"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:13618/",
+      "run": "before/streaming/390-dark"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:13618/",
+      "run": "before/streaming/390-light"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:13618/",
+      "run": "before/settled/1280-dark"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:13618/",
+      "run": "before/settled/1280-light"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:13618/",
+      "run": "before/settled/390-dark"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:13618/",
+      "run": "before/settled/390-light"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:13618/",
+      "run": "after/streaming/1280-dark"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:13618/",
+      "run": "after/streaming/1280-light"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:13618/",
+      "run": "after/streaming/390-dark"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:13618/",
+      "run": "after/streaming/390-light"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:13618/",
+      "run": "after/settled/1280-dark"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:13618/",
+      "run": "after/settled/1280-light"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:13618/",
+      "run": "after/settled/390-dark"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:13618/",
+      "run": "after/settled/390-light"
+    }
+  ],
+  "network": [],
+  "summary": {
+    "captures": 16,
+    "checks": 91,
+    "failed": 0,
+    "consoleErrors": 0,
+    "harnessNoise": 16,
+    "networkFailures": 0
+  }
+}
