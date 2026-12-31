@@ -2,10 +2,10 @@
   "change": "keel-settings-nav-tree-selected-face",
   "issue": "jixoai/keel#748",
   "provenance": {
-    "codeCommit": "88b7a99a2bd537609911639d028c5721e2a7b9f7",
+    "codeCommit": "d7838a8f4aeb147cd161ab5a019af07db4965ec8",
     "baseCommit": "6005a34201914642da12d5e331696a4e06437e2b",
     "branch": "task/owner-748-settings-nav-tree",
-    "generatedAt": "2026-12-31T00:24:59.880Z"
+    "generatedAt": "2026-12-31T00:26:54.027Z"
   },
   "sourceDirty": [],
   "matrix": {
@@ -34,8 +34,8 @@
       "theme": "dark",
       "state": "about-expanded",
       "file": "shots/before-1280-dark-about-expanded.png",
-      "sha256": "b746e46c16b2de28",
-      "bytes": 101960
+      "sha256": "f7e81920db1b46d1",
+      "bytes": 101814
     },
     {
       "name": "before-1280-dark-models",
@@ -64,8 +64,8 @@
       "theme": "dark",
       "state": "collapsed",
       "file": "shots/before-1280-dark-collapsed.png",
-      "sha256": "842294479d9403e0",
-      "bytes": 96361
+      "sha256": "aeae59dadf7c1945",
+      "bytes": 96241
     },
     {
       "name": "before-1280-dark-re-expanded",
@@ -74,8 +74,8 @@
       "theme": "dark",
       "state": "re-expanded",
       "file": "shots/before-1280-dark-re-expanded.png",
-      "sha256": "65fafdd4dcfa8bc7",
-      "bytes": 101930
+      "sha256": "f33426bdd88ddf90",
+      "bytes": 101779
     },
     {
       "name": "before-1280-light-about-expanded",
@@ -84,8 +84,8 @@
       "theme": "light",
       "state": "about-expanded",
       "file": "shots/before-1280-light-about-expanded.png",
-      "sha256": "cf6473692ae99363",
-      "bytes": 417195
+      "sha256": "296203a6703f332a",
+      "bytes": 416913
     },
     {
       "name": "before-1280-light-models",
@@ -114,8 +114,8 @@
       "theme": "light",
       "state": "collapsed",
       "file": "shots/before-1280-light-collapsed.png",
-      "sha256": "445dee55998536b1",
-      "bytes": 407804
+      "sha256": "363dc93c667464ec",
+      "bytes": 407539
     },
     {
       "name": "before-1280-light-re-expanded",
@@ -124,8 +124,8 @@
       "theme": "light",
       "state": "re-expanded",
       "file": "shots/before-1280-light-re-expanded.png",
-      "sha256": "b84a7de2a618820f",
-      "bytes": 416815
+      "sha256": "b338b4caaf79d978",
+      "bytes": 416551
     },
     {
       "name": "before-390-dark-about-expanded",
@@ -184,8 +184,8 @@
       "theme": "light",
       "state": "about-expanded",
       "file": "shots/before-390-light-about-expanded.png",
-      "sha256": "bc44c7472f2d8891",
-      "bytes": 84165
+      "sha256": "c954d00ef5da7efa",
+      "bytes": 84166
     },
     {
       "name": "before-390-light-models",
@@ -214,8 +214,8 @@
       "theme": "light",
       "state": "collapsed",
       "file": "shots/before-390-light-collapsed.png",
-      "sha256": "e37f668144bc8757",
-      "bytes": 79868
+      "sha256": "1297c17edf86ab75",
+      "bytes": 79869
     },
     {
       "name": "before-390-light-re-expanded",
@@ -224,8 +224,8 @@
       "theme": "light",
       "state": "re-expanded",
       "file": "shots/before-390-light-re-expanded.png",
-      "sha256": "1fa820f38d719c8d",
-      "bytes": 84165
+      "sha256": "bf8b425179ecdfe0",
+      "bytes": 84167
     },
     {
       "name": "after-1280-dark-about-expanded",
@@ -234,8 +234,8 @@
       "theme": "dark",
       "state": "about-expanded",
       "file": "shots/after-1280-dark-about-expanded.png",
-      "sha256": "485e53a7a59590c1",
-      "bytes": 101136
+      "sha256": "0eee9ef9fe840d8b",
+      "bytes": 100944
     },
     {
       "name": "after-1280-dark-models",
@@ -264,8 +264,8 @@
       "theme": "dark",
       "state": "collapsed",
       "file": "shots/after-1280-dark-collapsed.png",
-      "sha256": "f33bfec26dd9d210",
-      "bytes": 95609
+      "sha256": "df25d75f0f84cd9b",
+      "bytes": 95440
     },
     {
       "name": "after-1280-dark-re-expanded",
@@ -274,8 +274,8 @@
       "theme": "dark",
       "state": "re-expanded",
       "file": "shots/after-1280-dark-re-expanded.png",
-      "sha256": "485e53a7a59590c1",
-      "bytes": 101136
+      "sha256": "0eee9ef9fe840d8b",
+      "bytes": 100944
     },
     {
       "name": "after-1280-light-about-expanded",
@@ -284,8 +284,8 @@
       "theme": "light",
       "state": "about-expanded",
       "file": "shots/after-1280-light-about-expanded.png",
-      "sha256": "02dc3573e1ba4269",
-      "bytes": 419488
+      "sha256": "03b140603166d062",
+      "bytes": 419128
     },
     {
       "name": "after-1280-light-models",
@@ -314,8 +314,8 @@
       "theme": "light",
       "state": "collapsed",
       "file": "shots/after-1280-light-collapsed.png",
-      "sha256": "82e7eeb0d41ad8e5",
-      "bytes": 406556
+      "sha256": "3f88e3e42b7d0e76",
+      "bytes": 406205
     },
     {
       "name": "after-1280-light-re-expanded",
@@ -324,8 +324,8 @@
       "theme": "light",
       "state": "re-expanded",
       "file": "shots/after-1280-light-re-expanded.png",
-      "sha256": "02dc3573e1ba4269",
-      "bytes": 419488
+      "sha256": "03b140603166d062",
+      "bytes": 419128
     },
     {
       "name": "after-390-dark-about-expanded",
@@ -384,8 +384,8 @@
       "theme": "light",
       "state": "about-expanded",
       "file": "shots/after-390-light-about-expanded.png",
-      "sha256": "6148e7e886bbabf3",
-      "bytes": 84058
+      "sha256": "00f223a923f1643f",
+      "bytes": 84059
     },
     {
       "name": "after-390-light-models",
@@ -414,8 +414,8 @@
       "theme": "light",
       "state": "collapsed",
       "file": "shots/after-390-light-collapsed.png",
-      "sha256": "f34d598e672060d7",
-      "bytes": 79591
+      "sha256": "a0a031fa0648cd7e",
+      "bytes": 79592
     },
     {
       "name": "after-390-light-re-expanded",
@@ -424,8 +424,8 @@
       "theme": "light",
       "state": "re-expanded",
       "file": "shots/after-390-light-re-expanded.png",
-      "sha256": "6148e7e886bbabf3",
-      "bytes": 84058
+      "sha256": "00f223a923f1643f",
+      "bytes": 84059
     }
   ],
   "checks": [
