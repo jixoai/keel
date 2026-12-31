@@ -141,9 +141,16 @@ const commitOf = () => {
     return null;
   }
 };
+// Dirty means "the code under test differs from the pinned commit". The
+// evidence directory itself is what this script rewrites, so it is excluded.
 const dirtyOf = () => {
   try {
-    return execFileSync("git", ["-C", join(HERE, "../../../.."), "status", "--porcelain"], { encoding: "utf8" }).trim().length > 0;
+    const status = execFileSync(
+      "git",
+      ["-C", join(HERE, "../../../.."), "status", "--porcelain", "--", ".", ":(exclude)openspec/changes/keel-composer-model-context-access/evidence"],
+      { encoding: "utf8" },
+    ).trim();
+    return status.length > 0;
   } catch {
     return null;
   }

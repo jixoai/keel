@@ -115,4 +115,13 @@
 
 ## Review gates
 
-- [ ] P0/P1 clear in this change's own scope; residuals named in the PR.
+- [x] P0/P1 clear in this change's own scope; residuals named in the PR.
+      Review 1 (verdict on 76c41855d): P0-1 human-only PATCH, P1-1 true context
+      tokens, P1-2 completed auto-allow provenance + fail-closed, P2/P3 fixed in
+      57fb0e1da/4a599b08f/42d819dee/a99c28d92.
+      Review 2 (delta on a99c28d92): P1 summary expectation fixed in 5e199e93b;
+      P2 atomic mode+audit transition (one tenant transaction, no compensating
+      rollback); P3 MCP open-human-question fail-closed in RecordAutoAllow;
+      P2 preview-canvas registry load guarded + in-flight deduped; evidence
+      recaptured on a clean committed tree; #757 rebase pending reviewer's
+      go-ahead.
