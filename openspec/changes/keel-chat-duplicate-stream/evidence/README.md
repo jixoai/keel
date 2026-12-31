@@ -14,7 +14,7 @@ streaming run = pointer resting on the reply paragraph).
 | | value |
 |---|---|
 | before package | `origin/main` `983849172ff2ec66c10fb33365af80c25898d84b` (base at branch start; packaged from `/private/tmp/keel-759-before-src/web` = `git archive` of that commit + the same harness entry/harness phases, product code untouched) |
-| after package | branch code commit `76e3134647d9be489d9e7b154db7311588b4c4dc` (after PR #768 review fixes), built from the clean committed tree |
+| after package | branch code commit `2826d63e6a1d33432f5a3aa8e22f29963952fe91` (after PR #768 review fixes, head 2826d63e6), built from the clean committed tree |
 | capture time tree | clean (`dirty: []`, `cleanAtCapture: true`) — check `provenance:` in `report.json` |
 | packages | both are real `nsh package --target web EvidenceChatDuplicate.tsx` builds; index/app sha256 recorded in `report.json` |
 
@@ -56,10 +56,10 @@ git -C /private/tmp/keel-759-dupstream checkout -- web/nsh.lock
 node openspec/changes/keel-chat-duplicate-stream/evidence/capture.mjs \
   --before /tmp/keel-759-before/Keel \
   --after /tmp/keel-759-after/Keel \
-  --build-commit 76e3134647d9be489d9e7b154db7311588b4c4dc
+  --build-commit 2826d63e6a1d33432f5a3aa8e22f29963952fe91
 # → captures: 24, checks: 119/119, failed: 0
 # (the provenance check binds the after package to the code commit
-# 76e313464 — HEAD or an ancestor, no non-evidence files changed since it —
+# 2826d63e6 — HEAD or an ancestor, no non-evidence files changed since it —
 #  and requires a clean tree outside this evidence directory)
 ```
 

@@ -5,7 +5,7 @@ table{border-collapse:collapse;width:100%}td,th{border:1px solid #444;padding:8p
 img{display:block;margin:4px 0;border:1px solid #333}
 </style></head><body>
 <h1>keel #759 · 流式回答只渲染一份正文 + 每消息一处复制（before → after）</h1>
-<p>Issue: <a href="https://github.com/jixoai/keel/issues/759">#759</a> · base <code>983849172ff2ec66c10fb33365af80c25898d84b</code> · after code commit <code>76e3134647d9be489d9e7b154db7311588b4c4dc</code> · clean tree at capture <code>true</code> (dirty <code>[]</code>) · captured <code>2026-12-31T19:26:40.164Z</code></p>
+<p>Issue: <a href="https://github.com/jixoai/keel/issues/759">#759</a> · base <code>983849172ff2ec66c10fb33365af80c25898d84b</code> · after code commit <code>2826d63e6a1d33432f5a3aa8e22f29963952fe91</code> · clean tree at capture <code>true</code> (dirty <code>[]</code>) · captured <code>2026-12-31T19:34:25.266Z</code></p>
 <p>Before = <code>origin/main</code> packaged build with the same harness entry; after = branch head packaged build. Scenes: <code>streaming</code> = running turn with tool card + committed text + equal streaming preview (the Owner #759 state); <code>settled</code> = completed turn with the full Markdown answer. Viewports 1280×900 / 390×844, dark / light; each row also captures the pointer resting on the reply paragraph (<code>-hover-reply.png</code>).</p>
 <h2>Runs</h2>
 <table><tr><th>run</th><th>paragraph count</th><th>caption repeats</th><th>复制 (user)</th><th>复制回答</th><th>appearance</th><th>screenshots</th></tr>
@@ -151,7 +151,7 @@ img{display:block;margin:4px 0;border:1px solid #333}
 <tr><td>PASS</td><td>after/settled/390-light</td><td>after settled: caption does not repeat the answer</td><td><code>{&quot;captionRepeats&quot;:0}</code></td></tr>
 <tr><td>PASS</td><td>after/settled/390-light</td><td>after/settled/390-light: app rendered the light appearance</td><td><code>{&quot;schemeClass&quot;:&quot;nsh-scheme-light&quot;,&quot;background&quot;:&quot;rgb(228, 230, 235)&quot;,&quot;luminance&quot;:0.901709019607843}</code></td></tr>
 <tr><td>PASS</td><td>after/settled/390-light</td><td>after/settled/390-light: no horizontal overflow</td><td><code>{&quot;scrollWidth&quot;:390,&quot;clientWidth&quot;:390}</code></td></tr>
-<tr><td>PASS</td><td>all</td><td>provenance: after package bound to the code commit and tree clean at capture</td><td><code>{&quot;commit&quot;:&quot;76e3134647d9be489d9e7b154db7311588b4c4dc&quot;,&quot;head&quot;:&quot;76e3134647d9be489d9e7b154db7311588b4c4dc&quot;,&quot;buildIsAncestor&quot;:true,&quot;filesSinceBuild&quot;:[],&quot;dirty&quot;:[]}</code></td></tr>
+<tr><td>PASS</td><td>all</td><td>provenance: after package bound to the code commit and tree clean at capture</td><td><code>{&quot;commit&quot;:&quot;2826d63e6a1d33432f5a3aa8e22f29963952fe91&quot;,&quot;head&quot;:&quot;2826d63e6a1d33432f5a3aa8e22f29963952fe91&quot;,&quot;buildIsAncestor&quot;:true,&quot;filesSinceBuild&quot;:[],&quot;dirty&quot;:[]}</code></td></tr>
 <tr><td>PASS</td><td>all</td><td>no unexpected console/page errors</td><td><code>{&quot;count&quot;:0,&quot;sample&quot;:[]}</code></td></tr>
 <tr><td>PASS</td><td>all</td><td>no failed network requests</td><td><code>{&quot;count&quot;:0,&quot;sample&quot;:[]}</code></td></tr></table>
 <p>Console errors: 0 · harness-only 404 noise (GET /v1/auth/session, no stub on static evidence server): 24 · network failures: 0</p>

@@ -3,11 +3,11 @@
   "issue": 759,
   "baseCommit": "983849172ff2ec66c10fb33365af80c25898d84b",
   "code": {
-    "commit": "76e3134647d9be489d9e7b154db7311588b4c4dc",
-    "head": "76e3134647d9be489d9e7b154db7311588b4c4dc",
+    "commit": "2826d63e6a1d33432f5a3aa8e22f29963952fe91",
+    "head": "2826d63e6a1d33432f5a3aa8e22f29963952fe91",
     "dirty": [],
     "cleanAtCapture": true,
-    "capturedAt": "2026-12-31T19:26:40.164Z"
+    "capturedAt": "2026-12-31T19:34:25.266Z"
   },
   "packages": {
     "before": {
@@ -3066,8 +3066,8 @@
       "name": "provenance: after package bound to the code commit and tree clean at capture",
       "ok": true,
       "detail": {
-        "commit": "76e3134647d9be489d9e7b154db7311588b4c4dc",
-        "head": "76e3134647d9be489d9e7b154db7311588b4c4dc",
+        "commit": "2826d63e6a1d33432f5a3aa8e22f29963952fe91",
+        "head": "2826d63e6a1d33432f5a3aa8e22f29963952fe91",
         "buildIsAncestor": true,
         "filesSinceBuild": [],
         "dirty": []
