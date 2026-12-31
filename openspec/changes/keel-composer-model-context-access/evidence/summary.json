@@ -2,22 +2,22 @@
   "change": "keel-composer-model-context-access",
   "issue": 745,
   "code": {
-    "commit": "0f76d3e41fd715a9a2a8c070d96332adafb885f5",
+    "commit": "0446e20123eadb6d4013812cf829e344fb236d9f",
     "dirty": false,
-    "capturedAt": "2026-12-31T08:06:52.656Z"
+    "capturedAt": "2026-12-31T09:52:07.811Z"
   },
   "package": {
-    "path": "/tmp/keel-745-build-app3/Keel",
-    "builtAt": "2026-12-31T08:06:52.660Z",
-    "indexSha256": "b454679d6bb4ed11bef172cc749204a42bf367ed2067f0c57e87feec8e90d7f5",
+    "path": "/tmp/keel-745-build-rb/Keel",
+    "builtAt": "2026-12-31T09:52:07.813Z",
+    "indexSha256": "e53d222239a49c530c3d22a5d746802dd0c18326fc4d9f725186ff74a6a7b84c",
     "assets": [
       {
-        "name": "app.8c77f70d2d.js",
-        "sha256": "8c77f70d2d7149de8683f81dd385cdcf4f005ebf44ba384339abc12db0771161"
+        "name": "app.89b4218f30.js",
+        "sha256": "89b4218f301bcd87f4b2c0fff99cb56da8c66608155ca65f165e929f6acd10b1"
       },
       {
         "name": "index.html",
-        "sha256": "b454679d6bb4ed11bef172cc749204a42bf367ed2067f0c57e87feec8e90d7f5"
+        "sha256": "e53d222239a49c530c3d22a5d746802dd0c18326fc4d9f725186ff74a6a7b84c"
       }
     ]
   },
@@ -1481,7 +1481,7 @@
   "console": [],
   "network": [],
   "server": {
-    "pid": 83217,
+    "pid": 528,
     "port": 13697,
     "stopped": true,
     "portFreeAfter": true,
