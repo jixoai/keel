@@ -970,7 +970,7 @@ jobs:
         # override are real in CI.
         run: cd web && nsh test src/screens/books/groups-ledger.web.test.tsx
       - name: headless Windows left-sidebar navigation gate (extras)
-        # #746 / sg-v2.13.0: `--target tui` forces `platform.os = "macos"` and
+        # #746 / sg-v2.13.1: `--target tui` forces `platform.os = "macos"` and
         # ignores `platform: "windows"`, so the Windows shell test self-skips in
         # the shards. Run it headless once so the Owner rule (Windows
         # first-level nav in the left sidebar, no `native-nav-strip`) is a real

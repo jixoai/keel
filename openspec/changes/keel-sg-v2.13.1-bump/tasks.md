@@ -111,8 +111,9 @@
 - [x] 5.1 `cd web && nsh check` clean; `cd web/kit && nsh check` clean.
 - [x] 5.2 `nsh test --target tui src/ui/solid-glass.smoke.test.tsx` (4 tests
       pass; negative control: pre-bump 2.12.0 assertion fails on 2.13.0/2.13.1).
-- [x] 5.3 Targeted tests: `src/screens/windows-nav.tui.test.tsx` headless 2/2
-      (TUI 2 skipped honestly); `src/screens/app-shell-s2a.tui.test.tsx` 20/20;
+- [x] 5.3 Targeted tests: `src/screens/windows-nav.tui.test.tsx` headless 3/3
+      (TUI 3 skipped honestly, literal `test.skip` calls; one `open(` per test
+      callback); `src/screens/app-shell-s2a.tui.test.tsx` 20/20;
       kit tests 57/57; edited web tests; lint gates recorded in PR body.
 - [x] 5.4 Remaining gates (see PR body): `kit-size-lint`, `kit-icon-lint`,
       `kit-imports`, `solid-glass-imports`, `sg-no-style-override`,
@@ -123,6 +124,26 @@
       `site/scripts/check-citations.mjs`, `web-tests-shards --check`,
       `check-test-practice --self-test` + `--root .`, `git diff --check`,
       `openspec validate keel-sg-v2.13.1-bump --strict`.
+
+## 5b. Review round (NO-MERGE at e3661b968) fixes
+
+- [x] 5b.1 **P2 dist↔source provenance**: re-packaged `preview-app.tsx` at the
+      clean code commit and re-ran capture against that fresh dist;
+      `capture.mjs` now REQUIRES `--dist` + `--build-commit`, fails on a
+      non-HEAD build commit or a dirty tree, and records the build commit +
+      `index.html` sha256 (the previous report recorded `d624d7e2…`, a dist
+      built at the pre-rebase head `0f492d75f`).
+- [x] 5b.2 **P2 one-app-per-test in windows-nav**: split the double-`open`
+      double case into three literal `test(...)` cases (1280 sidebar,
+      700 drawer, 390 bottom bar), each one `open(`; the honest skip branch uses
+      literal `test.skip(...)` calls (no alias suite). `--root .` still clean.
+- [x] 5b.3 **P3 doc fixes**: ci.yml comment `sg-v2.13.0` → `sg-v2.13.1`;
+      proposal evidence pointer → Tasks 4.4; report paths scrubbed to `<repo>`;
+      upstream main/HEAD wording corrected; kit suite count 160/160 in the body.
+- [x] 5b.4 Alias-defined suite note: Keel has ~12 alias suites (`pixelTest`
+      ×5, `nativeSuite` ×6, `webFallbackSuite`, `rendererVisibleTest`) that the
+      upstream scanner does not recognize; documented in the proposal/PR body as
+      an upstream boundary (no upstream issue filed).
 
 ## 6. Not covered / follow-ups
 

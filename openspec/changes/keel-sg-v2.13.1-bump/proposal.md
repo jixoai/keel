@@ -144,7 +144,9 @@ jixoai/keel#746 tracks — and the new consumer test-practice gate was absent.
   file; a=84, b=84, c=79).
 - **Evidence**: `openspec/changes/keel-sg-v2.13.1-bump/evidence/capture.mjs` +
   `evidence/20261231-sg-v2.13.1/` — pin/source/test-practice/contract captures
-  (see Tasks 3).
+  (see Tasks 4.4). `capture.mjs` requires an explicit `--dist` built fresh at
+  `--build-commit` (equal to HEAD, clean tree; fails otherwise) and records the
+  build commit + `index.html` sha256 so the dist↔source binding is checkable.
 
 ## Known boundaries / residual
 
@@ -155,7 +157,17 @@ jixoai/keel#746 tracks — and the new consumer test-practice gate was absent.
   an app opened only through a module-level helper that calls `open(` is
   invisible, template-literal interpolations are not scanned, `.filter(`/
   `.find(` callbacks are not loop ranges, and a module-scope `open(` outside a
-  loop is not flagged except via the block/hook rules.
+  loop is not flagged except via the block/hook rules. **Alias-defined suites
+  are a scanner blind spot**: the scanner matches only literal
+  `test`/`it`/`test.skip`/`test.only` calls, so a helper such as
+  `const pixelTest = … ? test.skip : test` or `const nativeSuite = … ?
+  describe : describe.skip` (Keel has ~12 such aliases: `pixelTest` in
+  `b2-forms`/`session-index-layout`/`approval-layout`/`approval-answered-layout`/
+  `conversation-welcome.layout`, `nativeSuite` in the five `native-*` files and
+  `webFallbackSuite` in `native-shell`, `rendererVisibleTest` in
+  `open-intelligent-render`) declares tests the scanner does not see. Keel does
+  not add multi-open code behind those aliases; `windows-nav.tui.test.tsx` uses
+  literal `test(...)`/`test.skip(...)` calls so the gate sees its three cases.
 - Android predictive-back preview / real-device back is not run in Keel;
   `longbridge/nsh#9242` (nsh 0.12.0 false-return suppression) is upstream; Keel
   stays on nsh 0.11.1 and passes no shell `onBack`.

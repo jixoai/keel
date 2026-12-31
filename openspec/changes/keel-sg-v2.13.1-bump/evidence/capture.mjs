@@ -25,11 +25,22 @@
 //      (These are chrome/bay checks: the specimen body text is not asserted —
 //      the packaged web text layout is a pre-existing upstream observation.)
 //
-// Usage:
-//   cd web && PATH="$HOME/.cargo/bin:$PATH" nsh package --target web preview-app.tsx -o /tmp/keel-preview-v213
+// Usage (--dist is REQUIRED: there is no silent default; the dist must be a
+// fresh `nsh package` of the exact recorded source commit, built on a clean
+// tree — the gate fails otherwise):
+//   git status --porcelain          # must be empty (clean worktree)
+//   cd web && PATH="$HOME/.cargo/bin:$PATH" nsh package --target web preview-app.tsx -o /tmp/keel-preview-v213-fresh
 //   PLAYWRIGHT_CORE=... CHROME_PATH=... node \
 //     openspec/changes/keel-sg-v2.13.1-bump/evidence/capture.mjs \
-//     --dist /tmp/keel-preview-v213/Keel --run-id 20261231-sg-v2.13.1
+//     --dist /tmp/keel-preview-v213-fresh/Keel \
+//     --build-commit "$(git rev-parse HEAD)" \
+//     --run-id 20261231-sg-v2.13.1
+//
+// Provenance: `--build-commit` must equal the repo HEAD at capture (a dist
+// built at a different commit fails the check), the worktree must be clean
+// (`sourceDirty: []`), and the build's `index.html` sha256 is recorded and
+// printed so it can be compared with a fresh build of the same commit. The
+// evidence dir itself is excluded from the dirty scan (capture rewrites it).
 //
 // Outputs under evidence/<run-id>/: report.json, report.html, screenshots/.
 import { createHash } from "node:crypto";
@@ -48,7 +59,9 @@ const arg = (name, fallback) => {
   const index = args.indexOf(`--${name}`);
   return index >= 0 && args[index + 1] ? args[index + 1] : fallback;
 };
-const DIST = path.resolve(arg("dist", "/tmp/keel-preview-v213/Keel"));
+const DIST_ARG = arg("dist", "");
+if (!DIST_ARG) throw new Error("capture: --dist <packaged Keel dir> is required (no silent stale default); build it fresh at the recorded source commit");
+const DIST = path.resolve(DIST_ARG);
 const RUN_ID = arg("run-id", `run-${new Date().toISOString().replace(/[-:.TZ]/g, "").slice(0, 14)}`);
 if (!/^[A-Za-z0-9._-]+$/.test(RUN_ID)) throw new Error(`invalid --run-id: ${RUN_ID}`);
 if (!fs.existsSync(path.join(DIST, "index.html"))) throw new Error(`missing packaged index.html: ${DIST}`);
@@ -75,6 +88,20 @@ const gitStatus = git(ROOT, ["status", "--porcelain"]).split("\n").filter(Boolea
 const checks = [];
 const check = (name, ok, detail) => { checks.push({ name, ok: Boolean(ok), detail }); };
 const errors = [];
+const BUILD_COMMIT = arg("build-commit", "");
+const distIndexSha256 = shaFile(path.join(DIST, "index.html"));
+// Fail closed before any capture: a dist built at another commit or a dirty
+// worktree must not be attributed to gitHead (the sg-v2.13.1 review P2:
+// the previous run claimed sourceCommit d455a3e1a while the dist was built at
+// the pre-rebase 0f492d75f).
+if (!BUILD_COMMIT) throw new Error("capture: --build-commit <sha> is required (the commit the packaged dist was built at)");
+if (BUILD_COMMIT !== gitHead) throw new Error(`capture: --build-commit ${BUILD_COMMIT} != repo HEAD ${gitHead}: rebuild the dist at HEAD or check out the recorded commit`);
+if (gitStatus.length !== 0) throw new Error(`capture: worktree is not clean (${gitStatus.length} dirty path(s)); commit first so the dist↔source binding is exact`);
+console.log(`capture: dist index sha256 ${distIndexSha256} (build commit ${BUILD_COMMIT})`);
+
+// ---- 0. dist↔source provenance ------------------------------------------
+check("dist: explicit --dist indexed by sha256", distIndexSha256.length === 64, { dist: DIST, indexSha256: distIndexSha256 });
+check("dist: built at recorded source commit (clean tree)", BUILD_COMMIT === gitHead && gitStatus.length === 0, { buildCommit: BUILD_COMMIT, head: gitHead, dirty: gitStatus });
 
 // ---- A. pin facts -------------------------------------------------------
 const sgHead = git(SG, ["rev-parse", "HEAD"]);
@@ -151,10 +178,14 @@ const runNode = (scriptArgs) => {
   }
 };
 const selfTest = runNode(["--self-test"]);
-check("gate: check-test-practice --self-test passes", selfTest.code === 0 && /check-test-practice self-test: 31 checks passed/.test(selfTest.out), { code: selfTest.code, tail: selfTest.out.split("\n").slice(-2) });
+// Normalize the capture-machine worktree path out of the recorded output.
+const scrub = (text) => text.split(ROOT).join("<repo>");
+const selfTestOut = scrub(selfTest.out);
 const rootRun = runNode(["--root", "."]);
-check("gate: check-test-practice --root . is clean", rootRun.code === 0 && /test practice: clean — \d+ test files under /.test(rootRun.out) && /1 sg public-layer copy skipped/.test(rootRun.out), { code: rootRun.code, out: rootRun.out });
-const scanned = /(\d+) test files/.exec(rootRun.out)?.[1] ?? null;
+const rootOut = scrub(rootRun.out);
+check("gate: check-test-practice --self-test passes", selfTest.code === 0 && /check-test-practice self-test: 31 checks passed/.test(selfTest.out), { code: selfTest.code, tail: selfTestOut.split("\n").slice(-2) });
+check("gate: check-test-practice --root . is clean", rootRun.code === 0 && /test practice: clean — \d+ test files under /.test(rootOut) && /1 sg public-layer copy skipped/.test(rootOut), { code: rootRun.code, out: rootOut });
+const scanned = /(\d+) test files/.exec(rootOut)?.[1] ?? null;
 
 // ---- D. packaged ComponentsPreview smoke ---------------------------------
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml" };
@@ -220,11 +251,12 @@ const report = {
   generatedAt: new Date().toISOString(),
   sourceCommit: gitHead,
   sourceDirty: gitStatus,
-  dist: { path: DIST, indexSha256: shaFile(path.join(DIST, "index.html")) },
+  build: { commit: BUILD_COMMIT, head: gitHead, indexSha256: distIndexSha256, dist: DIST },
+  dist: { path: DIST, indexSha256: distIndexSha256 },
   sgPin: sgHead,
   checks,
   summary: { total: checks.length, passed: checks.length - failed.length, failed: failed.length, errors },
-  testPractice: { selfTest, root: { code: rootRun.code, out: rootRun.out }, scanned },
+  testPractice: { selfTest: { ...selfTest, out: selfTestOut }, root: { code: rootRun.code, out: rootOut }, scanned },
   previewResults,
   cleanup: { serverClosed: true, browserClosed: true },
 };

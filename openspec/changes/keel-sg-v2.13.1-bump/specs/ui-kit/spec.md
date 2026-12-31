@@ -33,11 +33,14 @@ sidebar, never a top strip, and MUST NOT depend on a Keel-side override.
 
 - **WHEN** the Windows test runs under `--target tui` / `--target web`
 - **THEN** the host forces `platform.os` to `"macos"` / `"web"` (ignoring
-  `platform: "windows"`) and the file registers its cases as an explicit skip
-  rather than asserting a non-Windows layout under a Windows title
+  `platform: "windows"`) and the file registers its three cases as literal
+  `test.skip(...)` calls rather than asserting a non-Windows layout under a
+  Windows title (no alias suite, so the test-practice scanner sees them)
 - **AND** a headless `web-extras` CI step runs `web/src/screens/windows-nav.tui.test.tsx`
   so the assertions have teeth in CI (they fail on the previous pin
   `sg-v2.12.0`, where Windows rendered `native-nav-strip` and no sidebar)
+- **AND** each of the three cases (1280 sidebar, 700 drawer, 390 bottom bar)
+  opens exactly one app in its own literal `test(...)` callback
 
 ### Requirement: NavPage official back contract passes through the pinned kit
 
