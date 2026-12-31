@@ -602,12 +602,13 @@ test("composer-context machine: known/unknown/loading + meter clamping + latest 
 
 test("composer-access-mode machine: honest faces + select effect + refusal", () => {
   const base = {
-    mode: "ask" as "ask" | "auto" | "full",
+    mode: "ask" as "ask" | "auto" | "full" | null,
     loading: false,
     unsupported: false,
     readOnly: false,
     saving: false,
     error: "",
+    loadError: null as string | null,
   };
   const f = (over: Partial<typeof base>) => ({ ...base, ...over });
   for (const [over, expected] of [
