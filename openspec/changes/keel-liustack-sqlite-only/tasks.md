@@ -106,3 +106,8 @@
   `wasm-bindgen-0.2.132-v1`、`nsh-web-tests-*-ps3-*`→`-ps4-*`、文本 pin docs/WEBUI.md/
   web/README.md/scripts/package-web.sh/board-phase2-gates.sh/motion-batch1-evidence.mjs），
   合入 main 为 `093da1036`；本分支不再含 pin 改动，只留根因记录 `evidence/wasm-bindgen-pin.txt`。
+- [x] 6.7 PR #755（v0.40.0）与 #758 合入后 rebase 到 `origin/main` `866e182e3`：基线引用
+  `839fc5feb`→`866e182e3`；pin 证据/tasks 6.6 改述为经 #758/`093da1036` 合入；在 rebase 后的树
+  重跑门禁并追加到 `evidence/gates.txt`（含 full sweep 127 ok / 0 fail、pin 与 main 零 diff、
+  `cmd/keel/main.go` 仅两处 PG 字段删除且 `var version = "0.40.0"` 未动、`docs/releases` 零 diff）；
+  `--force-with-lease` 推送，PR #757 未 merge。
