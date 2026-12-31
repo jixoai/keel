@@ -6,7 +6,7 @@
 import { t } from "nsh/i18n";
 import { UrlScheme, host, platform, signal } from "nsh";
 import { resetFileTickets } from "./attachments";
-import { createCoreEngine, type CoreEngine } from "./core";
+import { createCoreEngine, type CoreEngine, type TapOrigin } from "./core";
 import type { LoadPageResult, WindowState } from "../../../packages/chat-surface/src/engine";
 import { FixtureClient } from "./fixture";
 import {
@@ -435,6 +435,157 @@ const freezeOfSummary = (row: SessionSummary | undefined): SessionFreezeState =>
     ...(row.freezeReason !== undefined ? { freezeReason: row.freezeReason } : {}),
   };
 };
+
+/** Shallow equality for the active session's freeze projection: nsh signal
+ * writes compare by identity, so a freshly built equal object would notify
+ * every reader (header/composer) on each list refresh. */
+const sameFreeze = (a: SessionFreezeState, b: SessionFreezeState): boolean =>
+  a.frozen === b.frozen &&
+  a.frozenAt === b.frozenAt &&
+  a.frozenByAccountId === b.frozenByAccountId &&
+  a.frozenByDisplayName === b.frozenByDisplayName &&
+  a.freezeReason === b.freezeReason;
+
+/** Whether two timestamps name the same instant. The freeze event payload
+ * carries RFC3339Nano of the commit clock while the session listing projects
+ * the stored microsecond column (`time.UnixMicro`), so the same freeze can be
+ * written two ways; comparing strings would read it as a change and rebuild
+ * the row on every open. Millisecond precision (`instantOf`) is the UI's
+ * display resolution. */
+const sameInstant = (a: string | undefined, b: string | undefined): boolean => {
+  if (a === b) return true;
+  if (a === undefined || b === undefined) return false;
+  const atA = instantOf(a);
+  const atB = instantOf(b);
+  return atA !== undefined && atB !== undefined && atA === atB;
+};
+
+/** Merge one freeze fact onto the existing projection before applying it.
+ *
+ * - An unfreeze clears everything (explicit undefined keys clear the actor,
+ *   reason and time on the row).
+ * - A freeze fact that omits the display name or reason keeps the existing
+ *   projection's value ONLY while it names the same actor (or carries no
+ *   actor): the event payload has no display name, but a stale listing frozen
+ *   by A must not lend A's name or reason to a newer freeze by B.
+ * - A frozenAt that names the same instant as the existing one keeps the
+ *   existing spelling (the listing's microsecond string), so applying the
+ *   snapshot fact is a no-op on an already-frozen row. */
+const reconcileFreeze = (existing: SessionFreezeState, incoming: SessionFreezeState): SessionFreezeState => {
+  if (!incoming.frozen) return { frozen: false };
+  const frozenAt = sameInstant(existing.frozenAt, incoming.frozenAt) && existing.frozenAt !== undefined
+    ? existing.frozenAt
+    : incoming.frozenAt;
+  const frozenByAccountId = incoming.frozenByAccountId ?? existing.frozenByAccountId;
+  // The event carries the actor but no display name; the listing carries the
+  // name. Inherit the name/reason only from the same actor (or when the fact
+  // names no actor at all), never across an actor change: the stale listing's
+  // actor name must not describe the new actor's freeze.
+  const sameActor =
+    incoming.frozenByAccountId === undefined ||
+    existing.frozenByAccountId === undefined ||
+    incoming.frozenByAccountId === existing.frozenByAccountId;
+  const frozenByDisplayName = incoming.frozenByDisplayName ?? (sameActor ? existing.frozenByDisplayName : undefined);
+  const freezeReason = incoming.freezeReason ?? (sameActor ? existing.freezeReason : undefined);
+  return {
+    frozen: true,
+    ...(frozenAt !== undefined ? { frozenAt } : {}),
+    ...(frozenByAccountId !== undefined ? { frozenByAccountId } : {}),
+    ...(frozenByDisplayName !== undefined ? { frozenByDisplayName } : {}),
+    ...(freezeReason !== undefined ? { freezeReason } : {}),
+  };
+};
+
+/** The client-enriched fields a server listing omits: spreading a server row
+ * over the current row must not wipe what `enrich()` filled from the tail.
+ * A server row that explicitly carries the field wins (including a boolean). */
+const CLIENT_ENRICHED_FIELDS = ["title", "lastMessage", "pendingDecision"] as const;
+
+/** Deep equality for the plain JSON shapes a session row holds (`bot`,
+ * `projectChips`, `queue` are re-parsed from every HTTP answer, so identity
+ * differs even when the content is equal). Missing keys and `undefined` count
+ * as equal; arrays compare element-wise; objects compare key sets. */
+const sameRowContent = (a: unknown, b: unknown): boolean => {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
+  const arrayA = Array.isArray(a);
+  if (arrayA !== Array.isArray(b)) return false;
+  if (arrayA) {
+    const listA = a as unknown[];
+    const listB = b as unknown[];
+    if (listA.length !== listB.length) return false;
+    for (let i = 0; i < listA.length; i += 1) if (!sameRowContent(listA[i], listB[i])) return false;
+    return true;
+  }
+  const recordA = a as Record<string, unknown>;
+  const recordB = b as Record<string, unknown>;
+  for (const key of new Set([...Object.keys(recordA), ...Object.keys(recordB)])) {
+    if (!sameRowContent(recordA[key], recordB[key])) return false;
+  }
+  return true;
+};
+
+/** Fold a server listing into the current list with structural sharing.
+ *
+ * Pure and exported for tests. Rules:
+ * - A row already on screen keeps its object reference when its merged
+ *   content is unchanged (deep-equal JSON fields; the parsed `bot` and
+ *   `projectChips` are re-created by every HTTP answer); otherwise it is
+ *   replaced by the merged object. Other rows keep their references.
+ * - New rows are inserted at the top, newest first (`sortNewestFirst`).
+ * - The client-only `queue` fact is dropped when the server row is not queued
+ *   (the listing never carries position/ETA).
+ * - A client-enriched field the server listing omits (`undefined`) keeps the
+ *   current row's copy; a server value (defined, including `false`) wins.
+ * - The returned array is the SAME reference when nothing was added, replaced
+ *   or reordered, so the caller can skip the signal write.
+ */
+export function mergeSessionRows(current: SessionSummary[], incoming: SessionSummary[]): SessionSummary[] {
+  const clean = (row: SessionSummary): SessionSummary =>
+    queuedRunStatus(row.runStatus) ? row : { ...row, queue: undefined };
+  if (current.length === 0) {
+    // An empty account with an empty listing is unchanged: keep the same array
+    // so the caller skips the signal write (the spec's no-op rule).
+    if (incoming.length === 0) return current;
+    return sortNewestFirst(incoming.map(clean));
+  }
+  const fresh = new Map(incoming.map((row) => [row.sessionId, clean(row)]));
+  let replaced = false;
+  let dropped = false;
+  const next: SessionSummary[] = [];
+  for (const row of current) {
+    const update = fresh.get(row.sessionId);
+    if (!update) {
+      // A row the server no longer lists leaves the visible order.
+      dropped = true;
+      continue;
+    }
+    const merged: SessionSummary = { ...row, ...update };
+    for (const field of CLIENT_ENRICHED_FIELDS) {
+      if (update[field] === undefined && row[field] !== undefined) {
+        (merged as unknown as Record<string, unknown>)[field] = row[field];
+      }
+    }
+    // A parsed listing carries unset optional fields as own keys with
+    // `undefined` (`sessionOf`) or omits optional properties the row itself
+    // omits; `{ ...row, ...update }` would introduce the absent ones as own
+    // keys with `undefined`, which is not a content change. `sameRowContent`
+    // treats missing and `undefined` as equal, so the key set itself is kept.
+    if (sameRowContent(row, merged)) {
+      next.push(row);
+    } else {
+      next.push(merged);
+      replaced = true;
+    }
+  }
+  const known = new Set(current.map((row) => row.sessionId));
+  const added = sortNewestFirst(incoming.filter((row) => !known.has(row.sessionId)).map(clean));
+  if (!replaced && !dropped && added.length === 0) {
+    // Every current row is still listed and unchanged: same array reference.
+    return current;
+  }
+  return [...added, ...next];
+}
 
 /** The freeze projection of a freeze/unfreeze action answer. */
 const freezeOfResult = (result: SessionFreezeResult): SessionFreezeState => ({
@@ -1022,6 +1173,14 @@ class KeelStore {
   /** Bumped when a read starts and on logout: a late answer for a previous
    * account must not merge into the current (or cleared) session list. */
   private sessionsToken = 0;
+  /** Tail enrichment already performed: one entry per session, holding the
+   * `lastSeq` it covered. An unchanged background refresh must not re-read the
+   * same tail; a moved `lastSeq` replaces the entry (never accumulates). */
+  private enrichedSeq = new Map<string, number>();
+  /** Count of `sessions` signal writes (test/evidence seam). */
+  private sessionsTick = 0;
+  /** Count of scheduled background list refreshes (test/evidence seam). */
+  private refreshScheduleCount = 0;
   /** The whoami generation (loadIdentity) and the plugin generation
    * (loadPlugins). clearSessionState bumps both, so a read that resolves after
    * logout/401 drops its write instead of repopulating the previous account's
@@ -1839,6 +1998,7 @@ class KeelStore {
     }
     resetFileTickets();
     this.sessions.set([]);
+    this.enrichedSeq.clear();
     this.sessionsLoaded.set(false);
     this.activeId.set(null);
     this.conversation.set(null);
@@ -3870,6 +4030,12 @@ class KeelStore {
     this.mergeSessions(rows);
   }
 
+  /** Test/evidence seam: how many list refresh timers were scheduled. A
+   * snapshot control replay must not schedule one; a live event does. */
+  refreshSchedulesForTest(): number {
+    return this.refreshScheduleCount;
+  }
+
   /** Test only: deliver one event through the opened session's live stream
    * path, exactly as the SSE tap does. attach() hydration is a snapshot
    * projection (`core.ts`) and forwards only its control facts here, so this
@@ -4190,46 +4356,72 @@ class KeelStore {
 
   /** Fold a server listing into the visible order without reshuffling it: a
    * refresh carries state changes, not a new sort. Rows already on screen keep
-   * their place (updated in place); only rows never seen before are inserted,
-   * at the top, newest first (C5). */
+   * their place (updated in place) and their object reference when unchanged;
+   * only rows never seen before are inserted, at the top, newest first (C5).
+   * An unchanged answer writes nothing (no signal tick, no row re-render). */
   private mergeSessions(incoming: SessionSummary[]) {
     const current = this.sessions();
-    // A queue fact is only valid while the server says the run is queued. The
-    // listing never carries the position/ETA, so an incoming non-queued row
-    // (promotion, finish, cancellation) must drop the stale client fact instead
-    // of leaving 排队中 on screen forever.
-    const clean = (row: SessionSummary): SessionSummary =>
-      queuedRunStatus(row.runStatus) ? row : { ...row, queue: undefined };
-    if (current.length === 0) {
-      this.sessions.set(sortNewestFirst(incoming.map(clean)));
-      this.syncActiveFreezeFromList();
-      return;
-    }
-    const fresh = new Map(incoming.map((row) => [row.sessionId, row]));
-    const next: SessionSummary[] = [];
-    for (const row of current) {
-      const update = fresh.get(row.sessionId);
-      if (update) next.push({ ...row, ...clean(update) });
-    }
-    const known = new Set(current.map((row) => row.sessionId));
-    const added = sortNewestFirst(incoming.filter((row) => !known.has(row.sessionId)).map(clean));
-    this.sessions.set([...added, ...next]);
+    const next = mergeSessionRows(current, incoming);
+    if (next !== current) this.commitSessions(next);
+    this.pruneEnrichedMemo(next);
     this.syncActiveFreezeFromList();
   }
 
+  /** Drop memo entries for rows no longer in the listing or whose `lastSeq`
+   * moved, so a row that leaves and later returns with the same lastSeq is
+   * enriched again (its preview, title and badge are client-derived; the
+   * listing carries none of them), and the memo never holds more than one
+   * entry per listed session. */
+  private pruneEnrichedMemo(rows: SessionSummary[]): void {
+    if (this.enrichedSeq.size === 0) return;
+    const live = new Map(rows.map((row) => [row.sessionId, row.lastSeq]));
+    for (const [sessionId, seq] of [...this.enrichedSeq.entries()]) {
+      if (!live.has(sessionId) || live.get(sessionId) !== seq) this.enrichedSeq.delete(sessionId);
+    }
+  }
+
+  /** Test/evidence seam: number of live enrichment memo entries (one per listed
+   * session at most). */
+  enrichedMemoSizeForTest(): number {
+    return this.enrichedSeq.size;
+  }
+
+  /** Write the sessions signal and count the tick for tests/evidence (the only
+   * place list writes go through, so the count is the real signal-tick count). */
+  private commitSessions(next: SessionSummary[]): void {
+    this.sessionsTick += 1;
+    this.sessions.set(next);
+  }
+
+  /** Test/evidence seam: how many `sessions` signal writes happened (a row
+   * rebuild or a whole-list refresh bumps it; a merge that changed nothing
+   * does not). */
+  sessionsWritesForTest(): number {
+    return this.sessionsTick;
+  }
+
   /** Fill title/summary from the tail of the log when the list endpoint does
-   * not carry them (the API spec only requires ids and timestamps). */
+   * not carry them (the API spec only requires ids and timestamps). A row whose
+   * enrichment input (its `lastSeq` and server fields) did not move since the
+   * last tail read is skipped: an unchanged refresh issues no second read. */
   private async enrich(rows: SessionSummary[]) {
     const tail = this.client.tail?.bind(this.client);
     if (!tail) return;
+    const token = this.sessionsToken;
+    const epoch = this.sessionEpoch;
+    const live = (): boolean => token === this.sessionsToken && epoch === this.sessionEpoch;
     for (const row of rows.slice(0, 12)) {
       // The tail read fills what the listing lacks and keeps the badge honest.
       // A row that is not running-like and already carries its title, preview
       // and badge answer is complete: reading its tail again would be a
       // request per refresh for nothing.
       if (row.title && row.lastMessage && row.pendingDecision !== undefined && !runningLike(row.runStatus)) continue;
+      const memoKey = row.lastSeq !== undefined ? row.sessionId : null;
+      if (memoKey !== null && this.enrichedSeq.get(memoKey) === row.lastSeq) continue;
       try {
         const events = await tail(row.sessionId, row.lastSeq ?? 0, 8);
+        if (!live()) return;
+        if (memoKey !== null && row.lastSeq !== undefined) this.enrichedSeq.set(memoKey, row.lastSeq);
         if (!events.length) continue;
         const firstUser = events.find((event) => event.kind === "user.message");
         const last = [...events].reverse().find((event) => event.kind !== "run.finished") ?? events[events.length - 1];
@@ -4256,20 +4448,39 @@ class KeelStore {
     }
   }
 
+  /** Replace only the patched row, and skip the write when every patched field
+   * already equals the row's value. The open session's engine notifies on
+   * every partial token and hydration step; without the equality guard each
+   * notify rewrote the whole list array and re-ran every row's bindings.
+   * `pendingDecision` is a boolean badge: `undefined` (never enriched) and
+   * `false` are the same "not waiting" fact for that write. */
   private patchSession(sessionId: string, patch: Partial<SessionSummary>) {
-    this.sessions.update((rows) =>
-      rows.map((row) => (row.sessionId === sessionId ? { ...row, ...patch } : row)),
-    );
+    const current = this.sessions();
+    const index = current.findIndex((row) => row.sessionId === sessionId);
+    if (index < 0) return;
+    const row = current[index];
+    const keys = Object.keys(patch) as (keyof SessionSummary)[];
+    const sameValue = (key: keyof SessionSummary): boolean =>
+      key === "pendingDecision"
+        ? Boolean(row[key]) === Boolean(patch[key])
+        : row[key] === patch[key];
+    if (keys.every(sameValue)) return;
+    const next = current.slice();
+    next[index] = { ...row, ...patch };
+    this.commitSessions(next);
   }
 
   /** Keep the open session's lock in step with the list projection (the
    * identity `sessions` event refreshes the list; this transfers the row's
-   * freeze metadata to the open surface without a second read). */
+   * freeze metadata to the open surface without a second read). Skip the
+   * signal write when the derived state equals the current one. */
   private syncActiveFreezeFromList(): void {
     const id = this.activeId();
     if (!id) return;
     const row = this.sessions().find((candidate) => candidate.sessionId === id);
-    if (row) this.sessionFreeze.set(freezeOfSummary(row));
+    if (!row) return;
+    const next = freezeOfSummary(row);
+    if (!sameFreeze(this.sessionFreeze(), next)) this.sessionFreeze.set(next);
   }
 
   /** The open session's last queue fact (a 202 admission's position/ETA). The
@@ -4298,8 +4509,12 @@ class KeelStore {
     return this.sessions().find((row) => row.sessionId === id)?.frozen === true;
   }
 
-  private applySessionFreeze(sessionId: string, state: SessionFreezeState): void {
-    if (this.activeId() === sessionId) this.sessionFreeze.set(state);
+  private applySessionFreeze(sessionId: string, incoming: SessionFreezeState): void {
+    const existing = this.activeId() === sessionId
+      ? this.sessionFreeze()
+      : freezeOfSummary(this.sessions().find((candidate) => candidate.sessionId === sessionId));
+    const state = reconcileFreeze(existing, incoming);
+    if (this.activeId() === sessionId && !sameFreeze(this.sessionFreeze(), state)) this.sessionFreeze.set(state);
     // Explicit keys (including undefined) so an unfreeze clears the old actor,
     // reason and time instead of leaving them on the row.
     this.patchSession(sessionId, {
@@ -4397,15 +4612,22 @@ class KeelStore {
       // edit/withdraw cannot leave the store's set stale.
       this.frozenInputs.set(view.queue.filter((item) => item.frozen === true).map((item) => item.requestId));
       this.syncTurnError(sessionId, view);
-      this.patchSession(sessionId, { pendingDecision: waitingIn(view) });
+      // The pre-hydrate `connecting` view has no decisions yet: patching its
+      // empty `waitingIn` would flip the row's badge (derived from the listing
+      // tail) to false and back on the next notify, rebuilding the row twice
+      // on every open of a session whose snapshot holds an open decision. Keep
+      // the existing badge until the view is hydrated.
+      if (view.connection.status !== "connecting") {
+        this.patchSession(sessionId, { pendingDecision: waitingIn(view) });
+      }
       this.syncDecisionPoll(sessionId, view);
     });
     try {
       const detach = await engine.attach(
         this.client.source(sessionId),
         this.showPartials(),
-        (event) => {
-          if (token === this.openToken) this.onLiveEvent(event);
+        (event, origin) => {
+          if (token === this.openToken) this.onLiveEvent(event, origin);
         },
       );
       if (token !== this.openToken) {
@@ -4454,9 +4676,18 @@ class KeelStore {
     void playApprovalCue();
   }
 
-  private onLiveEvent(event: WireEvent) {
+  private onLiveEvent(event: WireEvent, origin: TapOrigin = "live") {
     const sessionId = this.activeId();
     if (!sessionId) return;
+    // History pages (loadOlder/loadNewer) are not the session's current state:
+    // an older page's `session.frozen` is superseded by the tail's newer
+    // `session.unfrozen`, and a historic open `decision` is already resolved.
+    // Replaying either would freeze an unfrozen session or resurrect a dead
+    // question; the tail snapshot and live frames carry the current facts.
+    if (origin === "history") return;
+    // A snapshot replay is the current tail state, not a new commit: apply its
+    // control facts locally but never schedule a list refresh.
+    const replay = origin === "snapshot";
     // Freeze events are control facts: they flip the read-only surface and
     // never enter the chat projection. The engine's own projection ignores
     // these kinds, and this handler must not treat them as turn activity.
@@ -4475,7 +4706,7 @@ class KeelStore {
           ...(reason !== undefined ? { freezeReason: reason } : {}),
         });
       }
-      this.scheduleRefresh();
+      if (!replay) this.scheduleRefresh();
       return;
     }
     if (event.kind === "decision") {
@@ -4535,12 +4766,13 @@ class KeelStore {
         this.patchSession(sessionId, { runStatus: "running", queue: undefined, lastSeq: event.seq });
       }
     }
-    if (event.kind !== "partial") {
+    if (!replay && event.kind !== "partial") {
       this.scheduleRefresh();
     }
   }
 
   private scheduleRefresh() {
+    this.refreshScheduleCount += 1;
     if (this.refreshTimer !== undefined) clearTimeout(this.refreshTimer);
     this.refreshTimer = setTimeout(() => void this.refreshSessions(), 600) as unknown as number;
   }
@@ -5625,7 +5857,7 @@ class KeelStore {
     const detach = await engine.attach(
       this.client.source(sessionId),
       enabled,
-      (event) => this.onLiveEvent(event),
+      (event, origin) => this.onLiveEvent(event, origin),
     );
     if (this.engine === engine) {
       // The engine cancels the old stream inside the in-place reattach; the

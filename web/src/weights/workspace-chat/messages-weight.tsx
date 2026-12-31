@@ -1936,7 +1936,7 @@ export function ApprovalCard(props: {
     keymap.bind("left", () => keyboardReady() && moveCursor(-1), { when: "notEditing" });
     keymap.bind("down", () => keyboardReady() && moveCursor(1), { when: "notEditing" });
     keymap.bind("right", () => keyboardReady() && moveCursor(1), { when: "notEditing" });
-    keymap.bind("enter", () => keyboardReady() && answerCursor(), { when: "notEditing" });
+    keymap.bind("enter", () => keyboardReady() && answerCursor(), { when: "notEditing", overFocused: "pointer" });
   }
 
   /** The server's own answer receipt: when `answeredAt`/`answeredBy` are on

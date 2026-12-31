@@ -41,13 +41,26 @@ export interface CoreEngineOptions {
   pageTurns?: number;
 }
 
+/** Where a tapped event came from:
+ * - `"snapshot"`: the newest tail page read during the initial attach (and a
+ *   reconnect/gap catch-up on the `list` fallback) — its control facts are the
+ *   session's current state and apply locally;
+ * - `"live"`: a committed frame on the live stream — applies locally and
+ *   schedules the background list refresh a new commit deserves;
+ * - `"history"`: an older/newer page read while scrolling (`loadOlder`/
+ *   `loadNewer`) — controls are NOT applied: an older page's `session.frozen`
+ *   is history superseded by the tail's newer `session.unfrozen`, and replaying
+ *   it as current state would freeze an unfrozen session until the next
+ *   reload. */
+export type TapOrigin = "snapshot" | "live" | "history";
+
 export interface CoreEngine extends UiEngine {
   /** Snapshot then subscribe; the core resyncs after every reconnect.
    * In windowed mode the snapshot is one tail page (default 100 turns). */
   attach(
     source: EventSource,
     partials: boolean,
-    onEvent?: (event: WireEvent) => void,
+    onEvent?: (event: WireEvent, origin: TapOrigin) => void,
   ): Promise<() => void>;
   detach(): void;
   /** Apply a host-synthesized decision journal row; never moves the event seq. */
@@ -146,12 +159,14 @@ export function createCoreEngine(sessionId: string, options: CoreEngineOptions =
   // notification and the journal read after attach. Live stream frames keep the
   // per-event tap below.
   const SNAPSHOT_CONTROL_KINDS = new Set(["decision", "session.frozen", "session.unfrozen"]);
-  const tapped = (source: EventSource, onEvent?: (event: WireEvent) => void): EventSource => {
+  const tapped = (source: EventSource, onEvent?: (event: WireEvent, origin: TapOrigin) => void): EventSource => {
     const tapList = async (after: number, limit?: number) => {
       const events = await source.list(after, limit);
       for (const event of events) {
         index(event);
-        if (SNAPSHOT_CONTROL_KINDS.has(event.kind)) onEvent?.(event);
+        // A legacy non-paged full-list snapshot is the session's current
+        // state (the first full read), so it keeps applying control facts.
+        if (SNAPSHOT_CONTROL_KINDS.has(event.kind)) onEvent?.(event, "snapshot");
       }
       return events;
     };
@@ -160,12 +175,28 @@ export function createCoreEngine(sessionId: string, options: CoreEngineOptions =
       // source despite a fresh wrapper object (jixoai/keel#687 P2-6).
       const paged: PagedEventSource & { sessionId?: string } = {
         sessionId: sessionId,
-        list: tapList,
+        list: async (after: number, limit?: number) => {
+          const events = await source.list(after, limit);
+          for (const event of events) {
+            index(event);
+            // The paged source's list path is the reconnect/gap catch-up (the
+            // events after the watermark, ascending): they are the tail state,
+            // so their control facts apply locally without a refresh schedule.
+            if (SNAPSHOT_CONTROL_KINDS.has(event.kind)) onEvent?.(event, "snapshot");
+          }
+          return events;
+        },
         range: async (req: EventRangeRequest) => {
+          // A page with no cursor is the newest tail page (the initial attach
+          // and a reconnect catch-up): its control facts are the session's
+          // current state. A page with a cursor (loadOlder/loadNewer) is
+          // history and must not re-apply a superseded freeze or an
+          // already-resolved decision.
+          const origin: TapOrigin = req.before === undefined && req.after === undefined ? "snapshot" : "history";
           const page = await source.range(req);
           for (const event of page.events) {
             index(event);
-            if (SNAPSHOT_CONTROL_KINDS.has(event.kind)) onEvent?.(event);
+            if (origin !== "history" && SNAPSHOT_CONTROL_KINDS.has(event.kind)) onEvent?.(event, origin);
           }
           return page;
         },
@@ -174,7 +205,7 @@ export function createCoreEngine(sessionId: string, options: CoreEngineOptions =
             ...opts,
             onEvent: (event) => {
               index(event);
-              onEvent?.(event);
+              onEvent?.(event, "live");
               opts.onEvent(event);
             },
           }),
@@ -189,7 +220,7 @@ export function createCoreEngine(sessionId: string, options: CoreEngineOptions =
           ...opts,
           onEvent: (event) => {
             index(event);
-            onEvent?.(event);
+            onEvent?.(event, "live");
             opts.onEvent(event);
           },
         }),
