@@ -324,3 +324,49 @@ func TestRecordAutoAllowIsACompletedOutcome(t *testing.T) {
 	}
 	_ = clock
 }
+
+// TestRecordAutoAllowRefusesOpenHumanQuestion pins the #745 review P3 contract:
+// an open human question row (actor not access_mode) is never converted into an
+// auto-answer by RecordAutoAllow; the call fails with ErrHumanQuestionOpen and
+// the row stays open. A second auto-allow (same actor) is still idempotent.
+func TestRecordAutoAllowRefusesOpenHumanQuestion(t *testing.T) {
+	service, _ := testService(t)
+	ctx := context.Background()
+	human := testRecord()
+	human.Kind = KindGuardian
+	human.Mode = ModeConfirm
+	human.Actor = "https://owner.example"
+	human.Channel = ChannelTool
+	if _, _, err := service.Open(ctx, human); err != nil {
+		t.Fatalf("open human question: %v", err)
+	}
+	auto := testRecord()
+	auto.Kind = KindGuardian
+	auto.Mode = ModeConfirm
+	auto.OptionID = "allow"
+	auto.Actor = "access_mode"
+	auto.Channel = ChannelMode
+	stored, duplicate, err := service.RecordAutoAllow(ctx, auto)
+	if !errors.Is(err, ErrHumanQuestionOpen) || duplicate {
+		t.Fatalf("RecordAutoAllow on open human question = %+v dup=%v err=%v, want ErrHumanQuestionOpen", stored, duplicate, err)
+	}
+	got, ok, err := service.Get(ctx, testTenant, testSession, testDecision)
+	if err != nil || !ok || got.Status != StatusOpen || got.Actor != "https://owner.example" {
+		t.Fatalf("human question after refused auto-allow = %+v ok=%v err=%v, want still open", got, ok, err)
+	}
+	// Auto-allow on a decision id it opened itself (actor access_mode) stays
+	// idempotent.
+	own := testRecord()
+	own.DecisionID = uuid.NewString()
+	own.Kind = KindGuardian
+	own.Mode = ModeConfirm
+	own.OptionID = "allow"
+	own.Actor = "access_mode"
+	own.Channel = ChannelMode
+	if _, dup, err := service.RecordAutoAllow(ctx, own); err != nil || dup {
+		t.Fatalf("first self auto-allow = dup %v err %v", dup, err)
+	}
+	if _, dup, err := service.RecordAutoAllow(ctx, own); err != nil || !dup {
+		t.Fatalf("repeat self auto-allow = dup %v err %v, want duplicate", dup, err)
+	}
+}

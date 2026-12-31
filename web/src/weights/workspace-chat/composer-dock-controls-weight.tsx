@@ -90,8 +90,16 @@ const contextWindowOf = (): number | undefined => {
  * effective model's declared contextWindow. Loading while the registry or the
  * session snapshot has not answered. */
 export function composerContextFactsOf(): ComposerContextFacts {
+  // No registry read will ever land when the account lacks model.read or no
+  // transport is installed (a projections-only harness): showing "loading"
+  // forever is a lie; the honest face is the unknown window.
+  const registryPending =
+    !store.registryLoaded() &&
+    !store.modelsError() &&
+    !(permissionsLoaded() && !can("model.read")) &&
+    store.hasLiveTransport();
   const loading =
-    (!store.registryLoaded() && !store.modelsError()) ||
+    registryPending ||
     (!store.conversation() && store.connection().status === "connecting");
   return {
     usedTokens: composerContextUsedTokens(store.conversation()),
@@ -429,10 +437,16 @@ export function ComposerAccessModeControl() {
  * `ComposerFooter` geometry stays untouched). */
 export function ComposerDockControls() {
   // The registry answers the effective model's declared contextWindow; load it
-  // on the first open session (the picker shares the same read).
+  // on the first open session (the picker shares the same read). The load is
+  // shared through store.loadRegistry()'s in-flight dedupe and skipped when it
+  // cannot land: no live transport (a projections-only harness such as the
+  // preview canvas) or the account holds no model.read (the route would 403).
   effect(() => {
     if (!store.activeId()) return;
-    if (!store.registryLoaded() && !store.modelsError()) void store.loadRegistry();
+    if (store.registryLoaded() || store.modelsError()) return;
+    if (permissionsLoaded() && !can("model.read")) return;
+    if (!store.hasLiveTransport()) return;
+    void store.loadRegistry();
   });
   const wide = () => composerWidth() > 0 && composerWidth() >= column.scope * 3;
   return (

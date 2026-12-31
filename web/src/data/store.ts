@@ -2346,8 +2346,30 @@ class KeelStore {
     }
   }
 
+  /** Whether a concrete transport is installed (the live HTTP client after
+   * boot, or the development fixture). A harness that only sets projections
+   * (the preview fixtures) has neither: background auto-loads must skip it
+   * instead of firing requests that can never be answered. */
+  hasLiveTransport(): boolean {
+    return this.http !== null || this.fixture !== null;
+  }
+
+  /** One in-flight registry read shared by every caller: the composer dock
+   * effect mounts once per Conversation surface (the preview canvas renders
+   * dozens of cards at once), so without this every mount would fire its own
+   * `providers` + `models` request. */
+  private registryLoad: Promise<void> | null = null;
+
   /** `GET /v1/providers` + `GET /v1/models` — the resolved registry views. */
   async loadRegistry() {
+    if (this.registryLoad) return this.registryLoad;
+    this.registryLoad = this.loadRegistryOnce().finally(() => {
+      this.registryLoad = null;
+    });
+    return this.registryLoad;
+  }
+
+  private async loadRegistryOnce() {
     try {
       const [providers, models] = await Promise.all([this.client.providers(), this.client.models()]);
       this.providers.set(providers.providers ?? []);

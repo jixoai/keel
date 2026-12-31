@@ -12,6 +12,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -56,6 +57,81 @@ func (s *Store) GetSessionAccessMode(ctx context.Context, tenantID, sessionID uu
 		return "", fmt.Errorf("store: get session access mode: %w", err)
 	}
 	return NormalizeAccessMode(mode), nil
+}
+
+// TransitionSessionAccessModeWithAudit writes the mode and appends the audit
+// row in ONE transaction: either both the mode change and its auth_events row
+// land, or neither does (change keel-composer-model-context-access, #745
+// review P2). The audit event's Detail is filled in with sessionId/before/after
+// by the store; a caller only supplies Kind, Result, Actor ids and any actor
+// detail. An unchanged write writes no audit row and returns changed=false.
+func (s *Store) TransitionSessionAccessModeWithAudit(ctx context.Context, tenantID, sessionID uuid.UUID, mode string, audit AuthEvent) (string, string, bool, error) {
+	mode = NormalizeAccessMode(mode)
+	if !ValidAccessMode(mode) {
+		return "", "", false, ErrInvalidAccessMode
+	}
+	if tenantID == uuid.Nil || sessionID == uuid.Nil {
+		return "", "", false, ErrNoSession
+	}
+	if s.sqlite != nil {
+		return s.sqlite.transitionSessionAccessModeWithAudit(ctx, tenantID, sessionID, mode, audit)
+	}
+	// PostgreSQL path (kept for the pre-#749 behavior): the mode update and the
+	// audit insert share the same transaction.
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return "", "", false, fmt.Errorf("store: set session access mode begin: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	var current string
+	err = tx.QueryRow(ctx,
+		`SELECT COALESCE(access_mode, 'ask') FROM sessions WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE`,
+		tenantID, sessionID).Scan(&current)
+	if errors.Is(err, ErrNotFound) {
+		return "", "", false, ErrNoSession
+	}
+	if err != nil {
+		return "", "", false, fmt.Errorf("store: set session access mode lock: %w", err)
+	}
+	current = NormalizeAccessMode(current)
+	if current == mode {
+		if err := tx.Commit(ctx); err != nil {
+			return "", "", false, fmt.Errorf("store: set session access mode commit: %w", err)
+		}
+		return current, current, false, nil
+	}
+	if _, err := tx.Exec(ctx,
+		`UPDATE sessions SET access_mode = $3, updated_at = now() WHERE tenant_id = $1 AND session_id = $2`,
+		tenantID, sessionID, mode); err != nil {
+		return "", "", false, fmt.Errorf("store: set session access mode update: %w", err)
+	}
+	audit.TenantID = tenantID
+	if audit.Kind == "" {
+		audit.Kind = "session.access_mode"
+	}
+	if audit.Detail == nil {
+		audit.Detail = map[string]any{}
+	}
+	audit.Detail["sessionId"] = sessionID.String()
+	audit.Detail["before"] = current
+	audit.Detail["after"] = mode
+	if audit.Result == "" {
+		audit.Result = AuthResultOK
+	}
+	raw, err := json.Marshal(audit.Detail)
+	if err != nil {
+		return "", "", false, fmt.Errorf("store: access mode audit detail: %w", err)
+	}
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO auth_events (tenant_id, account_id, actor_account_id, kind, result, detail)
+		 VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
+		tenantID, audit.AccountID, audit.ActorAccountID, audit.Kind, audit.Result, raw); err != nil {
+		return "", "", false, fmt.Errorf("%w: %v", ErrAuditWriteFailed, err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", "", false, fmt.Errorf("store: set session access mode commit: %w", err)
+	}
+	return current, mode, true, nil
 }
 
 // SetSessionAccessMode writes the session's access mode and reports whether it
@@ -133,3 +209,21 @@ func (s *Store) inheritedAccessMode(ctx context.Context, tenantID, parentSession
 
 // ErrInvalidAccessMode is the typed refusal for an unknown access mode value.
 var ErrInvalidAccessMode = errors.New("store: invalid session access mode")
+
+// SetAccessModeAuditFailForTest installs (or clears) a failure seam for the
+// audit insert of TransitionSessionAccessModeWithAudit; nil clears it. A test
+// uses it to prove the atomic rollback: the mode change must not persist when
+// the audit row cannot be written.
+func (s *Store) SetAccessModeAuditFailForTest(fn func() error) {
+	if s == nil || s.sqlite == nil {
+		return
+	}
+	if b, ok := s.sqlite.(*sqliteBackend); ok {
+		b.accessModeAuditFail = fn
+	}
+}
+
+// ErrAuditWriteFailed wraps an access-mode transition whose audit row could not
+// be written; the whole transaction (mode and audit) was rolled back, so the
+// stored mode is unchanged.
+var ErrAuditWriteFailed = errors.New("store: session access mode audit write failed")

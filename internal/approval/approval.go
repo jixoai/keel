@@ -277,6 +277,15 @@ func (s *Service) RecordAnswer(ctx context.Context, row Record) (Record, bool, e
 	row.Actor = boundedActor(row.Actor)
 	unlock := s.locks.Lock(row.TenantID + ":" + row.SessionID + ":" + row.DecisionID)
 	defer unlock()
+	return s.recordAnswerLocked(ctx, row)
+}
+
+// recordAnswerLocked is RecordAnswer under the keyed decision lock, for
+// callers that already hold it. An open row whose actor is NOT access_mode is a
+// human question: an auto-allow row (actor access_mode) must never turn it into
+// an auto-answer (change #745 review P3), so that open row is refused with
+// ErrHumanQuestionOpen.
+func (s *Service) recordAnswerLocked(ctx context.Context, row Record) (Record, bool, error) {
 	now := s.now()
 	row.UpdatedAt = now
 	if row.AnsweredAt == nil {
@@ -333,7 +342,12 @@ func (s *Service) RecordAnswer(ctx context.Context, row Record) (Record, bool, e
 		case StatusTimedOut, StatusCancelled:
 			return existing, false, ErrClosed
 		}
-		// The row exists in the open state: apply this answer.
+		// The row exists in the open state: apply this answer — unless the
+		// answer is an access-mode auto-allow and the open row is a human
+		// question (fail closed: never auto-answer a human's open question).
+		if row.Actor == "access_mode" && existing.Actor != "access_mode" {
+			return existing, false, ErrHumanQuestionOpen
+		}
 		if existing.OpenedAt != nil {
 			row.OpenedAt = existing.OpenedAt
 		}
@@ -347,12 +361,21 @@ func (s *Service) RecordAnswer(ctx context.Context, row Record) (Record, bool, e
 	return row, false, nil
 }
 
+// ErrHumanQuestionOpen refuses an auto-allow that would answer a row a human
+// question already opened (change keel-composer-model-context-access, #745
+// review P3): the decision id matched an open human question, so the auto-allow
+// must not turn that question into an auto-answer.
+var ErrHumanQuestionOpen = errors.New("approval: an open human question exists for this decision id")
+
 // RecordAutoAllow records an auto-allow decided by the session's access mode
 // (change keel-composer-model-context-access, #745): a completed allow with no
 // human question. The row is a normal answered provenance row (actor
 // "access_mode", channel "mode", optionId the allow option) — never an open
 // question — so the approval list shows it with its outcome instead of leaving
-// it "open" forever. It is idempotent on the decision id.
+// it "open" forever. It is idempotent on the decision id, EXCEPT when an open
+// human question row already exists for that id: the auto-allow fails closed
+// (ErrHumanQuestionOpen) rather than answering a human question the human has
+// not answered.
 func (s *Service) RecordAutoAllow(ctx context.Context, row Record) (Record, bool, error) {
 	if err := validateIDs(row); err != nil {
 		return Record{}, false, err
@@ -379,7 +402,33 @@ func (s *Service) RecordAutoAllow(ctx context.Context, row Record) (Record, bool
 	if row.AnsweredAt == nil {
 		row.AnsweredAt = timePtr(now)
 	}
-	return s.RecordAnswer(ctx, row)
+	// Fail closed on an existing open human question: inspect under the same
+	// keyed lock RecordAnswer takes, so an open row cannot be converted by a
+	// racing auto-allow.
+	tenantID, err := uuid.Parse(row.TenantID)
+	if err != nil {
+		return Record{}, false, fmt.Errorf("%w: tenantId must be a UUID", ErrInvalid)
+	}
+	sessionID, err := uuid.Parse(row.SessionID)
+	if err != nil {
+		return Record{}, false, fmt.Errorf("%w: sessionId must be a UUID", ErrInvalid)
+	}
+	decisionID, err := uuid.Parse(row.DecisionID)
+	if err != nil {
+		return Record{}, false, fmt.Errorf("%w: decisionId must be a UUID", ErrInvalid)
+	}
+	unlock := s.locks.Lock(row.TenantID + ":" + row.SessionID + ":" + row.DecisionID)
+	defer unlock()
+	existing, found, err := s.Get(ctx, tenantID, sessionID, decisionID)
+	if err != nil {
+		return Record{}, false, err
+	}
+	if found && existing.Status == StatusOpen && existing.Actor != "access_mode" {
+		return existing, false, ErrHumanQuestionOpen
+	}
+	row.Context = boundedContext(row.Context)
+	row.Actor = boundedActor(row.Actor)
+	return s.recordAnswerLocked(ctx, row)
 }
 
 // RecordOutcome records a terminal non-answer (timed_out or cancelled). It is

@@ -358,17 +358,15 @@ func TestSessionAccessModeIsHumanOnly(t *testing.T) {
 	}
 }
 
-// TestSessionAccessModeAuditFailureRollsBack proves fail-closed: when the audit
-// row cannot be written, the mode change is rolled back and the request answers
-// 500 audit_failed, so no un-audited escalation can exist.
+// TestSessionAccessModeAuditFailureRollsBack proves fail-closed and atomic: the
+// mode change and its audit row share one transaction, so when the audit write
+// fails the mode is NOT stored (no compensating rollback, no window where full
+// exists unaudited) and the request answers 500 audit_failed.
 func TestSessionAccessModeAuditFailureRollsBack(t *testing.T) {
 	env := newAccessModeEnv(t)
 	ctx := context.Background()
-	previous := recordAccessModeAuditEvent
-	recordAccessModeAuditEvent = func(*store.Store, context.Context, store.AuthEvent) (int64, error) {
-		return 0, errors.New("audit store is down")
-	}
-	t.Cleanup(func() { recordAccessModeAuditEvent = previous })
+	env.st.SetAccessModeAuditFailForTest(func() error { return errors.New("audit store is down") })
+	t.Cleanup(func() { env.st.SetAccessModeAuditFailForTest(nil) })
 
 	code, body := env.do("human-owner", http.MethodPatch, "/v1/sessions/"+env.session.String()+"/access-mode",
 		env.tenant, []byte(`{"accessMode":"full"}`))
@@ -377,7 +375,85 @@ func TestSessionAccessModeAuditFailureRollsBack(t *testing.T) {
 	}
 	mode, err := env.st.GetSessionAccessMode(ctx, env.tenant, env.session)
 	if err != nil || mode != store.AccessModeAsk {
-		t.Fatalf("mode after failed audit = %q/%v, want ask (rolled back)", mode, err)
+		t.Fatalf("mode after failed audit = %q/%v, want ask (atomic rollback)", mode, err)
+	}
+	events, err := env.st.ListAuthEvents(ctx, env.tenant, store.AuthEventFilter{Kind: "session.access_mode"}, 10)
+	if err != nil || len(events) != 0 {
+		t.Fatalf("audit rows after failed audit = %d/%v, want 0", len(events), err)
+	}
+	// The seam is cleared: the same write now lands both the mode and its row.
+	env.st.SetAccessModeAuditFailForTest(nil)
+	code, body = env.do("human-owner", http.MethodPatch, "/v1/sessions/"+env.session.String()+"/access-mode",
+		env.tenant, []byte(`{"accessMode":"full"}`))
+	if code != http.StatusOK || body["accessMode"] != store.AccessModeFull || body["changed"] != true {
+		t.Fatalf("PATCH after audit recovery = %d %v, want 200 full", code, body)
+	}
+	events, err = env.st.ListAuthEvents(ctx, env.tenant, store.AuthEventFilter{Kind: "session.access_mode"}, 10)
+	if err != nil || len(events) != 1 {
+		t.Fatalf("audit rows after recovery = %d/%v, want 1", len(events), err)
+	}
+	if events[0].Detail["before"] != store.AccessModeAsk || events[0].Detail["after"] != store.AccessModeFull ||
+		events[0].Detail["actorKind"] != auth.PrincipalHuman {
+		t.Fatalf("audit detail after recovery = %v, want ask->full human", events[0].Detail)
+	}
+}
+
+// TestSessionAccessModeConcurrentWritesAreSerialized proves the before/after
+// pair and the audit row stay consistent when two humans change the mode at
+// the same time: each accepted change writes a row whose before equals the
+// previous after, and the stored mode equals the last row's after.
+func TestSessionAccessModeConcurrentWritesAreSerialized(t *testing.T) {
+	env := newAccessModeEnv(t)
+	ctx := context.Background()
+	const workers = 6
+	type result struct {
+		code int
+		body map[string]any
+	}
+	results := make(chan result, workers)
+	for i := 0; i < workers; i++ {
+		mode := "auto"
+		if i%2 == 1 {
+			mode = "full"
+		}
+		go func(mode string) {
+			code, body := env.do("human-owner", http.MethodPatch, "/v1/sessions/"+env.session.String()+"/access-mode",
+				env.tenant, []byte(`{"accessMode":"`+mode+`"}`))
+			results <- result{code: code, body: body}
+		}(mode)
+	}
+	for i := 0; i < workers; i++ {
+		r := <-results
+		if r.code != http.StatusOK {
+			t.Fatalf("concurrent PATCH = %d %v, want 200", r.code, r.body)
+		}
+	}
+	events, err := env.st.ListAuthEvents(ctx, env.tenant, store.AuthEventFilter{Kind: "session.access_mode"}, 50)
+	if err != nil {
+		t.Fatalf("list audit: %v", err)
+	}
+	if len(events) == 0 {
+		t.Fatal("no audit rows after concurrent writes")
+	}
+	// Newest-first: walk backwards in time so each before equals the prior after.
+	mode, err := env.st.GetSessionAccessMode(ctx, env.tenant, env.session)
+	if err != nil {
+		t.Fatalf("get mode: %v", err)
+	}
+	if events[0].Detail["after"] != mode {
+		t.Fatalf("stored mode %q != last audit after %v", mode, events[0].Detail["after"])
+	}
+	prev := store.AccessModeAsk
+	for i := len(events) - 1; i >= 0; i-- {
+		before, _ := events[i].Detail["before"].(string)
+		after, _ := events[i].Detail["after"].(string)
+		if before != prev {
+			t.Fatalf("audit row %d before=%q, want previous after %q (rows: %v)", i, before, prev, events)
+		}
+		if before == after {
+			t.Fatalf("audit row %d recorded a no-op change: %v", i, events[i].Detail)
+		}
+		prev = after
 	}
 }
 
