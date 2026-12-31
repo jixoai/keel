@@ -89,8 +89,12 @@
       wording, evidence check wording softened (does not overclaim).
 - [x] 4.4 Evidence: `openspec/changes/keel-sg-v2.13.1-bump/evidence/capture.mjs`
       + `evidence/20261231-sg-v2.13.1/{report.json,report.html,screenshots/}` —
-      **24/24 checks, 0 page errors, 8 PNGs**, captured on clean head
-      `d455a3e1a` (`sourceDirty: []`): pin facts (HEAD `989bed52…`, tag
+      **26/26 checks, 0 page errors, 8 PNGs**, captured on clean head
+      `8e620bcea` (`sourceDirty: []`), dist built fresh at that commit
+      (`--dist /tmp/keel-preview-v213-fresh/Keel --build-commit 8e620bcea`),
+      `build.indexSha256 f49d648f…` (the previous run's `d624d7e2…` was the
+      pre-rebase build — fixed), including the two dist↔source provenance
+      checks: pin facts (HEAD `989bed52…`, tag
       `df0bbca7…`, SG_VERSION/nsh.json 2.13.1, cumulative delta 17/65/+3296−558,
       patch src/sg product diff only `version.ts`, theme/lint/barrel diffs empty,
       `check-test-practice.mjs` present); Keel source audit (no product code

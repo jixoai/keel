@@ -144,9 +144,11 @@ jixoai/keel#746 tracks — and the new consumer test-practice gate was absent.
   file; a=84, b=84, c=79).
 - **Evidence**: `openspec/changes/keel-sg-v2.13.1-bump/evidence/capture.mjs` +
   `evidence/20261231-sg-v2.13.1/` — pin/source/test-practice/contract captures
-  (see Tasks 4.4). `capture.mjs` requires an explicit `--dist` built fresh at
-  `--build-commit` (equal to HEAD, clean tree; fails otherwise) and records the
-  build commit + `index.html` sha256 so the dist↔source binding is checkable.
+  (see Tasks 4.4). **26/26 checks, 8 PNGs** on clean head `8e620bcea`, dist built
+  fresh at that commit (`build.indexSha256 f49d648f…`). `capture.mjs` requires
+  an explicit `--dist` built fresh at `--build-commit` (equal to HEAD, clean
+  tree; fails otherwise) and records the build commit + `index.html` sha256 so
+  the dist↔source binding is checkable.
 
 ## Known boundaries / residual
 

@@ -2,15 +2,38 @@
   "change": "keel-sg-v2.13.1-bump",
   "issue": "jixoai/keel#746",
   "runId": "20261231-sg-v2.13.1",
-  "generatedAt": "2026-12-30T23:14:20.662Z",
-  "sourceCommit": "d455a3e1ab41a82dc401a4bcf65ed48318bf436c",
+  "generatedAt": "2026-12-31T00:22:28.307Z",
+  "sourceCommit": "8e620bcea858b9089247ace2d9417fcd42ce11db",
   "sourceDirty": [],
+  "build": {
+    "commit": "8e620bcea858b9089247ace2d9417fcd42ce11db",
+    "head": "8e620bcea858b9089247ace2d9417fcd42ce11db",
+    "indexSha256": "f49d648fb40a732b285e536be11ab2af0c3502457780cc71a5574fd97012cb32",
+    "dist": "/tmp/keel-preview-v213-fresh/Keel"
+  },
   "dist": {
-    "path": "/tmp/keel-preview-v213/Keel",
-    "indexSha256": "d624d7e25554a58e67e4f93b8d10d1a63a41f39677b552211acb8801c0ad4751"
+    "path": "/tmp/keel-preview-v213-fresh/Keel",
+    "indexSha256": "f49d648fb40a732b285e536be11ab2af0c3502457780cc71a5574fd97012cb32"
   },
   "sgPin": "989bed52c954e6d1fd733fc3e087e787440dc866",
   "checks": [
+    {
+      "name": "dist: explicit --dist indexed by sha256",
+      "ok": true,
+      "detail": {
+        "dist": "/tmp/keel-preview-v213-fresh/Keel",
+        "indexSha256": "f49d648fb40a732b285e536be11ab2af0c3502457780cc71a5574fd97012cb32"
+      }
+    },
+    {
+      "name": "dist: built at recorded source commit (clean tree)",
+      "ok": true,
+      "detail": {
+        "buildCommit": "8e620bcea858b9089247ace2d9417fcd42ce11db",
+        "head": "8e620bcea858b9089247ace2d9417fcd42ce11db",
+        "dirty": []
+      }
+    },
     {
       "name": "pin: submodule HEAD is 989bed52c954e6d1fd733fc3e087e787440dc866",
       "ok": true,
@@ -128,7 +151,7 @@
       "ok": true,
       "detail": {
         "code": 0,
-        "out": "test practice: clean — 258 test files under /private/tmp/keel-sg-v2.13.0-bump, one app per test (1 sg public-layer copy skipped: third_party/nsh-solid-glass)"
+        "out": "test practice: clean — 258 test files under <repo>, one app per test (1 sg public-layer copy skipped: third_party/nsh-solid-glass)"
       }
     },
     {
@@ -213,8 +236,8 @@
     }
   ],
   "summary": {
-    "total": 24,
-    "passed": 24,
+    "total": 26,
+    "passed": 26,
     "failed": 0,
     "errors": []
   },
@@ -225,7 +248,7 @@
     },
     "root": {
       "code": 0,
-      "out": "test practice: clean — 258 test files under /private/tmp/keel-sg-v2.13.0-bump, one app per test (1 sg public-layer copy skipped: third_party/nsh-solid-glass)"
+      "out": "test practice: clean — 258 test files under <repo>, one app per test (1 sg public-layer copy skipped: third_party/nsh-solid-glass)"
     },
     "scanned": "258"
   },

@@ -1,9 +1,11 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>sg-v2.13.1 bump — #746 evidence</title>
 <style>body{font:14px/1.5 system-ui;margin:24px;max-width:1280px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px 8px;text-align:left;vertical-align:top}tr.pass td:first-child{color:#0a7;font-weight:700}tr.fail td:first-child{color:#c33;font-weight:700}code{font:12px ui-monospace;word-break:break-word}.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}.shots figure{margin:0}.shots img{width:100%;border:1px solid #ccc}</style></head><body>
 <header><h1>sg-v2.13.1 bump — consumer test-practice gate + NativeShell Windows left sidebar + NavPage back contract (#746)</h1>
-<p>commit <code>d455a3e1ab41a82dc401a4bcf65ed48318bf436c</code> · dirty <code>[]</code> · dist index sha256 <code>d624d7e25554a58e…</code> · sg pin <code>989bed52c954e6d1fd733fc3e087e787440dc866</code></p>
-<p><b>24/24 checks passed, 0 failed, 0 page errors.</b></p></header>
-<table><thead><tr><th>Result</th><th>Check</th><th>Detail</th></tr></thead><tbody><tr class="pass"><td>PASS</td><td>pin: submodule HEAD is 989bed52c954e6d1fd733fc3e087e787440dc866</td><td><code>{&quot;sgHead&quot;:&quot;989bed52c954e6d1fd733fc3e087e787440dc866&quot;}</code></td></tr>
+<p>commit <code>8e620bcea858b9089247ace2d9417fcd42ce11db</code> · dirty <code>[]</code> · dist index sha256 <code>f49d648fb40a732b…</code> · sg pin <code>989bed52c954e6d1fd733fc3e087e787440dc866</code></p>
+<p><b>26/26 checks passed, 0 failed, 0 page errors.</b></p></header>
+<table><thead><tr><th>Result</th><th>Check</th><th>Detail</th></tr></thead><tbody><tr class="pass"><td>PASS</td><td>dist: explicit --dist indexed by sha256</td><td><code>{&quot;dist&quot;:&quot;/tmp/keel-preview-v213-fresh/Keel&quot;,&quot;indexSha256&quot;:&quot;f49d648fb40a732b285e536be11ab2af0c3502457780cc71a5574fd97012cb32&quot;}</code></td></tr>
+<tr class="pass"><td>PASS</td><td>dist: built at recorded source commit (clean tree)</td><td><code>{&quot;buildCommit&quot;:&quot;8e620bcea858b9089247ace2d9417fcd42ce11db&quot;,&quot;head&quot;:&quot;8e620bcea858b9089247ace2d9417fcd42ce11db&quot;,&quot;dirty&quot;:[]}</code></td></tr>
+<tr class="pass"><td>PASS</td><td>pin: submodule HEAD is 989bed52c954e6d1fd733fc3e087e787440dc866</td><td><code>{&quot;sgHead&quot;:&quot;989bed52c954e6d1fd733fc3e087e787440dc866&quot;}</code></td></tr>
 <tr class="pass"><td>PASS</td><td>pin: annotated tag object df0bbca7...</td><td><code>{&quot;sgTagObject&quot;:&quot;df0bbca7f7db6ea6b34206a074eea20312699501&quot;,&quot;sgTagType&quot;:&quot;tag&quot;}</code></td></tr>
 <tr class="pass"><td>PASS</td><td>pin: SG_VERSION 2.13.1</td><td><code>{&quot;sgVersion&quot;:&quot;2.13.1&quot;}</code></td></tr>
 <tr class="pass"><td>PASS</td><td>pin: nsh.json version 2.13.1</td><td><code>{&quot;sgNshVersion&quot;:&quot;2.13.1&quot;}</code></td></tr>
@@ -18,7 +20,7 @@
 <tr class="pass"><td>PASS</td><td>keel: NativeShell passes no onBack</td><td><code>{}</code></td></tr>
 <tr class="pass"><td>PASS</td><td>keel: no product NavPage call site</td><td><code>{&quot;hits&quot;:[]}</code></td></tr>
 <tr class="pass"><td>PASS</td><td>gate: check-test-practice --self-test passes</td><td><code>{&quot;code&quot;:0,&quot;tail&quot;:[&quot;ok   root: a missing root or a file root is not a directory (exit 2)&quot;,&quot;check-test-practice self-test: 31 checks passed&quot;]}</code></td></tr>
-<tr class="pass"><td>PASS</td><td>gate: check-test-practice --root . is clean</td><td><code>{&quot;code&quot;:0,&quot;out&quot;:&quot;test practice: clean — 258 test files under /private/tmp/keel-sg-v2.13.0-bump, one app per test (1 sg public-layer copy skipped: third_party/nsh-solid-glass)&quot;}</code></td></tr>
+<tr class="pass"><td>PASS</td><td>gate: check-test-practice --root . is clean</td><td><code>{&quot;code&quot;:0,&quot;out&quot;:&quot;test practice: clean — 258 test files under &lt;repo&gt;, one app per test (1 sg public-layer copy skipped: third_party/nsh-solid-glass)&quot;}</code></td></tr>
 <tr class="pass"><td>PASS</td><td>NavStack/1280/dark: PreviewPanel + bounded bay, no missing renderer</td><td><code>{&quot;panel&quot;:true,&quot;bay&quot;:true,&quot;bayHeight&quot;:268,&quot;missing&quot;:false}</code></td></tr>
 <tr class="pass"><td>PASS</td><td>NavStack/1280/light: PreviewPanel + bounded bay, no missing renderer</td><td><code>{&quot;panel&quot;:true,&quot;bay&quot;:true,&quot;bayHeight&quot;:268,&quot;missing&quot;:false}</code></td></tr>
 <tr class="pass"><td>PASS</td><td>NavStack/390/dark: PreviewPanel + bounded bay, no missing renderer</td><td><code>{&quot;panel&quot;:true,&quot;bay&quot;:true,&quot;bayHeight&quot;:268,&quot;missing&quot;:false}</code></td></tr>
