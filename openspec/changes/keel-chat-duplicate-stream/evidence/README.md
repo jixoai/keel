@@ -14,7 +14,7 @@ streaming run = pointer resting on the reply paragraph).
 | | value |
 |---|---|
 | before package | `origin/main` `983849172ff2ec66c10fb33365af80c25898d84b` (base at branch start; packaged from `/private/tmp/keel-759-before-src/web` = `git archive` of that commit + the same harness entry/harness phases, product code untouched) |
-| after package | branch code commit `c8e9f7ace522e2a7c7d727480e90e4c4aa60c9be`, built from the clean committed tree |
+| after package | branch code commit `6e2f26e9ddd51c17522747834ade07c1852e90a7` (rebased onto origin/main `a7db4bac4`), built from the clean committed tree |
 | capture time tree | clean (`dirty: []`, `cleanAtCapture: true`) — check `provenance:` in `report.json` |
 | packages | both are real `nsh package --target web EvidenceChatDuplicate.tsx` builds; index/app sha256 recorded in `report.json` |
 
@@ -52,9 +52,11 @@ git -C /private/tmp/keel-759-dupstream checkout -- web/nsh.lock
 node openspec/changes/keel-chat-duplicate-stream/evidence/capture.mjs \
   --before /tmp/keel-759-before/Keel \
   --after /tmp/keel-759-after/Keel \
-  --build-commit c8e9f7ace522e2a7c7d727480e90e4c4aa60c9be
-# → captures: 16, checks: 91/91, failed: 0 (the capture written by the evidence
-#   commit itself; README added alongside it does not change the binding)
+  --build-commit 6e2f26e9ddd51c17522747834ade07c1852e90a7
+# → captures: 16, checks: 91/91, failed: 0
+# (the provenance check binds the after package to the code commit
+# 6e2f26e9d — HEAD or an ancestor, no non-evidence files changed since it —
+#  and requires a clean tree outside this evidence directory)
 ```
 
 The script refuses to bind evidence when the tree is dirty outside this

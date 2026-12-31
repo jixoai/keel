@@ -173,7 +173,11 @@ const dirtyOf = () => {
   return status
     .split("\n")
     .filter((line) => {
-      const path = line.slice(3).trim().replace(/^"|"$/g, "");
+      // porcelain v1: two status columns then a space (" M path" for an
+      // unstaged-only change, "M  path" when staged). The git helper trims the
+      // whole output, which drops the leading space of the first line, so the
+      // status prefix is stripped by a 1-2 char class + space.
+      const path = line.replace(/^[ MADRCU?!]{1,2} /, "").trim().replace(/^"|"$/g, "");
       return path !== "" && !path.startsWith(EVIDENCE_PREFIX);
     });
 };
@@ -456,7 +460,26 @@ try {
   }
 }
 
-addCheck("provenance: after package bound to the committed head, tree clean at capture", SUMMARY.code.commit === SUMMARY.code.head && SUMMARY.code.cleanAtCapture, { commit: SUMMARY.code.commit, head: SUMMARY.code.head, dirty: SUMMARY.code.dirty }, "all");
+// The after package is bound to a code commit that is HEAD or an ancestor of
+// it (a later evidence-only commit does not change the packaged tree), and
+// the tree was clean at capture.
+const buildIsAncestor = (() => {
+  try {
+    execFileSync("git", ["-C", REPO, "merge-base", "--is-ancestor", SUMMARY.code.commit, SUMMARY.code.head], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const filesSinceBuild = git("diff", "--name-only", SUMMARY.code.commit, SUMMARY.code.head)
+  .split("\n")
+  .filter((path) => path && !path.startsWith(EVIDENCE_PREFIX));
+addCheck(
+  "provenance: after package bound to the code commit and tree clean at capture",
+  buildIsAncestor && filesSinceBuild.length === 0 && SUMMARY.code.cleanAtCapture,
+  { commit: SUMMARY.code.commit, head: SUMMARY.code.head, buildIsAncestor, filesSinceBuild, dirty: SUMMARY.code.dirty },
+  "all",
+);
 addCheck("no unexpected console/page errors", SUMMARY.console.length === 0, { count: SUMMARY.console.length, sample: SUMMARY.console.slice(0, 3) }, "all");
 addCheck("no failed network requests", SUMMARY.network.length === 0, { count: SUMMARY.network.length, sample: SUMMARY.network.slice(0, 3) }, "all");
 SUMMARY.failures = failures;

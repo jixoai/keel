@@ -3,11 +3,11 @@
   "issue": 759,
   "baseCommit": "983849172ff2ec66c10fb33365af80c25898d84b",
   "code": {
-    "commit": "c8e9f7ace522e2a7c7d727480e90e4c4aa60c9be",
-    "head": "c8e9f7ace522e2a7c7d727480e90e4c4aa60c9be",
+    "commit": "6e2f26e9ddd51c17522747834ade07c1852e90a7",
+    "head": "dbffb5b6db5d3da6d797a89aed666011471abb77",
     "dirty": [],
     "cleanAtCapture": true,
-    "capturedAt": "2026-12-31T16:55:17.593Z"
+    "capturedAt": "2026-12-31T17:01:03.575Z"
   },
   "packages": {
     "before": {
@@ -26,15 +26,15 @@
     },
     "after": {
       "path": "/tmp/keel-759-after/Keel",
-      "indexSha256": "bd1c3011f67bb200e2eca9c2b785e69f5bc4e872e3e3e923bbde309d118ca660",
+      "indexSha256": "4418409e423d841fc7286ea3f1489deeb7ba7110ba1dddd56b771e3b5b524c6e",
       "assets": [
         {
-          "name": "app.7dc50d96cd.js",
-          "sha256": "5308fdea3335904400c11af34c5e08a9dc72960911a74ead07733fd5c37c958a"
+          "name": "app.56a30bfad0.js",
+          "sha256": "483470e4273afae6d3aa4b48e21b9d66f04d6e971281206fcb577d05f61e3273"
         },
         {
           "name": "index.html",
-          "sha256": "bd1c3011f67bb200e2eca9c2b785e69f5bc4e872e3e3e923bbde309d118ca660"
+          "sha256": "4418409e423d841fc7286ea3f1489deeb7ba7110ba1dddd56b771e3b5b524c6e"
         }
       ]
     }
@@ -2295,11 +2295,13 @@
       "run": "after/settled/390-light"
     },
     {
-      "name": "provenance: after package bound to the committed head, tree clean at capture",
+      "name": "provenance: after package bound to the code commit and tree clean at capture",
       "ok": true,
       "detail": {
-        "commit": "c8e9f7ace522e2a7c7d727480e90e4c4aa60c9be",
-        "head": "c8e9f7ace522e2a7c7d727480e90e4c4aa60c9be",
+        "commit": "6e2f26e9ddd51c17522747834ade07c1852e90a7",
+        "head": "dbffb5b6db5d3da6d797a89aed666011471abb77",
+        "buildIsAncestor": true,
+        "filesSinceBuild": [],
         "dirty": []
       },
       "run": "all"
