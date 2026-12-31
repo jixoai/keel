@@ -85,7 +85,9 @@
 
 - `internal/store/tenant_watch.go` 完全重写：每个租户的 identity SSE 不再用
   `PRAGMA data_version` 轮询探针，而是拥有独立的 `cdc.Watch` + `queue.Follow` 监视器，跟随
-  `identityCDCTables`（24 张身份/项目/沙箱/会话关系表）；引用计数：首个 identity 订阅者启动，
+  `identityCDCTables`（24 张身份/项目/沙箱/会话关系表：客户端 `all` 后会重读的投影；devices/
+  model_settings/notification_devices/plugin_state/config/auth_events 等不跨进程监视，见
+  design.md §3.1）；引用计数：首个 identity 订阅者启动，
   最后一个取消时停止并 `cdc.Unwatch` 触发器；失败按有界退避重试，退出后替换给仍在线的订阅者；
   启动基线与恢复各发一次粗粒度唤醒。
 - `internal/store/cdc_watch.go` 抽出通用 `watchTenantCDC(ctx, tenantID, tables []cdcTableSpec,

@@ -20,6 +20,13 @@ package store
 // projections it already loaded. A rolled-back write leaves no trigger message
 // and no wake.
 //
+// The watch set is the 24 projection tables the client re-reads on `all`
+// (identityCDCTables). It is NOT the whole tenant file: the old PRAGMA
+// data_version probe was a whole-file signal, while tables such as devices,
+// model_settings, notification_devices, plugin_state/config, mcp_app_contexts,
+// auth_events and blobs are outside the set (their UI reads are not on the
+// identity stream; design.md §3.1 of keel-liustack-sqlite-only).
+//
 // The watcher is reference-counted per tenant: the first identity subscriber
 // starts it, the last cancel stops it. It holds a tenant-pool reference while
 // it runs so the LRU cannot evict the file, and Store.Close stops every watcher

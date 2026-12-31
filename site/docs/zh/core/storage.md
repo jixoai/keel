@@ -63,14 +63,17 @@ ledger；外来或更新的 ledger 一律 fail closed。租户 schema 当前为 
 
 - **追加即唤醒**。对租户文件 `events` 表的每次追加都在同一事务内触发 liustack cdc 触发器；
   存储层每租户监视器跟随队列（`cdc.Watch("events")` + `queue.Follow`，
-  `internal/store/cdc_watch.go:503`），并按 `(tenant_id, session_id, seq)` 路由成每会话容量 1 的
+  `internal/store/cdc_watch.go:509`），并按 `(tenant_id, session_id, seq)` 路由成每会话容量 1 的
   合并唤醒。`cdc.ErrChangesLost` / `queue.ErrGap` 粗粒度唤醒整个租户；订阅者按自己的游标重读日志
   （`internal/store/cdc_watch.go:25`、`internal/store/cdc_watch.go:26`）。兜底扫描为 30 秒（`internal/httpapi/server.go:1301`），
   心跳 15 秒（`internal/httpapi/server.go:1292`）。崩溃进程遗留的孤儿监视在 `Store.Open` 时经
   `<tenant-file>.cdc.lock` sidecar flock 清理（`internal/store/cdc_orphan.go:33`、
   `internal/store/sqlite_open.go:75`）。**identity SSE 用同一套 cdc/queue 机制**：它自己的
   引用计数监视器跟随 24 张身份表（`internal/store/tenant_watch.go:12`、
-  `internal/store/tenant_watch.go:305`），发出粗粒度 `all` 失效事实，因此任何进程的提交都会唤醒页面。
+  `internal/store/tenant_watch.go:311`），发出粗粒度 `all` 失效事实，因此任何进程的提交都会唤醒页面。
+  表集合仅限客户端收到 `all` 后会重读的投影（accounts、permissions、bots、teams、sessions、
+  projects/pins/sandboxes）；devices、model_settings、notification_devices、plugin_state/config、
+  auth_events 等表不在跨进程监视范围内（design.md §3.1）。
   旧的 `PRAGMA data_version` 探针已删除（issue #749）。hub 的历史 PostgreSQL LISTEN 循环
   （`internal/httpapi/hub.go:186`）是明确的 no-op：唤醒只来自 cdc/queue 监视器。
 - **就绪检查深入到 schema，并与存活分离**。`GET /v1/ready` 不只 Ping core mount（SQLite

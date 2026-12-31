@@ -51,7 +51,7 @@ Two consequences show up everywhere else in the design:
 The ledger also drives live delivery. On the SQLite core, an append to a tenant file's `events`
 table fires the liustack cdc trigger, which writes one queue message in the same transaction;
 the store's per-tenant watcher follows it (`cdc.Watch("events")` + `queue.Follow`) and wakes that
-session's SSE subscribers with a coalescing signal (`internal/store/cdc_watch.go:503`). `cdc.ErrChangesLost`
+session's SSE subscribers with a coalescing signal (`internal/store/cdc_watch.go:509`). `cdc.ErrChangesLost`
 / `queue.ErrGap` wake every tenant subscriber coarsely, and each handler re-reads the ledger
 after its cursor (`internal/store/cdc_watch.go:25`, `internal/store/cdc_watch.go:26`). A dropped wake
 costs one 30s fallback scan (`internal/httpapi/server.go:1301`) or one heartbeat

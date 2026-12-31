@@ -152,7 +152,7 @@ provider 失败按 PI 语义是 `stopReason: error` 的终止消息；runner 把
 `GET /v1/sessions/{id}/events/stream?after=<seq>` 是 SSE 流：帧的 `id:` 字段就是事件 `seq`，因此
 SSE 客户端用 `Last-Event-ID`（或 `after`）续传，绝不丢已提交事件。在 SQLite 内核上，会话订阅者由
 存储层每租户的 liustack cdc/queue 监视器唤醒（`cdc.Watch("events")` + `queue.Follow`，
-`internal/store/cdc_watch.go:503`）：每次追加合并成一条按会话的唤醒，丢失变更信号
+`internal/store/cdc_watch.go:509`）：每次追加合并成一条按会话的唤醒，丢失变更信号
 （`cdc.ErrChangesLost` / `queue.ErrGap`）会粗粒度唤醒该租户所有订阅者，每个 handler 按游标重读账本
 （`internal/store/cdc_watch.go:25`、`internal/store/cdc_watch.go:26`）。SQLite 的兜底扫描为 30 秒
 （`internal/httpapi/server.go:1301`），心跳 15 秒（`internal/httpapi/server.go:1292`）；丢一次唤醒永不丢数据。

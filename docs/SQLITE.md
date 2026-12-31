@@ -245,7 +245,10 @@ cdc/queue watcher too (`internal/store/tenant_watch.go`, table set `identityCDCT
 in `cdc_watch.go`: accounts, api keys, auth_sessions, roles, profiles, permission
 groups/members/grants/policies, bots, bot keys/sandboxes, team_bots,
 resource_relations, sessions, checkpoint policies, projects/members/sessions/pins,
-project/session sandboxes). `cdc.Watch` installs triggers on each identity table; the
+project/session sandboxes). The set is the projections the client re-reads on `all`; devices,
+model_settings, notification_devices, plugin_state/config, mcp_app_contexts, auth_events and
+blobs are not watched across processes (design.md §3.1 of keel-liustack-sqlite-only).
+`cdc.Watch` installs triggers on each identity table; the
 watcher's `queue.Follow` delivers every committed change to every process; each
 message wakes the tenant's identity subscribers with the coarse `all` fact (the client
 re-reads the projections it already loaded). A rolled-back identity write leaves no
@@ -254,7 +257,9 @@ from session SSE (its own `queue.Follow` pass over `events`); the old PRAGMA
 `data_version` probe (and `sqliteadapter.WatchDataVersion`) is deleted. A missed wakeup
 cannot lose data: the client re-reads durable rows and the SSE handler keeps a 15s
 heartbeat plus the store's re-read on reconnect. `Store.SubscribeIdentityEvents` keeps
-its signature; `Store.CDCIdentityActiveForTest()` reports live identity watchers.
+its signature; the store's exported `CDCWatchActiveForTest()` reports live session watcher
+goroutines and the backend's in-package `identityCDCActiveWatches()` reports identity
+watchers (tests only; neither is production behavior).
 
 Reads already use WAL and do not take the writer lock. Writes take the per-tenant Go
 queue described above before entering SQLite.

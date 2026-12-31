@@ -33,7 +33,7 @@ cursor never sees a partial twice
 4. **wakeups** — the handler subscribes to the hub (`internal/httpapi/hub.go:153`); on the
    SQLite core the wake-up is the store's per-tenant liustack `cdc.Watch("events")` +
    `queue.Follow` watcher, publishing a coalescing per-session signal for both same-process
-   and cross-process commits (`internal/store/cdc_watch.go:503`). `cdc.ErrChangesLost` /
+   and cross-process commits (`internal/store/cdc_watch.go:509`). `cdc.ErrChangesLost` /
    `queue.ErrGap` produces a coarse tenant-wide wake; the handler always re-reads the ledger
    after its cursor. The hub's LISTEN connection is refused on SQLite
    (`internal/httpapi/hub.go:186`); the fallback scan is 30s on SQLite

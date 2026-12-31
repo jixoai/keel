@@ -1,9 +1,9 @@
 package store
 
-// SQLite readiness state tests. They run without KEEL_TEST_DSN and without the
-// pgtest tag: the SQLite profile is a first-class backend, and the mapping from
-// sqliteadapter's probe onto the store's ReadyState vocabulary must be covered
-// on every `go test ./internal/store` run, not only in a PG job.
+// SQLite readiness state tests. SQLite is the only backend (issue #749 removed
+// PostgreSQL and the `pgtest` tag): the mapping from sqliteadapter's probe onto
+// the store's ReadyState vocabulary must be covered on every
+// `go test ./internal/store` run.
 
 import (
 	"context"

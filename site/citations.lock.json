@@ -847,7 +847,7 @@
     "internal/store/cdc_watch.go": {
       "25": "5718a25542e6dcbbf6dcb9c4a747a13c93e07fc36cf706fa1e1c3be6f3d5ddc7",
       "26": "f2b6463e66966d9eaecb10c17616f2a66559916792bb810bc426c6121ff8c1e7",
-      "503": "f21d1939b483bcadc8d27b710b0a44dbc0348c3848af7828d087265de567a984"
+      "509": "f21d1939b483bcadc8d27b710b0a44dbc0348c3848af7828d087265de567a984"
     },
     "internal/store/ready.go": {
       "290": "0b24995df6018f7de9bd7e22204a735deea9e4150506aebcd69f82a50cd4b450"
@@ -891,7 +891,7 @@
     },
     "internal/store/tenant_watch.go": {
       "12": "a94f71fd0932b07d6626875f044c5e889a0f3a3561d23a6e91ce991a45e448f6",
-      "305": "cc94b006007611d64c0764fbe5b3bc85fb46478874ad7d285d509caf7851556f"
+      "311": "5855d009d60f34b720ed61901598f29669e4e437a5f4a1ee897eaffcedf2fb3c"
     },
     "internal/stream/budget.go": {
       "153": "6e8fada341971daaa0a6daef257fce9d9d911935ea8e8258dddea6adfff7600a"
@@ -1009,7 +1009,7 @@
       "internal/servicehost/host.go:1258",
       "internal/store/cdc_watch.go:25",
       "internal/store/cdc_watch.go:26",
-      "internal/store/cdc_watch.go:503",
+      "internal/store/cdc_watch.go:509",
       "internal/store/sqliteadapter/schema.go:515",
       "internal/store/sqliteadapter/schema.go:1073",
       "internal/store/tenant_watch.go:12"
@@ -1090,7 +1090,7 @@
       "internal/kernel/validate.go:717",
       "internal/store/cdc_watch.go:25",
       "internal/store/cdc_watch.go:26",
-      "internal/store/cdc_watch.go:503",
+      "internal/store/cdc_watch.go:509",
       "internal/store/sqliteadapter/schema.go:518",
       "internal/store/sqliteadapter/schema_v31.go:67"
     ],
@@ -1356,7 +1356,7 @@
       "internal/store/cdc_orphan.go:33",
       "internal/store/cdc_watch.go:25",
       "internal/store/cdc_watch.go:26",
-      "internal/store/cdc_watch.go:503",
+      "internal/store/cdc_watch.go:509",
       "internal/store/ready.go:290",
       "internal/store/sqlite_open.go:75",
       "internal/store/sqliteadapter/schema.go:94",
@@ -1382,7 +1382,7 @@
       "internal/store/sqliteadapter/schema_v34.go:13",
       "internal/store/sqliteadapter/schema_v34.go:13",
       "internal/store/tenant_watch.go:12",
-      "internal/store/tenant_watch.go:305"
+      "internal/store/tenant_watch.go:311"
     ],
     "docs/core/tenancy.md": [
       "cmd/keel/serve.go:977",
@@ -1848,7 +1848,7 @@
       "internal/httpapi/server.go:1301",
       "internal/httpapi/server.go:1365",
       "internal/httpapi/server.go:1434",
-      "internal/store/cdc_watch.go:503",
+      "internal/store/cdc_watch.go:509",
       "internal/stream/budget.go:153",
       "internal/stream/guard.go:21"
     ],
@@ -1912,7 +1912,7 @@
       "internal/servicehost/host.go:1258",
       "internal/store/cdc_watch.go:25",
       "internal/store/cdc_watch.go:26",
-      "internal/store/cdc_watch.go:503",
+      "internal/store/cdc_watch.go:509",
       "internal/store/sqliteadapter/schema.go:515",
       "internal/store/sqliteadapter/schema.go:1073",
       "internal/store/tenant_watch.go:12"
@@ -1993,7 +1993,7 @@
       "internal/kernel/validate.go:717",
       "internal/store/cdc_watch.go:25",
       "internal/store/cdc_watch.go:26",
-      "internal/store/cdc_watch.go:503",
+      "internal/store/cdc_watch.go:509",
       "internal/store/sqliteadapter/schema.go:518",
       "internal/store/sqliteadapter/schema_v31.go:67"
     ],
@@ -2260,7 +2260,7 @@
       "internal/store/cdc_orphan.go:33",
       "internal/store/cdc_watch.go:25",
       "internal/store/cdc_watch.go:26",
-      "internal/store/cdc_watch.go:503",
+      "internal/store/cdc_watch.go:509",
       "internal/store/ready.go:290",
       "internal/store/sqlite_open.go:75",
       "internal/store/sqliteadapter/schema.go:94",
@@ -2286,7 +2286,7 @@
       "internal/store/sqliteadapter/schema_v34.go:13",
       "internal/store/sqliteadapter/schema_v34.go:13",
       "internal/store/tenant_watch.go:12",
-      "internal/store/tenant_watch.go:305"
+      "internal/store/tenant_watch.go:311"
     ],
     "docs/zh/core/tenancy.md": [
       "cmd/keel/serve.go:977",
@@ -2751,7 +2751,7 @@
       "internal/httpapi/server.go:1301",
       "internal/httpapi/server.go:1365",
       "internal/httpapi/server.go:1434",
-      "internal/store/cdc_watch.go:503",
+      "internal/store/cdc_watch.go:509",
       "internal/stream/budget.go:153",
       "internal/stream/guard.go:21"
     ]

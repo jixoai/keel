@@ -81,8 +81,11 @@ absent  internal/store/sqliteadapter/watch.go
 absent  scripts/lib/temp-pg.sh
 
 ## *_pg_test.go / pg_helpers / pgtest build tags remaining under cmd/ internal/
-[empty above = none]
-go files mentioning pgtest tag:        0
+[empty above = none] — no *_pg_test.go, no pg_helpers_test.go, no pg_* helper files
+(files renamed in the review round: identity_pg_helpers_test.go -> identity_env_test.go,
+test_helpers_pg_removed_test.go -> test_helpers_test.go,
+wiring_pg_lifecycle_test.go -> wiring_refuses_non_sqlite_test.go)
+go files with a `//go:build ...pgtest` tag: 0 (one comment mentions the removed tag: ready_probe_sqlite_test.go)
 
 ## os.Getenv("KEEL_TEST_DSN") / LookupEnv("KEEL_TEST_DSN") in Go
 [empty above = no test gate reads KEEL_TEST_DSN]

@@ -69,7 +69,7 @@ Two store behaviours matter for the runtime:
 
 - **Wake on append.** Each append to a tenant file's `events` table fires the liustack cdc
   trigger in the same transaction; the store's per-tenant watcher follows the queue
-  (`cdc.Watch("events")` + `queue.Follow`, `internal/store/cdc_watch.go:503`), and routes each
+  (`cdc.Watch("events")` + `queue.Follow`, `internal/store/cdc_watch.go:509`), and routes each
   change by `(tenant_id, session_id, seq)` into a capacity-1 coalescing wake per session.
   `cdc.ErrChangesLost` and `queue.ErrGap` wake the whole tenant coarsely; subscribers re-read the
   log after their cursor (`internal/store/cdc_watch.go:25`, `internal/store/cdc_watch.go:26`). The fallback scan is 30s
@@ -78,8 +78,11 @@ Two store behaviours matter for the runtime:
   `<tenant-file>.cdc.lock` sidecar flock (`internal/store/cdc_orphan.go:33`,
   `internal/store/sqlite_open.go:75`). **Identity SSE uses the same cdc/queue mechanism**: its own
   reference-counted watcher follows the 24 identity tables (`internal/store/tenant_watch.go:12`,
-  `internal/store/tenant_watch.go:305`) and emits the coarse `all` invalidation fact, so a commit
-  from any process wakes the page. The old `PRAGMA data_version` probe is gone (issue #749). The
+  `internal/store/tenant_watch.go:311`) and emits the coarse `all` invalidation fact, so a commit
+  from any process wakes the page. The table set is limited to the projections the client re-reads
+  on `all` (accounts, permissions, bots, teams, sessions, projects/pins/sandboxes); tables such as
+  devices, model_settings, notification_devices, plugin_state/config and auth_events are not
+  watched across processes (design.md §3.1). The old `PRAGMA data_version` probe is gone (issue #749). The
   hub's historical PostgreSQL LISTEN loop (`internal/httpapi/hub.go:186`) is a documented no-op:
   wakeups come only from the cdc/queue watcher.
 - **Readiness is schema-deep and split from liveness.** `GET /v1/ready` pings the core mount

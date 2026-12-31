@@ -1,6 +1,6 @@
 # BrowserPort（浏览器自动化契约）
 
-> **状态。** 本仓库交付的是提供方无关的 BrowserPort v1 契约：封闭的命令/结果/错误词表、loopback wire 命令路由、单 profile 租约注册表、PostgreSQL 与 SQLite 上的持久 unknown_outcome journal、复用既有 `auth_events` 账本的审计行、进程内 mock adapter 与其导出的 conformance 套件，以及基于共享宿主执行器的模型侧 `browser` 产品扩展工具（`browser.use`）。**本次未交付：** BU adapter（change 任务 5.1/5.2，依赖本仓库之外现有的 loopback Omni bridge）。journal 的 HTTP 读路由已接线：caller `GET /v1/browser-port/v1/journal/{journalId}` 与 operator `GET /v1/admin/browser-port/journal/{journalId}`。未绑定真实 adapter 时，生产仍以 `adapter_unavailable` fail-closed。
+> **状态。** 本仓库交付的是提供方无关的 BrowserPort v1 契约：封闭的命令/结果/错误词表、loopback wire 命令路由、单 profile 租约注册表、SQLite 上的持久 unknown_outcome journal、复用既有 `auth_events` 账本的审计行、进程内 mock adapter 与其导出的 conformance 套件，以及基于共享宿主执行器的模型侧 `browser` 产品扩展工具（`browser.use`）。**本次未交付：** BU adapter（change 任务 5.1/5.2，依赖本仓库之外现有的 loopback Omni bridge）。journal 的 HTTP 读路由已接线：caller `GET /v1/browser-port/v1/journal/{journalId}` 与 operator `GET /v1/admin/browser-port/journal/{journalId}`。未绑定真实 adapter 时，生产仍以 `adapter_unavailable` fail-closed。
 
 BrowserPort 是 Keel 与一个浏览器 adapter 之间的契约。它不是浏览器引擎，不是新的模型原语，也不是队列。Keel 定义 wire、身份、租约、类型化结果、证据、journal 与审计边界；真正执行浏览的是 adapter。v1 的调用方是 loopback wire 上的可信 sidecar，以及自 `keel-model-browser-tool` 起的模型侧 `browser` 产品扩展工具（见 §10）。
 

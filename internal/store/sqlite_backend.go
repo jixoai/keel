@@ -146,8 +146,14 @@ type sqliteBackend struct {
 	beforeCDCLast func()
 	// beforeIdentityCDCLast is the same startup seam for the identity watcher.
 	beforeIdentityCDCLast func()
-	closeOnce             sync.Once
-	closeErr              error
+	// beforeCDCRecoveryRetry is the test/evidence seam for the recovery path:
+	// it runs after a terminal queue.Follow error closed the CDC handle and
+	// before the bounded backoff retries. A test cancels the watcher inside
+	// this window to prove the deferred cleanup still drops the triggers with
+	// currentDB nil (review P1). Production leaves it nil.
+	beforeCDCRecoveryRetry func()
+	closeOnce              sync.Once
+	closeErr               error
 }
 
 var _ sqliteSubset = (*sqliteBackend)(nil)

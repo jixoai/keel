@@ -26,7 +26,7 @@ partial 旁路——以及围绕它们的交付保证：续传游标、唤醒、
    让客户端看到流确实活着。
 4. **唤醒**——handler 订阅 hub（`internal/httpapi/hub.go:153`）；SQLite 内核上的唤醒来自存储层每租户
    的 liustack `cdc.Watch("events")` + `queue.Follow` 监视器，对同进程与跨进程提交都发布合并的按会话
-   唤醒信号（`internal/store/cdc_watch.go:503`）。`cdc.ErrChangesLost` / `queue.ErrGap` 产生租户级粗
+   唤醒信号（`internal/store/cdc_watch.go:509`）。`cdc.ErrChangesLost` / `queue.ErrGap` 产生租户级粗
    唤醒；handler 始终按游标重读账本。hub 的 LISTEN 连接在 SQLite 上被拒绝
    （`internal/httpapi/hub.go:186`）；SQLite 的兜底扫描为 30 秒（`internal/httpapi/server.go:1301`），
    15 秒心跳防止中间层回收空闲流（`internal/httpapi/server.go:1292`）。

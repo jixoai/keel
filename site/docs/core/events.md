@@ -180,7 +180,7 @@ events with a cursor. `GET /v1/sessions/{id}/events/stream?after=<seq>` is the S
 `id:` field of a frame is the event `seq`, so an SSE client resumes with `Last-Event-ID` (or
 `after`) and never misses committed events. On the SQLite core, session subscribers are woken by
 the store's per-tenant liustack cdc/queue watcher (`cdc.Watch("events")` + `queue.Follow`,
-`internal/store/cdc_watch.go:503`): each append coalesces into a per-session wake, a lost change
+`internal/store/cdc_watch.go:509`): each append coalesces into a per-session wake, a lost change
 signal (`cdc.ErrChangesLost` / `queue.ErrGap`) wakes every tenant subscriber coarsely, and each
 handler re-reads the ledger after its cursor (`internal/store/cdc_watch.go:25`,
 `internal/store/cdc_watch.go:26`). The fallback scan is 30s on SQLite

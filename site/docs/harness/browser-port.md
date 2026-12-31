@@ -2,8 +2,8 @@
 
 > **Status.** The provider-neutral BrowserPort v1 contract ships in this repository:
 > the closed command/outcome/error vocabulary, the loopback wire command route, the
-> single-profile lease registry, the durable unknown-outcome journal on SQLite and
-> SQLite, the audit rows on the existing `auth_events` ledger, the in-process mock
+> single-profile lease registry, the durable unknown-outcome journal on SQLite, the
+> audit rows on the existing `auth_events` ledger, the in-process mock
 > adapter with its exported conformance suite, and the model-facing `browser`
 > product-extra tool (`browser.use`) over the shared host executor. **Not delivered
 > here:** the BU adapter (change tasks 5.1/5.2, which depend on the existing loopback

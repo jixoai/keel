@@ -1,5 +1,5 @@
 # openspec validate evidence (issue #749)
-date: 2026-12-31T03:27:19Z
+date: 2026-12-31T03:27:19Z; re-checked 2026-12-31T05:00Z
 command: openspec validate keel-liustack-sqlite-only --strict
 Change 'keel-liustack-sqlite-only' has issues
 ⚠ [WARNING] ci/spec.md: MODIFIED "Core kernel is SQLite-only in shipped builds": Requirement text is very long (>500 characters). Move examples and edge cases into scenarios, or split it into separate requirements that each state one behavior.
@@ -14,4 +14,5 @@ Next steps:
 exit=1
 
 error count: 0
-warning count: 5
+warning count: 5 (openspec 2.4.1 / 2.4.2 / 2.5.0 all report the same 5 >500-char warnings;
+  openspec 1.14.1 reports 1 warning — version-dependent count, 0 errors in every version)

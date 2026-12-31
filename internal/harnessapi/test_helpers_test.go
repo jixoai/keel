@@ -11,8 +11,8 @@ import (
 	"github.com/jixoai/keel/internal/store"
 )
 
-// Shared test helpers that used to live in PG-only test files. After issue #749
-// removed PostgreSQL they are kept here for the SQLite test suite.
+// Shared test helpers (formerly in PG-only test files; issue #749 removed
+// PostgreSQL) used by the SQLite test suite.
 
 func stringOf(value any) string {
 	text, _ := value.(string)

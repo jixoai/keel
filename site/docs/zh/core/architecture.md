@@ -46,7 +46,7 @@
 
 账本同时驱动在线投递。在 SQLite 内核上，对租户文件 `events` 表的追加会触发 liustack cdc 触发器，在
 同一事务内写入一条队列消息；存储层每租户的监视器跟随它（`cdc.Watch("events")` + `queue.Follow`），
-以合并信号唤醒该会话的 SSE 订阅者（`internal/store/cdc_watch.go:503`）。`cdc.ErrChangesLost` /
+以合并信号唤醒该会话的 SSE 订阅者（`internal/store/cdc_watch.go:509`）。`cdc.ErrChangesLost` /
 `queue.ErrGap` 会粗粒度唤醒该租户所有订阅者，每个 handler 按游标重读账本
 （`internal/store/cdc_watch.go:25`、`internal/store/cdc_watch.go:26`）。丢一次唤醒只损失一次 30 秒兜底扫描
 （`internal/httpapi/server.go:1301`）或一个心跳（`internal/httpapi/server.go:1292`），永不丢数据。hub 的历史 PostgreSQL LISTEN 循环

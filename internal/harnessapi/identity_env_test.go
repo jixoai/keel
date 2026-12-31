@@ -18,9 +18,10 @@ import (
 	"github.com/jixoai/keel/internal/store"
 )
 
-// identityEnv is the real-PG fixture for the A4.1 HTTP surface: one tenant, the
-// seeded built-in groups, four accounts with different authority, two bots and
-// a test server that injects the edge-resolved principal per request.
+// identityEnv is the real-SQLite fixture for the A4.1 HTTP surface (issue #749
+// removed PostgreSQL): one tenant, the seeded built-in groups, four accounts
+// with different authority, two bots and a test server that injects the
+// edge-resolved principal per request.
 type identityEnv struct {
 	t       *testing.T
 	st      *store.Store

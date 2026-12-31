@@ -382,13 +382,19 @@ var sessionCDCTables = []cdcTableSpec{{table: "events"}}
 
 // identityCDCTables is the identity SSE cdc watch set: every tenant-file table
 // whose write invalidates one of the identity projections (accounts,
-// permissions, bots, teams, sessions, plugins). Each table's cdc triggers write
-// one queue message per committed row change in the same transaction; the
-// message's queue name (`cdc:<table>`) names the table, so the watcher routes
-// the change to the projection that table feeds (identityTableKinds). The
-// sessions table is the hottest writer: every event append updates the session
-// row (next_seq/updated_at) in the same transaction, so a cross-process event
+// permissions, bots, teams, sessions). Each table's cdc triggers write one
+// queue message per committed row change in the same transaction; every
+// message wakes the tenant's identity subscribers with the coarse `all` fact
+// (the queue name `cdc:<table>` is not routed to a per-projection kind here:
+// the client re-reads every loaded projection on `all`). The sessions table is
+// the hottest writer: every event append updates the session row
+// (next_seq/updated_at) in the same transaction, so a cross-process event
 // append wakes the session-list projection exactly as the old file probe did.
+// The set is intentionally limited to these projection tables: devices,
+// sandboxes, model_settings, notification_devices, plugin_state/config/
+// dependency, mcp_app_contexts, groups, blobs/resource_blobs and auth_events
+// are not watched across processes (their UI reads refresh in-process or on
+// open; see design.md §3.1).
 // events is watched by sessionCDCTables (the per-session SSE watcher); the
 // identity watcher watches only the identity tables, so its Unwatch on the last
 // identity subscriber never drops the events triggers the session watcher
@@ -502,7 +508,7 @@ func (b *sqliteBackend) watchTenantCDC(ctx context.Context, tenantID uuid.UUID, 
 		for _, spec := range tables {
 			q, watchErr := cdc.Watch(ctx, handle, spec.table, spec.opts...)
 			if watchErr != nil {
-				unwatchTenantCDC(ctx, nil, handle, tables)
+				unwatchTenantCDC(ctx, db, handle, tables)
 				return nil, queue.Pos{}, watchErr
 			}
 			queues = append(queues, q)
@@ -515,7 +521,7 @@ func (b *sqliteBackend) watchTenantCDC(ctx context.Context, tenantID uuid.UUID, 
 			// cdc.Watch installed the triggers; without a live watcher they
 			// would keep writing _liustack_queue rows forever, so drop them
 			// before returning the failed start.
-			unwatchTenantCDC(ctx, nil, handle, tables)
+			unwatchTenantCDC(ctx, db, handle, tables)
 			return nil, queue.Pos{}, lastErr
 		}
 		return queues, pos, nil
@@ -546,7 +552,13 @@ func (b *sqliteBackend) watchTenantCDC(ctx context.Context, tenantID uuid.UUID, 
 			// installs them again. Run before closing the handle, and release the
 			// shared watch lock only after the Unwatch finished so an open-time
 			// cleanup cannot interleave with it.
-			unwatchTenantCDC(context.Background(), nil, currentDB, tables)
+			//
+			// Pass db, not nil: after a terminal Follow error currentDB is nil
+			// (the handle was closed before the recovery backoff), so the writer
+			// must open a fresh CDC handle to drop the triggers. Without the
+			// adapter the cleanup would be a no-op and the triggers would keep
+			// writing _liustack_queue rows forever (review P1).
+			unwatchTenantCDC(context.Background(), db, currentDB, tables)
 			if currentDB != nil {
 				_ = currentDB.Close()
 			}
@@ -589,6 +601,9 @@ func (b *sqliteBackend) watchTenantCDC(ctx context.Context, tenantID uuid.UUID, 
 				currentDB = nil
 			}
 			currentQueues = nil
+			if hook := b.beforeCDCRecoveryRetry; hook != nil {
+				hook()
+			}
 			attempt := 1
 			for watchCtx.Err() == nil && currentQueues == nil {
 				if !waitRetry(cdcWatchRetryDelay(attempt)) {
@@ -639,15 +654,25 @@ func (b *sqliteBackend) watchTenantSessionCDC(ctx context.Context, tenantID uuid
 // watchCtx is already cancelled. An error is logged, not fatal: the next
 // subscription's cdc.Watch finishes any partial Unwatch.
 func unwatchTenantCDC(ctx context.Context, db *sqliteadapter.DB, current *sql.DB, tables []cdcTableSpec) {
+	if db == nil {
+		// A nil adapter is a programming error, never a production state: the
+		// watcher's goroutine always holds the tenant's adapter (db from
+		// tenantDB). Returning here would silently leak the cdc triggers and
+		// leave _liustack_queue growing with no reader (review P1). Keep the
+		// guard loud so a future refactor cannot turn this into a no-op again.
+		panic("store: unwatchTenantCDC called without the tenant adapter")
+	}
 	unwatchCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	handle := current
 	if handle == nil {
-		if db == nil {
-			return
-		}
-		opened, err := db.OpenCDC(ctx)
+		// No live handle (the terminal Follow error closed it): open a fresh
+		// CDC handle from the adapter on the cleanup context, never on the
+		// caller's possibly-cancelled ctx.
+		opened, err := db.OpenCDC(unwatchCtx)
 		if err != nil {
+			slog.Default().Error("cdc unwatch skipped: cannot open a CDC handle to drop triggers",
+				"tables", len(tables), "err", err)
 			return
 		}
 		defer func() { _ = opened.Close() }()
@@ -660,12 +685,6 @@ func unwatchTenantCDC(ctx context.Context, db *sqliteadapter.DB, current *sql.DB
 	}
 }
 
-// unwatchTenantSessionCDC stops the cdc watch on the tenant file's events
-// table and deletes the queue's retained changes. It uses a dedicated
-// no-authorizer CDC handle (current when still open, else a fresh one from the
-// adapter) and a bounded background context because the caller is stopping the
-// watcher while watchCtx is already cancelled. An error is logged, not fatal:
-// the next subscription's cdc.Watch finishes any partial Unwatch.
 // tenantCDCLockPath resolves the sidecar lock path for a tenant file.
 func (b *sqliteBackend) tenantCDCLockPath(ctx context.Context, tenantID uuid.UUID) (string, error) {
 	if b == nil || b.tenants == nil {

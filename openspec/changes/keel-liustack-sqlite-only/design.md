@@ -43,7 +43,9 @@
   `mcp_oauth*_test.go` 等。
 - 保留但改名的测试文件：`handoff/registry_sqlite_test.go`、`approval/store_sqlite_test.go`、
   `notify/store_sqlite_test.go`、`boardintegration/storage_sqlite_test.go`、
-  `harnessapi/sessions_sqlite_test.go`、`store/sqlite_*_test.go` 等。
+  `harnessapi/sessions_sqlite_test.go`、`store/sqlite_*_test.go`，以及复审轮去掉 PG 文件名的
+  `harnessapi/identity_env_test.go`、`harnessapi/test_helpers_test.go`、
+  `wiring/wiring_refuses_non_sqlite_test.go`。
 
 ### 1.3 门禁（`internal/architecture/kernel_sqlite_only_test.go`）
 
@@ -114,6 +116,24 @@
   释放时的 `cdc.Unwatch` 会误删会话 SSE 需要的 `events` 触发器（`cdc_watch.go` 的
   `watchTenantCDC` 已把 `tables` 作为独立参数，两个 watcher 各自持有自己的触发器集合与
   `cdcActive`/`identityCDCActive` 计数）。
+- **跨进程唤醒的表范围（如实记录）**：`identityCDCTables` 是上一轮客户端 `identity-stream.ts`
+  实际会因 `all` 重读的投影的后端表（accounts/api keys/auth_sessions/roles/profiles/
+  permission_groups+members+grants+grants+policies/bots/bot keys/bot_sandboxes/team_bots/
+  resource_relations/sessions/checkpoint policies/projects/members/sessions/pins/pin_sort_state/
+  project_sandboxes/session_sandboxes）。旧 `PRAGMA data_version` 探针是整文件粗信号，覆盖
+  租户文件里的**所有**表；改为逐表 cdc 后，以下表**不含**在 watcher 里：`devices`、
+  `sandboxes`、`model_settings`、`notification_devices`、`plugin_state`/`plugin_config`/
+  `plugin_dependency`、`mcp_app_contexts`、`groups`、`blobs`/`resource_blobs`、`auth_events`、
+  `tenant_secrets`、`approvals`/`notifications` 等。原因与后果：
+  - 这些表的 UI 读取不订阅 `GET /v1/identity/events`（devices panel / sandbox tree 在打开或
+    手动刷新时读；models/plugin state 走各自的读路由；`plugins` 库存表在**控制库** control
+    schema v4，不在租户文件，任何 watcher 都到不了），且没有 in-process 的 identity 事件
+    发布点（`identityChanged` 只覆盖 accounts/permissions/bots/teams/sessions/plugins/
+    superagent）；因此它们在旧探针下也只会在下一次手动刷新/重新打开时更新，而不是实时。
+  - 跨进程同时写入这些表（CLI/第二个 serve）不会触发 identity SSE 的 `all`；当前产品的这些
+    投影不是实时面板，不用假称它们被 replacement probe 覆盖。
+  - 后续如果 devices/sandboxes/models 变成实时面板，把对应表加入 `identityCDCTables` 即可
+    （每表 3 个触发器；注意上界与 `cdc.Watch` 的选项一致性），属独立 change。
 - `queue.Follow` 只读队列，不阻塞写；每个 watcher 打开独立的 `sqliteadapter.OpenCDC` 句柄，
   不经过租户守卫 authorizer（cdc 触发器的 DDL/队列表需要 DDL 权限），且持有租户 LRU 引用，
   防止文件被驱逐。
@@ -151,6 +171,11 @@
   `node site/scripts/check-citations.mjs --update` 重锁（1660 条，全部锚点非空且存在）。
 - 被删除的 `internal/store/schema.sql`、`internal/kernel/schema/*.sql`、
   `internal/handoff/schema/*.sql` 是 PostgreSQL DDL，代码中已无 embed/读取引用后删除。
+- **残留的 PG 命名枚举值**：`internal/store/blob.go` 的 `StoragePGChunked int16 = 1` 是
+  `blobs.storage_kind` 的持久值（租户 schema，历史 `pg_chunked` 枚举名，site 文档已注明
+  「历史枚举名」），不能改数值或改列内容（alpha 也不做数据迁移/重写）；同理 `PGThreshold`
+  是 blob 上传阈值字段，`scanTaskCardRowSQLiteOrPG` 是任务卡扫描 helper 名。这些是持久数据
+  与内部标识，不是 PostgreSQL 路径；保留以免破坏既有 blob 行。
 - `docs/ARCHITECTURE.md` 保留 blob 在 PostgreSQL 18 上实测的历史基线句子（标注历史），
   其余 PG 调参/RLS/DDL 说明改为 SQLite 唯一引擎；`docs/RUNBOOK.md` 删除 PG mount 段、
   PG 测试命令与 PG 容器步骤。

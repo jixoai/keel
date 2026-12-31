@@ -3,7 +3,7 @@ package wiring
 // The PostgreSQL placement lifecycle suite was removed with the PostgreSQL core
 // backend (issue #749): a PostgreSQL core cannot build the placement gate at
 // all. The SQLite lifecycle tests (wiring_sqlite_test.go) are the contract
-// suite.
+// suite; this file keeps the refusal assertion for a non-SQLite store.
 
 import (
 	"context"
