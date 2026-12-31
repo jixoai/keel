@@ -4,11 +4,13 @@
 // NativeShell owns the two native TitleBar panes, the sidebar/toolbar/mobile
 // chrome and the built-in appearance control. This module only fills the
 // content slots without styling the sg chrome:
-//   · headerMeta   — plugin top-band contributions, connection notice,
-//                    mobile-reachable non-critical actions (sound,
+//   · headerMeta   — plugin top-band contributions, connection notice, and on
+//                    a phone the non-critical global actions (sound,
 //                    notifications, command palette, settings door on plugins)
-//                    and desktop-only location context (`!isMobile()` so the
-//                    phone More sheet never shows desktop context);
+//                    inside the More sheet;
+//   · toolbarActions — AppGlobalActions on a desktop: the same non-critical
+//                    global actions in the sg toolbar action capsule, one
+//                    glass pill beside the title;
 //   · headerActions — supplied by App for the minimal critical workspace
 //                    controls (kept below the appearance circle's 390 budget);
 //   · brand        — `KeelMark` (App.tsx) instead of a custom BrandMark.
@@ -19,9 +21,7 @@ import { platform, Text, View } from "nsh";
 import { t } from "nsh/i18n";
 import type { ShellLabels } from "../ui/solid-glass";
 import { store } from "../data/store";
-import { workDraft } from "../data/work-draft";
 import type { Route } from "../data/route";
-import { sessionTitle } from "../ui/session-title";
 import {
   setSoundEnabled,
   soundPreferences,
@@ -90,44 +90,6 @@ export function appRouteTitle(): string {
     case "records": return t("shell.breadcrumb.records");
     case "gone": return t("shell.breadcrumb.gone");
   }
-}
-
-/** Desktop-only context in the toolbar (`!isMobile()` gated at the call site).
- * The phone More sheet renders headerMeta without this node. It appears only
- * when it adds information beyond the toolbar title: an open workspace
- * conversation gets 「工作台 › <session>」. A draft or employee detail owns the
- * main column (and the toolbar title), so the previous session's location must
- * not remain beside it. On a route whose title already names the screen there
- * is no second identical label. */
-function DesktopLocation() {
-  const useful = (): boolean =>
-    store.route() === "workspace" &&
-    !!store.activeId() &&
-    store.routeObjectId() === null &&
-    workDraft.botId() === null;
-  const text = (): string => {
-    const id = store.activeId();
-    const row = id ? store.sessions().find((item) => item.sessionId === id) : undefined;
-    return row ? `${t("shell.breadcrumb.workspace")} › ${sessionTitle(row)}` : t("shell.breadcrumb.workspace");
-  };
-  return (
-    <If when={useful()}>
-      <Text
-        testID="app-chrome-location"
-        accessibilityLabel={t("shell.breadcrumb.location")}
-        style={{
-          fontSize: typeScale.xs,
-          color: color.mutedForeground,
-          numberOfLines: 1,
-          textOverflow: "ellipsis",
-          flexShrink: 1,
-          minWidth: 0,
-        }}
-      >
-        {text()}
-      </Text>
-    </If>
-  );
 }
 
 function ConnectionNotice() {
@@ -201,11 +163,13 @@ function BarAction(props: {
   );
 }
 
-/** Mobile-reachable non-critical global actions. They live in headerMeta
- * (desktop toolbar + compact overflow + phone More sheet), never in
- * toolbarActions/toolbarSearch. The built-in NativeShell appearance control
- * replaces the old custom theme button. */
-function GlobalActions() {
+/** Non-critical global actions (sound / notifications / command / plugin-page
+ * settings door). On a desktop (`!singleColumn()`) App renders them into sg's
+ * `toolbarActions` capsule; on a phone `AppHeaderMeta` puts the same set
+ * inside the More sheet. Never in `headerActions`/`toolbarSearch`. The
+ * built-in NativeShell appearance control replaces the old custom theme
+ * button. */
+export function AppGlobalActions() {
   const soundOn = () => soundPreferences().enabled;
   const pending = () => store.sessions().filter((row) => row.pendingDecision === true).length;
   /** The sound menu's rows: one toggle (checked while sounds are on) and the
@@ -288,9 +252,11 @@ function GlobalActions() {
   );
 }
 
-/** What NativeShell's `headerMeta` slot renders. The root testID `books-top`
- * keeps the plugin top-band contract addressable; the desktop-only location is
- * omitted on phones so the phone More sheet contains only actions + nav. */
+/** What NativeShell's `headerMeta` slot renders: plugin top-band contributions,
+ * the connection notice, and on a phone the non-critical global actions (the
+ * phone toolbar hides headerMeta, so the More sheet is their home). The root
+ * testID `books-top` keeps the plugin top-band contract addressable; a desktop
+ * with neither contribution draws nothing (no empty box). */
 export function AppHeaderMeta() {
   return (
     <View
@@ -308,10 +274,12 @@ export function AppHeaderMeta() {
     >
       <ConnectionNotice />
       <PluginTopPanels />
-      <If when={!isMobile()}>
-        <DesktopLocation />
+      {/* The toolbar renders AppGlobalActions in its own action capsule on a
+          desktop; the phone toolbar hides headerMeta, so the More sheet is the
+          phone home for the same non-critical global actions. */}
+      <If when={isMobile()}>
+        <AppGlobalActions />
       </If>
-      <GlobalActions />
     </View>
   );
 }

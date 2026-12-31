@@ -64,7 +64,7 @@ import {
   restorePrimaryNavCollapsed,
 } from "./src/screens/books/nav-state";
 import { mobilePrimaryMax, navigatePrimaryNav, primaryNavItems } from "./src/screens/books/nav-model";
-import { AppHeaderMeta, appRouteTitle, shellLabels } from "./src/screens/app-chrome";
+import { AppGlobalActions, AppHeaderMeta, appRouteTitle, shellLabels } from "./src/screens/app-chrome";
 import { ShareDialog } from "./src/screens/share-dialog";
 import { FreezeDialog } from "./src/screens/session-freeze";
 import { SystemBarOverlays } from "./src/screens/system-bar";
@@ -261,8 +261,8 @@ const shellTitle = () => {
  * desktop conversation face and the quiet model line on the single column
  * (where the chip is icon-only). A draft/employee detail owns its own header
  * and gets no stale second line; on a list screen the content header is absent,
- * so the subtitle is empty there too. The desktop location breadcrumb lives in
- * `headerMeta` (`!isMobile()`), not here. */
+ * so the subtitle is empty there too. There is no second breadcrumb/location
+ * context anywhere (the toolbar title is the one title). */
 const shellSubtitle = () => {
   if (!workspaceHeaderVisible()) return "";
   if (singleColumn()) {
@@ -359,8 +359,9 @@ function WorkspaceBackAction() {
  * moved from this header into the composer dock (change
  * keel-composer-model-context-access, #745): the dialog's own controls carry
  * the model, context capacity and access mode. NativeShell's built-in 31pt
- * appearance circle counts against the 390 budget; no global actions live
- * here (they are in headerMeta so the phone More sheet keeps them). */
+ * appearance circle counts against the 390 budget; the non-critical global
+ * actions live in the sg toolbarActions capsule on a desktop and in headerMeta
+ * inside the phone More sheet, not here. */
 function WorkspaceHeaderActions() {
   return (
     <View
@@ -638,6 +639,12 @@ function ProductShell() {
         title={shellTitle()}
         subtitle={shellSubtitle()}
         headerMeta={<AppHeaderMeta />}
+        // The non-critical global actions (sound / notifications / command)
+        // ride the sg toolbar action capsule on a desktop: one glass pill to
+        // the right of the title, divided from the title and the workspace
+        // controls. On a phone the capsule is not drawn and AppHeaderMeta puts
+        // the same actions in the More sheet.
+        toolbarActions={singleColumn() ? undefined : <AppGlobalActions />}
         headerActions={workspaceHeaderVisible() ? <WorkspaceHeaderActions /> : undefined}
         toolbarLeading={singleColumn() && workspaceHeaderVisible() ? <WorkspaceBackAction /> : undefined}
         labels={shellLabels()}

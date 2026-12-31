@@ -1,0 +1,5069 @@
+{
+  "change": "keel-approval-card-header-layout",
+  "issue": "jixoai/keel#760",
+  "provenance": {
+    "codeCommit": "4140a3185621c226d97e83d9854e34d352c3eb02",
+    "baseCommit": "a7db4bac4fdae48882e8ce74111c6c9d55262fe7",
+    "branch": "task/owner-760-approval-header",
+    "generatedAt": "2026-12-31T18:16:23.121Z"
+  },
+  "sourceDirty": [],
+  "matrix": {
+    "viewports": [
+      1280,
+      390
+    ],
+    "extraHeaderWidths": [
+      1024,
+      768,
+      700
+    ],
+    "themes": [
+      "dark",
+      "light"
+    ],
+    "locale": "zh-CN"
+  },
+  "captures": [
+    {
+      "label": "approval open (before) 1280-dark",
+      "name": "before-approval-open-1280-dark",
+      "file": "shots/before-approval-open-1280-dark.png",
+      "sha256": "4f013365133b579b",
+      "bytes": 158766,
+      "width": 1280,
+      "phase": "before",
+      "kind": "approval",
+      "state": "open",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "approval answered (before) 1280-dark",
+      "name": "before-approval-answered-1280-dark",
+      "file": "shots/before-approval-answered-1280-dark.png",
+      "sha256": "b157a6a89cd5dde1",
+      "bytes": 171686,
+      "width": 1280,
+      "phase": "before",
+      "kind": "approval",
+      "state": "answered",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "approval open (before) 1280-light",
+      "name": "before-approval-open-1280-light",
+      "file": "shots/before-approval-open-1280-light.png",
+      "sha256": "0164acaabfdacf5f",
+      "bytes": 390445,
+      "width": 1280,
+      "phase": "before",
+      "kind": "approval",
+      "state": "open",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "approval answered (before) 1280-light",
+      "name": "before-approval-answered-1280-light",
+      "file": "shots/before-approval-answered-1280-light.png",
+      "sha256": "281160b70f7f75c6",
+      "bytes": 459701,
+      "width": 1280,
+      "phase": "before",
+      "kind": "approval",
+      "state": "answered",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "approval open (before) 390-dark",
+      "name": "before-approval-open-390-dark",
+      "file": "shots/before-approval-open-390-dark.png",
+      "sha256": "1d1eb574e6a2b17a",
+      "bytes": 61557,
+      "width": 390,
+      "phase": "before",
+      "kind": "approval",
+      "state": "open",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "approval answered (before) 390-dark",
+      "name": "before-approval-answered-390-dark",
+      "file": "shots/before-approval-answered-390-dark.png",
+      "sha256": "174b5a377a2bb816",
+      "bytes": 61273,
+      "width": 390,
+      "phase": "before",
+      "kind": "approval",
+      "state": "answered",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "approval open (before) 390-light",
+      "name": "before-approval-open-390-light",
+      "file": "shots/before-approval-open-390-light.png",
+      "sha256": "39c210e640e17498",
+      "bytes": 145007,
+      "width": 390,
+      "phase": "before",
+      "kind": "approval",
+      "state": "open",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "approval answered (before) 390-light",
+      "name": "before-approval-answered-390-light",
+      "file": "shots/before-approval-answered-390-light.png",
+      "sha256": "2e4abeb7f7e8fea5",
+      "bytes": 173981,
+      "width": 390,
+      "phase": "before",
+      "kind": "approval",
+      "state": "answered",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "approval open (before) 1280-dark-open",
+      "name": "before-approval-open-1280-dark-open",
+      "file": "shots/before-approval-open-1280-dark-open.png",
+      "sha256": "4cbe503c3d242768",
+      "bytes": 46347,
+      "width": 1280,
+      "phase": "before",
+      "kind": "approval",
+      "state": "open",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "approval cancelled (before) 1280-dark-cancelled",
+      "name": "before-approval-cancelled-1280-dark-cancelled",
+      "file": "shots/before-approval-cancelled-1280-dark-cancelled.png",
+      "sha256": "0eedf58e62d6cbc3",
+      "bytes": 32151,
+      "width": 1280,
+      "phase": "before",
+      "kind": "approval",
+      "state": "cancelled",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "approval timeout (before) 1280-dark-timeout",
+      "name": "before-approval-timeout-1280-dark-timeout",
+      "file": "shots/before-approval-timeout-1280-dark-timeout.png",
+      "sha256": "1375c8015d49d1f5",
+      "bytes": 33334,
+      "width": 1280,
+      "phase": "before",
+      "kind": "approval",
+      "state": "timeout",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "approval submitting (before) 1280-dark-submitting",
+      "name": "before-approval-submitting-1280-dark-submitting",
+      "file": "shots/before-approval-submitting-1280-dark-submitting.png",
+      "sha256": "504f9a23a596cf24",
+      "bytes": 47271,
+      "width": 1280,
+      "phase": "before",
+      "kind": "approval",
+      "state": "submitting",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "approval conflict (before) 1280-dark-conflict",
+      "name": "before-approval-conflict-1280-dark-conflict",
+      "file": "shots/before-approval-conflict-1280-dark-conflict.png",
+      "sha256": "03e13d343a04f52d",
+      "bytes": 44877,
+      "width": 1280,
+      "phase": "before",
+      "kind": "approval",
+      "state": "conflict",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "approval answered (before) 1280-dark-answered",
+      "name": "before-approval-answered-1280-dark-answered",
+      "file": "shots/before-approval-answered-1280-dark-answered.png",
+      "sha256": "4dd0fcf48b851d02",
+      "bytes": 38654,
+      "width": 1280,
+      "phase": "before",
+      "kind": "approval",
+      "state": "answered",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "approval open (before) 1280-light-open",
+      "name": "before-approval-open-1280-light-open",
+      "file": "shots/before-approval-open-1280-light-open.png",
+      "sha256": "37aa9fc6cc1cd23a",
+      "bytes": 53392,
+      "width": 1280,
+      "phase": "before",
+      "kind": "approval",
+      "state": "open",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "approval cancelled (before) 1280-light-cancelled",
+      "name": "before-approval-cancelled-1280-light-cancelled",
+      "file": "shots/before-approval-cancelled-1280-light-cancelled.png",
+      "sha256": "923ce7791ef8bec6",
+      "bytes": 38369,
+      "width": 1280,
+      "phase": "before",
+      "kind": "approval",
+      "state": "cancelled",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "approval timeout (before) 1280-light-timeout",
+      "name": "before-approval-timeout-1280-light-timeout",
+      "file": "shots/before-approval-timeout-1280-light-timeout.png",
+      "sha256": "70ee25a6161a804b",
+      "bytes": 39273,
+      "width": 1280,
+      "phase": "before",
+      "kind": "approval",
+      "state": "timeout",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "approval submitting (before) 1280-light-submitting",
+      "name": "before-approval-submitting-1280-light-submitting",
+      "file": "shots/before-approval-submitting-1280-light-submitting.png",
+      "sha256": "511e58b47571b8e2",
+      "bytes": 54620,
+      "width": 1280,
+      "phase": "before",
+      "kind": "approval",
+      "state": "submitting",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "approval conflict (before) 1280-light-conflict",
+      "name": "before-approval-conflict-1280-light-conflict",
+      "file": "shots/before-approval-conflict-1280-light-conflict.png",
+      "sha256": "0fce288517dd138b",
+      "bytes": 51521,
+      "width": 1280,
+      "phase": "before",
+      "kind": "approval",
+      "state": "conflict",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "approval answered (before) 1280-light-answered",
+      "name": "before-approval-answered-1280-light-answered",
+      "file": "shots/before-approval-answered-1280-light-answered.png",
+      "sha256": "a2c95bae85c15a9c",
+      "bytes": 44473,
+      "width": 1280,
+      "phase": "before",
+      "kind": "approval",
+      "state": "answered",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "approval open (before) 390-dark-open",
+      "name": "before-approval-open-390-dark-open",
+      "file": "shots/before-approval-open-390-dark-open.png",
+      "sha256": "0e5458bfa8b36aac",
+      "bytes": 37867,
+      "width": 390,
+      "phase": "before",
+      "kind": "approval",
+      "state": "open",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "approval cancelled (before) 390-dark-cancelled",
+      "name": "before-approval-cancelled-390-dark-cancelled",
+      "file": "shots/before-approval-cancelled-390-dark-cancelled.png",
+      "sha256": "1d6f9eccde919e4d",
+      "bytes": 25169,
+      "width": 390,
+      "phase": "before",
+      "kind": "approval",
+      "state": "cancelled",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "approval timeout (before) 390-dark-timeout",
+      "name": "before-approval-timeout-390-dark-timeout",
+      "file": "shots/before-approval-timeout-390-dark-timeout.png",
+      "sha256": "f3c595b9f9847830",
+      "bytes": 26339,
+      "width": 390,
+      "phase": "before",
+      "kind": "approval",
+      "state": "timeout",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "approval open (before) 390-light-open",
+      "name": "before-approval-open-390-light-open",
+      "file": "shots/before-approval-open-390-light-open.png",
+      "sha256": "698afc575919249c",
+      "bytes": 45481,
+      "width": 390,
+      "phase": "before",
+      "kind": "approval",
+      "state": "open",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "approval cancelled (before) 390-light-cancelled",
+      "name": "before-approval-cancelled-390-light-cancelled",
+      "file": "shots/before-approval-cancelled-390-light-cancelled.png",
+      "sha256": "664acf1247a67fec",
+      "bytes": 31306,
+      "width": 390,
+      "phase": "before",
+      "kind": "approval",
+      "state": "cancelled",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "approval timeout (before) 390-light-timeout",
+      "name": "before-approval-timeout-390-light-timeout",
+      "file": "shots/before-approval-timeout-390-light-timeout.png",
+      "sha256": "ed612a93a9c906d0",
+      "bytes": 32109,
+      "width": 390,
+      "phase": "before",
+      "kind": "approval",
+      "state": "timeout",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "approval batch partial (before) 1280-dark",
+      "name": "before-approval-batch-partial-1280-dark",
+      "file": "shots/before-approval-batch-partial-1280-dark.png",
+      "sha256": "bafd75f281be3396",
+      "bytes": 24761,
+      "width": 1280,
+      "phase": "before",
+      "kind": "approval",
+      "state": "batch",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "approval batch partial (before) 1280-light",
+      "name": "before-approval-batch-partial-1280-light",
+      "file": "shots/before-approval-batch-partial-1280-light.png",
+      "sha256": "7442f3d97f133ddc",
+      "bytes": 28284,
+      "width": 1280,
+      "phase": "before",
+      "kind": "approval",
+      "state": "batch",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "approval batch partial (before) 390-dark",
+      "name": "before-approval-batch-partial-390-dark",
+      "file": "shots/before-approval-batch-partial-390-dark.png",
+      "sha256": "92a97199fb791a1e",
+      "bytes": 20402,
+      "width": 390,
+      "phase": "before",
+      "kind": "approval",
+      "state": "batch",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "approval batch partial (before) 390-light",
+      "name": "before-approval-batch-partial-390-light",
+      "file": "shots/before-approval-batch-partial-390-light.png",
+      "sha256": "4721598508825826",
+      "bytes": 23639,
+      "width": 390,
+      "phase": "before",
+      "kind": "approval",
+      "state": "batch",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "weights approval expired (before) 1280-dark-expired",
+      "name": "before-weights-expired-expired-1280-dark-expired",
+      "file": "shots/before-weights-expired-expired-1280-dark-expired.png",
+      "sha256": "5b48f25c781416c8",
+      "bytes": 19246,
+      "width": 1280,
+      "phase": "before",
+      "kind": "weights",
+      "state": "expired",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "weights approval cancelled (before) 1280-dark-cancelled",
+      "name": "before-weights-expired-cancelled-1280-dark-cancelled",
+      "file": "shots/before-weights-expired-cancelled-1280-dark-cancelled.png",
+      "sha256": "441a499d0c101ca6",
+      "bytes": 13972,
+      "width": 1280,
+      "phase": "before",
+      "kind": "weights",
+      "state": "cancelled",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "weights approval expired (before) 1280-light-expired",
+      "name": "before-weights-expired-expired-1280-light-expired",
+      "file": "shots/before-weights-expired-expired-1280-light-expired.png",
+      "sha256": "beb1bf7bd52f1f59",
+      "bytes": 23624,
+      "width": 1280,
+      "phase": "before",
+      "kind": "weights",
+      "state": "expired",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "weights approval cancelled (before) 1280-light-cancelled",
+      "name": "before-weights-expired-cancelled-1280-light-cancelled",
+      "file": "shots/before-weights-expired-cancelled-1280-light-cancelled.png",
+      "sha256": "cd4bf2a72f21c7a9",
+      "bytes": 18184,
+      "width": 1280,
+      "phase": "before",
+      "kind": "weights",
+      "state": "cancelled",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "weights approval expired (before) 390-dark-expired",
+      "name": "before-weights-expired-expired-390-dark-expired",
+      "file": "shots/before-weights-expired-expired-390-dark-expired.png",
+      "sha256": "b3b8b8ea170a74a7",
+      "bytes": 15676,
+      "width": 390,
+      "phase": "before",
+      "kind": "weights",
+      "state": "expired",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "weights approval cancelled (before) 390-dark-cancelled",
+      "name": "before-weights-expired-cancelled-390-dark-cancelled",
+      "file": "shots/before-weights-expired-cancelled-390-dark-cancelled.png",
+      "sha256": "c12c3a30aa640aaa",
+      "bytes": 10792,
+      "width": 390,
+      "phase": "before",
+      "kind": "weights",
+      "state": "cancelled",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "weights approval expired (before) 390-light-expired",
+      "name": "before-weights-expired-expired-390-light-expired",
+      "file": "shots/before-weights-expired-expired-390-light-expired.png",
+      "sha256": "c468726147678987",
+      "bytes": 20002,
+      "width": 390,
+      "phase": "before",
+      "kind": "weights",
+      "state": "expired",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "weights approval cancelled (before) 390-light-cancelled",
+      "name": "before-weights-expired-cancelled-390-light-cancelled",
+      "file": "shots/before-weights-expired-cancelled-390-light-cancelled.png",
+      "sha256": "4b3da8193ed398e6",
+      "bytes": 15050,
+      "width": 390,
+      "phase": "before",
+      "kind": "weights",
+      "state": "cancelled",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "approval open (after) 1280-dark",
+      "name": "after-approval-open-1280-dark",
+      "file": "shots/after-approval-open-1280-dark.png",
+      "sha256": "457a55bafc328797",
+      "bytes": 159705,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "open",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "approval answered (after) 1280-dark",
+      "name": "after-approval-answered-1280-dark",
+      "file": "shots/after-approval-answered-1280-dark.png",
+      "sha256": "f138f7f68d9486b6",
+      "bytes": 170181,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "answered",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "approval open (after) 1280-light",
+      "name": "after-approval-open-1280-light",
+      "file": "shots/after-approval-open-1280-light.png",
+      "sha256": "933dabf63482ad1f",
+      "bytes": 396571,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "open",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "approval answered (after) 1280-light",
+      "name": "after-approval-answered-1280-light",
+      "file": "shots/after-approval-answered-1280-light.png",
+      "sha256": "2a2028f07aa72885",
+      "bytes": 457805,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "answered",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "approval open (after) 390-dark",
+      "name": "after-approval-open-390-dark",
+      "file": "shots/after-approval-open-390-dark.png",
+      "sha256": "8c026490453b7d8f",
+      "bytes": 66246,
+      "width": 390,
+      "phase": "after",
+      "kind": "approval",
+      "state": "open",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "approval answered (after) 390-dark",
+      "name": "after-approval-answered-390-dark",
+      "file": "shots/after-approval-answered-390-dark.png",
+      "sha256": "da1e9fe62d721fe0",
+      "bytes": 60913,
+      "width": 390,
+      "phase": "after",
+      "kind": "approval",
+      "state": "answered",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "approval open (after) 390-light",
+      "name": "after-approval-open-390-light",
+      "file": "shots/after-approval-open-390-light.png",
+      "sha256": "9967fc19db7e8c6f",
+      "bytes": 160947,
+      "width": 390,
+      "phase": "after",
+      "kind": "approval",
+      "state": "open",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "approval answered (after) 390-light",
+      "name": "after-approval-answered-390-light",
+      "file": "shots/after-approval-answered-390-light.png",
+      "sha256": "c13ba3b9c038928f",
+      "bytes": 175795,
+      "width": 390,
+      "phase": "after",
+      "kind": "approval",
+      "state": "answered",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "approval open (after) 1280-dark-open",
+      "name": "after-approval-open-1280-dark-open",
+      "file": "shots/after-approval-open-1280-dark-open.png",
+      "sha256": "638c826a9d5ea28d",
+      "bytes": 44966,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "open",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "approval cancelled (after) 1280-dark-cancelled",
+      "name": "after-approval-cancelled-1280-dark-cancelled",
+      "file": "shots/after-approval-cancelled-1280-dark-cancelled.png",
+      "sha256": "e2cd6cfca99f0c5d",
+      "bytes": 30981,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "cancelled",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "approval timeout (after) 1280-dark-timeout",
+      "name": "after-approval-timeout-1280-dark-timeout",
+      "file": "shots/after-approval-timeout-1280-dark-timeout.png",
+      "sha256": "1b41e0b4b14f9c19",
+      "bytes": 32087,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "timeout",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "approval expired (after) 1280-dark-expired",
+      "name": "after-approval-expired-1280-dark-expired",
+      "file": "shots/after-approval-expired-1280-dark-expired.png",
+      "sha256": "f03e78fcb5b0fd3a",
+      "bytes": 36926,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "expired",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "approval submitting (after) 1280-dark-submitting",
+      "name": "after-approval-submitting-1280-dark-submitting",
+      "file": "shots/after-approval-submitting-1280-dark-submitting.png",
+      "sha256": "105509e69aece373",
+      "bytes": 45888,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "submitting",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "approval conflict (after) 1280-dark-conflict",
+      "name": "after-approval-conflict-1280-dark-conflict",
+      "file": "shots/after-approval-conflict-1280-dark-conflict.png",
+      "sha256": "a2d2ebf24317adad",
+      "bytes": 44496,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "conflict",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "approval answered (after) 1280-dark-answered",
+      "name": "after-approval-answered-1280-dark-answered",
+      "file": "shots/after-approval-answered-1280-dark-answered.png",
+      "sha256": "5334662e4c9a1840",
+      "bytes": 37745,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "answered",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "approval open (after) 1280-light-open",
+      "name": "after-approval-open-1280-light-open",
+      "file": "shots/after-approval-open-1280-light-open.png",
+      "sha256": "708cdf9848d16d16",
+      "bytes": 52889,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "open",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "approval cancelled (after) 1280-light-cancelled",
+      "name": "after-approval-cancelled-1280-light-cancelled",
+      "file": "shots/after-approval-cancelled-1280-light-cancelled.png",
+      "sha256": "d7c56ccfa9b9b425",
+      "bytes": 37211,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "cancelled",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "approval timeout (after) 1280-light-timeout",
+      "name": "after-approval-timeout-1280-light-timeout",
+      "file": "shots/after-approval-timeout-1280-light-timeout.png",
+      "sha256": "7f6edaa930d43c2f",
+      "bytes": 38376,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "timeout",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "approval expired (after) 1280-light-expired",
+      "name": "after-approval-expired-1280-light-expired",
+      "file": "shots/after-approval-expired-1280-light-expired.png",
+      "sha256": "1846c2787fa380f8",
+      "bytes": 43810,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "expired",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "approval submitting (after) 1280-light-submitting",
+      "name": "after-approval-submitting-1280-light-submitting",
+      "file": "shots/after-approval-submitting-1280-light-submitting.png",
+      "sha256": "17a2c1044b7296a8",
+      "bytes": 54144,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "submitting",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "approval conflict (after) 1280-light-conflict",
+      "name": "after-approval-conflict-1280-light-conflict",
+      "file": "shots/after-approval-conflict-1280-light-conflict.png",
+      "sha256": "1848b4454f2704b5",
+      "bytes": 51720,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "conflict",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "approval answered (after) 1280-light-answered",
+      "name": "after-approval-answered-1280-light-answered",
+      "file": "shots/after-approval-answered-1280-light-answered.png",
+      "sha256": "b7ef81bcada39360",
+      "bytes": 43484,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "answered",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "approval open (after) 390-dark-open",
+      "name": "after-approval-open-390-dark-open",
+      "file": "shots/after-approval-open-390-dark-open.png",
+      "sha256": "9d8f6e6bb6c655ac",
+      "bytes": 36277,
+      "width": 390,
+      "phase": "after",
+      "kind": "approval",
+      "state": "open",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "approval cancelled (after) 390-dark-cancelled",
+      "name": "after-approval-cancelled-390-dark-cancelled",
+      "file": "shots/after-approval-cancelled-390-dark-cancelled.png",
+      "sha256": "13ffa60d48d3646e",
+      "bytes": 24280,
+      "width": 390,
+      "phase": "after",
+      "kind": "approval",
+      "state": "cancelled",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "approval timeout (after) 390-dark-timeout",
+      "name": "after-approval-timeout-390-dark-timeout",
+      "file": "shots/after-approval-timeout-390-dark-timeout.png",
+      "sha256": "bc1e055faab1f413",
+      "bytes": 25202,
+      "width": 390,
+      "phase": "after",
+      "kind": "approval",
+      "state": "timeout",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "approval expired (after) 390-dark-expired",
+      "name": "after-approval-expired-390-dark-expired",
+      "file": "shots/after-approval-expired-390-dark-expired.png",
+      "sha256": "4a3f4269261a45ef",
+      "bytes": 29222,
+      "width": 390,
+      "phase": "after",
+      "kind": "approval",
+      "state": "expired",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "approval open (after) 390-light-open",
+      "name": "after-approval-open-390-light-open",
+      "file": "shots/after-approval-open-390-light-open.png",
+      "sha256": "84a15449f4d23d35",
+      "bytes": 45059,
+      "width": 390,
+      "phase": "after",
+      "kind": "approval",
+      "state": "open",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "approval cancelled (after) 390-light-cancelled",
+      "name": "after-approval-cancelled-390-light-cancelled",
+      "file": "shots/after-approval-cancelled-390-light-cancelled.png",
+      "sha256": "dd8773eddab60f70",
+      "bytes": 30278,
+      "width": 390,
+      "phase": "after",
+      "kind": "approval",
+      "state": "cancelled",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "approval timeout (after) 390-light-timeout",
+      "name": "after-approval-timeout-390-light-timeout",
+      "file": "shots/after-approval-timeout-390-light-timeout.png",
+      "sha256": "bb7ca6b469a9ce08",
+      "bytes": 31362,
+      "width": 390,
+      "phase": "after",
+      "kind": "approval",
+      "state": "timeout",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "approval expired (after) 390-light-expired",
+      "name": "after-approval-expired-390-light-expired",
+      "file": "shots/after-approval-expired-390-light-expired.png",
+      "sha256": "ebc88cc427972d99",
+      "bytes": 36377,
+      "width": 390,
+      "phase": "after",
+      "kind": "approval",
+      "state": "expired",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "approval batch partial (after) 1280-dark",
+      "name": "after-approval-batch-partial-1280-dark",
+      "file": "shots/after-approval-batch-partial-1280-dark.png",
+      "sha256": "52998d833596752b",
+      "bytes": 24754,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "batch",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "approval batch partial (after) 1280-light",
+      "name": "after-approval-batch-partial-1280-light",
+      "file": "shots/after-approval-batch-partial-1280-light.png",
+      "sha256": "d98ff28af23f1169",
+      "bytes": 26068,
+      "width": 1280,
+      "phase": "after",
+      "kind": "approval",
+      "state": "batch",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "approval batch partial (after) 390-dark",
+      "name": "after-approval-batch-partial-390-dark",
+      "file": "shots/after-approval-batch-partial-390-dark.png",
+      "sha256": "45b5bfee6c98de79",
+      "bytes": 19985,
+      "width": 390,
+      "phase": "after",
+      "kind": "approval",
+      "state": "batch",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "approval batch partial (after) 390-light",
+      "name": "after-approval-batch-partial-390-light",
+      "file": "shots/after-approval-batch-partial-390-light.png",
+      "sha256": "eb2bc52e73da6eda",
+      "bytes": 21677,
+      "width": 390,
+      "phase": "after",
+      "kind": "approval",
+      "state": "batch",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "weights approval expired (after) 1280-dark-expired",
+      "name": "after-weights-expired-expired-1280-dark-expired",
+      "file": "shots/after-weights-expired-expired-1280-dark-expired.png",
+      "sha256": "f2e92968cc3ca9e3",
+      "bytes": 18327,
+      "width": 1280,
+      "phase": "after",
+      "kind": "weights",
+      "state": "expired",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "weights approval cancelled (after) 1280-dark-cancelled",
+      "name": "after-weights-expired-cancelled-1280-dark-cancelled",
+      "file": "shots/after-weights-expired-cancelled-1280-dark-cancelled.png",
+      "sha256": "28a2df3f319accc3",
+      "bytes": 13203,
+      "width": 1280,
+      "phase": "after",
+      "kind": "weights",
+      "state": "cancelled",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "weights approval expired (after) 1280-light-expired",
+      "name": "after-weights-expired-expired-1280-light-expired",
+      "file": "shots/after-weights-expired-expired-1280-light-expired.png",
+      "sha256": "d569449673a9115c",
+      "bytes": 23284,
+      "width": 1280,
+      "phase": "after",
+      "kind": "weights",
+      "state": "expired",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "weights approval cancelled (after) 1280-light-cancelled",
+      "name": "after-weights-expired-cancelled-1280-light-cancelled",
+      "file": "shots/after-weights-expired-cancelled-1280-light-cancelled.png",
+      "sha256": "c9f608870ab42f8d",
+      "bytes": 17185,
+      "width": 1280,
+      "phase": "after",
+      "kind": "weights",
+      "state": "cancelled",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "weights approval expired (after) 390-dark-expired",
+      "name": "after-weights-expired-expired-390-dark-expired",
+      "file": "shots/after-weights-expired-expired-390-dark-expired.png",
+      "sha256": "aed210271c55fa2f",
+      "bytes": 14666,
+      "width": 390,
+      "phase": "after",
+      "kind": "weights",
+      "state": "expired",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "weights approval cancelled (after) 390-dark-cancelled",
+      "name": "after-weights-expired-cancelled-390-dark-cancelled",
+      "file": "shots/after-weights-expired-cancelled-390-dark-cancelled.png",
+      "sha256": "30bd98d98875c68e",
+      "bytes": 10076,
+      "width": 390,
+      "phase": "after",
+      "kind": "weights",
+      "state": "cancelled",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "weights approval expired (after) 390-light-expired",
+      "name": "after-weights-expired-expired-390-light-expired",
+      "file": "shots/after-weights-expired-expired-390-light-expired.png",
+      "sha256": "30f5a75a6402bdcb",
+      "bytes": 19605,
+      "width": 390,
+      "phase": "after",
+      "kind": "weights",
+      "state": "expired",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "weights approval cancelled (after) 390-light-cancelled",
+      "name": "after-weights-expired-cancelled-390-light-cancelled",
+      "file": "shots/after-weights-expired-cancelled-390-light-cancelled.png",
+      "sha256": "d3432b97abdb6ded",
+      "bytes": 14152,
+      "width": 390,
+      "phase": "after",
+      "kind": "weights",
+      "state": "cancelled",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "header session (before) 1280-dark",
+      "name": "before-header-session-1280-dark",
+      "file": "shots/before-header-session-1280-dark.png",
+      "sha256": "8b338f68965a7966",
+      "bytes": 158817,
+      "width": 1280,
+      "phase": "before",
+      "kind": "header",
+      "state": "session",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "header long (before) 1280-dark",
+      "name": "before-header-long-1280-dark",
+      "file": "shots/before-header-long-1280-dark.png",
+      "sha256": "6afc6057f5e29e80",
+      "bytes": 143012,
+      "width": 1280,
+      "phase": "before",
+      "kind": "header",
+      "state": "long",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "header teams (before) 1280-dark",
+      "name": "before-header-teams-1280-dark",
+      "file": "shots/before-header-teams-1280-dark.png",
+      "sha256": "0d9666188983c2e2",
+      "bytes": 80572,
+      "width": 1280,
+      "phase": "before",
+      "kind": "header",
+      "state": "teams",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "header settings (before) 1280-dark",
+      "name": "before-header-settings-1280-dark",
+      "file": "shots/before-header-settings-1280-dark.png",
+      "sha256": "776c727d8bcee626",
+      "bytes": 90085,
+      "width": 1280,
+      "phase": "before",
+      "kind": "header",
+      "state": "settings",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "header session (before) 1280-light",
+      "name": "before-header-session-1280-light",
+      "file": "shots/before-header-session-1280-light.png",
+      "sha256": "4f6ad8ff26c7eae9",
+      "bytes": 390522,
+      "width": 1280,
+      "phase": "before",
+      "kind": "header",
+      "state": "session",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "header long (before) 1280-light",
+      "name": "before-header-long-1280-light",
+      "file": "shots/before-header-long-1280-light.png",
+      "sha256": "102dbedc7b749f9a",
+      "bytes": 462153,
+      "width": 1280,
+      "phase": "before",
+      "kind": "header",
+      "state": "long",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "header teams (before) 1280-light",
+      "name": "before-header-teams-1280-light",
+      "file": "shots/before-header-teams-1280-light.png",
+      "sha256": "e5d21a0f5e47bb86",
+      "bytes": 385313,
+      "width": 1280,
+      "phase": "before",
+      "kind": "header",
+      "state": "teams",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "header settings (before) 1280-light",
+      "name": "before-header-settings-1280-light",
+      "file": "shots/before-header-settings-1280-light.png",
+      "sha256": "2ae7f2b941a96c4e",
+      "bytes": 426180,
+      "width": 1280,
+      "phase": "before",
+      "kind": "header",
+      "state": "settings",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "header session (before) 390-dark",
+      "name": "before-header-session-390-dark",
+      "file": "shots/before-header-session-390-dark.png",
+      "sha256": "9e966934dfa55802",
+      "bytes": 61632,
+      "width": 390,
+      "phase": "before",
+      "kind": "header",
+      "state": "session",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "header long (before) 390-dark",
+      "name": "before-header-long-390-dark",
+      "file": "shots/before-header-long-390-dark.png",
+      "sha256": "1adf403bc8f1d164",
+      "bytes": 48642,
+      "width": 390,
+      "phase": "before",
+      "kind": "header",
+      "state": "long",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "header teams More sheet (before) 390-dark",
+      "name": "before-header-teams-more-390-dark",
+      "file": "shots/before-header-teams-more-390-dark.png",
+      "sha256": "3874e8a40da97cb9",
+      "bytes": 28604,
+      "width": 390,
+      "phase": "before",
+      "kind": "header",
+      "state": "teams-more",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "header settings More sheet (before) 390-dark",
+      "name": "before-header-settings-more-390-dark",
+      "file": "shots/before-header-settings-more-390-dark.png",
+      "sha256": "5edc169642582b21",
+      "bytes": 19905,
+      "width": 390,
+      "phase": "before",
+      "kind": "header",
+      "state": "settings-more",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "header session (before) 390-light",
+      "name": "before-header-session-390-light",
+      "file": "shots/before-header-session-390-light.png",
+      "sha256": "489cdecd678a61bc",
+      "bytes": 145008,
+      "width": 390,
+      "phase": "before",
+      "kind": "header",
+      "state": "session",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "header long (before) 390-light",
+      "name": "before-header-long-390-light",
+      "file": "shots/before-header-long-390-light.png",
+      "sha256": "22669720c6f28938",
+      "bytes": 186076,
+      "width": 390,
+      "phase": "before",
+      "kind": "header",
+      "state": "long",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "header teams More sheet (before) 390-light",
+      "name": "before-header-teams-more-390-light",
+      "file": "shots/before-header-teams-more-390-light.png",
+      "sha256": "2fd7bc4b7486f771",
+      "bytes": 55241,
+      "width": 390,
+      "phase": "before",
+      "kind": "header",
+      "state": "teams-more",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "header settings More sheet (before) 390-light",
+      "name": "before-header-settings-more-390-light",
+      "file": "shots/before-header-settings-more-390-light.png",
+      "sha256": "62ae934108c96562",
+      "bytes": 41465,
+      "width": 390,
+      "phase": "before",
+      "kind": "header",
+      "state": "settings-more",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "header long-title 1024 (before)",
+      "name": "before-header-long-1024-dark",
+      "file": "shots/before-header-long-1024-dark.png",
+      "sha256": "49c296509c2b71fb",
+      "bytes": 137405,
+      "width": 1024,
+      "phase": "before",
+      "kind": "header",
+      "state": "long",
+      "viewport": 1024,
+      "theme": "dark"
+    },
+    {
+      "label": "header long-title 768 (before)",
+      "name": "before-header-long-768-dark",
+      "file": "shots/before-header-long-768-dark.png",
+      "sha256": "5d9c7f91633a790e",
+      "bytes": 112488,
+      "width": 768,
+      "phase": "before",
+      "kind": "header",
+      "state": "long",
+      "viewport": 768,
+      "theme": "dark"
+    },
+    {
+      "label": "header long-title 767 (before)",
+      "name": "before-header-long-767-dark",
+      "file": "shots/before-header-long-767-dark.png",
+      "sha256": "c4f80d8d787a9fa7",
+      "bytes": 59768,
+      "width": 767,
+      "phase": "before",
+      "kind": "header",
+      "state": "long",
+      "viewport": 767,
+      "theme": "dark"
+    },
+    {
+      "label": "header long-title 760 (before)",
+      "name": "before-header-long-760-dark",
+      "file": "shots/before-header-long-760-dark.png",
+      "sha256": "3df34baa28a0d7a1",
+      "bytes": 59972,
+      "width": 760,
+      "phase": "before",
+      "kind": "header",
+      "state": "long",
+      "viewport": 760,
+      "theme": "dark"
+    },
+    {
+      "label": "header long-title 700 (before)",
+      "name": "before-header-long-700-dark",
+      "file": "shots/before-header-long-700-dark.png",
+      "sha256": "aee472115e9e8120",
+      "bytes": 59016,
+      "width": 700,
+      "phase": "before",
+      "kind": "header",
+      "state": "long",
+      "viewport": 700,
+      "theme": "dark"
+    },
+    {
+      "label": "header session (after) 1280-dark",
+      "name": "after-header-session-1280-dark",
+      "file": "shots/after-header-session-1280-dark.png",
+      "sha256": "770f5cc9369ec060",
+      "bytes": 158568,
+      "width": 1280,
+      "phase": "after",
+      "kind": "header",
+      "state": "session",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "header long (after) 1280-dark",
+      "name": "after-header-long-1280-dark",
+      "file": "shots/after-header-long-1280-dark.png",
+      "sha256": "c14ceb4cb2dfebd4",
+      "bytes": 141446,
+      "width": 1280,
+      "phase": "after",
+      "kind": "header",
+      "state": "long",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "header teams (after) 1280-dark",
+      "name": "after-header-teams-1280-dark",
+      "file": "shots/after-header-teams-1280-dark.png",
+      "sha256": "2465d955ecd86735",
+      "bytes": 81535,
+      "width": 1280,
+      "phase": "after",
+      "kind": "header",
+      "state": "teams",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "header settings (after) 1280-dark",
+      "name": "after-header-settings-1280-dark",
+      "file": "shots/after-header-settings-1280-dark.png",
+      "sha256": "46134821da04dc65",
+      "bytes": 90999,
+      "width": 1280,
+      "phase": "after",
+      "kind": "header",
+      "state": "settings",
+      "viewport": 1280,
+      "theme": "dark"
+    },
+    {
+      "label": "header session (after) 1280-light",
+      "name": "after-header-session-1280-light",
+      "file": "shots/after-header-session-1280-light.png",
+      "sha256": "8539b7fe9328d7fc",
+      "bytes": 396563,
+      "width": 1280,
+      "phase": "after",
+      "kind": "header",
+      "state": "session",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "header long (after) 1280-light",
+      "name": "after-header-long-1280-light",
+      "file": "shots/after-header-long-1280-light.png",
+      "sha256": "0e77896482a7bfbb",
+      "bytes": 459391,
+      "width": 1280,
+      "phase": "after",
+      "kind": "header",
+      "state": "long",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "header teams (after) 1280-light",
+      "name": "after-header-teams-1280-light",
+      "file": "shots/after-header-teams-1280-light.png",
+      "sha256": "fe7217da8f199d55",
+      "bytes": 386345,
+      "width": 1280,
+      "phase": "after",
+      "kind": "header",
+      "state": "teams",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "header settings (after) 1280-light",
+      "name": "after-header-settings-1280-light",
+      "file": "shots/after-header-settings-1280-light.png",
+      "sha256": "47385c618e9b8861",
+      "bytes": 427219,
+      "width": 1280,
+      "phase": "after",
+      "kind": "header",
+      "state": "settings",
+      "viewport": 1280,
+      "theme": "light"
+    },
+    {
+      "label": "header session (after) 390-dark",
+      "name": "after-header-session-390-dark",
+      "file": "shots/after-header-session-390-dark.png",
+      "sha256": "8c026490453b7d8f",
+      "bytes": 66246,
+      "width": 390,
+      "phase": "after",
+      "kind": "header",
+      "state": "session",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "header long (after) 390-dark",
+      "name": "after-header-long-390-dark",
+      "file": "shots/after-header-long-390-dark.png",
+      "sha256": "9267eeb40970d387",
+      "bytes": 48641,
+      "width": 390,
+      "phase": "after",
+      "kind": "header",
+      "state": "long",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "header teams More sheet (after) 390-dark",
+      "name": "after-header-teams-more-390-dark",
+      "file": "shots/after-header-teams-more-390-dark.png",
+      "sha256": "3874e8a40da97cb9",
+      "bytes": 28604,
+      "width": 390,
+      "phase": "after",
+      "kind": "header",
+      "state": "teams-more",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "header settings More sheet (after) 390-dark",
+      "name": "after-header-settings-more-390-dark",
+      "file": "shots/after-header-settings-more-390-dark.png",
+      "sha256": "5edc169642582b21",
+      "bytes": 19905,
+      "width": 390,
+      "phase": "after",
+      "kind": "header",
+      "state": "settings-more",
+      "viewport": 390,
+      "theme": "dark"
+    },
+    {
+      "label": "header session (after) 390-light",
+      "name": "after-header-session-390-light",
+      "file": "shots/after-header-session-390-light.png",
+      "sha256": "41d51d01f4abd40c",
+      "bytes": 160961,
+      "width": 390,
+      "phase": "after",
+      "kind": "header",
+      "state": "session",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "header long (after) 390-light",
+      "name": "after-header-long-390-light",
+      "file": "shots/after-header-long-390-light.png",
+      "sha256": "9a1f467fe62e88eb",
+      "bytes": 186143,
+      "width": 390,
+      "phase": "after",
+      "kind": "header",
+      "state": "long",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "header teams More sheet (after) 390-light",
+      "name": "after-header-teams-more-390-light",
+      "file": "shots/after-header-teams-more-390-light.png",
+      "sha256": "2fd7bc4b7486f771",
+      "bytes": 55241,
+      "width": 390,
+      "phase": "after",
+      "kind": "header",
+      "state": "teams-more",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "header settings More sheet (after) 390-light",
+      "name": "after-header-settings-more-390-light",
+      "file": "shots/after-header-settings-more-390-light.png",
+      "sha256": "62ae934108c96562",
+      "bytes": 41465,
+      "width": 390,
+      "phase": "after",
+      "kind": "header",
+      "state": "settings-more",
+      "viewport": 390,
+      "theme": "light"
+    },
+    {
+      "label": "header long-title 1024 (after)",
+      "name": "after-header-long-1024-dark",
+      "file": "shots/after-header-long-1024-dark.png",
+      "sha256": "67e0009c92b03980",
+      "bytes": 138511,
+      "width": 1024,
+      "phase": "after",
+      "kind": "header",
+      "state": "long",
+      "viewport": 1024,
+      "theme": "dark"
+    },
+    {
+      "label": "header long-title 768 (after)",
+      "name": "after-header-long-768-dark",
+      "file": "shots/after-header-long-768-dark.png",
+      "sha256": "360afb6213d618d6",
+      "bytes": 114696,
+      "width": 768,
+      "phase": "after",
+      "kind": "header",
+      "state": "long",
+      "viewport": 768,
+      "theme": "dark"
+    },
+    {
+      "label": "header long-title 767 (after)",
+      "name": "after-header-long-767-dark",
+      "file": "shots/after-header-long-767-dark.png",
+      "sha256": "21133c18ba113c47",
+      "bytes": 59733,
+      "width": 767,
+      "phase": "after",
+      "kind": "header",
+      "state": "long",
+      "viewport": 767,
+      "theme": "dark"
+    },
+    {
+      "label": "header long-title 760 (after)",
+      "name": "after-header-long-760-dark",
+      "file": "shots/after-header-long-760-dark.png",
+      "sha256": "57ef57b0dcbbc065",
+      "bytes": 59966,
+      "width": 760,
+      "phase": "after",
+      "kind": "header",
+      "state": "long",
+      "viewport": 760,
+      "theme": "dark"
+    },
+    {
+      "label": "header long-title 700 (after)",
+      "name": "after-header-long-700-dark",
+      "file": "shots/after-header-long-700-dark.png",
+      "sha256": "3717c752682ec3f7",
+      "bytes": 58963,
+      "width": 700,
+      "phase": "after",
+      "kind": "header",
+      "state": "long",
+      "viewport": 700,
+      "theme": "dark"
+    }
+  ],
+  "checks": [
+    {
+      "name": "before approval open 1280-dark: content touches card edge (no inset, defect)",
+      "ok": true,
+      "detail": {
+        "inset": 0,
+        "insetRight": 0,
+        "card": {
+          "x": 517,
+          "y": 243,
+          "w": 735,
+          "h": 361
+        },
+        "question": {
+          "x": 517,
+          "y": 293,
+          "w": 735,
+          "h": 27
+        }
+      }
+    },
+    {
+      "name": "before approval open 1280-dark: question is a 20px semibold title (defect)",
+      "ok": true,
+      "detail": {
+        "fontSize": 20,
+        "fontWeight": "600"
+      }
+    },
+    {
+      "name": "before approval open 1280-dark: risk line is warning-coloured text (defect)",
+      "ok": true,
+      "detail": {
+        "color": "rgb(247, 156, 64)",
+        "fontSize": 11,
+        "fontWeight": "400",
+        "lineHeight": 18,
+        "text": "决定提交后立即生效，并写入审计记录。",
+        "rect": {
+          "x": 517,
+          "y": 328,
+          "w": 735,
+          "h": 18
+        },
+        "icon": null
+      }
+    },
+    {
+      "name": "before approval open 1280-dark: pause hint stacked below control (defect)",
+      "ok": true,
+      "detail": {
+        "pause": {
+          "x": 517,
+          "y": 354,
+          "w": 102,
+          "h": 28
+        },
+        "hint": {
+          "rect": {
+            "x": 517,
+            "y": 386,
+            "w": 165,
+            "h": 18
+          },
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 11
+        }
+      }
+    },
+    {
+      "name": "before approval answered 1280-dark: 20px question still touches edge (defect)",
+      "ok": true,
+      "detail": {
+        "fontSize": 20,
+        "inset": 0
+      }
+    },
+    {
+      "name": "before approval open 1280-light: content touches card edge (no inset, defect)",
+      "ok": true,
+      "detail": {
+        "inset": 0,
+        "insetRight": 0,
+        "card": {
+          "x": 517,
+          "y": 243,
+          "w": 735,
+          "h": 361
+        },
+        "question": {
+          "x": 517,
+          "y": 293,
+          "w": 735,
+          "h": 27
+        }
+      }
+    },
+    {
+      "name": "before approval open 1280-light: question is a 20px semibold title (defect)",
+      "ok": true,
+      "detail": {
+        "fontSize": 20,
+        "fontWeight": "600"
+      }
+    },
+    {
+      "name": "before approval open 1280-light: risk line is warning-coloured text (defect)",
+      "ok": true,
+      "detail": {
+        "color": "rgb(216, 116, 0)",
+        "fontSize": 11,
+        "fontWeight": "400",
+        "lineHeight": 18,
+        "text": "决定提交后立即生效，并写入审计记录。",
+        "rect": {
+          "x": 517,
+          "y": 328,
+          "w": 735,
+          "h": 18
+        },
+        "icon": null
+      }
+    },
+    {
+      "name": "before approval open 1280-light: pause hint stacked below control (defect)",
+      "ok": true,
+      "detail": {
+        "pause": {
+          "x": 517,
+          "y": 354,
+          "w": 102,
+          "h": 28
+        },
+        "hint": {
+          "rect": {
+            "x": 517,
+            "y": 386,
+            "w": 165,
+            "h": 18
+          },
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 11
+        }
+      }
+    },
+    {
+      "name": "before approval answered 1280-light: 20px question still touches edge (defect)",
+      "ok": true,
+      "detail": {
+        "fontSize": 20,
+        "inset": 0
+      }
+    },
+    {
+      "name": "before approval open 390-dark: content touches card edge (no inset, defect)",
+      "ok": true,
+      "detail": {
+        "inset": 0,
+        "insetRight": 0,
+        "card": {
+          "x": 24,
+          "y": 174,
+          "w": 342,
+          "h": 404
+        },
+        "question": {
+          "x": 24,
+          "y": 224,
+          "w": 342,
+          "h": 54
+        }
+      }
+    },
+    {
+      "name": "before approval open 390-dark: question is a 20px semibold title (defect)",
+      "ok": true,
+      "detail": {
+        "fontSize": 20,
+        "fontWeight": "600"
+      }
+    },
+    {
+      "name": "before approval open 390-dark: risk line is warning-coloured text (defect)",
+      "ok": true,
+      "detail": {
+        "color": "rgb(247, 156, 64)",
+        "fontSize": 11,
+        "fontWeight": "400",
+        "lineHeight": 18,
+        "text": "决定提交后立即生效，并写入审计记录。",
+        "rect": {
+          "x": 24,
+          "y": 286,
+          "w": 342,
+          "h": 18
+        },
+        "icon": null
+      }
+    },
+    {
+      "name": "before approval open 390-dark: pause hint stacked below control (defect)",
+      "ok": true,
+      "detail": {
+        "pause": {
+          "x": 24,
+          "y": 312,
+          "w": 102,
+          "h": 44
+        },
+        "hint": {
+          "rect": {
+            "x": 24,
+            "y": 360,
+            "w": 165,
+            "h": 18
+          },
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 11
+        }
+      }
+    },
+    {
+      "name": "before approval answered 390-dark: 20px question still touches edge (defect)",
+      "ok": true,
+      "detail": {
+        "fontSize": 20,
+        "inset": 0
+      }
+    },
+    {
+      "name": "before approval open 390-light: content touches card edge (no inset, defect)",
+      "ok": true,
+      "detail": {
+        "inset": 0,
+        "insetRight": 0,
+        "card": {
+          "x": 24,
+          "y": 174,
+          "w": 342,
+          "h": 404
+        },
+        "question": {
+          "x": 24,
+          "y": 224,
+          "w": 342,
+          "h": 54
+        }
+      }
+    },
+    {
+      "name": "before approval open 390-light: question is a 20px semibold title (defect)",
+      "ok": true,
+      "detail": {
+        "fontSize": 20,
+        "fontWeight": "600"
+      }
+    },
+    {
+      "name": "before approval open 390-light: risk line is warning-coloured text (defect)",
+      "ok": true,
+      "detail": {
+        "color": "rgb(216, 116, 0)",
+        "fontSize": 11,
+        "fontWeight": "400",
+        "lineHeight": 18,
+        "text": "决定提交后立即生效，并写入审计记录。",
+        "rect": {
+          "x": 24,
+          "y": 286,
+          "w": 342,
+          "h": 18
+        },
+        "icon": null
+      }
+    },
+    {
+      "name": "before approval open 390-light: pause hint stacked below control (defect)",
+      "ok": true,
+      "detail": {
+        "pause": {
+          "x": 24,
+          "y": 312,
+          "w": 102,
+          "h": 44
+        },
+        "hint": {
+          "rect": {
+            "x": 24,
+            "y": 360,
+            "w": 165,
+            "h": 18
+          },
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 11
+        }
+      }
+    },
+    {
+      "name": "before approval answered 390-light: 20px question still touches edge (defect)",
+      "ok": true,
+      "detail": {
+        "fontSize": 20,
+        "inset": 0
+      }
+    },
+    {
+      "name": "before open 1280-dark-open: stacked pause + 20px question at edge (defect)",
+      "ok": true,
+      "detail": {
+        "inset": 0,
+        "pause": {
+          "x": 296,
+          "y": 530,
+          "w": 102,
+          "h": 28
+        },
+        "hint": {
+          "rect": {
+            "x": 296,
+            "y": 562,
+            "w": 165,
+            "h": 18
+          },
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 11
+        }
+      }
+    },
+    {
+      "name": "before cancelled 1280-dark-cancelled: 20px title question + 12px muted body + warning mark (defect)",
+      "ok": true,
+      "detail": {
+        "questionFs": 20,
+        "bodyFs": 12,
+        "inset": 0,
+        "markBg": "rgba(247, 156, 64, 0.12)"
+      }
+    },
+    {
+      "name": "before timeout 1280-dark-timeout: warning body 12px + 20px question at edge (defect)",
+      "ok": true,
+      "detail": {
+        "questionFs": 20,
+        "body": {
+          "color": "rgb(247, 156, 64)",
+          "fontSize": 12,
+          "fontWeight": "400",
+          "lineHeight": 15,
+          "text": "已超时，选项不再可用。"
+        },
+        "inset": 0
+      }
+    },
+    {
+      "name": "before answered 1280-dark-answered: 20px question at edge (defect)",
+      "ok": true,
+      "detail": {
+        "inset": 0,
+        "questionFs": 20
+      }
+    },
+    {
+      "name": "before open 1280-light-open: stacked pause + 20px question at edge (defect)",
+      "ok": true,
+      "detail": {
+        "inset": 0,
+        "pause": {
+          "x": 296,
+          "y": 530,
+          "w": 102,
+          "h": 28
+        },
+        "hint": {
+          "rect": {
+            "x": 296,
+            "y": 562,
+            "w": 165,
+            "h": 18
+          },
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 11
+        }
+      }
+    },
+    {
+      "name": "before cancelled 1280-light-cancelled: 20px title question + 12px muted body + warning mark (defect)",
+      "ok": true,
+      "detail": {
+        "questionFs": 20,
+        "bodyFs": 12,
+        "inset": 0,
+        "markBg": "rgba(216, 116, 0, 0.12)"
+      }
+    },
+    {
+      "name": "before timeout 1280-light-timeout: warning body 12px + 20px question at edge (defect)",
+      "ok": true,
+      "detail": {
+        "questionFs": 20,
+        "body": {
+          "color": "rgb(216, 116, 0)",
+          "fontSize": 12,
+          "fontWeight": "400",
+          "lineHeight": 15,
+          "text": "已超时，选项不再可用。"
+        },
+        "inset": 0
+      }
+    },
+    {
+      "name": "before answered 1280-light-answered: 20px question at edge (defect)",
+      "ok": true,
+      "detail": {
+        "inset": 0,
+        "questionFs": 20
+      }
+    },
+    {
+      "name": "before open 390-dark-open: stacked pause + 20px question at edge (defect)",
+      "ok": true,
+      "detail": {
+        "inset": 0,
+        "pause": {
+          "x": 16,
+          "y": 446,
+          "w": 102,
+          "h": 44
+        },
+        "hint": {
+          "rect": {
+            "x": 16,
+            "y": 494,
+            "w": 165,
+            "h": 18
+          },
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 11
+        }
+      }
+    },
+    {
+      "name": "before cancelled 390-dark-cancelled: 20px title question + 12px muted body + warning mark (defect)",
+      "ok": true,
+      "detail": {
+        "questionFs": 20,
+        "bodyFs": 12,
+        "inset": 0,
+        "markBg": "rgba(247, 156, 64, 0.12)"
+      }
+    },
+    {
+      "name": "before timeout 390-dark-timeout: warning body 12px + 20px question at edge (defect)",
+      "ok": true,
+      "detail": {
+        "questionFs": 20,
+        "body": {
+          "color": "rgb(247, 156, 64)",
+          "fontSize": 12,
+          "fontWeight": "400",
+          "lineHeight": 15,
+          "text": "已超时，选项不再可用。"
+        },
+        "inset": 0
+      }
+    },
+    {
+      "name": "before open 390-light-open: stacked pause + 20px question at edge (defect)",
+      "ok": true,
+      "detail": {
+        "inset": 0,
+        "pause": {
+          "x": 16,
+          "y": 446,
+          "w": 102,
+          "h": 44
+        },
+        "hint": {
+          "rect": {
+            "x": 16,
+            "y": 494,
+            "w": 165,
+            "h": 18
+          },
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 11
+        }
+      }
+    },
+    {
+      "name": "before cancelled 390-light-cancelled: 20px title question + 12px muted body + warning mark (defect)",
+      "ok": true,
+      "detail": {
+        "questionFs": 20,
+        "bodyFs": 12,
+        "inset": 0,
+        "markBg": "rgba(216, 116, 0, 0.12)"
+      }
+    },
+    {
+      "name": "before timeout 390-light-timeout: warning body 12px + 20px question at edge (defect)",
+      "ok": true,
+      "detail": {
+        "questionFs": 20,
+        "body": {
+          "color": "rgb(216, 116, 0)",
+          "fontSize": 12,
+          "fontWeight": "400",
+          "lineHeight": 15,
+          "text": "已超时，选项不再可用。"
+        },
+        "inset": 0
+      }
+    },
+    {
+      "name": "before batch 1280-dark: no separator between questions + edge-to-edge rows (defect)",
+      "ok": true,
+      "detail": {
+        "sep": null,
+        "q1Inset": 0
+      }
+    },
+    {
+      "name": "before batch 1280-light: no separator between questions + edge-to-edge rows (defect)",
+      "ok": true,
+      "detail": {
+        "sep": null,
+        "q1Inset": 0
+      }
+    },
+    {
+      "name": "before batch 390-dark: no separator between questions + edge-to-edge rows (defect)",
+      "ok": true,
+      "detail": {
+        "sep": null,
+        "q1Inset": 0
+      }
+    },
+    {
+      "name": "before batch 390-light: no separator between questions + edge-to-edge rows (defect)",
+      "ok": true,
+      "detail": {
+        "sep": null,
+        "q1Inset": 0
+      }
+    },
+    {
+      "name": "before weights expired 1280-dark-expired: 20px question at edge + warning risk text (defect)",
+      "ok": true,
+      "detail": {
+        "question": {
+          "color": "rgb(250, 250, 250)",
+          "fontSize": 20,
+          "rect": {
+            "x": 24,
+            "y": 58,
+            "w": 1232,
+            "h": 27
+          }
+        },
+        "risk": {
+          "color": "rgb(247, 156, 64)",
+          "fontSize": 11
+        },
+        "inset": 0
+      }
+    },
+    {
+      "name": "before weights expired 1280-light-expired: 20px question at edge + warning risk text (defect)",
+      "ok": true,
+      "detail": {
+        "question": {
+          "color": "rgb(13, 13, 13)",
+          "fontSize": 20,
+          "rect": {
+            "x": 24,
+            "y": 58,
+            "w": 1232,
+            "h": 27
+          }
+        },
+        "risk": {
+          "color": "rgb(216, 116, 0)",
+          "fontSize": 11
+        },
+        "inset": 0
+      }
+    },
+    {
+      "name": "before weights expired 390-dark-expired: 20px question at edge + warning risk text (defect)",
+      "ok": true,
+      "detail": {
+        "question": {
+          "color": "rgb(250, 250, 250)",
+          "fontSize": 20,
+          "rect": {
+            "x": 24,
+            "y": 58,
+            "w": 342,
+            "h": 27
+          }
+        },
+        "risk": {
+          "color": "rgb(247, 156, 64)",
+          "fontSize": 11
+        },
+        "inset": 0
+      }
+    },
+    {
+      "name": "before weights expired 390-light-expired: 20px question at edge + warning risk text (defect)",
+      "ok": true,
+      "detail": {
+        "question": {
+          "color": "rgb(13, 13, 13)",
+          "fontSize": 20,
+          "rect": {
+            "x": 24,
+            "y": 58,
+            "w": 342,
+            "h": 27
+          }
+        },
+        "risk": {
+          "color": "rgb(216, 116, 0)",
+          "fontSize": 11
+        },
+        "inset": 0
+      }
+    },
+    {
+      "name": "after approval open 1280-dark: card content inset >=16px (sg CardHeader/CardContent)",
+      "ok": true,
+      "detail": {
+        "inset": 16,
+        "insetRight": 16,
+        "card": {
+          "x": 517,
+          "y": 263,
+          "w": 735,
+          "h": 341
+        },
+        "question": {
+          "x": 533,
+          "y": 317,
+          "w": 703,
+          "h": 24
+        }
+      }
+    },
+    {
+      "name": "after approval open 1280-dark: question is 15px/24 body (not 20px title)",
+      "ok": true,
+      "detail": {
+        "fontSize": 15,
+        "lineHeight": 24,
+        "fontWeight": "500"
+      }
+    },
+    {
+      "name": "after approval open 1280-dark: risk line is muted body, not warning-coloured",
+      "ok": true,
+      "detail": {
+        "color": "rgb(164, 164, 164)",
+        "fontSize": 12,
+        "fontWeight": "400",
+        "lineHeight": 19,
+        "text": "决定提交后立即生效，并写入审计记录。",
+        "rect": {
+          "x": 533,
+          "y": 349,
+          "w": 703,
+          "h": 19
+        },
+        "icon": null
+      }
+    },
+    {
+      "name": "after approval open 1280-dark: pause control + hint share one row",
+      "ok": true,
+      "detail": {
+        "pause": {
+          "x": 533,
+          "y": 376,
+          "w": 102,
+          "h": 28
+        },
+        "hint": {
+          "rect": {
+            "x": 639,
+            "y": 381,
+            "w": 165,
+            "h": 18
+          },
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 11
+        }
+      }
+    },
+    {
+      "name": "after approval open 1280-dark: recommended option is primary solid, others outline, 56px rows",
+      "ok": true,
+      "detail": {
+        "inset": 16,
+        "approveBg": "rgba(235, 235, 235, 0.88)",
+        "holdBg": "rgba(0, 0, 0, 0)",
+        "approveLabel": {
+          "color": "rgb(18, 18, 18)",
+          "fontSize": 15
+        },
+        "badge": {
+          "color": "rgb(18, 18, 18)",
+          "fontSize": 11
+        },
+        "holdLabel": {
+          "color": "rgb(250, 250, 250)",
+          "fontSize": 15
+        },
+        "approveH": 56,
+        "holdH": 56
+      }
+    },
+    {
+      "name": "after approval open 1280-dark: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollW": 1280,
+        "viewport": 1280
+      }
+    },
+    {
+      "name": "after approval open 1280-dark: no breadcrumb in the header",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "after approval answered 1280-dark: receipt chip keeps success tint and inset",
+      "ok": true,
+      "detail": {
+        "chipBg": "rgba(74, 199, 119, 0.12)",
+        "question": {
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
+          "rect": {
+            "x": 533,
+            "y": 522,
+            "w": 703,
+            "h": 24
+          }
+        },
+        "inset": 16
+      }
+    },
+    {
+      "name": "after approval open 1280-light: card content inset >=16px (sg CardHeader/CardContent)",
+      "ok": true,
+      "detail": {
+        "inset": 16,
+        "insetRight": 16,
+        "card": {
+          "x": 517,
+          "y": 263,
+          "w": 735,
+          "h": 341
+        },
+        "question": {
+          "x": 533,
+          "y": 317,
+          "w": 703,
+          "h": 24
+        }
+      }
+    },
+    {
+      "name": "after approval open 1280-light: question is 15px/24 body (not 20px title)",
+      "ok": true,
+      "detail": {
+        "fontSize": 15,
+        "lineHeight": 24,
+        "fontWeight": "500"
+      }
+    },
+    {
+      "name": "after approval open 1280-light: risk line is muted body, not warning-coloured",
+      "ok": true,
+      "detail": {
+        "color": "rgb(91, 91, 91)",
+        "fontSize": 12,
+        "fontWeight": "400",
+        "lineHeight": 19,
+        "text": "决定提交后立即生效，并写入审计记录。",
+        "rect": {
+          "x": 533,
+          "y": 349,
+          "w": 703,
+          "h": 19
+        },
+        "icon": null
+      }
+    },
+    {
+      "name": "after approval open 1280-light: pause control + hint share one row",
+      "ok": true,
+      "detail": {
+        "pause": {
+          "x": 533,
+          "y": 376,
+          "w": 102,
+          "h": 28
+        },
+        "hint": {
+          "rect": {
+            "x": 639,
+            "y": 381,
+            "w": 165,
+            "h": 18
+          },
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 11
+        }
+      }
+    },
+    {
+      "name": "after approval open 1280-light: recommended option is primary solid, others outline, 56px rows",
+      "ok": true,
+      "detail": {
+        "inset": 16,
+        "approveBg": "rgba(22, 22, 22, 0.88)",
+        "holdBg": "rgba(0, 0, 0, 0)",
+        "approveLabel": {
+          "color": "rgb(250, 250, 250)",
+          "fontSize": 15
+        },
+        "badge": {
+          "color": "rgb(250, 250, 250)",
+          "fontSize": 11
+        },
+        "holdLabel": {
+          "color": "rgb(13, 13, 13)",
+          "fontSize": 15
+        },
+        "approveH": 56,
+        "holdH": 56
+      }
+    },
+    {
+      "name": "after approval open 1280-light: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollW": 1280,
+        "viewport": 1280
+      }
+    },
+    {
+      "name": "after approval open 1280-light: no breadcrumb in the header",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "after approval answered 1280-light: receipt chip keeps success tint and inset",
+      "ok": true,
+      "detail": {
+        "chipBg": "rgba(10, 146, 75, 0.12)",
+        "question": {
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
+          "rect": {
+            "x": 533,
+            "y": 522,
+            "w": 703,
+            "h": 24
+          }
+        },
+        "inset": 16
+      }
+    },
+    {
+      "name": "after approval open 390-dark: card content inset >=16px (sg CardHeader/CardContent)",
+      "ok": true,
+      "detail": {
+        "inset": 16,
+        "insetRight": 16,
+        "card": {
+          "x": 24,
+          "y": 221,
+          "w": 342,
+          "h": 357
+        },
+        "question": {
+          "x": 40,
+          "y": 275,
+          "w": 310,
+          "h": 24
+        }
+      }
+    },
+    {
+      "name": "after approval open 390-dark: question is 15px/24 body (not 20px title)",
+      "ok": true,
+      "detail": {
+        "fontSize": 15,
+        "lineHeight": 24,
+        "fontWeight": "500"
+      }
+    },
+    {
+      "name": "after approval open 390-dark: risk line is muted body, not warning-coloured",
+      "ok": true,
+      "detail": {
+        "color": "rgb(164, 164, 164)",
+        "fontSize": 12,
+        "fontWeight": "400",
+        "lineHeight": 19,
+        "text": "决定提交后立即生效，并写入审计记录。",
+        "rect": {
+          "x": 40,
+          "y": 307,
+          "w": 310,
+          "h": 19
+        },
+        "icon": null
+      }
+    },
+    {
+      "name": "after approval open 390-dark: pause control + hint share one row",
+      "ok": true,
+      "detail": {
+        "pause": {
+          "x": 40,
+          "y": 334,
+          "w": 102,
+          "h": 44
+        },
+        "hint": {
+          "rect": {
+            "x": 146,
+            "y": 347,
+            "w": 165,
+            "h": 18
+          },
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 11
+        }
+      }
+    },
+    {
+      "name": "after approval open 390-dark: recommended option is primary solid, others outline, 56px rows",
+      "ok": true,
+      "detail": {
+        "inset": 16,
+        "approveBg": "rgba(235, 235, 235, 0.88)",
+        "holdBg": "rgba(0, 0, 0, 0)",
+        "approveLabel": {
+          "color": "rgb(18, 18, 18)",
+          "fontSize": 15
+        },
+        "badge": {
+          "color": "rgb(18, 18, 18)",
+          "fontSize": 11
+        },
+        "holdLabel": {
+          "color": "rgb(250, 250, 250)",
+          "fontSize": 15
+        },
+        "approveH": 56,
+        "holdH": 56
+      }
+    },
+    {
+      "name": "after approval open 390-dark: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollW": 390,
+        "viewport": 390
+      }
+    },
+    {
+      "name": "after approval open 390-dark: no breadcrumb in the header",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "after approval answered 390-dark: receipt chip keeps success tint and inset",
+      "ok": true,
+      "detail": {
+        "chipBg": "rgba(74, 199, 119, 0.12)",
+        "question": {
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
+          "rect": {
+            "x": 40,
+            "y": 496,
+            "w": 310,
+            "h": 24
+          }
+        },
+        "inset": 16
+      }
+    },
+    {
+      "name": "after approval open 390-light: card content inset >=16px (sg CardHeader/CardContent)",
+      "ok": true,
+      "detail": {
+        "inset": 16,
+        "insetRight": 16,
+        "card": {
+          "x": 24,
+          "y": 221,
+          "w": 342,
+          "h": 357
+        },
+        "question": {
+          "x": 40,
+          "y": 275,
+          "w": 310,
+          "h": 24
+        }
+      }
+    },
+    {
+      "name": "after approval open 390-light: question is 15px/24 body (not 20px title)",
+      "ok": true,
+      "detail": {
+        "fontSize": 15,
+        "lineHeight": 24,
+        "fontWeight": "500"
+      }
+    },
+    {
+      "name": "after approval open 390-light: risk line is muted body, not warning-coloured",
+      "ok": true,
+      "detail": {
+        "color": "rgb(91, 91, 91)",
+        "fontSize": 12,
+        "fontWeight": "400",
+        "lineHeight": 19,
+        "text": "决定提交后立即生效，并写入审计记录。",
+        "rect": {
+          "x": 40,
+          "y": 307,
+          "w": 310,
+          "h": 19
+        },
+        "icon": null
+      }
+    },
+    {
+      "name": "after approval open 390-light: pause control + hint share one row",
+      "ok": true,
+      "detail": {
+        "pause": {
+          "x": 40,
+          "y": 334,
+          "w": 102,
+          "h": 44
+        },
+        "hint": {
+          "rect": {
+            "x": 146,
+            "y": 347,
+            "w": 165,
+            "h": 18
+          },
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 11
+        }
+      }
+    },
+    {
+      "name": "after approval open 390-light: recommended option is primary solid, others outline, 56px rows",
+      "ok": true,
+      "detail": {
+        "inset": 16,
+        "approveBg": "rgba(22, 22, 22, 0.88)",
+        "holdBg": "rgba(0, 0, 0, 0)",
+        "approveLabel": {
+          "color": "rgb(250, 250, 250)",
+          "fontSize": 15
+        },
+        "badge": {
+          "color": "rgb(250, 250, 250)",
+          "fontSize": 11
+        },
+        "holdLabel": {
+          "color": "rgb(13, 13, 13)",
+          "fontSize": 15
+        },
+        "approveH": 56,
+        "holdH": 56
+      }
+    },
+    {
+      "name": "after approval open 390-light: no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "scrollW": 390,
+        "viewport": 390
+      }
+    },
+    {
+      "name": "after approval open 390-light: no breadcrumb in the header",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "after approval answered 390-light: receipt chip keeps success tint and inset",
+      "ok": true,
+      "detail": {
+        "chipBg": "rgba(10, 146, 75, 0.12)",
+        "question": {
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "是否在 22:00–23:00 窗口发布 Keel 0.1.0？",
+          "rect": {
+            "x": 40,
+            "y": 496,
+            "w": 310,
+            "h": 24
+          }
+        },
+        "inset": 16
+      }
+    },
+    {
+      "name": "after open 1280-dark-open: pause+hint one row, 15px question, inset >=16",
+      "ok": true,
+      "detail": {
+        "inset": 16,
+        "pause": {
+          "x": 312,
+          "y": 552,
+          "w": 102,
+          "h": 28
+        },
+        "hint": {
+          "rect": {
+            "x": 418,
+            "y": 557,
+            "w": 165,
+            "h": 18
+          },
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 11
+        }
+      }
+    },
+    {
+      "name": "after cancelled 1280-dark-cancelled: title 已取消, question muted 15px, body 13px muted, mark neutral",
+      "ok": true,
+      "detail": {
+        "title": "已取消",
+        "question": {
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "Release Keel 0.1.0 to production?",
+          "rect": {
+            "x": 312,
+            "y": 651,
+            "w": 656,
+            "h": 24
+          }
+        },
+        "cancelled": {
+          "rect": {
+            "x": 312,
+            "y": 683,
+            "w": 656,
+            "h": 21
+          },
+          "ink": {
+            "color": "rgb(164, 164, 164)",
+            "fontSize": 13,
+            "fontWeight": "400",
+            "lineHeight": 21,
+            "text": "审批已取消。"
+          }
+        },
+        "markBg": "rgba(255, 255, 255, 0.07)",
+        "inset": 16
+      }
+    },
+    {
+      "name": "after timeout 1280-dark-timeout: title 已超时, muted body 13px + warning mark, inset >=16",
+      "ok": true,
+      "detail": {
+        "title": "已超时",
+        "question": {
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "Release Keel 0.1.0 to production?",
+          "rect": {
+            "x": 312,
+            "y": 651,
+            "w": 656,
+            "h": 24
+          }
+        },
+        "timedOut": {
+          "rect": {
+            "x": 312,
+            "y": 683,
+            "w": 656,
+            "h": 21
+          },
+          "ink": {
+            "color": "rgb(164, 164, 164)",
+            "fontSize": 13,
+            "fontWeight": "400",
+            "lineHeight": 21,
+            "text": "已超时，选项不再可用。"
+          }
+        },
+        "markBg": "rgba(247, 156, 64, 0.12)",
+        "inset": 16
+      }
+    },
+    {
+      "name": "after expired 1280-dark-expired: options disabled (56px) + question muted 15px + inset >=16",
+      "ok": true,
+      "detail": {
+        "inset": 16,
+        "question": {
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "Release Keel 0.1.0 to production?",
+          "rect": {
+            "x": 312,
+            "y": 529,
+            "w": 656,
+            "h": 24
+          }
+        },
+        "approve": {
+          "x": 312,
+          "y": 588,
+          "w": 656,
+          "h": 56
+        },
+        "hold": {
+          "x": 312,
+          "y": 648,
+          "w": 656,
+          "h": 56
+        }
+      }
+    },
+    {
+      "name": "after submitting 1280-dark-submitting: 15px question, options disabled, card inset >=16",
+      "ok": true,
+      "detail": {
+        "inset": 16,
+        "question": {
+          "color": "rgb(250, 250, 250)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "Release Keel 0.1.0 to production?",
+          "rect": {
+            "x": 312,
+            "y": 468,
+            "w": 656,
+            "h": 24
+          }
+        }
+      }
+    },
+    {
+      "name": "after conflict 1280-dark-conflict: role=alert warning-tinted box, question 15px, inset >=16",
+      "ok": true,
+      "detail": {
+        "conflict": {
+          "rect": {
+            "x": 312,
+            "y": 545,
+            "w": 656,
+            "h": 35
+          },
+          "ink": {
+            "color": "rgb(250, 250, 250)",
+            "fontSize": 12,
+            "fontWeight": "400",
+            "lineHeight": 19,
+            "text": "该审批已在其他窗口处理，正在同步最新状态。"
+          },
+          "bg": "rgba(247, 156, 64, 0.12)",
+          "role": "alert"
+        },
+        "inset": 16
+      }
+    },
+    {
+      "name": "after answered 1280-dark-answered: receipt chip success tint, question muted 15px, inset >=16",
+      "ok": true,
+      "detail": {
+        "answered": {
+          "rect": {
+            "x": 312,
+            "y": 670,
+            "w": 235,
+            "h": 34
+          },
+          "bg": "rgba(74, 199, 119, 0.12)",
+          "border": "rgb(242, 242, 247)",
+          "status": {
+            "color": "rgb(250, 250, 250)",
+            "fontSize": 12
+          },
+          "note": {
+            "color": "rgb(164, 164, 164)",
+            "fontSize": 11,
+            "fontWeight": "400",
+            "lineHeight": 13,
+            "text": "由 李娜 于 2026年12月17日 18:02 确认"
+          }
+        },
+        "question": {
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "Release Keel 0.1.0 to production?",
+          "rect": {
+            "x": 312,
+            "y": 638,
+            "w": 656,
+            "h": 24
+          }
+        },
+        "inset": 16
+      }
+    },
+    {
+      "name": "after open 1280-light-open: pause+hint one row, 15px question, inset >=16",
+      "ok": true,
+      "detail": {
+        "inset": 16,
+        "pause": {
+          "x": 312,
+          "y": 552,
+          "w": 102,
+          "h": 28
+        },
+        "hint": {
+          "rect": {
+            "x": 418,
+            "y": 557,
+            "w": 165,
+            "h": 18
+          },
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 11
+        }
+      }
+    },
+    {
+      "name": "after cancelled 1280-light-cancelled: title 已取消, question muted 15px, body 13px muted, mark neutral",
+      "ok": true,
+      "detail": {
+        "title": "已取消",
+        "question": {
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "Release Keel 0.1.0 to production?",
+          "rect": {
+            "x": 312,
+            "y": 651,
+            "w": 656,
+            "h": 24
+          }
+        },
+        "cancelled": {
+          "rect": {
+            "x": 312,
+            "y": 683,
+            "w": 656,
+            "h": 21
+          },
+          "ink": {
+            "color": "rgb(91, 91, 91)",
+            "fontSize": 13,
+            "fontWeight": "400",
+            "lineHeight": 21,
+            "text": "审批已取消。"
+          }
+        },
+        "markBg": "rgba(41, 46, 56, 0.07)",
+        "inset": 16
+      }
+    },
+    {
+      "name": "after timeout 1280-light-timeout: title 已超时, muted body 13px + warning mark, inset >=16",
+      "ok": true,
+      "detail": {
+        "title": "已超时",
+        "question": {
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "Release Keel 0.1.0 to production?",
+          "rect": {
+            "x": 312,
+            "y": 651,
+            "w": 656,
+            "h": 24
+          }
+        },
+        "timedOut": {
+          "rect": {
+            "x": 312,
+            "y": 683,
+            "w": 656,
+            "h": 21
+          },
+          "ink": {
+            "color": "rgb(91, 91, 91)",
+            "fontSize": 13,
+            "fontWeight": "400",
+            "lineHeight": 21,
+            "text": "已超时，选项不再可用。"
+          }
+        },
+        "markBg": "rgba(216, 116, 0, 0.12)",
+        "inset": 16
+      }
+    },
+    {
+      "name": "after expired 1280-light-expired: options disabled (56px) + question muted 15px + inset >=16",
+      "ok": true,
+      "detail": {
+        "inset": 16,
+        "question": {
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "Release Keel 0.1.0 to production?",
+          "rect": {
+            "x": 312,
+            "y": 529,
+            "w": 656,
+            "h": 24
+          }
+        },
+        "approve": {
+          "x": 312,
+          "y": 588,
+          "w": 656,
+          "h": 56
+        },
+        "hold": {
+          "x": 312,
+          "y": 648,
+          "w": 656,
+          "h": 56
+        }
+      }
+    },
+    {
+      "name": "after submitting 1280-light-submitting: 15px question, options disabled, card inset >=16",
+      "ok": true,
+      "detail": {
+        "inset": 16,
+        "question": {
+          "color": "rgb(13, 13, 13)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "Release Keel 0.1.0 to production?",
+          "rect": {
+            "x": 312,
+            "y": 468,
+            "w": 656,
+            "h": 24
+          }
+        }
+      }
+    },
+    {
+      "name": "after conflict 1280-light-conflict: role=alert warning-tinted box, question 15px, inset >=16",
+      "ok": true,
+      "detail": {
+        "conflict": {
+          "rect": {
+            "x": 312,
+            "y": 545,
+            "w": 656,
+            "h": 35
+          },
+          "ink": {
+            "color": "rgb(13, 13, 13)",
+            "fontSize": 12,
+            "fontWeight": "400",
+            "lineHeight": 19,
+            "text": "该审批已在其他窗口处理，正在同步最新状态。"
+          },
+          "bg": "rgba(216, 116, 0, 0.12)",
+          "role": "alert"
+        },
+        "inset": 16
+      }
+    },
+    {
+      "name": "after answered 1280-light-answered: receipt chip success tint, question muted 15px, inset >=16",
+      "ok": true,
+      "detail": {
+        "answered": {
+          "rect": {
+            "x": 312,
+            "y": 670,
+            "w": 235,
+            "h": 34
+          },
+          "bg": "rgba(10, 146, 75, 0.12)",
+          "border": "rgb(28, 28, 30)",
+          "status": {
+            "color": "rgb(13, 13, 13)",
+            "fontSize": 12
+          },
+          "note": {
+            "color": "rgb(91, 91, 91)",
+            "fontSize": 11,
+            "fontWeight": "400",
+            "lineHeight": 13,
+            "text": "由 李娜 于 2026年12月17日 18:02 确认"
+          }
+        },
+        "question": {
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "Release Keel 0.1.0 to production?",
+          "rect": {
+            "x": 312,
+            "y": 638,
+            "w": 656,
+            "h": 24
+          }
+        },
+        "inset": 16
+      }
+    },
+    {
+      "name": "after open 390-dark-open: pause+hint one row, 15px question, inset >=16",
+      "ok": true,
+      "detail": {
+        "inset": 16,
+        "pause": {
+          "x": 32,
+          "y": 468,
+          "w": 102,
+          "h": 44
+        },
+        "hint": {
+          "rect": {
+            "x": 138,
+            "y": 481,
+            "w": 165,
+            "h": 18
+          },
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 11
+        }
+      }
+    },
+    {
+      "name": "after cancelled 390-dark-cancelled: title 已取消, question muted 15px, body 13px muted, mark neutral",
+      "ok": true,
+      "detail": {
+        "title": "已取消",
+        "question": {
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "Release Keel 0.1.0 to production?",
+          "rect": {
+            "x": 32,
+            "y": 583,
+            "w": 326,
+            "h": 24
+          }
+        },
+        "cancelled": {
+          "rect": {
+            "x": 32,
+            "y": 615,
+            "w": 326,
+            "h": 21
+          },
+          "ink": {
+            "color": "rgb(164, 164, 164)",
+            "fontSize": 13,
+            "fontWeight": "400",
+            "lineHeight": 21,
+            "text": "审批已取消。"
+          }
+        },
+        "markBg": "rgba(255, 255, 255, 0.07)",
+        "inset": 16
+      }
+    },
+    {
+      "name": "after timeout 390-dark-timeout: title 已超时, muted body 13px + warning mark, inset >=16",
+      "ok": true,
+      "detail": {
+        "title": "已超时",
+        "question": {
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "Release Keel 0.1.0 to production?",
+          "rect": {
+            "x": 32,
+            "y": 583,
+            "w": 326,
+            "h": 24
+          }
+        },
+        "timedOut": {
+          "rect": {
+            "x": 32,
+            "y": 615,
+            "w": 326,
+            "h": 21
+          },
+          "ink": {
+            "color": "rgb(164, 164, 164)",
+            "fontSize": 13,
+            "fontWeight": "400",
+            "lineHeight": 21,
+            "text": "已超时，选项不再可用。"
+          }
+        },
+        "markBg": "rgba(247, 156, 64, 0.12)",
+        "inset": 16
+      }
+    },
+    {
+      "name": "after expired 390-dark-expired: options disabled (56px) + question muted 15px + inset >=16",
+      "ok": true,
+      "detail": {
+        "inset": 16,
+        "question": {
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "Release Keel 0.1.0 to production?",
+          "rect": {
+            "x": 32,
+            "y": 461,
+            "w": 326,
+            "h": 24
+          }
+        },
+        "approve": {
+          "x": 32,
+          "y": 520,
+          "w": 326,
+          "h": 56
+        },
+        "hold": {
+          "x": 32,
+          "y": 580,
+          "w": 326,
+          "h": 56
+        }
+      }
+    },
+    {
+      "name": "after open 390-light-open: pause+hint one row, 15px question, inset >=16",
+      "ok": true,
+      "detail": {
+        "inset": 16,
+        "pause": {
+          "x": 32,
+          "y": 468,
+          "w": 102,
+          "h": 44
+        },
+        "hint": {
+          "rect": {
+            "x": 138,
+            "y": 481,
+            "w": 165,
+            "h": 18
+          },
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 11
+        }
+      }
+    },
+    {
+      "name": "after cancelled 390-light-cancelled: title 已取消, question muted 15px, body 13px muted, mark neutral",
+      "ok": true,
+      "detail": {
+        "title": "已取消",
+        "question": {
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "Release Keel 0.1.0 to production?",
+          "rect": {
+            "x": 32,
+            "y": 583,
+            "w": 326,
+            "h": 24
+          }
+        },
+        "cancelled": {
+          "rect": {
+            "x": 32,
+            "y": 615,
+            "w": 326,
+            "h": 21
+          },
+          "ink": {
+            "color": "rgb(91, 91, 91)",
+            "fontSize": 13,
+            "fontWeight": "400",
+            "lineHeight": 21,
+            "text": "审批已取消。"
+          }
+        },
+        "markBg": "rgba(41, 46, 56, 0.07)",
+        "inset": 16
+      }
+    },
+    {
+      "name": "after timeout 390-light-timeout: title 已超时, muted body 13px + warning mark, inset >=16",
+      "ok": true,
+      "detail": {
+        "title": "已超时",
+        "question": {
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "Release Keel 0.1.0 to production?",
+          "rect": {
+            "x": 32,
+            "y": 583,
+            "w": 326,
+            "h": 24
+          }
+        },
+        "timedOut": {
+          "rect": {
+            "x": 32,
+            "y": 615,
+            "w": 326,
+            "h": 21
+          },
+          "ink": {
+            "color": "rgb(91, 91, 91)",
+            "fontSize": 13,
+            "fontWeight": "400",
+            "lineHeight": 21,
+            "text": "已超时，选项不再可用。"
+          }
+        },
+        "markBg": "rgba(216, 116, 0, 0.12)",
+        "inset": 16
+      }
+    },
+    {
+      "name": "after expired 390-light-expired: options disabled (56px) + question muted 15px + inset >=16",
+      "ok": true,
+      "detail": {
+        "inset": 16,
+        "question": {
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 15,
+          "fontWeight": "500",
+          "lineHeight": 24,
+          "text": "Release Keel 0.1.0 to production?",
+          "rect": {
+            "x": 32,
+            "y": 461,
+            "w": 326,
+            "h": 24
+          }
+        },
+        "approve": {
+          "x": 32,
+          "y": 520,
+          "w": 326,
+          "h": 56
+        },
+        "hold": {
+          "x": 32,
+          "y": 580,
+          "w": 326,
+          "h": 56
+        }
+      }
+    },
+    {
+      "name": "after batch 1280-dark: separator between questions, inset >=16, no overflow",
+      "ok": true,
+      "detail": {
+        "sep": {
+          "x": 48,
+          "y": 216,
+          "w": 1184,
+          "h": 1
+        },
+        "q1": {
+          "x": 48,
+          "y": 158,
+          "w": 1184,
+          "h": 54
+        },
+        "q2": {
+          "x": 48,
+          "y": 221,
+          "w": 1184,
+          "h": 134
+        },
+        "q1Inset": 16,
+        "scrollW": 1280
+      }
+    },
+    {
+      "name": "after batch 1280-light: separator between questions, inset >=16, no overflow",
+      "ok": true,
+      "detail": {
+        "sep": {
+          "x": 48,
+          "y": 216,
+          "w": 1184,
+          "h": 1
+        },
+        "q1": {
+          "x": 48,
+          "y": 158,
+          "w": 1184,
+          "h": 54
+        },
+        "q2": {
+          "x": 48,
+          "y": 221,
+          "w": 1184,
+          "h": 134
+        },
+        "q1Inset": 16,
+        "scrollW": 1280
+      }
+    },
+    {
+      "name": "after batch 390-dark: separator between questions, inset >=16, no overflow",
+      "ok": true,
+      "detail": {
+        "sep": {
+          "x": 48,
+          "y": 216,
+          "w": 294,
+          "h": 1
+        },
+        "q1": {
+          "x": 48,
+          "y": 158,
+          "w": 294,
+          "h": 54
+        },
+        "q2": {
+          "x": 48,
+          "y": 221,
+          "w": 294,
+          "h": 134
+        },
+        "q1Inset": 16,
+        "scrollW": 390
+      }
+    },
+    {
+      "name": "after batch 390-light: separator between questions, inset >=16, no overflow",
+      "ok": true,
+      "detail": {
+        "sep": {
+          "x": 48,
+          "y": 216,
+          "w": 294,
+          "h": 1
+        },
+        "q1": {
+          "x": 48,
+          "y": 158,
+          "w": 294,
+          "h": 54
+        },
+        "q2": {
+          "x": 48,
+          "y": 221,
+          "w": 294,
+          "h": 134
+        },
+        "q1Inset": 16,
+        "scrollW": 390
+      }
+    },
+    {
+      "name": "after weights expired 1280-dark-expired: muted 15px question, muted 12px risk, 56px disabled options, inset >=16",
+      "ok": true,
+      "detail": {
+        "question": {
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 15,
+          "rect": {
+            "x": 40,
+            "y": 62,
+            "w": 1200,
+            "h": 24
+          }
+        },
+        "risk": {
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 12
+        },
+        "approve": {
+          "rect": {
+            "x": 40,
+            "y": 121,
+            "w": 1200,
+            "h": 56
+          },
+          "ariaDisabled": "true",
+          "opacity": "0.42",
+          "bg": "rgba(0, 0, 0, 0)"
+        },
+        "inset": 16
+      }
+    },
+    {
+      "name": "after weights cancelled 1280-dark-cancelled: muted 15px question, no warning body, inset >=16",
+      "ok": true,
+      "detail": {
+        "question": {
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 15,
+          "rect": {
+            "x": 40,
+            "y": 62,
+            "w": 1200,
+            "h": 24
+          }
+        },
+        "inset": 16
+      }
+    },
+    {
+      "name": "after weights expired 1280-light-expired: muted 15px question, muted 12px risk, 56px disabled options, inset >=16",
+      "ok": true,
+      "detail": {
+        "question": {
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 15,
+          "rect": {
+            "x": 40,
+            "y": 62,
+            "w": 1200,
+            "h": 24
+          }
+        },
+        "risk": {
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 12
+        },
+        "approve": {
+          "rect": {
+            "x": 40,
+            "y": 121,
+            "w": 1200,
+            "h": 56
+          },
+          "ariaDisabled": "true",
+          "opacity": "0.42",
+          "bg": "rgba(0, 0, 0, 0)"
+        },
+        "inset": 16
+      }
+    },
+    {
+      "name": "after weights cancelled 1280-light-cancelled: muted 15px question, no warning body, inset >=16",
+      "ok": true,
+      "detail": {
+        "question": {
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 15,
+          "rect": {
+            "x": 40,
+            "y": 62,
+            "w": 1200,
+            "h": 24
+          }
+        },
+        "inset": 16
+      }
+    },
+    {
+      "name": "after weights expired 390-dark-expired: muted 15px question, muted 12px risk, 56px disabled options, inset >=16",
+      "ok": true,
+      "detail": {
+        "question": {
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 15,
+          "rect": {
+            "x": 40,
+            "y": 62,
+            "w": 310,
+            "h": 24
+          }
+        },
+        "risk": {
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 12
+        },
+        "approve": {
+          "rect": {
+            "x": 40,
+            "y": 121,
+            "w": 310,
+            "h": 56
+          },
+          "ariaDisabled": "true",
+          "opacity": "0.42",
+          "bg": "rgba(0, 0, 0, 0)"
+        },
+        "inset": 16
+      }
+    },
+    {
+      "name": "after weights cancelled 390-dark-cancelled: muted 15px question, no warning body, inset >=16",
+      "ok": true,
+      "detail": {
+        "question": {
+          "color": "rgb(164, 164, 164)",
+          "fontSize": 15,
+          "rect": {
+            "x": 40,
+            "y": 62,
+            "w": 310,
+            "h": 24
+          }
+        },
+        "inset": 16
+      }
+    },
+    {
+      "name": "after weights expired 390-light-expired: muted 15px question, muted 12px risk, 56px disabled options, inset >=16",
+      "ok": true,
+      "detail": {
+        "question": {
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 15,
+          "rect": {
+            "x": 40,
+            "y": 62,
+            "w": 310,
+            "h": 24
+          }
+        },
+        "risk": {
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 12
+        },
+        "approve": {
+          "rect": {
+            "x": 40,
+            "y": 121,
+            "w": 310,
+            "h": 56
+          },
+          "ariaDisabled": "true",
+          "opacity": "0.42",
+          "bg": "rgba(0, 0, 0, 0)"
+        },
+        "inset": 16
+      }
+    },
+    {
+      "name": "after weights cancelled 390-light-cancelled: muted 15px question, no warning body, inset >=16",
+      "ok": true,
+      "detail": {
+        "question": {
+          "color": "rgb(91, 91, 91)",
+          "fontSize": 15,
+          "rect": {
+            "x": 40,
+            "y": 62,
+            "w": 310,
+            "h": 24
+          }
+        },
+        "inset": 16
+      }
+    },
+    {
+      "name": "before header session 1280-dark: duplicated 工作台 › <session> breadcrumb (defect)",
+      "ok": true,
+      "detail": {
+        "location": {
+          "rect": {
+            "x": 995,
+            "y": 16,
+            "w": 89,
+            "h": 13
+          },
+          "text": "工作台 › 发布审批"
+        }
+      }
+    },
+    {
+      "name": "before header session 1280-dark: global actions loose in headerMeta/books-top (defect)",
+      "ok": true,
+      "detail": {
+        "booksTop": {
+          "x": 995,
+          "y": 6,
+          "w": 197,
+          "h": 32
+        },
+        "capsule": {
+          "radius": "0px",
+          "bg": "rgba(0, 0, 0, 0)",
+          "rect": {
+            "x": 995,
+            "y": 6,
+            "w": 197,
+            "h": 32
+          }
+        }
+      }
+    },
+    {
+      "name": "before header long 1280-dark: duplicated 工作台 › <session> breadcrumb (defect)",
+      "ok": true,
+      "detail": {
+        "location": {
+          "rect": {
+            "x": 560,
+            "y": 16,
+            "w": 524,
+            "h": 13
+          },
+          "text": "工作台 › 协作实验·第 1 环（开发）。【任务】写一个函数 collatz_steps(n)：返回把 n 变成 1 需要多少步。"
+        }
+      }
+    },
+    {
+      "name": "before header long 1280-dark: title clipped by the breadcrumb (defect)",
+      "ok": true,
+      "detail": {
+        "titleSpan": {
+          "x": 202,
+          "y": 7,
+          "w": 332.3,
+          "h": 17
+        },
+        "location": {
+          "x": 560,
+          "y": 16,
+          "w": 524,
+          "h": 13
+        }
+      }
+    },
+    {
+      "name": "before header long 1280-dark: global actions loose in headerMeta/books-top (defect)",
+      "ok": true,
+      "detail": {
+        "booksTop": {
+          "x": 560,
+          "y": 6,
+          "w": 632,
+          "h": 32
+        },
+        "capsule": {
+          "radius": "0px",
+          "bg": "rgba(0, 0, 0, 0)",
+          "rect": {
+            "x": 560,
+            "y": 6,
+            "w": 632,
+            "h": 32
+          }
+        }
+      }
+    },
+    {
+      "name": "before header teams 1280-dark: captured the teams route (title=团队)",
+      "ok": true,
+      "detail": {
+        "titleText": "团队",
+        "body": "团队\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n03 / 团队 ·"
+      }
+    },
+    {
+      "name": "before header teams 1280-dark: global actions loose in headerMeta/books-top (defect)",
+      "ok": true,
+      "detail": {
+        "booksTop": {
+          "x": 1164,
+          "y": 6,
+          "w": 104,
+          "h": 32
+        },
+        "capsule": {
+          "radius": "0px",
+          "bg": "rgba(0, 0, 0, 0)",
+          "rect": {
+            "x": 1164,
+            "y": 6,
+            "w": 104,
+            "h": 32
+          }
+        }
+      }
+    },
+    {
+      "name": "before header settings 1280-dark: captured the settings route (title=设置)",
+      "ok": true,
+      "detail": {
+        "titleText": "设置",
+        "body": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n账号与安全\n模型与"
+      }
+    },
+    {
+      "name": "before header settings 1280-dark: global actions loose in headerMeta/books-top (defect)",
+      "ok": true,
+      "detail": {
+        "booksTop": {
+          "x": 1164,
+          "y": 6,
+          "w": 104,
+          "h": 32
+        },
+        "capsule": {
+          "radius": "0px",
+          "bg": "rgba(0, 0, 0, 0)",
+          "rect": {
+            "x": 1164,
+            "y": 6,
+            "w": 104,
+            "h": 32
+          }
+        }
+      }
+    },
+    {
+      "name": "before header session 1280-light: duplicated 工作台 › <session> breadcrumb (defect)",
+      "ok": true,
+      "detail": {
+        "location": {
+          "rect": {
+            "x": 995,
+            "y": 16,
+            "w": 89,
+            "h": 13
+          },
+          "text": "工作台 › 发布审批"
+        }
+      }
+    },
+    {
+      "name": "before header session 1280-light: global actions loose in headerMeta/books-top (defect)",
+      "ok": true,
+      "detail": {
+        "booksTop": {
+          "x": 995,
+          "y": 6,
+          "w": 197,
+          "h": 32
+        },
+        "capsule": {
+          "radius": "0px",
+          "bg": "rgba(0, 0, 0, 0)",
+          "rect": {
+            "x": 995,
+            "y": 6,
+            "w": 197,
+            "h": 32
+          }
+        }
+      }
+    },
+    {
+      "name": "before header long 1280-light: duplicated 工作台 › <session> breadcrumb (defect)",
+      "ok": true,
+      "detail": {
+        "location": {
+          "rect": {
+            "x": 560,
+            "y": 16,
+            "w": 524,
+            "h": 13
+          },
+          "text": "工作台 › 协作实验·第 1 环（开发）。【任务】写一个函数 collatz_steps(n)：返回把 n 变成 1 需要多少步。"
+        }
+      }
+    },
+    {
+      "name": "before header long 1280-light: title clipped by the breadcrumb (defect)",
+      "ok": true,
+      "detail": {
+        "titleSpan": {
+          "x": 202,
+          "y": 7,
+          "w": 332.3,
+          "h": 17
+        },
+        "location": {
+          "x": 560,
+          "y": 16,
+          "w": 524,
+          "h": 13
+        }
+      }
+    },
+    {
+      "name": "before header long 1280-light: global actions loose in headerMeta/books-top (defect)",
+      "ok": true,
+      "detail": {
+        "booksTop": {
+          "x": 560,
+          "y": 6,
+          "w": 632,
+          "h": 32
+        },
+        "capsule": {
+          "radius": "0px",
+          "bg": "rgba(0, 0, 0, 0)",
+          "rect": {
+            "x": 560,
+            "y": 6,
+            "w": 632,
+            "h": 32
+          }
+        }
+      }
+    },
+    {
+      "name": "before header teams 1280-light: captured the teams route (title=团队)",
+      "ok": true,
+      "detail": {
+        "titleText": "团队",
+        "body": "团队\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n03 / 团队 ·"
+      }
+    },
+    {
+      "name": "before header teams 1280-light: global actions loose in headerMeta/books-top (defect)",
+      "ok": true,
+      "detail": {
+        "booksTop": {
+          "x": 1164,
+          "y": 6,
+          "w": 104,
+          "h": 32
+        },
+        "capsule": {
+          "radius": "0px",
+          "bg": "rgba(0, 0, 0, 0)",
+          "rect": {
+            "x": 1164,
+            "y": 6,
+            "w": 104,
+            "h": 32
+          }
+        }
+      }
+    },
+    {
+      "name": "before header settings 1280-light: captured the settings route (title=设置)",
+      "ok": true,
+      "detail": {
+        "titleText": "设置",
+        "body": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n账号与安全\n模型与"
+      }
+    },
+    {
+      "name": "before header settings 1280-light: global actions loose in headerMeta/books-top (defect)",
+      "ok": true,
+      "detail": {
+        "booksTop": {
+          "x": 1164,
+          "y": 6,
+          "w": 104,
+          "h": 32
+        },
+        "capsule": {
+          "radius": "0px",
+          "bg": "rgba(0, 0, 0, 0)",
+          "rect": {
+            "x": 1164,
+            "y": 6,
+            "w": 104,
+            "h": 32
+          }
+        }
+      }
+    },
+    {
+      "name": "before header session 390 dark: phone toolbar hides headerMeta, no breadcrumb (baseline preserved)",
+      "ok": true,
+      "detail": {
+        "location": null,
+        "title": {
+          "x": 102,
+          "y": 7,
+          "w": 185,
+          "h": 17
+        },
+        "scrollW": 390
+      }
+    },
+    {
+      "name": "before header session 390 dark: baseline captures phone header",
+      "ok": true,
+      "detail": {
+        "title": {
+          "x": 102,
+          "y": 7,
+          "w": 185,
+          "h": 17
+        },
+        "headerActions": {
+          "x": 295,
+          "y": 0,
+          "w": 44,
+          "h": 44
+        }
+      }
+    },
+    {
+      "name": "before header long 390 dark: phone toolbar hides headerMeta, no breadcrumb (baseline preserved)",
+      "ok": true,
+      "detail": {
+        "location": null,
+        "title": {
+          "x": 102,
+          "y": 7,
+          "w": 185,
+          "h": 17
+        },
+        "scrollW": 390
+      }
+    },
+    {
+      "name": "before header long 390 dark: phone title readable at baseline",
+      "ok": true,
+      "detail": {
+        "titleSpan": {
+          "x": 102,
+          "y": 7,
+          "w": 177.9,
+          "h": 17
+        },
+        "text": "协作实验·第 1 环（开发）。…",
+        "scrollW": 390
+      }
+    },
+    {
+      "name": "before header long 390 dark: baseline captures phone header",
+      "ok": true,
+      "detail": {
+        "title": {
+          "x": 102,
+          "y": 7,
+          "w": 185,
+          "h": 17
+        },
+        "headerActions": {
+          "x": 295,
+          "y": 0,
+          "w": 44,
+          "h": 44
+        }
+      }
+    },
+    {
+      "name": "before header teams 390 More dark: More sheet had the actions in headerMeta (baseline)",
+      "ok": true,
+      "detail": {
+        "morePanel": {
+          "x": 0,
+          "y": 270,
+          "w": 390,
+          "h": 574
+        },
+        "sound": {
+          "x": 18,
+          "y": 318,
+          "w": 44,
+          "h": 44
+        }
+      }
+    },
+    {
+      "name": "before header settings 390 More dark: More sheet had the actions in headerMeta (baseline)",
+      "ok": true,
+      "detail": {
+        "morePanel": {
+          "x": 0,
+          "y": 270,
+          "w": 390,
+          "h": 574
+        },
+        "sound": {
+          "x": 18,
+          "y": 318,
+          "w": 44,
+          "h": 44
+        }
+      }
+    },
+    {
+      "name": "before header session 390 light: phone toolbar hides headerMeta, no breadcrumb (baseline preserved)",
+      "ok": true,
+      "detail": {
+        "location": null,
+        "title": {
+          "x": 102,
+          "y": 7,
+          "w": 185,
+          "h": 17
+        },
+        "scrollW": 390
+      }
+    },
+    {
+      "name": "before header session 390 light: baseline captures phone header",
+      "ok": true,
+      "detail": {
+        "title": {
+          "x": 102,
+          "y": 7,
+          "w": 185,
+          "h": 17
+        },
+        "headerActions": {
+          "x": 295,
+          "y": 0,
+          "w": 44,
+          "h": 44
+        }
+      }
+    },
+    {
+      "name": "before header long 390 light: phone toolbar hides headerMeta, no breadcrumb (baseline preserved)",
+      "ok": true,
+      "detail": {
+        "location": null,
+        "title": {
+          "x": 102,
+          "y": 7,
+          "w": 185,
+          "h": 17
+        },
+        "scrollW": 390
+      }
+    },
+    {
+      "name": "before header long 390 light: phone title readable at baseline",
+      "ok": true,
+      "detail": {
+        "titleSpan": {
+          "x": 102,
+          "y": 7,
+          "w": 177.9,
+          "h": 17
+        },
+        "text": "协作实验·第 1 环（开发）。…",
+        "scrollW": 390
+      }
+    },
+    {
+      "name": "before header long 390 light: baseline captures phone header",
+      "ok": true,
+      "detail": {
+        "title": {
+          "x": 102,
+          "y": 7,
+          "w": 185,
+          "h": 17
+        },
+        "headerActions": {
+          "x": 295,
+          "y": 0,
+          "w": 44,
+          "h": 44
+        }
+      }
+    },
+    {
+      "name": "before header teams 390 More light: More sheet had the actions in headerMeta (baseline)",
+      "ok": true,
+      "detail": {
+        "morePanel": {
+          "x": 0,
+          "y": 270,
+          "w": 390,
+          "h": 574
+        },
+        "sound": {
+          "x": 18,
+          "y": 318,
+          "w": 44,
+          "h": 44
+        }
+      }
+    },
+    {
+      "name": "before header settings 390 More light: More sheet had the actions in headerMeta (baseline)",
+      "ok": true,
+      "detail": {
+        "morePanel": {
+          "x": 0,
+          "y": 270,
+          "w": 390,
+          "h": 574
+        },
+        "sound": {
+          "x": 18,
+          "y": 318,
+          "w": 44,
+          "h": 44
+        }
+      }
+    },
+    {
+      "name": "before header long 1024: title collapsed (\"…\") under the breadcrumb (defect)",
+      "ok": true,
+      "detail": {
+        "titleText": "协作实验·第 1 环（…",
+        "titleSpan": {
+          "x": 202,
+          "y": 7,
+          "w": 128.9,
+          "h": 17
+        },
+        "location": {
+          "x": 340,
+          "y": 16,
+          "w": 524,
+          "h": 13
+        }
+      }
+    },
+    {
+      "name": "before header long 768: title collapsed (\"…\") under the breadcrumb (defect)",
+      "ok": true,
+      "detail": {
+        "titleText": "…",
+        "titleSpan": {
+          "x": 202,
+          "y": 7,
+          "w": 12.5,
+          "h": 17
+        },
+        "location": {
+          "x": 210,
+          "y": 16,
+          "w": 398,
+          "h": 13
+        }
+      }
+    },
+    {
+      "name": "before header long 767: phone band uses mobile nav + More, no headerMeta capsule (baseline preserved)",
+      "ok": true,
+      "detail": {
+        "titleSpan": {
+          "x": 102,
+          "y": 7,
+          "w": 538.1,
+          "h": 17
+        },
+        "location": null,
+        "actions": null,
+        "mobileNav": true,
+        "scrollW": 767
+      }
+    },
+    {
+      "name": "before header long 760: phone band uses mobile nav + More, no headerMeta capsule (baseline preserved)",
+      "ok": true,
+      "detail": {
+        "titleSpan": {
+          "x": 102,
+          "y": 7,
+          "w": 538.1,
+          "h": 17
+        },
+        "location": null,
+        "actions": null,
+        "mobileNav": true,
+        "scrollW": 760
+      }
+    },
+    {
+      "name": "before header long 700: phone band uses mobile nav + More, no headerMeta capsule (baseline preserved)",
+      "ok": true,
+      "detail": {
+        "titleSpan": {
+          "x": 102,
+          "y": 7,
+          "w": 478.6,
+          "h": 17
+        },
+        "location": null,
+        "actions": null,
+        "mobileNav": true,
+        "scrollW": 700
+      }
+    },
+    {
+      "name": "after header session 1280-dark: no breadcrumb / location context",
+      "ok": true,
+      "detail": {
+        "location": null,
+        "body": "发布审批\n等待确认\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n工作\n6\n新建员工\n智能体 6\n项目 1\n会"
+      }
+    },
+    {
+      "name": "after header session 1280-dark: global actions in the sg toolbar capsule + empty headerMeta hidden",
+      "ok": true,
+      "detail": {
+        "capsule": {
+          "radius": "999px",
+          "bg": "rgba(255, 255, 255, 0.07)",
+          "rect": {
+            "x": 1082,
+            "y": 4,
+            "w": 110,
+            "h": 36
+          }
+        },
+        "actionsInToolbar": true,
+        "booksTop": null,
+        "title": {
+          "x": 202,
+          "y": 7,
+          "w": 864,
+          "h": 17
+        },
+        "headerActions": {
+          "x": 1200,
+          "y": 6,
+          "w": 68,
+          "h": 32
+        },
+        "scrollW": 1280
+      }
+    },
+    {
+      "name": "after header long 1280-dark: no breadcrumb / location context",
+      "ok": true,
+      "detail": {
+        "location": null,
+        "body": "协作实验·第 1 环（开发）。【任务】写一个函数 collatz_steps(n)：返回把 n 变成 1 需要多少步。\n"
+      }
+    },
+    {
+      "name": "after header long 1280-dark: title readable, no truncation at 1280, wide at 390",
+      "ok": true,
+      "detail": {
+        "titleSpan": {
+          "x": 202,
+          "y": 7,
+          "w": 595.6,
+          "h": 17
+        },
+        "title": {
+          "x": 202,
+          "y": 7,
+          "w": 864,
+          "h": 17
+        },
+        "text": "协作实验·第 1 环（开发）。【任务】写一个函数 collatz_steps(n"
+      }
+    },
+    {
+      "name": "after header long 1280-dark: global actions in the sg toolbar capsule + empty headerMeta hidden",
+      "ok": true,
+      "detail": {
+        "capsule": {
+          "radius": "999px",
+          "bg": "rgba(255, 255, 255, 0.07)",
+          "rect": {
+            "x": 1082,
+            "y": 4,
+            "w": 110,
+            "h": 36
+          }
+        },
+        "actionsInToolbar": true,
+        "booksTop": null,
+        "title": {
+          "x": 202,
+          "y": 7,
+          "w": 864,
+          "h": 17
+        },
+        "headerActions": {
+          "x": 1200,
+          "y": 6,
+          "w": 68,
+          "h": 32
+        },
+        "scrollW": 1280
+      }
+    },
+    {
+      "name": "after header teams 1280-dark: captured the teams route (title=团队)",
+      "ok": true,
+      "detail": {
+        "titleText": "团队",
+        "body": "团队\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n03 / 团队 ·"
+      }
+    },
+    {
+      "name": "after header teams 1280-dark: global actions in the sg toolbar capsule + empty headerMeta hidden",
+      "ok": true,
+      "detail": {
+        "capsule": {
+          "radius": "999px",
+          "bg": "rgba(255, 255, 255, 0.07)",
+          "rect": {
+            "x": 1158,
+            "y": 4,
+            "w": 110,
+            "h": 36
+          }
+        },
+        "actionsInToolbar": true,
+        "booksTop": null,
+        "title": {
+          "x": 202,
+          "y": 14,
+          "w": 940,
+          "h": 17
+        },
+        "headerActions": null,
+        "scrollW": 1280
+      }
+    },
+    {
+      "name": "after header settings 1280-dark: captured the settings route (title=设置)",
+      "ok": true,
+      "detail": {
+        "titleText": "设置",
+        "body": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n浅色\n账号与安全\n模型与"
+      }
+    },
+    {
+      "name": "after header settings 1280-dark: global actions in the sg toolbar capsule + empty headerMeta hidden",
+      "ok": true,
+      "detail": {
+        "capsule": {
+          "radius": "999px",
+          "bg": "rgba(255, 255, 255, 0.07)",
+          "rect": {
+            "x": 1158,
+            "y": 4,
+            "w": 110,
+            "h": 36
+          }
+        },
+        "actionsInToolbar": true,
+        "booksTop": null,
+        "title": {
+          "x": 202,
+          "y": 14,
+          "w": 940,
+          "h": 17
+        },
+        "headerActions": null,
+        "scrollW": 1280
+      }
+    },
+    {
+      "name": "after header session 1280-light: no breadcrumb / location context",
+      "ok": true,
+      "detail": {
+        "location": null,
+        "body": "发布审批\n等待确认\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n工作\n6\n新建员工\n智能体 6\n项目 1\n会"
+      }
+    },
+    {
+      "name": "after header session 1280-light: global actions in the sg toolbar capsule + empty headerMeta hidden",
+      "ok": true,
+      "detail": {
+        "capsule": {
+          "radius": "999px",
+          "bg": "rgba(255, 255, 255, 0.55)",
+          "rect": {
+            "x": 1082,
+            "y": 4,
+            "w": 110,
+            "h": 36
+          }
+        },
+        "actionsInToolbar": true,
+        "booksTop": null,
+        "title": {
+          "x": 202,
+          "y": 7,
+          "w": 864,
+          "h": 17
+        },
+        "headerActions": {
+          "x": 1200,
+          "y": 6,
+          "w": 68,
+          "h": 32
+        },
+        "scrollW": 1280
+      }
+    },
+    {
+      "name": "after header long 1280-light: no breadcrumb / location context",
+      "ok": true,
+      "detail": {
+        "location": null,
+        "body": "协作实验·第 1 环（开发）。【任务】写一个函数 collatz_steps(n)：返回把 n 变成 1 需要多少步。\n"
+      }
+    },
+    {
+      "name": "after header long 1280-light: title readable, no truncation at 1280, wide at 390",
+      "ok": true,
+      "detail": {
+        "titleSpan": {
+          "x": 202,
+          "y": 7,
+          "w": 595.6,
+          "h": 17
+        },
+        "title": {
+          "x": 202,
+          "y": 7,
+          "w": 864,
+          "h": 17
+        },
+        "text": "协作实验·第 1 环（开发）。【任务】写一个函数 collatz_steps(n"
+      }
+    },
+    {
+      "name": "after header long 1280-light: global actions in the sg toolbar capsule + empty headerMeta hidden",
+      "ok": true,
+      "detail": {
+        "capsule": {
+          "radius": "999px",
+          "bg": "rgba(255, 255, 255, 0.55)",
+          "rect": {
+            "x": 1082,
+            "y": 4,
+            "w": 110,
+            "h": 36
+          }
+        },
+        "actionsInToolbar": true,
+        "booksTop": null,
+        "title": {
+          "x": 202,
+          "y": 7,
+          "w": 864,
+          "h": 17
+        },
+        "headerActions": {
+          "x": 1200,
+          "y": 6,
+          "w": 68,
+          "h": 32
+        },
+        "scrollW": 1280
+      }
+    },
+    {
+      "name": "after header teams 1280-light: captured the teams route (title=团队)",
+      "ok": true,
+      "detail": {
+        "titleText": "团队",
+        "body": "团队\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n03 / 团队 ·"
+      }
+    },
+    {
+      "name": "after header teams 1280-light: global actions in the sg toolbar capsule + empty headerMeta hidden",
+      "ok": true,
+      "detail": {
+        "capsule": {
+          "radius": "999px",
+          "bg": "rgba(255, 255, 255, 0.55)",
+          "rect": {
+            "x": 1158,
+            "y": 4,
+            "w": 110,
+            "h": 36
+          }
+        },
+        "actionsInToolbar": true,
+        "booksTop": null,
+        "title": {
+          "x": 202,
+          "y": 14,
+          "w": 940,
+          "h": 17
+        },
+        "headerActions": null,
+        "scrollW": 1280
+      }
+    },
+    {
+      "name": "after header settings 1280-light: captured the settings route (title=设置)",
+      "ok": true,
+      "detail": {
+        "titleText": "设置",
+        "body": "设置\n4\n导航\n工作\n任务\n团队\n系统\n设置\nKeel\n深色\n账号与安全\n模型与"
+      }
+    },
+    {
+      "name": "after header settings 1280-light: global actions in the sg toolbar capsule + empty headerMeta hidden",
+      "ok": true,
+      "detail": {
+        "capsule": {
+          "radius": "999px",
+          "bg": "rgba(255, 255, 255, 0.55)",
+          "rect": {
+            "x": 1158,
+            "y": 4,
+            "w": 110,
+            "h": 36
+          }
+        },
+        "actionsInToolbar": true,
+        "booksTop": null,
+        "title": {
+          "x": 202,
+          "y": 14,
+          "w": 940,
+          "h": 17
+        },
+        "headerActions": null,
+        "scrollW": 1280
+      }
+    },
+    {
+      "name": "after header session 390-dark: no breadcrumb / location context",
+      "ok": true,
+      "detail": {
+        "location": null,
+        "body": "发布审批\nDeepSeek V4.1 Flash · 高\ndemo-shot.png\n38 KB\nimage/png\n下"
+      }
+    },
+    {
+      "name": "after header session 390 dark: capsule hidden, minimal actions fit, no overflow",
+      "ok": true,
+      "detail": {
+        "actions": null,
+        "headerActions": {
+          "x": 295,
+          "y": 0,
+          "w": 44,
+          "h": 44
+        },
+        "toolbar": {
+          "x": 0,
+          "y": 0,
+          "w": 390,
+          "h": 44
+        },
+        "scrollW": 390,
+        "booksTop": null
+      }
+    },
+    {
+      "name": "after header long 390-dark: no breadcrumb / location context",
+      "ok": true,
+      "detail": {
+        "location": null,
+        "body": "协作实验·第 1 环（开发）。…\nDeepSeek V4.1 Flash · 高\n协作实验·第 1 环（开发）。【任务】"
+      }
+    },
+    {
+      "name": "after header long 390-dark: title readable, no truncation at 1280, wide at 390",
+      "ok": true,
+      "detail": {
+        "titleSpan": {
+          "x": 102,
+          "y": 7,
+          "w": 177.9,
+          "h": 17
+        },
+        "title": {
+          "x": 102,
+          "y": 7,
+          "w": 185,
+          "h": 17
+        },
+        "text": "协作实验·第 1 环（开发）。…"
+      }
+    },
+    {
+      "name": "after header long 390 dark: capsule hidden, minimal actions fit, no overflow",
+      "ok": true,
+      "detail": {
+        "actions": null,
+        "headerActions": {
+          "x": 295,
+          "y": 0,
+          "w": 44,
+          "h": 44
+        },
+        "toolbar": {
+          "x": 0,
+          "y": 0,
+          "w": 390,
+          "h": 44
+        },
+        "scrollW": 390,
+        "booksTop": null
+      }
+    },
+    {
+      "name": "after header teams 390 More dark: More sheet contains the global actions with touch targets",
+      "ok": true,
+      "detail": {
+        "morePanel": {
+          "x": 0,
+          "y": 270,
+          "w": 390,
+          "h": 574
+        },
+        "actionsInMore": true,
+        "sound": {
+          "x": 18,
+          "y": 318,
+          "w": 44,
+          "h": 44
+        },
+        "notifications": {
+          "x": 66,
+          "y": 318,
+          "w": 44,
+          "h": 44
+        },
+        "command": {
+          "x": 114,
+          "y": 318,
+          "w": 44,
+          "h": 44
+        }
+      }
+    },
+    {
+      "name": "after header settings 390 More dark: More sheet contains the global actions with touch targets",
+      "ok": true,
+      "detail": {
+        "morePanel": {
+          "x": 0,
+          "y": 270,
+          "w": 390,
+          "h": 574
+        },
+        "actionsInMore": true,
+        "sound": {
+          "x": 18,
+          "y": 318,
+          "w": 44,
+          "h": 44
+        },
+        "notifications": {
+          "x": 66,
+          "y": 318,
+          "w": 44,
+          "h": 44
+        },
+        "command": {
+          "x": 114,
+          "y": 318,
+          "w": 44,
+          "h": 44
+        }
+      }
+    },
+    {
+      "name": "after header session 390-light: no breadcrumb / location context",
+      "ok": true,
+      "detail": {
+        "location": null,
+        "body": "发布审批\nDeepSeek V4.1 Flash · 高\ndemo-shot.png\n38 KB\nimage/png\n下"
+      }
+    },
+    {
+      "name": "after header session 390 light: capsule hidden, minimal actions fit, no overflow",
+      "ok": true,
+      "detail": {
+        "actions": null,
+        "headerActions": {
+          "x": 295,
+          "y": 0,
+          "w": 44,
+          "h": 44
+        },
+        "toolbar": {
+          "x": 0,
+          "y": 0,
+          "w": 390,
+          "h": 44
+        },
+        "scrollW": 390,
+        "booksTop": null
+      }
+    },
+    {
+      "name": "after header long 390-light: no breadcrumb / location context",
+      "ok": true,
+      "detail": {
+        "location": null,
+        "body": "协作实验·第 1 环（开发）。…\nDeepSeek V4.1 Flash · 高\n协作实验·第 1 环（开发）。【任务】"
+      }
+    },
+    {
+      "name": "after header long 390-light: title readable, no truncation at 1280, wide at 390",
+      "ok": true,
+      "detail": {
+        "titleSpan": {
+          "x": 102,
+          "y": 7,
+          "w": 177.9,
+          "h": 17
+        },
+        "title": {
+          "x": 102,
+          "y": 7,
+          "w": 185,
+          "h": 17
+        },
+        "text": "协作实验·第 1 环（开发）。…"
+      }
+    },
+    {
+      "name": "after header long 390 light: capsule hidden, minimal actions fit, no overflow",
+      "ok": true,
+      "detail": {
+        "actions": null,
+        "headerActions": {
+          "x": 295,
+          "y": 0,
+          "w": 44,
+          "h": 44
+        },
+        "toolbar": {
+          "x": 0,
+          "y": 0,
+          "w": 390,
+          "h": 44
+        },
+        "scrollW": 390,
+        "booksTop": null
+      }
+    },
+    {
+      "name": "after header teams 390 More light: More sheet contains the global actions with touch targets",
+      "ok": true,
+      "detail": {
+        "morePanel": {
+          "x": 0,
+          "y": 270,
+          "w": 390,
+          "h": 574
+        },
+        "actionsInMore": true,
+        "sound": {
+          "x": 18,
+          "y": 318,
+          "w": 44,
+          "h": 44
+        },
+        "notifications": {
+          "x": 66,
+          "y": 318,
+          "w": 44,
+          "h": 44
+        },
+        "command": {
+          "x": 114,
+          "y": 318,
+          "w": 44,
+          "h": 44
+        }
+      }
+    },
+    {
+      "name": "after header settings 390 More light: More sheet contains the global actions with touch targets",
+      "ok": true,
+      "detail": {
+        "morePanel": {
+          "x": 0,
+          "y": 270,
+          "w": 390,
+          "h": 574
+        },
+        "actionsInMore": true,
+        "sound": {
+          "x": 18,
+          "y": 318,
+          "w": 44,
+          "h": 44
+        },
+        "notifications": {
+          "x": 66,
+          "y": 318,
+          "w": 44,
+          "h": 44
+        },
+        "command": {
+          "x": 114,
+          "y": 318,
+          "w": 44,
+          "h": 44
+        }
+      }
+    },
+    {
+      "name": "after header long 1024: readable title (not \"…\"), capsule, no breadcrumb, no overflow",
+      "ok": true,
+      "detail": {
+        "titleSpan": {
+          "x": 202,
+          "y": 7,
+          "w": 595.6,
+          "h": 17
+        },
+        "titleText": "协作实验·第 1 环（开发）。【任务】写一个函数 colla",
+        "location": null,
+        "actionsInToolbar": true,
+        "scrollW": 1024
+      }
+    },
+    {
+      "name": "after header long 768: readable title (not \"…\"), capsule, no breadcrumb, no overflow",
+      "ok": true,
+      "detail": {
+        "titleSpan": {
+          "x": 202,
+          "y": 7,
+          "w": 366.6,
+          "h": 17
+        },
+        "titleText": "协作实验·第 1 环（开发）。【任务】写一个函数 colla",
+        "location": null,
+        "actionsInToolbar": true,
+        "scrollW": 768
+      }
+    },
+    {
+      "name": "after header long 767: phone band — mobile nav + More, no capsule, readable title, no overflow",
+      "ok": true,
+      "detail": {
+        "mobileNav": true,
+        "moreLabel": true,
+        "actions": null,
+        "titleSpan": {
+          "x": 102,
+          "y": 7,
+          "w": 538.1,
+          "h": 17
+        },
+        "location": null,
+        "scrollW": 767
+      }
+    },
+    {
+      "name": "after header long 760: phone band — mobile nav + More, no capsule, readable title, no overflow",
+      "ok": true,
+      "detail": {
+        "mobileNav": true,
+        "moreLabel": true,
+        "actions": null,
+        "titleSpan": {
+          "x": 102,
+          "y": 7,
+          "w": 538.1,
+          "h": 17
+        },
+        "location": null,
+        "scrollW": 760
+      }
+    },
+    {
+      "name": "after header long 700: phone band — mobile nav + More, no capsule, readable title, no overflow",
+      "ok": true,
+      "detail": {
+        "mobileNav": true,
+        "moreLabel": true,
+        "actions": null,
+        "titleSpan": {
+          "x": 102,
+          "y": 7,
+          "w": 478.6,
+          "h": 17
+        },
+        "location": null,
+        "scrollW": 700
+      }
+    }
+  ],
+  "skips": [
+    {
+      "phase": "before",
+      "kind": "approval-harness",
+      "state": "expired",
+      "reason": "base a7db4bac4 approval-conversation.harness has no expired branch (falls back to an open decision); expired before/after is covered by the weights harness, and after-only by the branch harness"
+    }
+  ],
+  "consoleErrors": {
+    "before": [],
+    "after": []
+  },
+  "notes": [
+    "BEFORE build is origin/main a7db4bac4 (the rebased base; earlier in the branch history the base was 983849172, before #765/#766).",
+    "Harness `expired` (approval-conversation.harness) is AFTER-ONLY: the base a7db4bac4 harness has no expired branch and falls back to an open decision; expired before/after is covered by the weights harness (weights-expired-* shots and before/after weights expired checks).",
+    "The 760-767px band: Keel singleColumn()/isMobile() are <=767 and pass forceMobile=true, so sg mode() is mobile (not compact drawer): mobile nav + More sheet carry the global actions and the toolbar capsule is not drawn; at >=768 sg compactToolbar (<760) does not apply either. No gap: verified by the long-title 768/767/760/700 probes."
+  ],
+  "summary": {
+    "captures": 122,
+    "checks": 182,
+    "afterChecks": 103,
+    "failed": 0,
+    "afterFailed": 0,
+    "skips": 1
+  }
+}

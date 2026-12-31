@@ -9,7 +9,7 @@
 import { expect, open, test } from "nsh/test";
 import type { DecisionView } from "../data/contract";
 import { store } from "../data/store";
-import { contrastRatio } from "../ui/kit";
+
 import { decisionTimeoutOf } from "./conversation";
 
 const openApp = async (
@@ -240,7 +240,7 @@ test("TUI: 暂停倒计时冻结可见剩余时间，继续后重新按秒走表
   expect(app.texts().find((line) => /^剩余 \d+:\d{2}$/.test(line))).not.toBe(resumed);
 });
 
-test("TUI: 开放审批使用 20px 问题与 kit Button 动作行，作答回显权威状态", async () => {
+test("TUI: 开放审批使用 15px 正文问题与 kit Button 动作行，作答回显权威状态", async () => {
   const app = await openApp();
   await app.waitFor("label:打开会话 发布审批", { timeout: 30_000 });
   await app.press("label:打开会话 发布审批");
@@ -248,7 +248,9 @@ test("TUI: 开放审批使用 20px 问题与 kit Button 动作行，作答回显
   await app.waitFor("id:approval-option-approve");
   await app.waitFor("id:approval-option-hold");
 
-  expect(app.spanStyle("id:approval-question >> text:是否在 22:00–23:00 窗口发布 Keel 0.1.0？").fontSize).toBe(20);
+  // #760: the question is body copy (typeScale.base 15px), not a 20px display
+  // heading that overpowers the decision card; the state title owns the header.
+  expect(app.spanStyle("id:approval-question >> text:是否在 22:00–23:00 窗口发布 Keel 0.1.0？").fontSize).toBe(15);
   // TUI layout is a terminal-cell grid; these checks cover presence and
   // readability only. Pixel row height is certified by approval-layout.test.tsx.
   for (const optionId of ["approve", "hold", "notify"] as const) {
@@ -592,10 +594,20 @@ for (const scheme of ["light", "dark"] as const) {
     await app.press("id:session-row-demo-approval");
     await app.waitFor("text:需要你的确认");
     await app.waitFor("id:approval-option-approve");
-    const surface = app.viewStyle("id:approval-option-approve")?.backgroundColor ?? null;
+    // #760: the recommended option is the sg primary Button as-is, so its
+    // label and the badge on it both take the primary ink (primaryForeground)
+    // while the other options take the foreground ink. A secondary-ink badge
+    // (the pre-#573 bug) would render in the opposite scheme's ink and equal
+    // the outline option's ink. The drawn surface itself is read on a
+    // pixel-reporting target (approval-card-geometry.test.tsx): on the
+    // terminal the sg primary fill is a gradient over the opaque background
+    // token, which `viewStyle` does not report.
+    const optionInk = app.spanStyle("id:approval-option-approve >> text:批准发布")?.color ?? null;
     const badgeInk = app.spanStyle("id:approval-option-approve >> text:推荐")?.color ?? null;
-    expect({ scheme, surface: surface !== null }).toEqual({ scheme, surface: true });
+    const otherInk = app.spanStyle("id:approval-option-hold >> text:暂缓")?.color ?? null;
+    expect({ scheme, optionInk: optionInk !== null }).toEqual({ scheme, optionInk: true });
     expect({ scheme, badgeInk: badgeInk !== null }).toEqual({ scheme, badgeInk: true });
-    expect({ scheme, ratio: contrastRatio(surface!, badgeInk!) >= 4.5 }).toEqual({ scheme, ratio: true });
+    expect({ scheme, badgeMatchesOption: badgeInk === optionInk }).toEqual({ scheme, badgeMatchesOption: true });
+    expect({ scheme, badgeOppositeScheme: badgeInk !== otherInk }).toEqual({ scheme, badgeOppositeScheme: true });
   }, 120_000);
 }

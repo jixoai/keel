@@ -215,7 +215,6 @@
   "shell.breadcrumb.records": "记录",
   "shell.breadcrumb.gone": "页面不可用",
   "shell.breadcrumb.activeSession": "当前会话",
-  "shell.breadcrumb.location": "当前位置",
   "shell.breadcrumb.backToWorkspace": "返回工作台",
   "shell.notifications": "通知",
   "shell.notifications.pending": "通知，%{count} 个待审批",

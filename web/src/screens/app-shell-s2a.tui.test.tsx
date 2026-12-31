@@ -262,7 +262,8 @@ test("TUI: active session exposes NativeShell headerActions and the 1280 three-c
   await app.waitFor("id:composer-input");
 
   // The private headerActions slot carries the critical controls; the
-  // desktop-only location adds context beyond the title.
+  // toolbar title owns the open session's name. The old second breadcrumb
+  // (`工作台 › 发布审批`) is gone (#760): one title, no duplicated context.
   expect(app.shows("id:workspace-header-actions")).toBe(true);
   // The model chip moved into the composer dock (#745): the header carries
   // share and the side-pane toggle only.
@@ -270,8 +271,14 @@ test("TUI: active session exposes NativeShell headerActions and the 1280 three-c
   expect(app.shows("id:composer-model-chip")).toBe(true);
   expect(app.shows("id:workspace-header-share")).toBe(true);
   expect(app.shows("id:workspace-header-side-pane")).toBe(true);
-  expect(app.shows("id:app-chrome-location")).toBe(true);
-  expect(app.texts().join("\n")).toContain("工作台 › 发布审批");
+  expect(app.shows("id:app-chrome-location")).toBe(false);
+  expect(app.texts().join("\n")).not.toContain("工作台 › 发布审批");
+  // The non-critical global actions ride the sg toolbar action capsule on a
+  // desktop (one glass pill beside the title/actions), not the bare header row.
+  expect(app.shows("id:native-toolbar >> id:app-chrome-actions")).toBe(true);
+  expect(app.texts().join("\n")).toContain("声音");
+  expect(app.texts().join("\n")).toContain("通知");
+  expect(app.texts().join("\n")).toContain("命令");
   expect(app.shows("id:native-sidebar")).toBe(true);
   expect(app.shows("id:work-navigation")).toBe(true);
   expect(app.shows("id:workspace-main")).toBe(true);

@@ -47,7 +47,7 @@ import { setStoredIconImagesForTest } from "../../ui/stored-icon";
 import { color } from "../../ui/kit";
 import { KeelMark } from "../../ui/keel-brand";
 import { NativeShell } from "../../ui/solid-glass";
-import { AppHeaderMeta, appRouteTitle, shellLabels } from "../app-chrome";
+import { AppGlobalActions, AppHeaderMeta, appRouteTitle, shellLabels } from "../app-chrome";
 import { mobilePrimaryMax, navigatePrimaryNav, primaryNavItems } from "../books/nav-model";
 import { seedEvidenceChrome } from "../evidence-chrome";
 import { BoardPage, GonePage } from "./page";
@@ -741,6 +741,7 @@ function Harness() {
       brand={{ name: "Keel", logo: <KeelMark size={24} /> }}
       title={appRouteTitle()}
       headerMeta={<AppHeaderMeta />}
+      toolbarActions={windowSize().width <= 767 ? undefined : <AppGlobalActions />}
       labels={shellLabels()}
       contentMode="fill"
       mobileNav={true}

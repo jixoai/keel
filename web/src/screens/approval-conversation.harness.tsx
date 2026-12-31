@@ -7,6 +7,7 @@ import { restoreAppearance } from "../ui/appearance";
 // Scenarios (`host.params.scenario`):
 //
 //   timeout     a decision the server timed out
+//   expired     an open decision whose durable deadline has passed
 //   cancelled   a decision the server cancelled
 //   readonly    an open decision in a frozen session
 //   submitting  an open decision whose answer write never settles
@@ -49,6 +50,20 @@ const decision = (): DecisionView => {
       question: "Release Keel 0.1.0 to production?",
       options: [{ optionId: "approve", label: "Approve release" }],
       status: "timeout",
+    };
+  }
+  if (scenario() === "expired") {
+    return {
+      decisionId: "dec-expired",
+      seq: 1,
+      kind: "confirm",
+      question: "Release Keel 0.1.0 to production?",
+      options: [
+        { optionId: "approve", label: "Approve release" },
+        { optionId: "hold", label: "Hold" },
+      ],
+      status: "open",
+      deadline: Date.now() - 60_000,
     };
   }
   if (scenario() === "cancelled") {
