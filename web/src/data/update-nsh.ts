@@ -53,6 +53,8 @@ function baseStatus(current: string): UpdateStatus {
     state: "idle",
     current,
     latest: "",
+    channel: "stable",
+    prerelease: false,
     notes: "",
     assets: [],
     canInstall: false,

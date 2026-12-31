@@ -6,6 +6,15 @@ name: Release
 # database and no environment. There are no keel-full/keel-lite variants and no
 # PostgreSQL runtime asset: PostgreSQL was removed (issue #749).
 #
+# Two lanes (issue #763):
+#   stable: vX.Y.Z            all five targets, docs/releases/<tag>.md required,
+#                             GitHub Release is the latest stable release.
+#   alpha:  vX.Y.Z-alpha.N    darwin/arm64 + windows/amd64 only, no release-prep
+#                             PR or notes file, notes generated from the commit
+#                             list since the previous release, GitHub Release
+#                             marked prerelease (never `releases/latest`).
+# scripts/release-plan.sh classifies the tag; every job reads its outputs.
+#
 # Nothing is built on a laptop: a tag (or manual dispatch) is the only trigger.
 #
 # Assets land on this repository's Release page. A keel release is published
@@ -18,7 +27,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to publish (e.g. v0.3.0)"
+        description: "Tag to publish (e.g. v0.3.0 or v0.41.0-alpha.1)"
         required: true
       reuse_run_id:
         description: "Optional: reuse native/web build artifacts from this workflow run id"
@@ -33,6 +42,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Classifies the tag before any build: stable vX.Y.Z vs alpha vX.Y.Z-alpha.N,
+  # the base/version pair and the go-build target matrix. A tag that is
+  # neither fails here in seconds instead of after a build, and an invalid
+  # alpha tag (alpha.0, rc, beta, v-less) cannot be published at all.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      base: ${{ steps.plan.outputs.base }}
+      alpha: ${{ steps.plan.outputs.alpha }}
+      targets: ${{ steps.plan.outputs.targets }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+      - name: classify the tag
+        id: plan
+        run: |
+          REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
+          bash scripts/release-plan.sh --tag "$REF" --github-output
+
   # Issue #212: runners are picked by repository variables, never by fixed
   # labels. `MACOS_POOL` holds a JSON array (documented default
   # ["self-hosted","macOS"]); when it is unset the expression falls back to the
@@ -44,6 +75,7 @@ jobs:
   # macOS machine; both ran back to back in the old single job (16.2m + 18.4m
   # in v0.17.0 run 48964530790).
   native-macos:
+    needs: [plan]
     if: ${{ inputs.reuse_run_id == '' }}
     runs-on: ${{ fromJSON(vars.MACOS_POOL || '["macos-15"]') }}
     steps:
@@ -125,10 +157,10 @@ jobs:
           export CARGO_TARGET_DIR="$HOME/.cache/keel/nsh-target-arm64"
           ./scripts/package-native.sh "$RUNNER_TEMP/native-arm64"
           cp cmd/keel/assets/client.tar.gz "$RUNNER_TEMP/client-arm64.tar.gz"
-          REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"; VERSION="${REF#v}"
+          REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"; VERSION="${{ needs.plan.outputs.base }}"
           GOT="$(plutil -extract CFBundleShortVersionString raw "$RUNNER_TEMP/native-arm64/Keel.app/Contents/Info.plist")"
           test "$GOT" = "$VERSION" || {
-            echo "::error::native client arm64 version $GOT != tag $VERSION"
+            echo "::error::native client arm64 version $GOT != base version $VERSION"
             exit 1
           }
           file "$RUNNER_TEMP/native-arm64/Keel.app/Contents/MacOS/Keel"
@@ -153,6 +185,9 @@ jobs:
           }
 
       - name: package the native client (x86_64)
+        # Alpha publishes darwin/arm64 only (issue #763): the x86_64 client is
+        # skipped, which removes ~14m from the alpha critical path.
+        if: ${{ needs.plan.outputs.alpha != 'true' }}
         env:
           NSH_NATIVE_ARCH: x86_64
           CARGO_PROFILE_RELEASE_STRIP: none
@@ -161,10 +196,10 @@ jobs:
           export CARGO_TARGET_DIR="$HOME/.cache/keel/nsh-target-x86_64"
           ./scripts/package-native.sh "$RUNNER_TEMP/native-x86_64"
           cp cmd/keel/assets/client.tar.gz "$RUNNER_TEMP/client-x86_64.tar.gz"
-          REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"; VERSION="${REF#v}"
+          REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"; VERSION="${{ needs.plan.outputs.base }}"
           GOT="$(plutil -extract CFBundleShortVersionString raw "$RUNNER_TEMP/native-x86_64/Keel.app/Contents/Info.plist")"
           test "$GOT" = "$VERSION" || {
-            echo "::error::native client x86_64 version $GOT != tag $VERSION"
+            echo "::error::native client x86_64 version $GOT != base version $VERSION"
             exit 1
           }
           file "$RUNNER_TEMP/native-x86_64/Keel.app/Contents/MacOS/Keel"
@@ -223,6 +258,7 @@ jobs:
 
 
       - uses: actions/upload-artifact@v4
+        if: ${{ needs.plan.outputs.alpha != 'true' }}
         with:
           name: keel-native-client-x86_64
           path: ${{ runner.temp }}/client-x86_64.tar.gz
@@ -242,6 +278,7 @@ jobs:
     # have no POSIX archive/search tools and no usable bash (the WSL stub can
     # win PATH), so nothing in this job is a shell script or a `bash.exe`
     # invocation; every run step uses pwsh.
+    needs: [plan]
     if: ${{ inputs.reuse_run_id == '' }}
     runs-on: ${{ fromJSON(vars.WIN_POOL || '["windows-latest"]') }}
     timeout-minutes: 60
@@ -320,7 +357,7 @@ jobs:
           go run ./scripts/native-client-package package "$env:RUNNER_TEMP/native-windows" "$env:RUNNER_TEMP/client-windows-amd64.zip"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $ref = "${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
-          $version = $ref -replace '^v', ''
+          $version = "${{ needs.plan.outputs.base }}"
           go run ./scripts/native-client-package verify "$env:RUNNER_TEMP/client-windows-amd64.zip" "$version"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-Item "$env:RUNNER_TEMP/client-windows-amd64.zip" | Select-Object Name, Length
@@ -357,6 +394,7 @@ jobs:
 
 
   web-client:
+    needs: [plan]
     if: ${{ inputs.reuse_run_id == '' }}
     runs-on: ubuntu-latest
     steps:
@@ -396,6 +434,11 @@ jobs:
       - name: build the web client
         # A failed web build fails the release: v0.2.0 shipped without its zip
         # because this step was continue-on-error.
+        env:
+          # Alpha stamps the full vX.Y.Z-alpha.N version into the page
+          # (__KEEL_VERSION__) while the source constant and nsh.json stay the
+          # base: the updater's identity is the full version.
+          KEEL_WEB_RELEASE_VERSION: ${{ needs.plan.outputs.version }}
         run: |
           set -euo pipefail
           # 0.11 packages the official nsh-extra module (speech) from Rust/wasm.
@@ -412,7 +455,7 @@ jobs:
           wasm-bindgen --version
           ./scripts/package-web.sh "$RUNNER_TEMP/webdist"
           mkdir -p "$RUNNER_TEMP/web-artifact"
-          REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"; VERSION="${REF#v}"
+          REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"; VERSION="${{ needs.plan.outputs.version }}"
           (cd "$RUNNER_TEMP/webdist" && zip -q -r "$RUNNER_TEMP/web-artifact/keel-web-$VERSION.zip" .)
           # The standalone zip above keeps NSH's full static-hosting tree
           # (raw + .gz + .br sidecars) for browsers/CDNs. The embedded payload
@@ -442,10 +485,20 @@ jobs:
     # The tag must point at the checked-out source and the binary's reported
     # version must equal the tag. It runs before the Go matrix so a wrong tag
     # fails in seconds instead of after five builds.
+    #
+    # Stable (vX.Y.Z): HEAD must equal the tag commit and keel version == tag.
+    # Alpha (vX.Y.Z-alpha.N): the tag commit must be main's HEAD or an ancestor
+    # of it (an alpha tag points straight at main, so it does not have to be
+    # HEAD at build time); the source version constant must still equal the
+    # base X.Y.Z (no bump), and a build stamped with the tag's full version
+    # must report that full version (the identity `keel version` and the
+    # updater compare).
+    needs: [plan]
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.ver.outputs.version }}
       tag: ${{ steps.ver.outputs.tag }}
+      alpha: ${{ steps.ver.outputs.alpha }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -456,15 +509,47 @@ jobs:
           cache: true
       - name: version gate (tag ↔ keel version)
         id: ver
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           REF="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
-          VERSION="${REF#v}"
+          VERSION="${{ needs.plan.outputs.version }}"
+          BASE="${{ needs.plan.outputs.base }}"
+          ALPHA="${{ needs.plan.outputs.alpha }}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=${{ needs.plan.outputs.tag }}" >> "$GITHUB_OUTPUT"
+          echo "alpha=$ALPHA" >> "$GITHUB_OUTPUT"
+          if [ "$ALPHA" = "true" ]; then
+            # The tag commit must be HEAD or an ancestor of main. GitHub's
+            # compare API status is "identical" or "behind" exactly then.
+            STATUS=$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${REF}" --jq '.status') || {
+              echo "::error::cannot compare $REF with main"
+              exit 1
+            }
+            case "$STATUS" in
+              identical|behind) ;;
+              *)
+                echo "::error::alpha tag $REF must point at main or an ancestor of main (compare main...$REF = $STATUS)"
+                exit 1
+                ;;
+            esac
+            SOURCE="$(go run ./cmd/keel version | sed -n 's/^keel //p' | head -1)"
+            if [ "$SOURCE" != "$BASE" ]; then
+              echo "::error::alpha tag $REF carries base $BASE but the source version constant reports '$SOURCE' — alpha does not bump the version constant"
+              exit 1
+            fi
+            BUILT="$(go run -ldflags "-X main.version=$VERSION" ./cmd/keel version | sed -n 's/^keel //p' | head -1)"
+            if [ "$BUILT" != "$VERSION" ]; then
+              echo "::error::alpha build stamped with $VERSION reports '$BUILT'"
+              exit 1
+            fi
+            echo "✓ alpha tag $REF is on main, source constant $SOURCE == base $BASE, stamped build reports $BUILT"
+            exit 0
+          fi
           if [ "$(git rev-parse HEAD)" != "$(git rev-parse "${REF}^{commit}")" ]; then
             echo "::error::$REF does not point at the checked-out source"
             exit 1
           fi
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
           BUILT="$(go run ./cmd/keel version | sed -n 's/^keel //p' | head -1)"
           if [ "$BUILT" != "$VERSION" ]; then
             echo "::error::tag v$VERSION ≠ reported version '$BUILT' — bump the version constant before tagging"
@@ -477,22 +562,18 @@ jobs:
     # serial loop. Each leg builds exactly one target, so nothing is built
     # twice; the matrix has no `continue-on-error` and no allowed failure, and a
     # failed leg fails the release (the aggregator only runs when every leg
-    # succeeded).
-    needs: [version-gate, native-macos, native-windows, web-client]
+    # succeeded). The alpha channel narrows the matrix to darwin/arm64 +
+    # windows/amd64 (needs.plan.outputs.targets).
+    needs: [plan, version-gate, native-macos, native-windows, web-client]
     # The version gate must also pass: it reads the tag and the built
     # version before the matrix starts, so a wrong tag has to fail here,
     # not after five builds. `always()` keeps the aggregator informative
     # when a leg fails, but a failed gate must not be skipped over.
-    if: ${{ always() && needs.version-gate.result == 'success' && (inputs.reuse_run_id != '' || (needs.native-macos.result == 'success' && needs.native-windows.result == 'success' && needs.web-client.result == 'success')) }}
+    if: ${{ always() && needs.plan.result == 'success' && needs.version-gate.result == 'success' && (inputs.reuse_run_id != '' || (needs.native-macos.result == 'success' && needs.native-windows.result == 'success' && needs.web-client.result == 'success')) }}
     strategy:
       fail-fast: false
       matrix:
-        target:
-          - { goos: linux, goarch: amd64 }
-          - { goos: linux, goarch: arm64 }
-          - { goos: darwin, goarch: arm64 }
-          - { goos: darwin, goarch: amd64 }
-          - { goos: windows, goarch: amd64 }
+        target: ${{ fromJSON(needs.plan.outputs.targets) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -538,9 +619,13 @@ jobs:
           gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n keel-web -D "$RUNNER_TEMP/web-client"
           case "${{ matrix.target.goos }}" in
             darwin)
-              for name in keel-native-client-arm64 keel-native-client-x86_64; do
-                gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n "$name" -D "$RUNNER_TEMP/native-client"
-              done
+              if [ "${{ needs.plan.outputs.alpha }}" = "true" ]; then
+                gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n keel-native-client-arm64 -D "$RUNNER_TEMP/native-client"
+              else
+                for name in keel-native-client-arm64 keel-native-client-x86_64; do
+                  gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n "$name" -D "$RUNNER_TEMP/native-client"
+                done
+              fi
               ;;
             windows)
               if ! gh run download "${{ inputs.reuse_run_id }}" --repo "$GITHUB_REPOSITORY" -n keel-native-client-windows -D "$RUNNER_TEMP/native-client"; then
@@ -559,7 +644,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/reused-web"
           tar -xzf "$RUNNER_TEMP/web-client/web.tar.gz" -C "$RUNNER_TEMP/reused-web"
-          node scripts/inject-web-version.mjs --verify "$RUNNER_TEMP/reused-web"
+          node scripts/inject-web-version.mjs --verify "$RUNNER_TEMP/reused-web" --expected "${{ needs.version-gate.outputs.version }}"
       - name: build the single keel binary (${{ matrix.target.goos }}/${{ matrix.target.goarch }})
         env:
           NATIVE_CLIENT_DIR: ${{ runner.temp }}/native-client
@@ -646,8 +731,8 @@ jobs:
     # reported, applies the size guardrails, writes SHA256SUMS.txt and
     # publishes. Fail-closed: it requires every go-build leg and the
     # version-gate to have succeeded.
-    needs: [version-gate, go-build, web-client]
-    if: ${{ always() && needs.version-gate.result == 'success' && needs.go-build.result == 'success' }}
+    needs: [plan, version-gate, go-build, web-client]
+    if: ${{ always() && needs.plan.result == 'success' && needs.version-gate.result == 'success' && needs.go-build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -680,7 +765,12 @@ jobs:
           set -euo pipefail
           VERSION="${{ needs.version-gate.outputs.version }}"
           mkdir -p dist
-          cp "$RUNNER_TEMP/web-client"/keel-web-*.zip "dist/keel-web-$VERSION.zip"
+          # Alpha publishes the two platform archives + SHA256SUMS.txt only
+          # (issue #763): the standalone web zip is a stable-only asset. The
+          # embedded web.tar.gz is still built and embedded in both binaries.
+          if [ "${{ needs.plan.outputs.alpha }}" != "true" ]; then
+            cp "$RUNNER_TEMP/web-client"/keel-web-*.zip "dist/keel-web-$VERSION.zip"
+          fi
           test -f "$RUNNER_TEMP/web-client/web.tar.gz"
           ls -lh dist "$RUNNER_TEMP/web-client"
 
@@ -761,10 +851,28 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           TAG="${{ needs.version-gate.outputs.tag }}"
+          VERSION="${{ needs.version-gate.outputs.version }}"
+          ALPHA="${{ needs.plan.outputs.alpha }}"
+          if [ "$ALPHA" = "true" ]; then
+            # Alpha: a prerelease that never occupies releases/latest and is
+            # skipped by the stable installers and the stable update channel.
+            # Notes are generated from the real commit list since the previous
+            # release (no docs/releases/<tag>.md is required).
+            NOTES_FILE="$RUNNER_TEMP/alpha-notes.md"
+            bash scripts/release-alpha-notes.sh "$TAG" "$VERSION" > "$NOTES_FILE"
+            echo "using generated alpha notes ($(wc -l < "$NOTES_FILE") lines)"
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
+              --title "keel $VERSION (alpha)" --notes-file "$NOTES_FILE" \
+              --prerelease --verify-tag || \
+              gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease
+            exit 0
+          fi
           NOTES_FILE="docs/releases/$TAG.md"
-          # Every release must ship its own changelog, so the tagged tree is the
-          # only source of the release body. There is deliberately no generic
+          # Every stable release must ship its own changelog, so the tagged tree is
+          # the only source of the release body. There is deliberately no generic
           # fallback: a tag without its notes file is a broken release.
           if [ ! -f "$NOTES_FILE" ]; then
             echo "::error::missing $NOTES_FILE — every release must ship its changelog"
@@ -772,5 +880,5 @@ jobs:
             exit 1
           fi
           echo "using release notes from $NOTES_FILE"
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "keel ${{ needs.version-gate.outputs.version }}" --notes-file "$NOTES_FILE" --verify-tag || \
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "keel $VERSION" --notes-file "$NOTES_FILE" --verify-tag || \
             gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber

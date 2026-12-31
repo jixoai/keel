@@ -18,12 +18,14 @@ SHA 才有意义。
 | HarnessAPI 版本 | `harnessapi.APIVersion` | `/v1` 契约；客户端只锁 major 并查 `/v1/capabilities` |
 
 常量上方的注释写明了这个区分（`cmd/keel/main.go:29`），`printVersion` 渲染 `keel <version>`
-以及构建信息（`cmd/keel/main.go:193`）。改产品版本是一次源码变更：像其他改动一样提交、评审、打 tag。
+以及构建信息（`cmd/keel/main.go:194`）。改产品版本是一次源码变更：像其他改动一样提交、评审、打 tag。
 
 ## 2. tag 是触发器，门禁先跑
 
-发布工作流由 `v*` tag（或显式指定 tag 的手工 dispatch）触发。在构建任何东西之前，它先把 tag 与
-二进制自己的报告比对：
+发布工作流由 `v*` tag（或显式指定 tag 的手工 dispatch）触发。构建之前先由 `plan` job 分类
+tag（`scripts/release-plan.sh`）：
+- **稳定 `vX.Y.Z`**：五个目标，必须提供 `docs/releases/<tag>.md`；门禁把 tag 与二进制自己的
+  报告比对：
 
 ```bash
 # 门禁在本地做的事
@@ -31,14 +33,22 @@ go run ./cmd/keel version          # 输出：keel 0.12.0
 # tag 必须是 v + 这个数字，否则在发布前失败
 ```
 
-门禁在 `.github/workflows/release.yml` 的 `version gate (tag ↔ keel version)` 步骤：解析
+- **alpha `vX.Y.Z-alpha.N`**（issue #763）：只构建 darwin/arm64 与 windows/amd64；不需要 release-prep
+  PR、不 bump 版本常量、不需要 notes 文件。tag 提交必须是 main 的 HEAD 或 main 的祖先；源码常量必须
+  等于 base `X.Y.Z`；用完整 `X.Y.Z-alpha.N` 版本打出来的二进制必须报告这个完整版本（`keel version`、
+  更新器和归档名都用完整版本）。GitHub Release 标为 prerelease（`--prerelease`）、标题
+  `keel <version> (alpha)`、notes 自动取自上一版本以来的 commit 列表；它永远不会成为
+  `releases/latest`。`scripts/release-alpha.sh [N]` 给 origin/main 打 tag 并推送。
+
+稳定门禁在 `.github/workflows/release.yml` 的 `version gate (tag ↔ keel version)` 步骤：解析
 `go run ./cmd/keel version` 的输出，tag 与报告版本不一致即中止，
 并提示「先 bump 版本常量再打 tag」（同一步骤）。一个对二进制撒谎的 tag
 比一次红色构建更糟。
 
 ## 3. 一个 tag 发布什么
 
-每个 tag 只发布一个平台归档、一份网页客户端 zip 与一份校验和文件：
+稳定 tag 发布每个平台一个归档、一份网页客户端 zip 与一份校验和文件；alpha tag 只发布
+darwin/arm64 与 windows/amd64 两个归档加 `SHA256SUMS.txt`：
 
 | 产物 | 构建 | 内容 |
 |---|---|---|---|
@@ -56,6 +66,12 @@ go run ./cmd/keel version          # 输出：keel 0.12.0
 单一二进制比旧精简版大，因为它链接了 SQLite；已退役的 `keel-lite` 归档
 （macOS arm64 51.4 MB）是最接近的历史参照。`keel-*` 归档超过 64 MiB 时发布失败
 （`.github/workflows/release.yml`）。
+
+**Alpha 发布**（`vX.Y.Z-alpha.N`，issue #763）只发布
+`keel-<version>-darwin-arm64.tar.gz`、`keel-<version>-windows-amd64.zip` 与
+`SHA256SUMS.txt`——没有 Linux、没有 darwin/amd64、没有独立网页 zip；网页客户端仍会构建并内嵌进
+两个二进制。它们是 GitHub prerelease，`releases/latest`、一行安装脚本与稳定更新通道都会跳过；
+`keel update --channel alpha`（或 `KEEL_UPDATE_CHANNEL=alpha`）跟随仓库的 Atom release feed。
 
 **v0.9.2 及更早是多变体发布。** 它们的 `keel-full`、`keel-lite`、`keel-pg-*` 资产仍
 留在旧 Release 页，但不再构建或更新。任何这类安装都必须从单一 `keel` 归档重装；更新器

@@ -13,6 +13,7 @@ func TestSettingsRoundTrip(t *testing.T) {
 	want := Settings{
 		MirrorURL:   "https://gh-proxy.com",
 		ManifestURL: "https://example.com/keel/latest.json",
+		Channel:     "alpha",
 	}
 	if err := SaveSettings(home, want); err != nil {
 		t.Fatal(err)
@@ -49,7 +50,7 @@ func TestSettingsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.MirrorURL != "https://mirror.example/?url={url}" || got.ManifestURL != "" {
+	if got.MirrorURL != "https://mirror.example/?url={url}" || got.ManifestURL != "" || got.Channel != "" {
 		t.Fatalf("overwritten settings=%+v", got)
 	}
 }
@@ -70,6 +71,7 @@ func TestSaveSettingsRejectsInsecureURLs(t *testing.T) {
 		{MirrorURL: "http://mirror.example"},
 		{ManifestURL: "http://example.com/releases"},
 		{MirrorURL: "not a url"},
+		{Channel: "nightly"},
 	} {
 		if err := SaveSettings(home, settings); err == nil {
 			t.Fatalf("accepted invalid settings %+v", settings)

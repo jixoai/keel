@@ -169,6 +169,7 @@ Environment (serve, daemon; operational only):
 Environment (update):
   KEEL_UPDATE_MANIFEST     release page / custom manifest (persisted update.json wins)
   KEEL_UPDATE_MIRROR       gh-proxy prefix or {url} template for GitHub URLs
+  KEEL_UPDATE_CHANNEL      update channel: stable (default) or alpha
   KEEL_DOWNLOAD_MIRROR     alias for the updater download mirror
   KEEL_GH_PROXY            alias for KEEL_DOWNLOAD_MIRROR
   KEEL_HOME                install state dir (update.json, runtime, data)

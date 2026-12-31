@@ -19,13 +19,16 @@ so a published SHA means something.
 | HarnessAPI version | `harnessapi.APIVersion` | the `/v1` contract; a client pins the major and asks `/v1/capabilities` |
 
 The comment above the constant states the separation (`cmd/keel/main.go:29`), and `printVersion`
-renders `keel <version>` plus build facts (`cmd/keel/main.go:193`). Bumping the product version is
+renders `keel <version>` plus build facts (`cmd/keel/main.go:194`). Bumping the product version is
 a source change: it is committed, reviewed and tagged like any other.
 
 ## 2. The tag is the trigger, and the gate runs first
 
-The release workflow fires on a `v*` tag (or a manual dispatch with an explicit tag). Before anything
-is built, it compares the tag to the binary's own report:
+The release workflow fires on a `v*` tag (or a manual dispatch with an explicit tag). A `plan` job
+classifies the tag before anything is built (`scripts/release-plan.sh`):
+
+- **stable `vX.Y.Z`**: all five targets, `docs/releases/<tag>.md` required. Before building, the
+  gate compares the tag to the binary's own report:
 
 ```bash
 # what the gate does, locally
@@ -33,15 +36,24 @@ go run ./cmd/keel version          # prints: keel 0.12.0
 # tag must be v + that number, or the run fails before publishing
 ```
 
-The gate is the `version gate (tag ↔ keel version)` step in
+- **alpha `vX.Y.Z-alpha.N`** (issue #763): darwin/arm64 + windows/amd64 only, no release-prep PR,
+  no version bump, no notes file. The tag commit must be main's HEAD or an ancestor of main, the
+  source constant must equal the base `X.Y.Z`, and a build stamped with the full `X.Y.Z-alpha.N`
+  version must report that full version (`keel version`, the updater and the archive name all carry
+  the full version). The GitHub Release is a prerelease (`--prerelease`), titled
+  `keel <version> (alpha)`, with notes generated from the commit list since the previous release;
+  it never becomes `releases/latest`. `scripts/release-alpha.sh [N]` tags origin/main and pushes.
+
+The stable gate is the `version gate (tag ↔ keel version)` step in
 `.github/workflows/release.yml`: `go run ./cmd/keel version` is parsed, and a mismatch between the tag
 and the reported version aborts the run with "bump the version constant before tagging"
 (the same `version gate` step). A tag that lies about the binary is worse than a red build.
 
 ## 3. What a tag publishes
 
-A tag publishes one `keel` archive per platform, one web-client zip and one
-checksum file:
+A stable tag publishes one `keel` archive per platform, one web-client zip and one
+checksum file; an alpha tag publishes only the darwin/arm64 and windows/amd64
+archives plus `SHA256SUMS.txt`:
 
 | Asset | Build | Contents |
 |---|---|---|---|
@@ -62,6 +74,14 @@ The single binary is larger than the old thin artifact because it links SQLite;
 the retired `keel-lite` archive (51.4 MB on macOS arm64) is the closest
 historical reference. The release fails when a `keel-*` archive exceeds 64 MiB
 (`.github/workflows/release.yml`).
+
+**Alpha releases** (`vX.Y.Z-alpha.N`, issue #763) publish only
+`keel-<version>-darwin-arm64.tar.gz`, `keel-<version>-windows-amd64.zip` and
+`SHA256SUMS.txt` — no Linux, no darwin/amd64, no standalone web zip. The web
+client is still built and embedded in both binaries. They are GitHub
+prereleases and are skipped by `releases/latest`, the one-line installers and
+the stable update channel; `keel update --channel alpha` (or
+`KEEL_UPDATE_CHANNEL=alpha`) follows the repository's Atom release feed.
 
 **v0.9.2 and earlier are multi-variant releases.** Their `keel-full`,
 `keel-lite`, `keel-pg-*` assets remain on the old Release pages but are no

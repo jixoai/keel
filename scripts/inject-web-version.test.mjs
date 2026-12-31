@@ -252,8 +252,21 @@ test("verify CLI: a reused payload from another tag is refused", () => {
   assert.equal(wrong.status, 1);
   assert.match(wrong.stderr, /refusing to publish a reused artifact from another tag/);
 
+  // Alpha: a payload stamped with alpha.1 is refused when the release being
+  // published is alpha.2 (the reusable artifact must carry the full version).
+  writeFileSync(info, `globalThis.__KEEL_VERSION__="${repoVersion}-alpha.1";\n`);
+  const alphaWrong = runCli(["--verify", dir, "--expected", `${repoVersion}-alpha.2`]);
+  assert.equal(alphaWrong.status, 1);
+  assert.match(alphaWrong.stderr, /refusing to publish a reused artifact from another tag/);
+  const alphaRight = runCli(["--verify", dir, "--expected", `${repoVersion}-alpha.1`]);
+  assert.equal(alphaRight.status, 0);
+  assert.ok(
+    alphaRight.stdout.includes(`payload version ${repoVersion}-alpha.1 matches`),
+    `verify stdout should name alpha.1: ${alphaRight.stdout}`,
+  );
+
   writeFileSync(info, `globalThis.__KEEL_VERSION__="${repoVersion}";\n`);
-  const right = runCli(["--verify", dir]);
+  const right = runCli(["--verify", dir, "--expected", repoVersion]);
   assert.equal(right.status, 0);
   assert.ok(
     right.stdout.includes(`payload version ${repoVersion} matches`),
@@ -279,6 +292,24 @@ test("check CLI: a symlinked script path still runs the gate", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("alpha release stamping: full alpha version goes into the page while the source constant stays the base", () =>
+  withFixture({}, ({ root, outDir, webRoot }) => {
+    const result = injectWebVersion({ root, outDir, nshVersion: "0.8.1", releaseVersion: "9.9.9-alpha.2" });
+    assert.equal(result.productVersion, "9.9.9");
+    assert.equal(result.releaseVersion, "9.9.9-alpha.2");
+    const facts = readFileSync(path.join(webRoot, BUILD_INFO_FILE), "utf8");
+    assert.match(facts, /globalThis\.__KEEL_VERSION__="9\.9\.9-alpha\.2"/);
+    // A release version that is not the source version or an alpha of it is refused.
+    assert.throws(
+      () => injectWebVersion({ root, outDir, nshVersion: "0.8.1", releaseVersion: "9.9.8-alpha.1" }),
+      /neither the source version/,
+    );
+    assert.throws(
+      () => injectWebVersion({ root, outDir, nshVersion: "0.8.1", releaseVersion: "9.9.10" }),
+      /neither the source version/,
+    );
+  }));
 
 let passed = 0;
 let failed = 0;

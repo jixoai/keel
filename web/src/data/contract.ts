@@ -1560,7 +1560,7 @@ export interface SettingsApi {
   updateStatus(): Promise<UpdateStatus>;
   checkUpdate(): Promise<UpdateStatus>;
   applyUpdate(): Promise<UpdateStatus>;
-  saveUpdateSettings(settings: { mirrorUrl?: string; manifestUrl?: string }): Promise<UpdateStatus>;
+  saveUpdateSettings(settings: { mirrorUrl?: string; manifestUrl?: string; channel?: "stable" | "alpha" }): Promise<UpdateStatus>;
   /** Re-ask the input an earlier turn answered: a new user.message carrying
    * retryOf, plus a run. The ledger only grows. */
   retryTurn(sessionId: string, turnId: string): Promise<RetryResult>;

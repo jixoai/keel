@@ -35,6 +35,8 @@ export interface UpdateStatus {
   state: UpdateState;
   current: string;
   latest: string;
+  channel: "stable" | "alpha";
+  prerelease: boolean;
   notes: string;
   assets: UpdateAsset[];
   canInstall: boolean;
@@ -54,7 +56,7 @@ export interface UpdateApi {
   updateStatus(): Promise<UpdateStatus>;
   checkUpdate(): Promise<UpdateStatus>;
   applyUpdate(): Promise<UpdateStatus>;
-  saveUpdateSettings(settings: { mirrorUrl?: string; manifestUrl?: string }): Promise<UpdateStatus>;
+  saveUpdateSettings(settings: { mirrorUrl?: string; manifestUrl?: string; channel?: "stable" | "alpha" }): Promise<UpdateStatus>;
 }
 
 const STATES: UpdateState[] = [
@@ -110,6 +112,8 @@ export function parseUpdateStatus(raw: unknown): UpdateStatus {
     state,
     current: text(body.current),
     latest: text(body.latest),
+    channel: body.channel === "alpha" ? "alpha" : "stable",
+    prerelease: bool(body.prerelease),
     notes: text(body.notes),
     assets,
     canInstall: bool(body.canInstall),
@@ -168,6 +172,7 @@ export const updateBusy = signal(false);
 export const updateError = signal<string | null>(null);
 export const updateMirrorDraft = signal("");
 export const updateManifestDraft = signal("");
+export const updateChannelDraft = signal<"stable" | "alpha">("stable");
 
 /** Record a status answer and its editable mirror/manifest values. */
 export function setUpdateStatus(raw: unknown): UpdateStatus {
@@ -175,6 +180,7 @@ export function setUpdateStatus(raw: unknown): UpdateStatus {
   updateStatus.set(parsed);
   updateMirrorDraft.set(parsed.mirrorUrl);
   updateManifestDraft.set(parsed.manifestUrl);
+  updateChannelDraft.set(parsed.channel);
   updateError.set(parsed.error || null);
   return parsed;
 }
@@ -185,6 +191,7 @@ export function resetUpdateState(): void {
   updateError.set(null);
   updateMirrorDraft.set("");
   updateManifestDraft.set("");
+  updateChannelDraft.set("stable");
 }
 
 function messageOf(error: unknown): string {
@@ -215,15 +222,17 @@ export function checkForUpdates(api: UpdateApi): Promise<UpdateStatus> {
   return runOperation(api, () => api.checkUpdate());
 }
 
-/** Save the two address fields as one settings write. Omitted fields keep the
- * server's current value. */
+/** Save the two address fields and the channel as one settings write. Omitted
+ * fields keep the server's current value. */
 export function saveUpdateSettings(api: UpdateApi): Promise<UpdateStatus> {
   const mirror = updateMirrorDraft().trim();
   const manifest = updateManifestDraft().trim();
+  const channel = updateChannelDraft();
   return runOperation(api, () =>
     api.saveUpdateSettings({
       ...(mirror ? { mirrorUrl: mirror } : { mirrorUrl: "" }),
       ...(manifest ? { manifestUrl: manifest } : { manifestUrl: "" }),
+      channel,
     }),
   );
 }

@@ -38,6 +38,8 @@ type Status struct {
 	State           State      `json:"state"`
 	Current         string     `json:"current"`
 	Latest          string     `json:"latest,omitempty"`
+	Channel         string     `json:"channel"`
+	Prerelease      bool       `json:"prerelease,omitempty"`
 	Notes           string     `json:"notes,omitempty"`
 	Assets          []Asset    `json:"assets,omitempty"`
 	AssetStem       string     `json:"assetStem,omitempty"`
@@ -73,6 +75,7 @@ func NewManager(opts Options) *Manager {
 	m.status = Status{
 		State:       StateIdle,
 		Current:     strings.TrimPrefix(strings.TrimSpace(opts.CurrentVersion), "v"),
+		Channel:     string(m.updater.EffectiveChannel()),
 		MirrorURL:   m.updater.EffectiveMirrorURL(),
 		ManifestURL: m.updater.EffectiveManifestURL(),
 	}
@@ -210,6 +213,7 @@ func (m *Manager) SaveSettings(settings Settings) (Status, error) {
 	}
 	m.status.MirrorURL = m.updater.EffectiveMirrorURL()
 	m.status.ManifestURL = m.updater.EffectiveManifestURL()
+	m.status.Channel = string(m.updater.EffectiveChannel())
 	m.status.Error = ""
 	return cloneStatus(m.status), nil
 }
@@ -247,6 +251,10 @@ func (m *Manager) mergeResult(result Result) {
 	if result.Latest != "" {
 		m.status.Latest = result.Latest
 	}
+	if result.Channel != "" {
+		m.status.Channel = result.Channel
+	}
+	m.status.Prerelease = result.Prerelease
 	m.status.Notes = result.Notes
 	m.status.Assets = append([]Asset(nil), result.Assets...)
 	m.status.AssetStem = result.AssetStem

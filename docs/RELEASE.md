@@ -4,6 +4,75 @@ The release workflow (`.github/workflows/release.yml`) publishes one `keel`
 archive per platform, one web-client zip, and one checksum file. A tag is the
 only trigger; nothing is built from a laptop.
 
+## Alpha channel (issue #763)
+
+Alongside the stable `vX.Y.Z` lane there is a fast **alpha channel** for
+previews. An alpha tag is `v<base>-alpha.<N>` (for example
+`v0.41.0-alpha.1`) where `<base>` is `cmd/keel/main.go`'s `version` constant on
+main and `N` is a positive serial. The tag points straight at a main commit:
+no release-prep PR, no version bump, no hand-written
+`docs/releases/<tag>.md`.
+
+One command from a clean checkout:
+
+```bash
+./scripts/release-alpha.sh          # next serial, tags origin/main and pushes
+./scripts/release-alpha.sh --dry-run
+./scripts/release-alpha.sh 3        # explicit serial (must be > existing max)
+```
+
+Manual form (same effect):
+
+```bash
+git fetch origin main
+base=$(git show origin/main:cmd/keel/main.go | sed -n 's/^var version = "\(.*\)"$/\1/p')
+git tag -a "v${base}-alpha.1" origin/main -m "keel ${base} alpha 1"
+git push origin "refs/tags/v${base}-alpha.1"
+
+# or dispatch an existing tag:
+gh workflow run release.yml -f tag=v${base}-alpha.1
+```
+
+What the alpha mode does differently (`scripts/release-plan.sh` classifies the
+tag before any build):
+
+- **Targets**: only `darwin/arm64` and `windows/amd64` (native macOS packages
+  arm64 only, skipping the x86_64 client; go-build runs two legs instead of
+  five). `native-windows` and `web-client` still run; the web payload must stay
+  embedded in both binaries.
+- **Assets**: `keel-<version>-darwin-arm64.tar.gz`,
+  `keel-<version>-windows-amd64.zip`, `SHA256SUMS.txt` — no standalone
+  `keel-web-<version>.zip`.
+- **Version gate**: the tag commit must be main's HEAD or an ancestor of main,
+  the source version constant must equal the base `X.Y.Z` (alpha never bumps
+  it), and the build is stamped with the full `X.Y.Z-alpha.N` version
+  (`main.version`, archive names, `keel version`, Info.plist, runtime dir and
+  the updater's `CurrentVersion` all carry the full version; only the native
+  client manifest stays at the base because `web/nsh.json` is not bumped). A
+  wrong base, a wrong stamp or an off-main tag fails in seconds.
+- **Publish**: GitHub Release marked `--prerelease`, title
+  `keel <version> (alpha)`, notes generated from the real commit list since the
+  previous release (`scripts/release-alpha-notes.sh`). Because it is a
+  prerelease it never becomes `releases/latest`: the one-line installers and
+  the stable `keel update` channel ignore it. `keel update --channel alpha`
+  compares the full version, so installing `alpha.1` reports up-to-date until
+  `alpha.2` exists; switching back to the stable channel offers the stable
+  release of the same base.
+
+Stable `vX.Y.Z` releases are unchanged: five targets, the
+`docs/releases/vX.Y.Z.md` notes file required (hard failure when absent), and
+the title `keel <version>`. An alpha tag can never enter the stable path, and
+a `vX.Y.Z` tag never uses alpha assets.
+
+**Expected duration.** The v0.40.0 stable run (52933925878) took 43.9 minutes
+wall; the critical path was `native-macos` 33.7m (arm64 18.0m + x86_64 14.0m
+serial) and `native-windows` 28.1m, with `web-client` 7.8m and `release` 1.9m.
+Alpha drops the x86_64 client (14.0m) and three go-build legs (matrix 2.5m →
+~2.9m), so the expected wall is about **33m** (arm64 native ~18m dominates;
+Windows ~28m and web ~8m run in parallel). A cold-cache build can be longer;
+the more important saving is process (no prep PR, squash, notes review or
+version bump).
+
 ## One artifact per platform
 
 | Asset | Build | Embedded |
@@ -152,9 +221,30 @@ signed manifest is future work.
 The desktop product exposes the same updater at **Settings → About → Update**
 (`/v1/settings/update/*`, behind `update.read` / `update.manage`): current and
 latest version, release notes, download progress and the
-staged/installing/restart-required/error states. The mirror and an optional
-manifest persist in `$KEEL_HOME/update.json`; `--manifest` and
-`KEEL_UPDATE_MANIFEST` override the default release page for one run.
+staged/installing/restart-required/error states. The mirror, an optional
+manifest and the **update channel** persist in `$KEEL_HOME/update.json`;
+`--manifest` and `KEEL_UPDATE_MANIFEST` override the default release page for
+one run.
+
+### Update channels (`stable` / `alpha`)
+
+`keel update --channel alpha`, `KEEL_UPDATE_CHANNEL=alpha`, or the persisted
+`update.json` `channel` (precedence: flag > persisted > env > stable; default
+stable; an unknown value fails the check, including an invalid persisted
+`channel`). The stable channel keeps reading `/releases/latest` and reports a
+prerelease document as not-an-update (never installs it). The alpha channel
+reads the repository's Atom release feed
+(`https://github.com/jixoai/keel/releases.atom`) — no token, no API 60/h
+limit; GitHub lists only the latest 10 releases, so if ten newer releases push
+an alpha out of the feed the check reports that rather than "up to date" — and
+selects the highest `vX.Y.Z-alpha.N` in the configured repository (links on
+another host or repository are refused). Asset and checksum URLs are still
+built from the configured release prefix, so mirrors apply once and feed URLs
+are never downloaded. Only `darwin/arm64` and `windows/amd64` are installable
+on the alpha lane; other platforms see the tag with `canInstall=false`.
+`keel update --check [--json]` reports the channel and whether the candidate is
+a prerelease. The one-line installers stay on stable (`releases/latest` never
+returns a prerelease); there is no installer alpha flag.
 
 On a native NSH host whose app declares an `updater` block, the About card
 delegates to `nsh/updater`: that path verifies the signed manifest whose origin

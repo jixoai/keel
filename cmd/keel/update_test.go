@@ -83,6 +83,106 @@ func TestRunUpdateRefusesDowngrade(t *testing.T) {
 	}
 }
 
+func TestRunUpdateAlphaChannelCheck(t *testing.T) {
+	t.Setenv("KEEL_HOME", t.TempDir())
+	// Alpha publishes darwin/arm64 and windows/amd64 only (issue #763); pin
+	// the updater platform so this test exercises the alpha lane on any host,
+	// including the Linux CI runners.
+	previousPlatform := updatePlatform
+	updatePlatform = func() (string, string) { return "darwin", "arm64" }
+	t.Cleanup(func() { updatePlatform = previousPlatform })
+	asset := "keel-0.40.0-alpha.2-darwin-arm64.tar.gz"
+	feed := `<?xml version="1.0" encoding="UTF-8"?>` +
+		`<feed xmlns="http://www.w3.org/2005/Atom">` +
+		`<entry><link rel="alternate" href="https://github.com/jixoai/keel/releases/tag/v0.40.0-alpha.1"/></entry>` +
+		`<entry><link rel="alternate" href="https://github.com/jixoai/keel/releases/tag/v0.40.0-alpha.2"/></entry>` +
+		`</feed>`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/jixoai/keel/releases.atom":
+			_, _ = w.Write([]byte(feed))
+		case "/jixoai/keel/releases/download/v0.40.0-alpha.2/SHA256SUMS.txt":
+			_, _ = w.Write([]byte(strings.Repeat("a", 64) + "  " + asset + "\n"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	manifest := srv.URL + "/jixoai/keel/releases/latest"
+
+	// --channel alpha reports the channel and that the release is a prerelease.
+	var out, errOut bytes.Buffer
+	code := runUpdateCmd([]string{"--check", "--channel", "alpha", "--manifest", manifest}, &out, &errOut)
+	if code != 0 {
+		t.Fatalf("exit=%d stderr=%s", code, errOut.String())
+	}
+	got := out.String()
+	for _, want := range []string{"alpha channel", "prerelease", "0.40.0-alpha.2", "available"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("output=%q missing %q", got, want)
+		}
+	}
+
+	// --json carries channel and prerelease as fields.
+	out.Reset()
+	code = runUpdateCmd([]string{"--check", "--json", "--channel", "alpha", "--manifest", manifest}, &out, &errOut)
+	if code != 0 {
+		t.Fatalf("json exit=%d stderr=%s", code, errOut.String())
+	}
+	var result struct {
+		Channel    string `json:"channel"`
+		Prerelease bool   `json:"prerelease"`
+		Latest     string `json:"latest"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &result); err != nil {
+		t.Fatalf("json=%q: %v", out.String(), err)
+	}
+	if result.Channel != "alpha" || !result.Prerelease || result.Latest != "0.40.0-alpha.2" {
+		t.Fatalf("result=%+v", result)
+	}
+
+	// KEEL_UPDATE_CHANNEL selects the same lane without a flag.
+	t.Setenv("KEEL_UPDATE_CHANNEL", "alpha")
+	out.Reset()
+	code = runUpdateCmd([]string{"--check", "--manifest", manifest}, &out, &errOut)
+	if code != 0 || !strings.Contains(out.String(), "alpha channel") {
+		t.Fatalf("env channel exit=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+
+	// An invalid channel is a usage error (exit 2), not a silent stable check.
+	out.Reset()
+	code = runUpdateCmd([]string{"--check", "--channel", "nightly", "--manifest", manifest}, &out, &errOut)
+	if code != 2 || !strings.Contains(errOut.String(), "invalid update channel") {
+		t.Fatalf("invalid channel exit=%d stderr=%q", code, errOut.String())
+	}
+
+	// A platform the alpha lane does not publish for (linux/amd64) sees the
+	// candidate but no installable asset, and refuses instead of fabricating one.
+	updatePlatform = func() (string, string) { return "linux", "amd64" }
+	out.Reset()
+	errOut.Reset()
+	code = runUpdateCmd([]string{"--check", "--channel", "alpha", "--manifest", manifest}, &out, &errOut)
+	if code != 1 || !strings.Contains(errOut.String(), "no installable asset for linux/amd64") {
+		t.Fatalf("unsupported platform exit=%d stderr=%q", code, errOut.String())
+	}
+}
+
+func TestRunUpdateStableChannelOutput(t *testing.T) {
+	t.Setenv("KEEL_HOME", t.TempDir())
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(cliReleaseDoc{TagName: "v" + version})
+	}))
+	defer srv.Close()
+	var out, errOut bytes.Buffer
+	code := runUpdateCmd([]string{"--check", "--manifest", srv.URL}, &out, &errOut)
+	if code != 0 {
+		t.Fatalf("exit=%d stderr=%s", code, errOut.String())
+	}
+	if !strings.Contains(out.String(), "stable channel") {
+		t.Fatalf("output=%q", out.String())
+	}
+}
+
 func TestShellQuote(t *testing.T) {
 	cases := map[string]string{
 		"/plain/path":      "'/plain/path'",

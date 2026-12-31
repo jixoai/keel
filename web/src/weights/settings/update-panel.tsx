@@ -14,17 +14,20 @@ import {
   Field,
   Input,
   Progress,
+  Select,
   Skeleton,
   color,
   lineHeight,
   space,
   typeScale,
   weight,
+  type SelectItem,
 } from "../../ui/kit";
 import { t } from "nsh/i18n";
 import { can, permissionHint } from "../../data/permissions";
 import {
   updateBusy,
+  updateChannelDraft,
   updateError,
   updateIsBusyState,
   updateManifestDraft,
@@ -146,6 +149,14 @@ const updateProgressLabel = (status: UpdateStatus | null): string => {
   }
 };
 
+/** The channel options; built per render so `t()` follows a locale change
+ * instead of evaluating once at module load (other panels build items in
+ * render functions). */
+const channelItems = (): SelectItem[] => [
+  { value: "stable", title: t("settings.update.channelStable") },
+  { value: "alpha", title: t("settings.update.channelAlpha") },
+];
+
 export function UpdatePanel(props: {
   state: () => UpdateStateName;
   native: () => boolean;
@@ -212,6 +223,9 @@ export function UpdatePanel(props: {
                     {updateVersionLine(status(), versionLabel(props.hostVersion(), bundleVersion(), injectedVersion()))}
                   </Text>
                   <Badge variant={updateStateVariant(status()?.state)} label={updateStateLabel(status()?.state)} />
+                  <If when={status()?.prerelease === true}>
+                    <Badge variant="warning" label={t("settings.update.prereleaseBadge")} />
+                  </If>
                   <View style={{ flex: 1 }} />
                   <Button
                     testID="settings-update-check"
@@ -292,6 +306,21 @@ export function UpdatePanel(props: {
                     onOpenChange={props.onAdvancedChange}
                   >
                     <View style={{ gap: space.md }}>
+                      <Field
+                        label={t("settings.update.channelLabel")}
+                        hint={t("settings.update.channelHint")}
+                      >
+                        <Select
+                          testID="settings-update-channel"
+                          accessibilityLabel={t("settings.update.channelA11y")}
+                          items={channelItems()}
+                          value={updateChannelDraft()}
+                          size="field"
+                          onChange={(value) => {
+                            if (value === "stable" || value === "alpha") updateChannelDraft.set(value);
+                          }}
+                        />
+                      </Field>
                       <Field
                         label="镜像地址"
                         hint="gh-proxy 前缀（如 https://gh-proxy.com）或 {url} 模板（如 https://proxy.example/?url={url}）。只接受 HTTPS，回环地址除外。"

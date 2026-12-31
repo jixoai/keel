@@ -282,6 +282,11 @@ jobs:
         # Issue #173: a force-push orphans the push event's `before` commit.
         # The fixture pins the script's fallback/error paths without building.
         run: bash scripts/binary-size.resolve.test.sh
+      # Issue #763: the release workflow classifies each tag before any build.
+      # The fixture pins the alpha/stable classification and the two-target
+      # alpha matrix so a misclassification fails at review, not at tag time.
+      - name: release plan fixture
+        run: bash scripts/release-plan.test.sh
       - name: binary size gate
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}

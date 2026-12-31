@@ -106,6 +106,7 @@ func (s *Server) putUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		MirrorURL   *string `json:"mirrorUrl"`
 		ManifestURL *string `json:"manifestUrl"`
+		Channel     *string `json:"channel"`
 	}
 	if err := decodeBody(w, r, 64<<10, &body); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
@@ -117,6 +118,9 @@ func (s *Server) putUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.ManifestURL != nil {
 		settings.ManifestURL = *body.ManifestURL
+	}
+	if body.Channel != nil {
+		settings.Channel = *body.Channel
 	}
 	if err := settings.Validate(); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
