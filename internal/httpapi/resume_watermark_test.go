@@ -1,14 +1,15 @@
 // The resume snapshot must be paired with a watermark that already covers the
-// boundary the snapshot was built on (issue #123 review P1).
+// boundary the snapshot was built on (issue #123 review P1, revised by issue
+// #759): the snapshot is only the session's LIVE, UNCOMMITTED draft.
 //
 // A partial is published before its assistant.message boundary commits. The
-// hub therefore holds text that belongs to an uncommitted message while the
+// hub therefore holds a draft that belongs to an uncommitted message while the
 // handler's watermark still predates that boundary. The handler samples the
 // hub generation immediately before the watermark read and subscribes only
 // while it is unchanged; the hub additionally advances that generation when a
-// boundary commits (the run's observer) and refuses text whose boundary is not
-// at or below the watermark. The stream therefore writes the boundary event
-// first, and only then may a replacement carry the body.
+// boundary commits (the run's observer) and DROPS the draft with it, so the
+// committed body is never replayed as a partial preview (replaying it painted
+// the paragraph twice — once settled, once with a streaming caret).
 package httpapi
 
 import (
@@ -427,37 +428,34 @@ func TestResumeSnapshotBoundToCommittedWatermark(t *testing.T) {
 		t.Fatalf("generation after the boundary commit = %d, want exactly %d+1", after, before)
 	}
 
-	// A resume at the boundary now carries the whole committed body: the
-	// boundary that the snapshot was built on is through the cursor, and the
-	// text is exactly the concatenation of the published deltas.
+	// A resume at the boundary must NOT replay the committed body as a partial
+	// preview (issue #759): the draft was dropped with its boundary, and the
+	// committed event stream owns the text. A reconnect at the boundary starts
+	// with no partial frame at all.
+	if text, ok := partials.Snapshot(tenant, session); ok {
+		t.Fatalf("committed body still served as a preview: %q", text)
+	}
 	reconnected, stopReconnect := openStream(boundarySeq.Load())
 	defer stopReconnect()
-	resume := mustResumeFrame(t, reconnected)
-	if resume.event != "partial" || resume.id != "" {
-		t.Fatalf("reconnect's first frame = %+v, want the id-less resume", resume)
-	}
-	resumeBody := partialBody(t, resume)
-	if !resumeBody.Replace || resumeBody.Delta != body {
-		t.Fatalf("resume text = %+v, want the committed body %q", resumeBody, body)
-	}
-	if resumeBody.Delta != "Hel"+"lo "+"世界" {
-		t.Fatalf("resume text = %q, want the delta concatenation", resumeBody.Delta)
+	if early, ok := nextResumeFrame(t, reconnected, 300*time.Millisecond); ok {
+		if early.event == "partial" {
+			t.Fatalf("reconnect at the boundary replayed a partial preview: %+v", partialBody(t, early))
+		}
 	}
 
-	// The next step's draft is uncommitted: a fresh resume gets the id-less
-	// empty replacement, never the newer prefix (the boundary replay carries
-	// it). This is the invariant's other half.
+	// The next step's live draft resumes as the whole draft so far (Replace),
+	// never the previous committed body glued onto its first delta.
 	for _, delta := range []string{"Next", " step"} {
 		partials.Publish(tenant, session, harnessext.Partial{Type: harnessext.PartialAssistantDelta, Delta: delta})
 	}
-	next, stopNext := openStream(boundarySeq.Load())
-	defer stopNext()
-	nextFrame := mustResumeFrame(t, next)
-	if nextFrame.event != "partial" || nextFrame.id != "" {
-		t.Fatalf("next draft's first frame = %+v, want the id-less resume", nextFrame)
+	liveAfter, stopLive := openStream(boundarySeq.Load())
+	defer stopLive()
+	liveFrame := mustResumeFrame(t, liveAfter)
+	if liveFrame.event != "partial" || liveFrame.id != "" {
+		t.Fatalf("reconnect's first frame after the boundary = %+v, want the id-less live-draft resume", liveFrame)
 	}
-	nextBody := partialBody(t, nextFrame)
-	if !nextBody.Replace || nextBody.Delta != "" {
-		t.Fatalf("next draft resume = %+v, want an empty replacement while its boundary is uncommitted", nextBody)
+	liveBody := partialBody(t, liveFrame)
+	if !liveBody.Replace || liveBody.Delta != "Next step" {
+		t.Fatalf("live draft resume = %+v, want the whole live draft %q", liveBody, "Next step")
 	}
 }

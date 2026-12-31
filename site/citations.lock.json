@@ -554,7 +554,7 @@
       "339": "a3ff171a9b4e9aac24b97acb34d73bda69985eff0abb48bfed5d12188cbf18ab",
       "469": "6adc4fa74aa25ef53c09a331006e543bc4f5559a322b93b068512edd81fd2f8a",
       "489": "d10b36aa74a59bcf4a88185837f658afaf3646eff2bb16c3928d0e9335e945d2",
-      "1124": "4c83a2d17ff22fa22aac1c2f899a6460b03f77c57f17bdb05eaedbe449f48faf"
+      "1158": "4c83a2d17ff22fa22aac1c2f899a6460b03f77c57f17bdb05eaedbe449f48faf"
     },
     "internal/host/config.go": {
       "222": "81ee6fc6ade7eb0971eadecc80df553799b3d39dd050fac70305f4e1773b14fb"
@@ -1828,7 +1828,7 @@
       "internal/harnessext/streamtee.go:28",
       "internal/harnessext/turns.go:469",
       "internal/harnessext/turns.go:489",
-      "internal/harnessext/turns.go:1124",
+      "internal/harnessext/turns.go:1158",
       "internal/httpapi/drain.go:105",
       "internal/httpapi/drain.go:129",
       "internal/httpapi/events_range.go:25",
@@ -2731,7 +2731,7 @@
       "internal/harnessext/streamtee.go:28",
       "internal/harnessext/turns.go:469",
       "internal/harnessext/turns.go:489",
-      "internal/harnessext/turns.go:1124",
+      "internal/harnessext/turns.go:1158",
       "internal/httpapi/drain.go:105",
       "internal/httpapi/drain.go:129",
       "internal/httpapi/events_range.go:25",

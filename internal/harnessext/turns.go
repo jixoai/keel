@@ -688,18 +688,26 @@ type Partial struct {
 	Progress *float64 `json:"progress,omitempty"`
 	Total    *float64 `json:"total,omitempty"`
 	Message  string   `json:"message,omitempty"`
+	// stream is the hub-internal provider-stream token that published this
+	// frame (StreamTee's BeginStream). It is never serialized: the wire shape
+	// stays byte-identical. CommitMessage uses it to tell a completed
+	// message's draft from the next message's live draft when a late commit
+	// callback arrives.
+	stream uint64
 }
 
 // PartialHub is the in-process broadcast bus of partial frames. Subscribers get
 // a bounded channel; a slow subscriber drops frames instead of blocking the
 // producer (partials are advisory by contract).
 //
-// The hub also keeps the session's latest assistant text. A subscriber that
-// joins mid-run (a reconnect) receives that text as its first frame with
-// Replace set, so an in-flight preview resumes instead of silently gluing the
-// next suffix onto a stale prefix. The cache is cleared when the run's model
-// stream ends, so a later subscription never sees a finished turn as a
-// preview.
+// The hub also keeps the session's latest UNCOMMITTED assistant draft (the
+// step that is still streaming). A subscriber that joins mid-run (a reconnect)
+// receives that draft as its first frame with Replace set, so an in-flight
+// preview resumes instead of silently gluing the next suffix onto a stale
+// prefix. CommitMessage drops the draft when its assistant.message commits —
+// a committed answer is never replayed as a preview — and ClearSnapshot drops
+// it when the run's model stream ends, so a later subscription never sees a
+// finished turn as one.
 //
 // "Active with empty text" and "no active text" are different states: an empty
 // text is what a provider's rewrite-to-nothing publishes, and a reconnect must
@@ -715,11 +723,11 @@ type PartialHub struct {
 	// and never neither). A present entry with "" is an active empty text.
 	latest map[string]snapshot
 	// epoch advances whenever the session's snapshot state changes (an
-	// assistant frame is published, the text is committed or cleared). A
+	// assistant frame is published, the draft is committed or cleared). A
 	// resuming subscriber passes the epoch it observed before writing its
 	// committed backlog; the snapshot is served only if the epoch is unchanged,
 	// so a step that started (or ended) during the backlog's write is never
-	// seeded from text the client has not seen the boundary for.
+	// seeded from a draft the client has no boundary context for.
 	//
 	// Values come from a process-wide monotonic counter, never from a per-key
 	// increment: this map's entries are deleted with the session's partial
@@ -736,6 +744,14 @@ type PartialHub struct {
 	released      map[string]struct{}
 	releasedOrder []string
 
+	// streams tracks the provider stream currently producing for a session
+	// (0 when none). BeginStream/EndStream maintain it; CommitMessage uses it
+	// to drop the draft of the message that just committed while sparing the
+	// next message's live draft when a late callback arrives (issue #123
+	// review P1b).
+	streams    map[string]uint64
+	nextStream atomic.Uint64
+
 	published atomic.Int64
 	dropped   atomic.Int64
 	now       func() time.Time
@@ -746,17 +762,18 @@ type PartialHub struct {
 // far above any such window and keeps the map from growing per archived id.
 const maxReleasedSessions = 256
 
-// snapshot is the resume state of one session: the assistant text and the
-// committed boundary it belongs to.
+// snapshot is the resume state of one session: the assistant text of the
+// message step that is STILL STREAMING (uncommitted). A committed answer is
+// never a resume snapshot: its assistant.message is in the event log (the
+// client renders it from the committed event), and replaying the same body as
+// a partial preview paints the paragraph twice — once settled and once with a
+// streaming caret (issue #759). CommitMessage drops the snapshot the moment
+// the answer commits; the next step's first delta starts a new one.
 type snapshot struct {
 	text string
-	// committed is the seq of the assistant.message event that committed this
-	// text; 0 while the message is still streaming. Only committed text is
-	// served as a resume replacement: a live text has an end boundary the
-	// client's cursor does not cover yet, and the boundary event carries the
-	// same body, so seeding it early either drops the boundary's tail or
-	// double-applies the text.
-	committed int64
+	// stream is the provider-stream token that produced this draft (0 for a
+	// direct Publish that no StreamTee owns, tests and MCP progress).
+	stream uint64
 }
 
 type partialSub struct {
@@ -785,6 +802,7 @@ func NewPartialHub() *PartialHub {
 		latest:   make(map[string]snapshot),
 		epoch:    make(map[string]uint64),
 		released: make(map[string]struct{}),
+		streams:  make(map[string]uint64),
 		now:      func() time.Time { return time.Now().UTC() }}
 }
 
@@ -832,19 +850,22 @@ func (h *PartialHub) Publish(tenantID, sessionID uuid.UUID, partial Partial) boo
 // the only kind the resume snapshot follows.
 const PartialAssistantDelta = "assistant.delta"
 
-// trackLocked applies one assistant frame to the session's snapshot.
+// trackLocked applies one assistant frame to the session's live draft. A
+// frame from a NEW provider stream starts a fresh draft: the previous
+// message's stream ended (its commit callback may still be in the loop's
+// buffered event queue — issue #123 P1b), so gluing the new answer's first
+// delta onto the old draft would resurrect the previous step's text as this
+// step's preview.
 func (h *PartialHub) trackLocked(key string, partial Partial) {
 	snap := h.latest[key]
-	if snap.committed != 0 {
-		// The previous message was committed: its body is in the event log and
-		// the next suffix belongs to a new message. Resetting here keeps a
-		// committed answer from being glued onto the next step's first delta.
+	if partial.stream != 0 && snap.stream != 0 && partial.stream != snap.stream {
 		snap = snapshot{}
 	}
+	snap.stream = partial.stream
 	switch {
 	case partial.Replace:
 		// A replace is authoritative even when it is empty: it records an
-		// active empty text (the provider withdrew its draft), which a resume
+		// active empty draft (the provider withdrew its text), which a resume
 		// must reproduce so the client's draft is cleared.
 		snap.text = partial.Delta
 	case snap.text != "":
@@ -870,32 +891,43 @@ func (h *PartialHub) Snapshot(tenantID, sessionID uuid.UUID) (string, bool) {
 	return snap.text, ok
 }
 
-// CommitMessage binds the session's live assistant text to the assistant.message
-// boundary that just committed it, but only when the snapshot still IS that
-// message: the current text must equal the committed body. The loop's event
-// stream is buffered, so a commit callback can arrive after the producer has
-// already started the next message's draft; binding by session+seq alone would
-// label that draft as committed and pair its text with the old boundary. A
-// mismatch is ignored — the snapshot gets the safe empty replacement and the
-// committed event remains the truth for clients. A text that is already gone
-// (the model stream's end cleared it first) is not re-created either.
+// CommitMessage drops the session's live draft when the assistant.message that
+// committed it is observed, so the committed body is never served as a resume
+// preview (issue #759): the event log owns the committed text, and a client
+// that replays it as a partial paints the same paragraph twice — once settled,
+// once with a streaming caret.
+//
+// The draft belongs to the committed message when its text equals the
+// callback's body, or when it was produced by a provider stream that is no
+// longer the session's active stream (StreamTee ends the token when its model
+// stream closes, before the loop commits). A next message's live draft — the
+// loop's buffered event stream lets A's callback arrive after B's first delta
+// was published — is produced by the ACTIVE stream and does not equal A's
+// body, so it survives the late callback (issue #123 review P1b). A draft
+// nobody streamed (token 0, a direct publish) only matches by text.
+//
+// The commit advances the snapshot generation exactly once when it dropped a
+// draft, so a subscription that sampled the pre-commit generation is
+// live-only and cannot pair the old draft with the boundary event.
 func (h *PartialHub) CommitMessage(tenantID, sessionID uuid.UUID, seq int64, text string) {
 	if seq <= 0 {
 		return
 	}
 	h.mu.Lock()
 	key := partialKey(tenantID, sessionID)
-	if snap, ok := h.latest[key]; ok && snap.committed == 0 && snap.text == text {
-		snap.committed = seq
-		h.latest[key] = snap
-		h.tickLocked(key)
+	if snap, ok := h.latest[key]; ok {
+		completed := snap.text == text || (snap.stream != 0 && snap.stream != h.streams[key])
+		if completed {
+			delete(h.latest, key)
+			h.tickLocked(key)
+		}
 	}
 	h.mu.Unlock()
 }
 
-// ClearSnapshot drops the session's resume snapshot. The model stream's end
+// ClearSnapshot drops the session's live resume draft. The model stream's end
 // calls it: a finished turn is not a live preview, and a reconnect after it
-// must not paint the old text as one. The generation entry is removed with the
+// must not paint the old draft as one. The generation entry is removed with the
 // text: the pair is the session's whole partial state, so keeping the counter
 // alive per session would be the leak this path exists to prevent. A stale
 // reader that sampled the old value then sees 0 ("no generation"), which never
@@ -905,6 +937,7 @@ func (h *PartialHub) ClearSnapshot(tenantID, sessionID uuid.UUID) {
 	key := partialKey(tenantID, sessionID)
 	delete(h.latest, key)
 	delete(h.epoch, key)
+	delete(h.streams, key)
 	h.mu.Unlock()
 }
 
@@ -922,6 +955,7 @@ func (h *PartialHub) ReleaseSession(tenantID, sessionID uuid.UUID) {
 	key := partialKey(tenantID, sessionID)
 	delete(h.latest, key)
 	delete(h.epoch, key)
+	delete(h.streams, key)
 	for sub := range h.subs[key] {
 		sub.closeLocked()
 	}
@@ -946,12 +980,35 @@ func (h *PartialHub) markReleasedLocked(key string) {
 	h.releasedOrder = append(h.releasedOrder, key)
 }
 
-// BeginStream clears a released tombstone: a new model stream is a legitimate
-// new producer for the session id, so its frames may build snapshot state
-// again. StreamTee calls it once per provider request, before forwarding.
-func (h *PartialHub) BeginStream(tenantID, sessionID uuid.UUID) {
+// BeginStream clears a released tombstone and returns the provider-stream
+// token for this request: a new model stream is a legitimate new producer for
+// the session id, so its frames may build the live draft again. StreamTee
+// calls it once per provider request, before forwarding, and tags its frames
+// with the returned token (publishDeltaStream).
+func (h *PartialHub) BeginStream(tenantID, sessionID uuid.UUID) uint64 {
+	token := h.nextStream.Add(1)
 	h.mu.Lock()
-	delete(h.released, partialKey(tenantID, sessionID))
+	key := partialKey(tenantID, sessionID)
+	delete(h.released, key)
+	h.streams[key] = token
+	h.mu.Unlock()
+	return token
+}
+
+// EndStream marks the provider stream token as finished: its draft is now a
+// completed model answer waiting for the runner's commit callback. CommitMessage
+// drops a finished stream's draft even when its text diverged from the committed
+// body (a provider rewrite can make them differ), while a newer active stream's
+// draft is spared from a late callback.
+func (h *PartialHub) EndStream(tenantID, sessionID uuid.UUID, token uint64) {
+	if token == 0 {
+		return
+	}
+	h.mu.Lock()
+	key := partialKey(tenantID, sessionID)
+	if h.streams[key] == token {
+		delete(h.streams, key)
+	}
 	h.mu.Unlock()
 }
 
@@ -999,25 +1056,29 @@ func (h *PartialHub) SubscribeResumeIf(tenantID, sessionID uuid.UUID, epoch uint
 	return h.subscribeEpoch(tenantID, sessionID, epoch)
 }
 
-// SubscribeResumeAt is SubscribeResume gated on the complete resume pair the
-// SSE handler fixed before writing its committed backlog: the process
-// generation and the committed watermark.
+// SubscribeResumeAt is SubscribeResume gated on the generation the SSE handler
+// sampled before writing its committed backlog: the handler still calls it
+// only after the complete backlog through its watermark is on the wire (the
+// watermark orders the backlog; it no longer selects snapshot text).
 //
-// A text replacement is served only when the generation is still the sampled
-// one AND the text has been committed at a seq at or below the watermark. A
-// live (uncommitted) text, or one whose boundary is newer than the watermark,
-// is delivered as an empty replacement instead: the client clears its stale
-// draft and the boundary event replays the body. This is the pairing contract:
-// no replacement partial snapshot may carry text unless every boundary event it
-// was built on is already committed through the client's watermark.
+// The snapshot is only the session's LIVE, UNCOMMITTED draft. It is served
+// (Replace set, whole draft) while the generation is unchanged; committed text
+// is never served, because CommitMessage drops the draft when its
+// assistant.message commits and the committed event stream owns the body
+// (serving it again painted the committed paragraph twice in the transcript —
+// once settled, once as a streaming preview; issue #759). A step that started
+// or committed while the backlog was written moves the generation, so the
+// subscription is live-only and the client rebuilds from the committed event
+// and the following suffixes.
 func (h *PartialHub) SubscribeResumeAt(tenantID, sessionID uuid.UUID, watermark int64, epoch uint64) (<-chan Partial, func()) {
-	return h.subscribeAt(tenantID, sessionID, watermark, epoch)
+	_ = watermark
+	return h.subscribeEpoch(tenantID, sessionID, epoch)
 }
 
 // Epoch returns the session's snapshot generation. It advances on every
-// assistant frame that changes the resume text and on every committed message
-// boundary (CommitMessage), so a watermark sampled with the generation can
-// never be paired with a snapshot that a later boundary already superseded.
+// assistant frame that changes the live draft and on every committed message
+// boundary (CommitMessage), so a snapshot sampled with the generation can
+// never be paired with a draft that a later boundary already superseded.
 func (h *PartialHub) Epoch(tenantID, sessionID uuid.UUID) uint64 {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -1071,9 +1132,9 @@ func (h *PartialHub) subscribe(tenantID, sessionID uuid.UUID, resume bool) (<-ch
 	return sub.ch, func() { h.removeSubscriber(key, sub) }
 }
 
-// subscribeEpoch is subscribe with the snapshot gated on the generation read
-// with the watermark: the snapshot is only served while the epoch is
-// unchanged, so a frame published after the read cannot seed it.
+// subscribeEpoch is subscribe with the live draft gated on the generation read
+// before the backlog: the draft is only served while the epoch is unchanged,
+// so a frame published after the read cannot seed it.
 func (h *PartialHub) subscribeEpoch(tenantID, sessionID uuid.UUID, epoch uint64) (<-chan Partial, func()) {
 	sub := &partialSub{ch: make(chan Partial, partialBuffer)}
 	key := partialKey(tenantID, sessionID)
@@ -1088,33 +1149,6 @@ func (h *PartialHub) subscribeEpoch(tenantID, sessionID uuid.UUID, epoch uint64)
 		// registration and this frame, so the snapshot is always the
 		// channel's first entry.
 		sub.ch <- Partial{Type: PartialAssistantDelta, Delta: snap.text, Replace: true, At: h.now()}
-	}
-	h.mu.Unlock()
-	return sub.ch, func() { h.removeSubscriber(key, sub) }
-}
-
-// subscribeAt is subscribe with the snapshot gated on both the generation and
-// the committed watermark (see SubscribeResumeAt).
-func (h *PartialHub) subscribeAt(tenantID, sessionID uuid.UUID, watermark int64, epoch uint64) (<-chan Partial, func()) {
-	sub := &partialSub{ch: make(chan Partial, partialBuffer)}
-	key := partialKey(tenantID, sessionID)
-	h.mu.Lock()
-	if h.subs[key] == nil {
-		h.subs[key] = make(map[*partialSub]struct{})
-	}
-	h.subs[key][sub] = struct{}{}
-	if snap, ok := h.latest[key]; ok && h.epoch[key] == epoch {
-		frame := Partial{Type: PartialAssistantDelta, Replace: true, At: h.now()}
-		// Text is served only when the message it belongs to is committed at
-		// or below the watermark: every boundary event the snapshot was built
-		// on is then already through the client's cursor. An uncommitted draft
-		// (or one whose boundary is newer than the watermark) is answered with
-		// an id-less empty replacement instead, so the client clears its stale
-		// draft and lets the boundary event replay the body.
-		if snap.committed != 0 && snap.committed <= watermark {
-			frame.Delta = snap.text
-		}
-		sub.ch <- frame
 	}
 	h.mu.Unlock()
 	return sub.ch, func() { h.removeSubscriber(key, sub) }

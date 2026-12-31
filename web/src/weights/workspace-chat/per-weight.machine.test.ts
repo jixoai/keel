@@ -14,8 +14,8 @@ import { domainWeights } from "./manifest";
 
 import { machine as conversation, conversationStateOf, sentinelLoadDecision, applySentinelDecision, type ConversationFacts } from "./conversation.machine";
 import { machine as conversationDock, conversationDockStateOf } from "./conversation-dock.machine";
-import { machine as messages, messagesStateOf, ordinalDetail } from "./messages.machine";
-import { machine as turnRow, turnRowStateOf, turnFactsOf, turnStreamPosition } from "./turn-row.machine";
+import { machine as messages, messagesStateOf, ordinalDetail, segmentHintKind } from "./messages.machine";
+import { machine as turnRow, turnRowStateOf, turnFactsOf, turnStreamPosition, turnStreamPreview } from "./turn-row.machine";
 import type { TurnStatus } from "../../data/contract";
 import { machine as reasoning, reasoningStateOf } from "./reasoning-block.machine";
 import { machine as toolRow, toolRowStateOf } from "./tool-row.machine";
@@ -165,6 +165,17 @@ test("messages machine: empty/loading/streaming/ready + sentinel guards + ordina
   expect(messages.transition("ready", { type: "sentinel", headVisible: true, tailVisible: true, hasOlder: false, hasNewer: false }).effects).toBe(undefined);
   expect(ordinalDetail(3)).toBe("#3");
   expect(ordinalDetail(0)).toBe(undefined);
+  // Issue #759: the last segment's answer lives OUTSIDE its fold, so its closed
+  // header hints at the evidence (thinking, then tools), never at the text the
+  // paragraph below already renders; an earlier segment keeps its text preview.
+  const hint = (over: Partial<Parameters<typeof segmentHintKind>[0]>) =>
+    segmentHintKind({ open: false, isLast: true, hasText: true, hasThinking: true, toolCount: 1, ...over });
+  expect(hint({})).toBe("thinking");
+  expect(hint({ hasThinking: false })).toBe("tools");
+  expect(hint({ hasThinking: false, toolCount: 0 })).toBe("text");
+  expect(hint({ isLast: false })).toBe("text");
+  expect(hint({ open: true })).toBe("none");
+  expect(hint({ hasText: false })).toBe("thinking");
 });
 
 test("turn-row machine: synthetic/waiting/streaming/running/interrupted/failed/completed + fact mapping", () => {
@@ -183,6 +194,18 @@ test("turn-row machine: synthetic/waiting/streaming/running/interrupted/failed/c
   expect(turnStreamPosition("streaming", { hasSegments: true })).toBe("segment");
   expect(turnStreamPosition("streaming", { hasSegments: false })).toBe("float");
   expect(turnStreamPosition("running", { hasSegments: true })).toBe("none");
+  // Issue #759: the live preview is an overlay, never a second copy of the
+  // committed body. Equal text is a duplicate (render once); a continuation
+  // extends the committed text (streaming preview only); a new step's text is
+  // a fresh preview after the committed steps; no partial renders nothing.
+  expect(turnStreamPreview(undefined, "答案")).toBe("none");
+  expect(turnStreamPreview("   ", "答案")).toBe("none");
+  expect(turnStreamPreview("答案", "答案")).toBe("duplicate");
+  expect(turnStreamPreview(" 答案 ", "答案")).toBe("duplicate");
+  expect(turnStreamPreview("答案继续", "答案")).toBe("extend");
+  expect(turnStreamPreview("答案", "答案继续")).toBe("extend");
+  expect(turnStreamPreview("下一步回答", "已完成的第一步")).toBe("preview");
+  expect(turnStreamPreview("草稿", undefined)).toBe("preview");
   const mapped = turnFactsOf(
     { turnId: "t", ordinal: 1, origin: "user_prompt", status: "running", visibleInputs: [{ seq: 1, requestId: "r", text: "x", delivery: "queue", consumed: true, createdAt: 1 }], workSegments: [], postTurnEvents: [] },
     { isLastRunning: true, waiting: false, partialText: "part" },

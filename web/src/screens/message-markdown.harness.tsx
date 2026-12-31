@@ -14,10 +14,12 @@ import { TextView } from "nsh/base";
 import { ConversationProjection } from "../../../packages/chat-surface/src/index";
 import type { WireEvent } from "../../../packages/chat-surface/src/index";
 import type { TurnView } from "../data/contract";
+import { restoreAppearance } from "../ui/appearance";
+import { restoreLocale } from "../ui/locale";
 import { MessageResponse } from "./message-markdown";
 import { ReasoningBlock, TurnRow } from "./messages";
 import { RICH } from "./chat-markdown-fixture";
-import { Button, space } from "../ui/kit";
+import { Button, color, space } from "../ui/kit";
 
 const params = (host.params ?? {}) as {
   scenario?: string;
@@ -30,6 +32,8 @@ const params = (host.params ?? {}) as {
   elapsedMs?: number | string;
 };
 
+void restoreAppearance();
+void restoreLocale();
 const scenario = (): string => String(params.scenario ?? "response");
 const streaming = (): boolean => params.streaming === true || params.streaming === "true";
 const source = (): string => params.text ?? RICH;
@@ -202,6 +206,8 @@ function RunningHarness() {
   const mountedAt = Date.now();
   const t0 = mountedAt - 12_000;
   const thinking = "先检查发布清单。\n再确认验收与剩余项。";
+  /** The one paragraph the streaming-committed phase commits and replays. */
+  const ANSWER_TEXT = "我来把这条视频交给 video-knowledge-miner，让它按 skill 中的 S1–S7 流程处理。";
   const userEvent = (seq: number, timestamp: number, delivery = "queue"): WireEvent => ({
     seq,
     kind: "user.message",
@@ -261,6 +267,26 @@ function RunningHarness() {
         // The model already committed its thinking (T0+Δ); the answer text is
         // still arriving as the host's partial preview.
         return [userEvent(1, t0), assistantEvent(2, t0 + 2_000, { thinking, inputSeqs: [1] })];
+      case "streaming-committed":
+        // Owner #759: the server's resume snapshot replayed the text of an
+        // already-committed assistant.message as the live partial preview.
+        // The turn therefore carries BOTH the committed segment text and a
+        // partial equal to it, with a tool card in the same step; the
+        // transcript must render the paragraph once and one copy action.
+        return [
+          userEvent(1, t0),
+          assistantEvent(2, t0 + 2_000, { thinking, toolCallId: "harness-call", inputSeqs: [1] }),
+          toolResultEvent(3, t0 + 2_600, 600),
+          assistantEvent(4, t0 + 3_000, { text: ANSWER_TEXT, inputSeqs: [1] }),
+        ];
+      case "streaming-extend":
+        // The live partial continues a committed segment's text on the same
+        // turn (a live step following a committed step): only the streaming
+        // preview renders; the committed prefix is not painted a second time.
+        return [
+          userEvent(1, t0),
+          assistantEvent(2, t0 + 2_000, { thinking, text: ANSWER_TEXT, inputSeqs: [1] }),
+        ];
       case "tools":
         // Δ=2000ms of thinking/latency, then a 600ms tool execution: the tool
         // result lands at T0+Δ+ε and its measured start is T0+Δ.
@@ -335,7 +361,15 @@ function RunningHarness() {
         turn={turn}
         sessionId={() => "harness-session"}
         attachmentsFor={() => undefined}
-        partialText={() => (phase() === "streaming" ? partial() : undefined)}
+        partialText={() =>
+          phase() === "streaming"
+            ? partial()
+            : phase() === "streaming-committed"
+              ? ANSWER_TEXT
+              : phase() === "streaming-extend"
+                ? ANSWER_TEXT + "继续"
+                : undefined
+        }
         isLastRunning={() =>
           phase() !== "completed" &&
           phase() !== "completed-two" &&
@@ -351,12 +385,18 @@ function RunningHarness() {
 }
 
 function Harness() {
-  if (scenario() === "reasoning") return <ReasoningHarness />;
-  if (scenario() === "turn") return <TurnHarness />;
-  if (scenario() === "transition") return <TransitionHarness />;
-  if (scenario() === "running") return <RunningHarness />;
-  if (scenario() === "legacy") return <LegacyResponseHarness />;
-  return <ResponseHarness />;
+  // The packaged web page paints `html/body` dark from nsh-page; the product
+  // app paints its root with `color.background`, so the harness does too —
+  // without it the light appearance would show light-mode ink on a black page.
+  const body = () => {
+    if (scenario() === "reasoning") return <ReasoningHarness />;
+    if (scenario() === "turn") return <TurnHarness />;
+    if (scenario() === "transition") return <TransitionHarness />;
+    if (scenario() === "running") return <RunningHarness />;
+    if (scenario() === "legacy") return <LegacyResponseHarness />;
+    return <ResponseHarness />;
+  };
+  return <View style={{ flex: 1, backgroundColor: color.background }}>{body()}</View>;
 }
 
 mount(Harness);

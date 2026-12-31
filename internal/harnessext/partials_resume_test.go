@@ -290,17 +290,20 @@ func TestSubscribeResumeIfCurrentEpochServesSnapshot(t *testing.T) {
 	}
 }
 
-// TestPartialSubscribeResumeAtBindsTheDraftToItsBoundary pins the resume/watermark
-// pairing rule (issue #123 review P1):
+// TestPartialSubscribeResumeAtServesOnlyTheLiveDraft pins the resume rule
+// (issue #123 review P1, revised by issue #759):
 //
-//   - a live draft is never served as text: its assistant.message boundary is
-//     not committed through the client's watermark yet, so the client gets the
-//     id-less empty replacement and the boundary event replays the body;
-//   - once the draft's message commits, the text is served only to a client
-//     whose watermark already covers that seq;
-//   - the committed body is exactly the concatenation of the published
-//     deltas, with no duplication and no missing tail.
-func TestPartialSubscribeResumeAtBindsTheDraftToItsBoundary(t *testing.T) {
+//   - the resume snapshot is the session's LIVE draft (the whole text so far,
+//     marked Replace), exactly the concatenation of the published deltas;
+//   - when the message commits (CommitMessage), the draft is DROPPED: the
+//     committed body is owned by the assistant.message event and is never
+//     replayed as a partial preview (replaying it painted the paragraph twice
+//     in the transcript — once settled, once with a streaming caret);
+//   - a resume after the commit gets no snapshot (live-only), the commit
+//     advanced the generation exactly once, and a stale generation serves
+//     nothing;
+//   - a next step's first delta starts a fresh draft.
+func TestPartialSubscribeResumeAtServesOnlyTheLiveDraft(t *testing.T) {
 	hub := NewPartialHub()
 	tenant, session := uuid.New(), uuid.New()
 	scope := RunScope{TenantID: tenant, SessionID: session}
@@ -308,62 +311,54 @@ func TestPartialSubscribeResumeAtBindsTheDraftToItsBoundary(t *testing.T) {
 	publishDelta(hub, scope, PartialAssistantDelta, last, "Hel")
 	publishDelta(hub, scope, PartialAssistantDelta, last, "Hello")
 
-	epoch := hub.Epoch(tenant, session)
-	live, cancelLive := hub.SubscribeResumeAt(tenant, session, 0, epoch)
+	// A live draft resumes as the whole text so far.
+	live, cancelLive := hub.SubscribeResumeAt(tenant, session, 0, hub.Epoch(tenant, session))
 	defer cancelLive()
-	if first := receive(t, live); !first.Replace || first.Delta != "" {
-		t.Fatalf("live draft resume = %+v, want an empty replacement (its boundary is uncommitted)", first)
+	if first := receive(t, live); !first.Replace || first.Delta != "Hello" {
+		t.Fatalf("live draft resume = %+v, want the whole live draft", first)
+	}
+	if "Hel"+"lo" != "Hello" {
+		t.Fatalf("draft text = %q, want the delta concatenation", "Hello")
 	}
 
-	// The message boundary commits at 12. The generation must tick exactly
-	// once: a resume that sampled the pre-commit generation is stale, so the
-	// handler re-fixes its watermark instead of pairing the new snapshot with
-	// the old one.
+	// The message boundary commits at 12: the draft leaves the hub, and the
+	// generation ticks exactly once.
 	before := hub.Epoch(tenant, session)
 	hub.CommitMessage(tenant, session, 12, "Hello")
 	if got := hub.Epoch(tenant, session); got != before+1 {
 		t.Fatalf("epoch after the boundary commit = %d, want exactly one advance from %d", got, before)
 	}
+	if text, ok := hub.Snapshot(tenant, session); ok {
+		t.Fatalf("draft survived its commit: %q", text)
+	}
+
+	// A stale generation and a fresh one both serve nothing: there is no live
+	// draft, and the committed body is not replayed as a preview.
 	stale, cancelStale := hub.SubscribeResumeAt(tenant, session, 12, before)
 	defer cancelStale()
 	select {
 	case frame := <-stale:
-		t.Fatalf("a stale generation resumed a committed message: %+v", frame)
+		t.Fatalf("a stale generation resumed a frame: %+v", frame)
+	case <-time.After(50 * time.Millisecond):
+	}
+	at, cancelAt := hub.SubscribeResumeAt(tenant, session, 12, hub.Epoch(tenant, session))
+	defer cancelAt()
+	select {
+	case frame := <-at:
+		t.Fatalf("a committed answer was replayed as a partial preview: %+v", frame)
 	case <-time.After(50 * time.Millisecond):
 	}
 
-	// A watermark below the boundary gets no text: the boundary event that
-	// carries the same body is still in the client's future.
-	behind, cancelBehind := hub.SubscribeResumeAt(tenant, session, 11, hub.Epoch(tenant, session))
-	defer cancelBehind()
-	if frame := receive(t, behind); !frame.Replace || frame.Delta != "" {
-		t.Fatalf("resume below the boundary = %+v, want an empty replacement", frame)
-	}
-
-	// A watermark at or past the boundary may receive the committed body; the
-	// text is exactly the concatenation of the published deltas, with no
-	// duplication and no missing tail.
-	at, cancelAt := hub.SubscribeResumeAt(tenant, session, 12, hub.Epoch(tenant, session))
-	defer cancelAt()
-	frame := receive(t, at)
-	if !frame.Replace || frame.Delta != "Hello" {
-		t.Fatalf("resume at the boundary = %+v, want the whole committed text", frame)
-	}
-	if "Hel"+"lo" != frame.Delta {
-		t.Fatalf("resume text = %q, want the delta concatenation", frame.Delta)
-	}
-
 	// The next message starts from its own text: the committed body is not
-	// glued onto the next suffix, and it is withheld until its own boundary is
-	// committed (the replayed boundary carries it).
+	// glued onto the next suffix.
 	publishDelta(hub, scope, PartialAssistantDelta, last, "next")
 	if text, ok := hub.Snapshot(tenant, session); !ok || text != "next" {
 		t.Fatalf("snapshot after the committed message = %q ok=%v, want only the new message", text, ok)
 	}
 	next, cancelNext := hub.SubscribeResumeAt(tenant, session, 12, hub.Epoch(tenant, session))
 	defer cancelNext()
-	if frame := receive(t, next); !frame.Replace || frame.Delta != "" {
-		t.Fatalf("next draft resume = %+v, want an empty replacement", frame)
+	if frame := receive(t, next); !frame.Replace || frame.Delta != "next" {
+		t.Fatalf("next draft resume = %+v, want the live draft", frame)
 	}
 }
 
@@ -427,41 +422,72 @@ func TestPartialHubReleaseDropsTheGenerationEntry(t *testing.T) {
 	}
 }
 
-// TestPartialCommitBindsOnlyTheCommittedMessage pins the late-callback race
-// (issue #123 review P1b): the loop's event stream is buffered, so message A's
-// commit callback can arrive after the producer already published message B's
-// first draft. The callback carries A's body; a snapshot that no longer equals
-// it belongs to the newer message and must not be labeled with A's boundary.
-func TestPartialCommitBindsOnlyTheCommittedMessage(t *testing.T) {
+// TestPartialCommitSparesTheNextDraft pins the late-callback race (issue #123
+// review P1b) under the revised contract (issue #759): the loop's event stream
+// is buffered, so message A's commit callback can arrive after the producer
+// already published message B's first draft for a NEW provider stream. The
+// callback carries A's body; B's draft belongs to the active stream and does
+// not equal A's body, so the late callback must neither drop nor relabel it.
+func TestPartialCommitSparesTheNextDraft(t *testing.T) {
 	hub := NewPartialHub()
 	tenant, session := uuid.New(), uuid.New()
 	scope := RunScope{TenantID: tenant, SessionID: session}
-	last := map[string]string{}
-	// A's full answer, then B's first draft (a Replace frame) before A's
-	// commit is observed.
-	publishDelta(hub, scope, PartialAssistantDelta, last, "ANSWER-A")
-	publishDelta(hub, scope, PartialAssistantDelta, last, "DRAFT-B")
+	streamA := hub.BeginStream(tenant, session)
+	lastA := map[string]string{}
+	publishDeltaForStream(hub, scope, PartialAssistantDelta, lastA, "ANSWER-A", streamA)
+	hub.EndStream(tenant, session, streamA)
 
-	// A's boundary arrives late: the snapshot is B, so nothing is bound and
-	// the resume for A's watermark must not carry B's draft.
+	// B's first draft lands before A's commit callback is observed.
+	streamB := hub.BeginStream(tenant, session)
+	lastB := map[string]string{}
+	publishDeltaForStream(hub, scope, PartialAssistantDelta, lastB, "DRAFT-B", streamB)
+
+	// A's late commit: B is the active stream and its text is not A's body, so
+	// nothing is dropped, no generation tick happens, and B's draft resumes.
 	before := hub.Epoch(tenant, session)
 	hub.CommitMessage(tenant, session, 5, "ANSWER-A")
 	late, cancelLate := hub.SubscribeResumeAt(tenant, session, 5, hub.Epoch(tenant, session))
 	defer cancelLate()
-	if frame := receive(t, late); !frame.Replace || frame.Delta != "" {
-		t.Fatalf("a late commit labeled the next draft as committed (boundary 5): %+v", frame)
+	if frame := receive(t, late); !frame.Replace || frame.Delta != "DRAFT-B" {
+		t.Fatalf("late commit damaged the next draft: %+v", frame)
 	}
 	if got := hub.Epoch(tenant, session); got != before {
 		t.Fatalf("a late commit advanced the generation: %d -> %d", before, got)
 	}
 
-	// B's own boundary binds the draft that is still current, and the resume
-	// for it carries B's text.
+	// B's own provider stream ends (its model stream closed) before B's commit:
+	// the finished stream's draft is dropped by B's commit even though its text
+	// is committed as B's body.
+	hub.EndStream(tenant, session, streamB)
 	hub.CommitMessage(tenant, session, 6, "DRAFT-B")
+	if text, ok := hub.Snapshot(tenant, session); ok {
+		t.Fatalf("completed stream draft survived its commit: %q", text)
+	}
 	at, cancelAt := hub.SubscribeResumeAt(tenant, session, 6, hub.Epoch(tenant, session))
 	defer cancelAt()
-	if frame := receive(t, at); !frame.Replace || frame.Delta != "DRAFT-B" {
-		t.Fatalf("resume at B's boundary = %+v, want B's draft", frame)
+	select {
+	case frame := <-at:
+		t.Fatalf("committed draft resumed as a preview: %+v", frame)
+	case <-time.After(50 * time.Millisecond):
+	}
+}
+
+// TestPartialCommitDropsFinishedStreamWhenTextDiverged pins the other half:
+// a provider rewrite can make the streamed draft differ from the committed
+// body; the finished stream's draft still belongs to the committed message
+// (its token is no longer the active stream) and is dropped, never replayed as
+// a preview beside the committed paragraph.
+func TestPartialCommitDropsFinishedStreamWhenTextDiverged(t *testing.T) {
+	hub := NewPartialHub()
+	tenant, session := uuid.New(), uuid.New()
+	scope := RunScope{TenantID: tenant, SessionID: session}
+	token := hub.BeginStream(tenant, session)
+	last := map[string]string{}
+	publishDeltaForStream(hub, scope, PartialAssistantDelta, last, "DRAFT", token)
+	hub.EndStream(tenant, session, token)
+	hub.CommitMessage(tenant, session, 7, "FINAL BODY")
+	if text, ok := hub.Snapshot(tenant, session); ok {
+		t.Fatalf("divergent finished draft survived its commit: %q", text)
 	}
 }
 

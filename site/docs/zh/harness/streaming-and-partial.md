@@ -100,7 +100,7 @@ SSE ?partials=1               event: partial, data: {...}，无 id 行
   是否有 partial 源（`internal/harnessapi/api.go:909`）。
 
 进程若需要知道 partial 是否在流动，hub 通过其 `Stats` 暴露计数器（published、dropped、
-subscribers）（`internal/harnessext/turns.go:1124`）。
+subscribers）（`internal/harnessext/turns.go:1158`）。
 
 ## 5. 流的排水
 

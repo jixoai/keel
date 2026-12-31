@@ -79,9 +79,11 @@ func assistantText(value string) agentcore.AssistantMessage {
 	}
 }
 
-// TestRunCommitSeesTheLiveSnapshotAndSettledClearsIt is the P1 integration:
-// with the real StreamTee + runner, CommitMessage inside MessageCommitted must
-// still find the draft, and the settled hook must leave no snapshot behind.
+// TestRunCommitSeesTheLiveDraftAndSettledClearsIt is the P1 integration:
+// with the real StreamTee + runner, the live draft must be resumable up to the
+// moment MessageCommitted observes it, and CommitMessage must then drop it so
+// the committed body is never replayed as a preview (issue #759). The settled
+// hook leaves no state behind.
 func TestRunCommitSeesTheLiveSnapshotAndSettledClearsIt(t *testing.T) {
 	ctx, kern, lease, tenant, session, hub := startPartialRunFixture(t)
 	const body = "Hello 世界"
@@ -99,23 +101,37 @@ func TestRunCommitSeesTheLiveSnapshotAndSettledClearsIt(t *testing.T) {
 	runner := agent.NewRunner(kern, kern, StreamTee(base, hub), "fake", "fake", "", slog.New(slog.NewTextHandler(io.Discard, nil)))
 	runner.ToolAccess = agent.AllowAllToolAccess{}
 
-	commitCheck := make(chan string, 1)
+	commitCheck := make(chan string, 2)
 	var committed atomic.Bool
 	runner.MessageCommitted = func(scope kernel.Scope, seq int64, text string) {
 		committed.Store(true)
-		hub.CommitMessage(scope.TenantID, scope.SessionID, seq, text)
-		epoch := hub.Epoch(scope.TenantID, scope.SessionID)
-		ch, cancel := hub.SubscribeResumeAt(scope.TenantID, scope.SessionID, seq, epoch)
-		defer cancel()
+		// Before the commit the live draft resumes (the tee published it and
+		// nothing cleared it early: with the old decorator clear this saw no
+		// frame).
+		ch, cancel := hub.SubscribeResumeAt(scope.TenantID, scope.SessionID, seq, hub.Epoch(scope.TenantID, scope.SessionID))
 		select {
 		case frame, ok := <-ch:
 			if !ok {
-				commitCheck <- "subscriber channel closed before the snapshot"
+				cancel()
+				commitCheck <- "subscriber channel closed before the draft"
 				return
 			}
+			cancel()
 			commitCheck <- frame.Delta
 		case <-time.After(2 * time.Second):
+			cancel()
 			commitCheck <- "no resume frame"
+			return
+		}
+		// The commit drops the draft: the committed event owns the body, so a
+		// new subscription gets no preview frame.
+		hub.CommitMessage(scope.TenantID, scope.SessionID, seq, text)
+		after, cancelAfter := hub.SubscribeResumeAt(scope.TenantID, scope.SessionID, seq, hub.Epoch(scope.TenantID, scope.SessionID))
+		defer cancelAfter()
+		select {
+		case frame := <-after:
+			commitCheck <- "committed text replayed as preview: " + frame.Delta
+		case <-time.After(50 * time.Millisecond):
 		}
 	}
 	var settled atomic.Bool
@@ -137,7 +153,12 @@ func TestRunCommitSeesTheLiveSnapshotAndSettledClearsIt(t *testing.T) {
 			t.Fatalf("resume inside MessageCommitted = %q, want the live draft %q (the decorator cleared it before the commit)", text, body)
 		}
 	default:
-		t.Fatal("MessageCommitted did not observe the snapshot")
+		t.Fatal("MessageCommitted did not observe the draft")
+	}
+	select {
+	case extra := <-commitCheck:
+		t.Fatal(extra)
+	default:
 	}
 	if !settled.Load() {
 		t.Fatal("the runner never called StreamSettled")

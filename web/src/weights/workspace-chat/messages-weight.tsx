@@ -98,9 +98,9 @@ import { machine as guideWaitingRowMachine, guideWaitingRowStateOf as guideState
 import { machine as offlineBannerMachine, offlineBannerStateOf, type OfflineBannerState } from "./offline-banner.machine";
 import { machine as reasoningMachine, reasoningStateOf, type ReasoningState } from "./reasoning-block.machine";
 import { machine as toolRowMachine, toolRowStateOf, type ToolRowState as ToolState } from "./tool-row.machine";
-import { machine as turnRowMachine, turnRowStateOf as turnStateOf, turnFactsOf, turnStreamPosition, type TurnRowState as TurnState } from "./turn-row.machine";
+import { machine as turnRowMachine, turnRowStateOf as turnStateOf, turnFactsOf, turnStreamPosition, turnStreamPreview, type TurnRowState as TurnState } from "./turn-row.machine";
 import { machine as turnErrorBannerMachine, turnErrorBannerStateOf, type TurnErrorBannerState } from "./turn-error-banner.machine";
-import { ordinalDetail } from "./messages.machine";
+import { ordinalDetail, segmentHintKind } from "./messages.machine";
 import { machine as emptyConversationMachine, emptyConversationStateOf as welcomeStateOf, type EmptyConversationState as WelcomeState } from "./empty-conversation.machine";
 import { McpAppSlot } from "../../surfaces/mcp-app";
 import { currentPluginTarget } from "../../plugins/forms";
@@ -197,6 +197,10 @@ function UserInputRow(props: {
   input: InputView;
   attachments?: AttachmentRef[];
   running?: boolean;
+  /** The turn already carries a copyable answer on its always-visible bottom
+   * row: the user's own copy line stays hidden while the run is active, so
+   * the streaming turn shows ONE copy action, not two (Owner #759). */
+  copySuppressed?: boolean;
 }) {
   const guideState = (): "consumed" | "pending" | "inert" =>
     props.input.consumed ? "consumed" : props.running ? "pending" : "inert";
@@ -208,8 +212,15 @@ function UserInputRow(props: {
         : t("conversation.guide.inert");
   const rows = () => uniqueAttachments(props.attachments);
   const hasBadges = () => props.input.delivery === "guide" || !!props.input.downgraded;
+  const hoverKey = () => `user:${props.input.requestId}`;
   return (
-    <View style={{ paddingVertical: space.sm }}>
+    <View
+      onMouseEnter={() => hoveredTurn.set(hoverKey())}
+      onMouseLeave={() => {
+        if (hoveredTurn() === hoverKey()) hoveredTurn.set(null);
+      }}
+      style={{ paddingVertical: space.sm }}
+    >
       {/* Owner #604: the user row is sg AI Elements' Message/MessageContent
           layout with the bubble family as-is (no Keel paint overrides). The
           attachments stay Keel's AttachmentRow (Slice B) above the bubble and
@@ -284,9 +295,15 @@ function UserInputRow(props: {
               </If>
             </View>
           </If>
-          {/* A user's own message is copyable text too (C3). */}
-          <ActionLine turnId={props.turnId} time={props.input.createdAt} align="end" testID={`actions-user-${props.input.requestId}`}>
-            <CopyPress id={`input-${props.input.requestId}`} text={props.input.text} />
+          {/* A user's own message is copyable text too (C3); its own hover
+              key reveals this line only (Owner #759: hovering the reply used
+              to reveal both the user copy and the reply's 复制回答 at once).
+              While the running turn's pinned row carries the copyable answer,
+              this line keeps its place and time but no second copy button. */}
+          <ActionLine hoverKey={hoverKey()} time={props.input.createdAt} align="end" testID={`actions-user-${props.input.requestId}`}>
+            <If when={props.copySuppressed !== true}>
+              <CopyPress id={`input-${props.input.requestId}`} text={props.input.text} />
+            </If>
           </ActionLine>
         </MessageContent>
       </Message>
@@ -985,21 +1002,27 @@ function CopyPress(props: { id: string; text: string; label?: string }) {
 const actionsAlwaysVisible = () =>
   platform.idiom === "terminal" || platform.idiom === "phone" || platform.idiom === "tv";
 
-/** The quiet action line under a message: only a pointer over the turn (or a
- * platform without hover) reveals it — it reserves its place either way, so
- * nothing on screen jumps when it appears (C3). `pinned` overrides the hover
- * gate while a turn is active: its running indicator must always be visible.
- * Owner #604: the row is pinned sg `MessageFooter` (the button children stay
- * kit Button / #601 timestamp); `align` follows the message side. */
+/** The quiet action line under a message: only a pointer over THAT message
+ * (or a platform without hover) reveals it — it reserves its place either way,
+ * so nothing on screen jumps when it appears (C3). `pinned` overrides the
+ * hover gate while a turn is active: its running indicator must always be
+ * visible. Owner #604: the row is pinned sg `MessageFooter` (the button
+ * children stay kit Button / #601 timestamp); `align` follows the message
+ * side.
+ *
+ * The reveal is keyed by the message's own hover key (`user:<requestId>` or
+ * `turn:<turnId>`), never the shared turn id: a turn holding a user message
+ * and an assistant reply has two action lines, and keying both on the turn
+ * revealed two copy buttons at once under one pointer (Owner #759). */
 function ActionLine(props: {
-  turnId: string;
+  hoverKey: string;
   time?: number;
   pinned?: () => boolean;
   align?: "start" | "end";
   testID?: string;
   children: JSX.Element | JSX.Element[];
 }) {
-  const revealed = () => props.pinned?.() === true || actionsAlwaysVisible() || hoveredTurn() === props.turnId;
+  const revealed = () => props.pinned?.() === true || actionsAlwaysVisible() || hoveredTurn() === props.hoverKey;
   // `formatTime` answers "" for a missing/epoch stamp: no empty Text either.
   const stamp = () => formatTime(props.time);
   return (
@@ -1231,12 +1254,11 @@ export function TurnRow(props: {
     props.turn().status !== "settling" &&
     hasCommittedInput() &&
     (props.isLast() || props.turn().status === "failed");
+  /** The assistant message's own hover key: hovering the reply reveals its
+   * action line only (not the user message's copy above it, Owner #759). */
+  const assistantHoverKey = () => `turn:${props.turn().turnId}`;
   return (
     <View
-      onMouseEnter={() => hoveredTurn.set(props.turn().turnId)}
-      onMouseLeave={() => {
-        if (hoveredTurn() === props.turn().turnId) hoveredTurn.set(null);
-      }}
       // The row's own `px-4`: the reference's timeline content container pads
       // its rows 16px inside the column (`ConversationTimeline.tsx:2005`), and
       // the kit's message column carries the column inset/cap but no inner
@@ -1261,226 +1283,273 @@ export function TurnRow(props: {
               input={input}
               attachments={props.attachmentsFor(input.requestId)}
               running={props.turn().status === "running"}
+              copySuppressed={runningActive() && !!copyText()}
             />
           ))}
-          <Message align="start" testID={`msg-assistant-${props.turn().turnId}`}>
-            {/* ui-doctrine: allow-no-sparkles-icon Owner #604 as-is: sg MessageAvatar icon="sparkles" (sg maps spark→sparkles, same glyph) */}
-            <MessageAvatar name="Keel" icon="sparkles" size="sm" accessibilityLabel="" />
-            <MessageContent testID={`msg-assistant-content-${props.turn().turnId}`}>
-              <AssistantHeader ordinal={props.turn().ordinal} />
-              {/* sg `MessageContent` is a flex column with `alignItems:
-                  flex-start` (ai.tsx); without a stretch width its children
-                  shrink-to-fit to max-content and the markdown TextView lays
-                  out wider than the 252 px column at 768, painting past the
-                  row's 16 px padding to the card border (P1-D-01). A
-                  layout-only stretch wrapper keeps every row inside the
-                  column; no sg paint or typing change. */}
-              <View style={{ width: "100%", minWidth: 0, gap: space.md }}>
-                {props.turn().workSegments.map((segment, index) => {
-                  const isLast = () => index === props.turn().workSegments.length - 1;
-                  const segmentKey = `${props.turn().turnId}:seg:${segment.segmentId}`;
-                  // Earlier segments fold once the turn moved past them; the last
-                  // one stays open, and its answer renders outside the fold anyway.
-                  const foldOpen = () => isOpen(expandedSegments(), segmentKey, isLast());
-                  const foldable = () => !!segment.assistantThinking || segment.toolCalls.length > 0;
-                  const segmentLabel = () => {
-                    const turn = props.turn();
-                    if (isLast() && turn.status === "running") {
-                      // A parked question is not work in progress (C2): the clock
-                      // is not running while the run waits on the human.
-                      if (props.waiting()) return t("conversation.segment.waiting");
-                      const localStart = localRunStart();
-                      const elapsed =
-                        segment.startedAt !== undefined
-                          ? formatElapsed(props.now() - segment.startedAt)
-                          : localStart?.key === localRunKey()
-                            ? formatElapsed(Math.max(0, props.now() - localStart.at))
-                            : "";
-                      return elapsed
-                        ? t("conversation.segment.working", { elapsed })
-                        : t("conversation.segment.workingBare");
-                    }
-                    if (isLast() && turn.status === "interrupted") return t("runState.stopped");
-                    const duration = segmentDurationMs(turn, segment, isLast());
-                    return duration !== undefined
-                      ? t("conversation.segment.worked", { elapsed: formatElapsed(duration) })
-                      : t("conversation.segment.workedBare");
-                  };
-                  const segmentPreview = () =>
-                    foldOpen()
-                      ? ""
-                      : firstLineOf(segment.assistantText) ||
-                        firstLineOf(segment.assistantThinking) ||
-                        (segment.toolCalls.length
-                          ? segment.toolCalls.length === 1
-                            ? t("conversation.segment.toolsOne")
-                            : t("conversation.segment.tools", { count: segment.toolCalls.length })
-                          : "");
-                  const headerVisible = () =>
-                    props.turn().workSegments.length > 1 || (isLast() && props.turn().status === "running");
-                  const segmentBody = () => (
-                    <View style={{ gap: space.md }}>
-                      {/* The spine belongs to evidence only: a text-only
-                          answer keeps the plain reading rhythm, so a long
-                          transcript's row heights do not gain an empty rail. */}
-                      <If when={!!segment.assistantThinking || segment.toolCalls.length > 0}>
-                        <WorkActivityRail>
-                          <View style={{ gap: space.md }}>
-                            <If when={!!segment.assistantThinking}>
-                              <ReasoningBlock
-                                turnId={props.turn().turnId}
-                                segmentId={segment.segmentId}
-                                text={segment.assistantThinking ?? ""}
-                                durationMs={thinkingDurationMs(props.turn(), segment)}
-                                running={
-                                  props.turn().status === "running" &&
-                                  !props.waiting() &&
-                                  isLast() &&
-                                  !segment.assistantText &&
-                                  segment.toolCalls.length === 0
-                                }
-                              />
-                            </If>
-                            <If when={segment.toolCalls.length > 0}>
-                              <ToolGroup
-                                segment={segment}
-                                waiting={props.waiting()}
-                                running={
-                                  props.turn().status === "running" &&
-                                  !props.waiting() &&
-                                  segment.toolCalls.some((call) => call.result === undefined && !call.error)
-                                }
-                              />
-                            </If>
-                          </View>
-                        </WorkActivityRail>
-                      </If>
-                      {/* A plugin may draw a part of the assistant segment
-                          (a task card, a deliverable). It renders before the
-                          host's own text and never replaces it. */}
-                      <PluginMessagePartSlot
-                        partKind="assistant"
-                        props={{
-                          turnId: props.turn().turnId,
-                          segmentId: segment.segmentId,
-                          text: segment.assistantText,
-                        }}
-                      />
-                      <If when={!!segment.assistantText && !isLast()}>
-                        <AssistantText text={segment.assistantText ?? ""} streaming={false} />
-                      </If>
-                    </View>
-                  );
-                  return (
-                    <View style={{ gap: space.md }}>
-                      <If when={index > 0 && !!segment.triggerInput}>
-                        <Marker label={t("conversation.segment.guideDivider")} />
-                      </If>
-                      <If when={headerVisible()} else={segmentBody()}>
-                        <If
-                          when={foldable()}
-                          else={
+          <View
+            onMouseEnter={() => hoveredTurn.set(assistantHoverKey())}
+            onMouseLeave={() => {
+              if (hoveredTurn() === assistantHoverKey()) hoveredTurn.set(null);
+            }}
+            style={{ width: "100%" }}
+          >
+            <Message align="start" testID={`msg-assistant-${props.turn().turnId}`}>
+              {/* ui-doctrine: allow-no-sparkles-icon Owner #604 as-is: sg MessageAvatar icon="sparkles" (sg maps spark→sparkles, same glyph) */}
+              <MessageAvatar name="Keel" icon="sparkles" size="sm" accessibilityLabel="" />
+              <MessageContent testID={`msg-assistant-content-${props.turn().turnId}`}>
+                <AssistantHeader ordinal={props.turn().ordinal} />
+                {/* sg `MessageContent` is a flex column with `alignItems:
+                    flex-start` (ai.tsx); without a stretch width its children
+                    shrink-to-fit to max-content and the markdown TextView lays
+                    out wider than the 252 px column at 768, painting past the
+                    row's 16 px padding to the card border (P1-D-01). A
+                    layout-only stretch wrapper keeps every row inside the
+                    column; no sg paint or typing change. */}
+                <View style={{ width: "100%", minWidth: 0, gap: space.md }}>
+                  {props.turn().workSegments.map((segment, index) => {
+                    const isLast = () => index === props.turn().workSegments.length - 1;
+                    const segmentKey = `${props.turn().turnId}:seg:${segment.segmentId}`;
+                    // Earlier segments fold once the turn moved past them; the last
+                    // one stays open, and its answer renders outside the fold anyway.
+                    const foldOpen = () => isOpen(expandedSegments(), segmentKey, isLast());
+                    const foldable = () => !!segment.assistantThinking || segment.toolCalls.length > 0;
+                    const segmentLabel = () => {
+                      const turn = props.turn();
+                      if (isLast() && turn.status === "running") {
+                        // A parked question is not work in progress (C2): the clock
+                        // is not running while the run waits on the human.
+                        if (props.waiting()) return t("conversation.segment.waiting");
+                        const localStart = localRunStart();
+                        const elapsed =
+                          segment.startedAt !== undefined
+                            ? formatElapsed(props.now() - segment.startedAt)
+                            : localStart?.key === localRunKey()
+                              ? formatElapsed(Math.max(0, props.now() - localStart.at))
+                              : "";
+                        return elapsed
+                          ? t("conversation.segment.working", { elapsed })
+                          : t("conversation.segment.workingBare");
+                      }
+                      if (isLast() && turn.status === "interrupted") return t("runState.stopped");
+                      const duration = segmentDurationMs(turn, segment, isLast());
+                      return duration !== undefined
+                        ? t("conversation.segment.worked", { elapsed: formatElapsed(duration) })
+                        : t("conversation.segment.workedBare");
+                    };
+                    const segmentPreview = () => {
+                      const kind = segmentHintKind({
+                        open: foldOpen(),
+                        isLast: isLast(),
+                        hasText: !!segment.assistantText,
+                        hasThinking: !!segment.assistantThinking,
+                        toolCount: segment.toolCalls.length,
+                      });
+                      if (kind === "text") return firstLineOf(segment.assistantText);
+                      if (kind === "thinking") return firstLineOf(segment.assistantThinking);
+                      if (kind === "tools") {
+                        return segment.toolCalls.length === 1
+                          ? t("conversation.segment.toolsOne")
+                          : t("conversation.segment.tools", { count: segment.toolCalls.length });
+                      }
+                      return "";
+                    };
+                    const headerVisible = () =>
+                      props.turn().workSegments.length > 1 || (isLast() && props.turn().status === "running");
+                    const segmentBody = () => (
+                      <View style={{ gap: space.md }}>
+                        {/* The spine belongs to evidence only: a text-only
+                            answer keeps the plain reading rhythm, so a long
+                            transcript's row heights do not gain an empty rail. */}
+                        <If when={!!segment.assistantThinking || segment.toolCalls.length > 0}>
+                          <WorkActivityRail>
                             <View style={{ gap: space.md }}>
-                              <View style={{ height: space["3xl"], paddingHorizontal: space.sm, justifyContent: "center" }}>
-                                <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.mutedForeground }}>
-                                  {segmentLabel()}
-                                </Text>
-                              </View>
-                              {segmentBody()}
+                              <If when={!!segment.assistantThinking}>
+                                <ReasoningBlock
+                                  turnId={props.turn().turnId}
+                                  segmentId={segment.segmentId}
+                                  text={segment.assistantThinking ?? ""}
+                                  durationMs={thinkingDurationMs(props.turn(), segment)}
+                                  running={
+                                    props.turn().status === "running" &&
+                                    !props.waiting() &&
+                                    isLast() &&
+                                    !segment.assistantText &&
+                                    segment.toolCalls.length === 0
+                                  }
+                                />
+                              </If>
+                              <If when={segment.toolCalls.length > 0}>
+                                <ToolGroup
+                                  segment={segment}
+                                  waiting={props.waiting()}
+                                  running={
+                                    props.turn().status === "running" &&
+                                    !props.waiting() &&
+                                    segment.toolCalls.some((call) => call.result === undefined && !call.error)
+                                  }
+                                />
+                              </If>
                             </View>
+                          </WorkActivityRail>
+                        </If>
+                        {/* A plugin may draw a part of the assistant segment
+                            (a task card, a deliverable). It renders before the
+                            host's own text and never replaces it. */}
+                        <PluginMessagePartSlot
+                          partKind="assistant"
+                          props={{
+                            turnId: props.turn().turnId,
+                            segmentId: segment.segmentId,
+                            text: segment.assistantText,
+                          }}
+                        />
+                        <If when={!!segment.assistantText && !isLast()}>
+                          <AssistantText text={segment.assistantText ?? ""} streaming={false} />
+                        </If>
+                      </View>
+                    );
+                    return (
+                      <View style={{ gap: space.md }}>
+                        <If when={index > 0 && !!segment.triggerInput}>
+                          <Marker label={t("conversation.segment.guideDivider")} />
+                        </If>
+                        <If when={headerVisible()} else={segmentBody()}>
+                          <If
+                            when={foldable()}
+                            else={
+                              <View style={{ gap: space.md }}>
+                                <View style={{ height: space["3xl"], paddingHorizontal: space.sm, justifyContent: "center" }}>
+                                  <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.mutedForeground }}>
+                                    {segmentLabel()}
+                                  </Text>
+                                </View>
+                                {segmentBody()}
+                              </View>
+                            }
+                          >
+                            <Collapsible
+                              open={foldOpen()}
+                              title={segmentLabel()}
+                              description={segmentPreview()}
+                              icon="layers"
+                              onOpenChange={(next) => setOpen(expandedSegments, segmentKey, next)}
+                            >
+                              {segmentBody()}
+                            </Collapsible>
+                          </If>
+                        </If>
+                        {/* The latest answer is never inside the fold. The live
+                            preview is an overlay, never a second copy of the
+                            settled body:
+                              duplicate: the partial equals the committed text (a
+                                resumed snapshot / stale frame replaying the
+                                committed body) -> the committed paragraph renders
+                                once, no second copy with a caret (Owner #759);
+                              extend: the partial continues the committed text ->
+                                only the streaming preview renders;
+                              preview: a genuinely new step's text (a multi-step
+                                tool turn) -> the committed steps stay above it. */}
+                        <If
+                          when={
+                            !!segment.assistantText &&
+                            isLast() &&
+                            turnStreamPreview(
+                              streamInSegment() ? props.partialText() : undefined,
+                              segment.assistantText,
+                            ) !== "extend"
                           }
                         >
-                          <Collapsible
-                            open={foldOpen()}
-                            title={segmentLabel()}
-                            description={segmentPreview()}
-                            icon="layers"
-                            onOpenChange={(next) => setOpen(expandedSegments, segmentKey, next)}
-                          >
-                            {segmentBody()}
-                          </Collapsible>
+                          <AssistantText text={segment.assistantText ?? ""} streaming={false} />
                         </If>
-                      </If>
-                      {/* The latest answer is never inside the fold. */}
-                      <If when={!!segment.assistantText && isLast()}>
-                        <AssistantText text={segment.assistantText ?? ""} streaming={false} />
-                      </If>
-                      <If when={streamInSegment() && isLast()}>
-                        <AssistantText text={props.partialText() ?? ""} streaming />
-                      </If>
-                    </View>
-                  );
-                })}
-                <If when={streaming() && props.turn().workSegments.length === 0}>
-                  <AssistantText text={props.partialText() ?? ""} streaming />
-                </If>
-                {/* A failed turn's reason belongs in one place: the failure card
-                    above the composer. While that card shows this turn, the
-                    transcript keeps only its own "Failed" status row — no
-                    self-referential "see the banner" paragraph. An older failure
-                    (no active card) keeps its human summary here. */}
-                <If
-                  when={
-                    props.turn().status === "failed" &&
-                    !!props.turn().error &&
-                    !(
-                      store.turnError()?.sessionId === props.sessionId() &&
-                      store.turnError()?.turnId === props.turn().turnId
-                    )
-                  }
-                >
-                  <InlineError text={turnErrorCopy(props.turn().error ?? "").summary} />
-                </If>
-                {props.turn().postTurnEvents.map((event) => {
-                  if (event.kind === "compaction") return <CompactionRow note={event.note} />;
-                  if (event.kind === "assistant.error") {
-                    return <InlineError text={event.note ?? t("conversation.model.error")} />;
-                  }
-                  if (event.kind === "external.event") {
-                    if (event.note === OAR_RECORD_NOTE) {
-                      // One card per session: the newest record seats it, and the
-                      // other records of the same run draw nothing (they are the
-                      // same projection; the text row is not repeated per record).
-                      const seat = oarCardSeat();
-                      const here = seat?.turnId === props.turn().turnId && seat.seq === event.seq;
-                      return here ? <ExternalRunRow sessionId={props.sessionId()} seq={event.seq} /> : null;
+                        <If
+                          when={
+                            streamInSegment() &&
+                            isLast() &&
+                            ["extend", "preview"].includes(
+                              turnStreamPreview(props.partialText(), segment.assistantText),
+                            )
+                          }
+                        >
+                          <AssistantText text={props.partialText() ?? ""} streaming />
+                        </If>
+                      </View>
+                    );
+                  })}
+                  <If when={streaming() && props.turn().workSegments.length === 0}>
+                    <AssistantText text={props.partialText() ?? ""} streaming />
+                  </If>
+                  {/* A failed turn's reason belongs in one place: the failure card
+                      above the composer. While that card shows this turn, the
+                      transcript keeps only its own "Failed" status row — no
+                      self-referential "see the banner" paragraph. An older failure
+                      (no active card) keeps its human summary here. */}
+                  <If
+                    when={
+                      props.turn().status === "failed" &&
+                      !!props.turn().error &&
+                      !(
+                        store.turnError()?.sessionId === props.sessionId() &&
+                        store.turnError()?.turnId === props.turn().turnId
+                      )
                     }
-                    return <ExternalEventRow note={event.note ?? event.kind} />;
-                  }
-                  return null;
-                })}
-                <If when={runningActive() || !!copyText() || retryable()}>
-                  {/* 复制/重试/时间 for the turn's answer (C3); while the turn is
-                      running the same bottom row carries the persistent loading
-                      indicator — pinned sg TurnStatus, which renders the localized
-                      status label (运行中 / Running) beside its motion glyph, so
-                      the earlier "no 'thinking…' words: motion only" note no
-                      longer applies; no sg English elapsed formatter is shown.
-                      #601 owns the visibility gate. */}
-                  <ActionLine turnId={props.turn().turnId} time={settledTime()} pinned={runningActive} testID={`actions-${props.turn().turnId}`}>
-                    <If when={runningActive()}>
-                      <SgTurnStatus activity="running" label={t("runState.running")} testID="turn-running-indicator" />
-                    </If>
-                    <If when={!!copyText()}>
-                      <CopyPress id={`turn-${props.turn().turnId}`} text={copyText()} label={t("conversation.copyAnswer")} />
-                    </If>
-                    <If when={retryable()}>
-                      <RetryPress turnId={props.turn().turnId} />
-                    </If>
-                  </ActionLine>
-                </If>
-                <If
-                  when={
-                    props.turn().status === "completed" ||
-                    props.turn().status === "interrupted" ||
-                    props.turn().status === "failed"
-                  }
-                >
-                  <RunSummaryRow status={props.turn().status} summary={props.turn().runSummary} />
-                </If>
-              </View>
-            </MessageContent>
-          </Message>
+                  >
+                    <InlineError text={turnErrorCopy(props.turn().error ?? "").summary} />
+                  </If>
+                  {props.turn().postTurnEvents.map((event) => {
+                    if (event.kind === "compaction") return <CompactionRow note={event.note} />;
+                    if (event.kind === "assistant.error") {
+                      return <InlineError text={event.note ?? t("conversation.model.error")} />;
+                    }
+                    if (event.kind === "external.event") {
+                      if (event.note === OAR_RECORD_NOTE) {
+                        // One card per session: the newest record seats it, and the
+                        // other records of the same run draw nothing (they are the
+                        // same projection; the text row is not repeated per record).
+                        const seat = oarCardSeat();
+                        const here = seat?.turnId === props.turn().turnId && seat.seq === event.seq;
+                        return here ? <ExternalRunRow sessionId={props.sessionId()} seq={event.seq} /> : null;
+                      }
+                      return <ExternalEventRow note={event.note ?? event.kind} />;
+                    }
+                    return null;
+                  })}
+                  <If when={runningActive() || !!copyText() || retryable()}>
+                    {/* 复制/重试/时间 for the turn's answer (C3); while the turn is
+                        running the same bottom row carries the persistent loading
+                        indicator — pinned sg TurnStatus, which renders the localized
+                        status label (运行中 / Running) beside its motion glyph, so
+                        the earlier "no 'thinking…' words: motion only" note no
+                        longer applies; no sg English elapsed formatter is shown.
+                        #601 owns the visibility gate. */}
+                    <ActionLine hoverKey={assistantHoverKey()} time={settledTime()} pinned={runningActive} testID={`actions-${props.turn().turnId}`}>
+                      <If when={runningActive()}>
+                        <SgTurnStatus activity="running" label={t("runState.running")} testID="turn-running-indicator" />
+                      </If>
+                      {/* 复制回答 carries the turn's merged answer text. While
+                          the turn is running this pinned row is the ONE copy
+                          action on screen: the user message's own copy line is
+                          suppressed while the answer exists (Owner #759). */}
+                      <If when={!!copyText()}>
+                        <CopyPress id={`turn-${props.turn().turnId}`} text={copyText()} label={t("conversation.copyAnswer")} />
+                      </If>
+                      <If when={retryable()}>
+                        <RetryPress turnId={props.turn().turnId} />
+                      </If>
+                    </ActionLine>
+                  </If>
+                  <If
+                    when={
+                      props.turn().status === "completed" ||
+                      props.turn().status === "interrupted" ||
+                      props.turn().status === "failed"
+                    }
+                  >
+                    <RunSummaryRow status={props.turn().status} summary={props.turn().runSummary} />
+                  </If>
+                </View>
+              </MessageContent>
+            </Message>
+          </View>
         </View>
       </If>
     </View>

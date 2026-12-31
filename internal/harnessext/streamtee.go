@@ -41,19 +41,31 @@ func StreamTee(base provider.StreamFn, hub *PartialHub) provider.StreamFn {
 			return nil, err
 		}
 		// A legitimate new model stream for the session lifts a released
-		// tombstone: the previous release belonged to the old incarnation, and
-		// this producer is a fresh authority for the same id.
-		hub.BeginStream(scope.TenantID, scope.SessionID)
+		// tombstone and takes a stream token: the token tags this request's
+		// frames so the commit observer can tell its draft from the next
+		// message's live draft when a late callback arrives (issue #123 P1b),
+		// and its end releases the token so the commit drops the draft even if
+		// the provider's final text diverged from the streamed one.
+		token := hub.BeginStream(scope.TenantID, scope.SessionID)
 		out := provider.NewAssistantMessageEventStream(16)
 		go func() {
+			// The token is released when the provider stream really ends —
+			// before out.Close lets the runner commit the final message — so
+			// a provider-rewritten final answer still drops its draft on
+			// commit (issue #759) and a new stream still separates from this
+			// one.
+			// Defers run LIFO: out.Close is registered first so EndStream runs
+			// BEFORE the forwarded stream closes (and before the runner can
+			// commit).
 			defer out.Close()
+			defer hub.EndStream(scope.TenantID, scope.SessionID, token)
 			last := map[string]string{}
 			for event := range upstream.Events() {
 				switch typed := event.(type) {
 				case provider.StreamTextEvent:
-					publishDelta(hub, scope, PartialAssistantDelta, last, messageText(typed.Partial))
+					publishDeltaForStream(hub, scope, PartialAssistantDelta, last, messageText(typed.Partial), token)
 				case provider.StreamThinkingEvent:
-					publishDelta(hub, scope, "thinking.delta", last, messageThinking(typed.Partial))
+					publishDeltaForStream(hub, scope, "thinking.delta", last, messageThinking(typed.Partial), token)
 				}
 				if err := out.Emit(ctx, event); err != nil {
 					return
@@ -73,6 +85,13 @@ func StreamTee(base provider.StreamFn, hub *PartialHub) provider.StreamFn {
 // current text rather than a suffix, so a consumer that appended the earlier
 // frames replaces its accumulation instead of gluing two drafts together.
 func publishDelta(hub *PartialHub, scope RunScope, kind string, last map[string]string, full string) {
+	publishDeltaForStream(hub, scope, kind, last, full, 0)
+}
+
+// publishDeltaForStream is publishDelta for a provider stream's frames: the
+// token marks the draft's producer so a late commit callback spares a newer
+// stream's live draft (see PartialHub.CommitMessage).
+func publishDeltaForStream(hub *PartialHub, scope RunScope, kind string, last map[string]string, full string, stream uint64) {
 	previous := last[kind]
 	last[kind] = full
 	var delta string
@@ -92,7 +111,7 @@ func publishDelta(hub *PartialHub, scope RunScope, kind string, last map[string]
 	// A rewrite to an empty text still publishes (Replace with an empty Delta):
 	// it withdraws the provider's draft, and dropping it would make the next
 	// delta append to text that no longer exists.
-	hub.Publish(scope.TenantID, scope.SessionID, Partial{Type: kind, Delta: delta, Replace: replace})
+	hub.Publish(scope.TenantID, scope.SessionID, Partial{Type: kind, Delta: delta, Replace: replace, stream: stream})
 }
 
 func messageText(message agentcore.AssistantMessage) string {

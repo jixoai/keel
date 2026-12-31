@@ -143,6 +143,48 @@ test("the partial is replaced by the committed answer in the same row", async ()
   expect(screenOf(app).match(/const ready = true;/g)?.length).toBe(1);
 });
 
+test("streaming: 同一段正文只渲染一次——流式预览不重复已提交文本（Owner #759）", async () => {
+  // Owner #759: the running turn carried BOTH the committed segment text and
+  // a partial preview equal to it (the server's resume snapshot replayed the
+  // committed body); the paragraph appeared twice — plain, then with a
+  // streaming caret — and the bottom row showed a second copy action. The
+  // committed paragraph renders once; the duplicate preview is suppressed.
+  const app = await runningHarness("streaming-committed");
+  await app.waitFor("text:/Keel/");
+  const screen = screenOf(app);
+  const paragraph = "我来把这条视频交给 video-knowledge-miner，让它按 skill 中的 S1–S7 流程处理。";
+  expect(screen.split(paragraph).length - 1).toBe(1);
+  // The tool card stays in the same turn (the running segment's fold): its
+  // summary line is present above the answer.
+  expect(screen.split("1 个工具，全部完成").length - 1).toBe(1);
+  // A running turn carries no settled 复制回答 in its bottom row: the user
+  // message's own 复制 line is the one copy action on screen (TUI shows
+  // actions always; the web case in conversation.web.test.tsx pins the hover
+  // reveal).
+  // The running turn's pinned bottom row carries the answer copy (复制回答, the
+  // clipboard is the merged answer); the user message's own copy line is
+  // suppressed while that answer exists, so exactly ONE copy action is on
+  // screen (Owner #759: an isolated 「复制」 above the reply + 「复制回答」).
+  expect(app.shows("label:复制回答")).toBe(true);
+  expect(app.shows("label:复制")).toBe(false);
+  // The tool card stays in the turn: its summary line is present above the
+  // answer, and the caption does not repeat the paragraph below it.
+  expect(screen.split("1 个工具，全部完成").length - 1).toBe(1);
+  expect(screen.split("我来把这条视频交给 video-knowledge-miner").length - 1).toBe(1);
+}, 60_000);
+
+test("streaming: 续写已提交正文时只渲染扩展后的流式正文，不重复前缀（Owner #759）", async () => {
+  const app = await runningHarness("streaming-extend");
+  await app.waitFor("text:/Keel/");
+  const screen = screenOf(app);
+  const committed = "我来把这条视频交给 video-knowledge-miner，让它按 skill 中的 S1–S7 流程处理。";
+  // The streaming preview contains the committed prefix plus the continuation;
+  // the committed block itself is not rendered alongside it.
+  expect(screen.split("按 skill 中的 S1–S7 流程处理。").length - 1).toBe(1);
+  expect(screen).toContain("继续");
+  expect(screen.split(committed).length - 1).toBe(1);
+}, 60_000);
+
 test("only external schemes leave the app", () => {
   expect(isExternalUrl("https://example.com/docs")).toBe(true);
   expect(isExternalUrl("http://example.com")).toBe(true);

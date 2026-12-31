@@ -31,6 +31,30 @@ export function ordinalDetail(ordinal: number): string | undefined {
   return ordinal > 0 ? `#${ordinal}` : undefined;
 }
 
+/** What a work segment's fold header hints at when the fold is CLOSED.
+ *
+ * The last segment's answer renders outside the fold (it is never hidden), so
+ * its closed header must not preview that same text — the caption repeated the
+ * first line of the paragraph rendered right below it (Owner #759 screenshot:
+ * the tool card caption and the message body showed the same sentence). Its
+ * hint is the evidence instead (thinking, then the tool count). An earlier
+ * segment keeps the answer preview because its text lives inside the fold.
+ */
+export function segmentHintKind(facts: {
+  readonly open: boolean;
+  readonly isLast: boolean;
+  readonly hasText: boolean;
+  readonly hasThinking: boolean;
+  readonly toolCount: number;
+}): "none" | "text" | "thinking" | "tools" {
+  if (facts.open) return "none";
+  if (!facts.isLast && facts.hasText) return "text";
+  if (facts.hasThinking) return "thinking";
+  if (facts.toolCount > 0) return "tools";
+  if (facts.hasText) return "text";
+  return "none";
+}
+
 export const machine: WeightMachine<MessagesState, MessagesEvent> = {
   id: "workspace-chat.messages",
   initial: "empty",
