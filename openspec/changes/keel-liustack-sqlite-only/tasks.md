@@ -99,5 +99,10 @@
   `gen-weight-registry --check`、`gen-weight-renderers --check`、`pages-coverage --check`、
   `site/scripts/check-citations.mjs`、`git diff --check`。
 - [x] 6.4 证据落盘 `evidence/`：`no-pg-grep.txt`、`gates.txt`、`ui-storage.txt`、`openspec-validate.txt`。
-- [x] 6.5 提交（trailer）并推送分支；PR 待开（`Refs #749`，注明取代 #679、关联 #744 与
+- [x] 6.5 提交（trailer）并推送分支；PR #757（`Refs #749`，注明取代 #679、关联 #744 与
   keel-board v0.3.0 PR #4）；不 merge。
+- [x] 6.6 PR #757 `kit` 失败（wasm-bindgen runtime 0.2.132 vs CLI pin 0.2.131，外部漂移）：pin
+  升到 0.2.132（`ci.yml` web-extras+kit、`release.yml`）、缓存键 `wasm-bindgen-0.2.132-v1`、
+  `nsh-web-tests-*-ps3-*`→`-ps4-*`、文本 pin（docs/WEBUI.md、web/README.md、
+  scripts/package-web.sh、board-phase2-gates.sh、motion-batch1-evidence.mjs）；证据
+  `evidence/wasm-bindgen-pin.txt`。
