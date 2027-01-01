@@ -50,7 +50,7 @@ node openspec/changes/keel-update-dual-channel/evidence/capture.mjs \
 > `nsh package`/`nsh check` 在本机 nsh 0.11.1 下会改写 `web/nsh.lock`，每次跑完执行
 > `git checkout -- web/nsh.lock web/kit/nsh.lock`，未提交任何 lock 变更。
 
-## 矩阵与截图（24 张唯一 PNG，全部入库）
+## 矩阵与截图（24 个独立截图文件，全部入库；其中 4 个 observation 与 alpha-selected 画面相同）
 
 视口 1280×900 与 390×844 × 主题 dark/light × zh-CN：
 
@@ -61,7 +61,7 @@ node openspec/changes/keel-update-dual-channel/evidence/capture.mjs \
 | `alpha-prerelease-observation`（同一 alpha 态的 prerelease 观察） | `after-<vp>-<theme>-alpha-prerelease-observation.png` | — |
 | `disclosure-open`（展开「镜像与自定义清单」） | `after-<vp>-<theme>-disclosure-open.png` | `before-<vp>-<theme>-disclosure-open.png` |
 
-共 24 次 run、24 张唯一 PNG（每 run 一张独立文件）、72 条断言，**72 pass / 0 fail**。
+共 24 次 run、24 个独立截图文件（每 run 一张；4 个 `alpha-prerelease-observation` 与 `alpha-selected` 字节相同——同一画面，因为 fixture 两条通道都无待更新版本，prerelease badge 不出现）、72 条断言，**72 pass / 0 fail**。
 `matrix.states` 与 `runs` 一致（4 个 state；before 只有 2 个 state）。
 
 ## 断言与观察（脚本实测，`report.json`）

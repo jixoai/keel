@@ -4,8 +4,8 @@
 > Base: `origin/main` @ `718dc3771`。Branch `feat/update-dual-channel`（worktree
 > `/private/tmp/keel-update-dual-channel`）。Evidence head: `05ab53563`（复核修复后
 > 的代码+测试树；`d791e4d34` 起的后续 evidence/文档提交仅改 `openspec/` 下的证据与
-> tasks/README（见 `git log`），故 `web/` 树与 capture 绑定一致；PR head
-> `dd54f3141` 相对首轮代码 head `aa77824ac` 仅 docs/tests）。
+> tasks/README（见 `git log`），故 `web/` 树与 capture 绑定一致；上一轮交付的 PR
+> head `dd54f3141` 相对首轮代码 head `aa77824ac` 仅 docs/tests）。
 
 ## 1. OpenSpec
 
@@ -127,7 +127,7 @@
       — 复核后重打包：after = `05ab53563` 干净树
       `/private/tmp/keel-update-dual-after`；before = `718dc3771` 的
       `/private/tmp/keel-update-dual-before-build` 复用。经 `evidence/capture.mjs`
-      实测：**24 runs / 24 张唯一 PNG / 72 checks / 0 failed**（`alpha-prerelease-observation`
+      实测：**24 runs / 24 个独立截图文件（4 个 observation 与 alpha-selected 同画面）/ 72 checks / 0 failed**（`alpha-prerelease-observation`
       有独立截图文件，`report.json.matrix.states` 含 4 个状态）。截图展示的是：当前通道
       徽标 + Alpha 选中态分段；**prerelease badge 不由截图展示**（fixture 两条通道都无
       待更新版本），其推导由 `nshStatusForCheck` 单测覆盖。只读账号面由 TUI harness
