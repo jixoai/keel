@@ -40,9 +40,9 @@ async function openFixtureComposer(width: number, height: number) {
   return app;
 }
 
-/** Every dock control stays inside the composer shell, unclipped, with no
- * horizontal overflow of the page. */
-function expectInsideComposer(app: Awaited<ReturnType<typeof openFixtureComposer>>) {
+/** Every dock control stays inside the composer shell, unclipped, and the
+ * page does not overflow the requested window width. */
+function expectInsideComposer(app: Awaited<ReturnType<typeof openFixtureComposer>>, width: number) {
   const composer = app.layout("id:composer-surface");
   expect(composer).toBeDefined();
   expect(app.layout("id:composer-dock-controls")).toBeDefined();
@@ -58,7 +58,7 @@ function expectInsideComposer(app: Awaited<ReturnType<typeof openFixtureComposer
   }
   const shell = app.layout("id:native-shell");
   expect(shell).toBeDefined();
-  expect(shell!.width).toBeLessThanOrEqual(1280 + 1);
+  expect(shell!.width).toBeLessThanOrEqual(width + 1);
   return composer!;
 }
 
@@ -78,9 +78,14 @@ function expectNoOverlap(
   }
 }
 
+/** Two boxes share a horizontal row (their vertical bands overlap). */
+function sameBand(one: { y: number; height: number }, two: { y: number; height: number }) {
+  return one.y < bottom(two) - 1 && two.y < bottom(one) - 1;
+}
+
 pixelTest("HEADLESS: 390 narrow composer keeps one 44px dock row, no overlap, and 完全访问 fits", async () => {
   const app = await openFixtureComposer(390, 844);
-  const composer = expectInsideComposer(app);
+  const composer = expectInsideComposer(app, 390);
   const controls = app.layout("id:composer-dock-controls")!;
   // Narrow (< 380 composer width) stays one compact row that clears touch.
   expect(controls.height).toBeLessThanOrEqual(44);
@@ -90,7 +95,6 @@ pixelTest("HEADLESS: 390 narrow composer keeps one 44px dock row, no overlap, an
   expect(model.height).toBeGreaterThanOrEqual(44);
   expect(access.height).toBeGreaterThanOrEqual(44);
   // All three controls share the band.
-  const sameBand = (one: typeof model, two: typeof model) => one.y < bottom(two) - 1 && two.y < bottom(one) - 1;
   expect(sameBand(model, context)).toBe(true);
   expect(sameBand(context, access)).toBe(true);
   expectNoOverlap(app, "composer-model-chip", "composer-context");
@@ -124,7 +128,7 @@ pixelTest("HEADLESS: 390 narrow composer keeps one 44px dock row, no overlap, an
 
 pixelTest("HEADLESS: 768 two-pane narrow composer (289px) stays one dock row without overflow", async () => {
   const app = await openFixtureComposer(768, 900);
-  const composer = expectInsideComposer(app);
+  const composer = expectInsideComposer(app, 768);
   const controls = app.layout("id:composer-dock-controls")!;
   expect(controls.height).toBeLessThanOrEqual(44);
   expect(composer.width).toBeLessThanOrEqual(320);
@@ -140,13 +144,13 @@ pixelTest("HEADLESS: 768 two-pane narrow composer (289px) stays one dock row wit
 
 pixelTest("HEADLESS: 480 mid composer uses two rows — model + access above, inline usage line below", async () => {
   const app = await openFixtureComposer(480, 900);
-  const composer = expectInsideComposer(app);
+  const composer = expectInsideComposer(app, 480);
   const model = app.layout("id:composer-model-chip")!;
   const context = app.layout("id:composer-context")!;
   const access = app.layout("id:composer-access-mode")!;
   const rowTop = app.layout("id:composer-dock-row-top")!;
   // Row 1: model left, access right, same band.
-  expect(model.y < bottom(access) - 1 && access.y < bottom(model) - 1).toBe(true);
+  expect(sameBand(model, access)).toBe(true);
   expect(model.x).toBeLessThan(composer.x + composer.width / 2);
   expect(right(access)).toBeLessThanOrEqual(right(composer) + 1);
   // Row 2: the context block below row 1, full width.
@@ -159,21 +163,19 @@ pixelTest("HEADLESS: 480 mid composer uses two rows — model + access above, in
   const percent = app.layout("id:composer-context-percent")!;
   const meter = app.layout("id:composer-context-meter")!;
   const remaining = app.layout("id:composer-context-remaining")!;
-  expect(value.y < bottom(remaining) - 1 && remaining.y < bottom(value) - 1).toBe(true);
-  expect(percent.y < bottom(remaining) - 1 && remaining.y < bottom(percent) - 1).toBe(true);
+  expect(sameBand(value, remaining)).toBe(true);
+  expect(sameBand(percent, remaining)).toBe(true);
   expect(percent.x).toBeLessThan(remaining.x);
   expect(meter.x).toBeGreaterThanOrEqual(right(value) - 1);
   expect(right(meter)).toBeLessThanOrEqual(percent.x + 1);
   expect(meter.width).toBeGreaterThan(60);
   // No overlap between rows and no page overflow.
   expect(bottom(rowTop)).toBeLessThanOrEqual(context.y + 1);
-  const shell = app.layout("id:native-shell")!;
-  expect(shell.width).toBeLessThanOrEqual(481);
 }, 120_000);
 
 pixelTest("HEADLESS: 1024 mid composer has no void — the usage line spans the dock width", async () => {
   const app = await openFixtureComposer(1024, 900);
-  expectInsideComposer(app);
+  expectInsideComposer(app, 1024);
   const composer = app.layout("id:composer-surface")!;
   const model = app.layout("id:composer-model-chip")!;
   const context = app.layout("id:composer-context")!;
@@ -192,13 +194,12 @@ pixelTest("HEADLESS: 1024 mid composer has no void — the usage line spans the 
 
 pixelTest("HEADLESS: 1280 wide composer is one balanced row — model left, inline usage fills, access right", async () => {
   const app = await openFixtureComposer(1280, 900);
-  const composer = expectInsideComposer(app);
+  const composer = expectInsideComposer(app, 1280);
   const model = app.layout("id:composer-model-chip")!;
   const context = app.layout("id:composer-context")!;
   const access = app.layout("id:composer-access-mode")!;
   const controls = app.layout("id:composer-dock-controls")!;
   // One row: all three share the band.
-  const sameBand = (one: typeof model, two: typeof model) => one.y < bottom(two) - 1 && two.y < bottom(one) - 1;
   expect(sameBand(model, context)).toBe(true);
   expect(sameBand(context, access)).toBe(true);
   expect(controls.height).toBeLessThanOrEqual(32);
@@ -213,7 +214,7 @@ pixelTest("HEADLESS: 1280 wide composer is one balanced row — model left, inli
   const percent = app.layout("id:composer-context-percent")!;
   const meter = app.layout("id:composer-context-meter")!;
   const remaining = app.layout("id:composer-context-remaining")!;
-  expect(value.y < bottom(remaining) - 1 && remaining.y < bottom(value) - 1).toBe(true);
+  expect(sameBand(value, remaining)).toBe(true);
   expect(meter.x).toBeGreaterThanOrEqual(right(value) - 1);
   expect(right(meter)).toBeLessThanOrEqual(percent.x + 1);
   expect(percent.x).toBeLessThan(remaining.x);
