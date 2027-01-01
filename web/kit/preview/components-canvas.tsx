@@ -814,6 +814,14 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
     if (previewLayerOpen()) return;
     handleCameraKey(event.key);
   };
+  // Escape's fit is the key-up path (the web host's overlay cancels the keydown
+  // binding while a dialog is up, keyup is not a keymap binding); it must be
+  // gated on the same layer flag so Escape under a forced Dialog cannot fit
+  // the camera and drop the focused card (#738 P2-1).
+  const onCameraKeyUp = (event: { key: string }) => {
+    if (event.key !== "Escape" || previewLayerOpen()) return;
+    fit();
+  };
   // Camera keymap (#738 P1-6): the canvas is a tool surface whose camera keys
   // must work as soon as it loads and after a click on any non-focusable card
   // content. Raw `onKeyDown` on the focused camera surface only runs after the
@@ -1047,7 +1055,7 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
       if (fitMode()) { camera.set(fitCamera(world(), size, origin)); return; }
       camera.set(resizeCamera(camera(), previous, size, world(), origin).camera);
     }}>
-      <View testID="canvas-camera-surface" ref={(node) => { surface = node; }} focusable accessibilityLabel="components canvas 背景 · 滚轮平移/缩放，双指捏合缩放，拖拽平移，键盘 + - 0 F Home End Escape" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 0 }} focusStyle={{ borderWidth: 1, borderColor: color.primary }} onKeyDown={onCameraKey} onKeyUp={(event) => { if (event.key === "Escape") fit(); }} onPress={() => surface?.focus()} onFocus={() => surfaceFocused.set(true)} onBlur={() => surfaceFocused.set(false)} />
+      <View testID="canvas-camera-surface" ref={(node) => { surface = node; }} focusable accessibilityLabel="components canvas 背景 · 滚轮平移/缩放，双指捏合缩放，拖拽平移，键盘 + - 0 F Home End Escape" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 0 }} focusStyle={{ borderWidth: 1, borderColor: color.primary }} onKeyDown={onCameraKey} onKeyUp={onCameraKeyUp} onPress={() => surface?.focus()} onFocus={() => surfaceFocused.set(true)} onBlur={() => surfaceFocused.set(false)} />
       <View onLayout={(event) => { frames.camera = event.bounds; }} style={{ position: "absolute", top: space.lg, left: space.lg, zIndex: 1, pointerEvents: "box-none", transformOrigin: "top left", transform: [{ translateX: camera().panX }, { translateY: camera().panY }, { scale: camera().scale }] }}>
         <View testID="canvas-world" style={{ width: CANVAS_WORLD_BOUNDS.width, padding: space["2xl"], gap: space["2xl"], pointerEvents: "box-none" }} onLayout={(event) => { frames.world = event.bounds; world.set({ width: event.bounds.size.width, height: event.bounds.size.height }); worldMeasured.set(true); maybeFocusForcedModal(); }}>
           {visibleGroups().map((group) => <View onLayout={(event) => { frames.groups[group.id] = event.bounds; }} style={{ gap: space.lg, pointerEvents: "box-none" }}>
