@@ -30,6 +30,13 @@
       from origin/main's version constant, tags origin/main and pushes.
 - [x] 2.7 `scripts/release-plan.test.sh` fixture and
       `scripts/native-client-package/release_alpha_test.go` static checks.
+- [x] 2.8 (#771) `scripts/release-alpha-notes.sh` picks the newest published
+      release tag that points at a different commit (`compare` `ahead_by > 0`),
+      skipping same-commit stable tags (`identical`) and newer tags (`behind`);
+      fails closed with no body when no candidate has commits.
+      `scripts/release-alpha-notes.test.sh` fixture (fake `gh` + `jq`) covers
+      same-commit fallback, direct selection, all-empty fail-closed and
+      markdown escaping; wired into CI gates (`release-alpha-notes fixture`).
 
 ## 3. Update channel
 
