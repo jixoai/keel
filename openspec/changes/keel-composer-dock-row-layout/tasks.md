@@ -36,8 +36,8 @@
 ## 4. 证据与交付
 
 - [x] 4.1 打包 web 构建 11 档宽度 after 截图与几何（`/private/tmp/keel-comp-diagnose/final/`）。
-- [ ] 4.2 `openspec validate keel-composer-dock-row-layout --strict`；提交、推分支、
-      开 PR（Refs #775），不合并、不打 tag。
+- [x] 4.2 `openspec validate keel-composer-dock-row-layout --strict`；提交、推分支、
+      开 PR #780（Refs #775），不合并、不打 tag。
 - [ ] 4.3 独立复核（子代理，禁 Codex）；P0/P1 清零后交付。
 
 ## 5. 不可在本机验证项
