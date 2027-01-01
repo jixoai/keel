@@ -6,9 +6,10 @@
       implicit main window: headless desktop probe with the old `shell.ts`
       shows `windows()` empty at install time; after `pressClose()` the list
       is `[]` and `reopen()` does not restore a window (test fails on HEAD).
-- [x] 1.2 Confirm `nsh.json` `window.closeOnPress: false` does not reach the
-      implicit app window: the same old-shell test still fails with the key
-      added; only post-mount `win.set({ closeOnPress: false })` works.
+- [x] 1.2 Confirm the shell must wire the window handle itself: the policy
+      applied from the host (`nsh.json` window key) is not what fixed it; only
+      post-mount `win.set({ closeOnPress: false })` on the handle passed the
+      probe (the manifest path was not separately proven).
 - [x] 1.3 Trace the relaunch path: `/v1/health` stays 200 while draining
       (`drainExempt`), so `handleRunningInstance` takes the reuse branch and
       `openExistingInstance` launches a second client that `singleInstance`
@@ -22,10 +23,12 @@
 - [x] 2.1 `web/src/desktop/shell.ts`: `mainWindow()` reads tracked `windows()`
       (`win.main` else first); root `effect` wires `closeOnPress: false` and
       `closePress → hide()` once per window handle; `focusMain` re-resolves
-      the current window on every wake; cleanup clears the wired set.
+      the current window on every wake; cleanup unlistens every wired window
+      (the `on()` return), gates the effect off and clears the set.
 - [x] 2.2 `web/src/desktop/shell.test.tsx` + harness: `windows` and `macos`
-      cases cover close → hidden → reopen → visible+focused → second cycle,
-      failed on the old shell and pass on the fix.
+      cases cover close → hidden → reopen → visible+focused → second cycle →
+      cleanup (listener removed, no stale hide) → reinstall, failed on the old
+      shell and pass on the fix.
 
 ## 3. Go relaunch and fallback fixes
 
@@ -34,15 +37,18 @@
 - [x] 3.2 `cmd/keel/upgrade.go`: `instanceInfo.Draining` from health; a
       draining same-home instance is waited out (`waitInstanceExit`) and the
       start continues fresh; wait failure reports the retryable failure.
-- [x] 3.3 `cmd/keel/upgrade.go` `openExistingInstance`: browser fallback on
-      native launch error and on a client that exits at once with an error;
-      running client opens no browser.
-- [x] 3.4 `cmd/keel/start.go`: `launchNativeWithBrowserFallback` opens the
-      embedded web client in the browser when the native launch fails while
-      the host is alive.
+- [x] 3.3 `cmd/keel/upgrade.go` and `cmd/keel/start.go`: one shared startup
+      observation (`nativeExitedEarly`, `nativeStartupSettle`): a spawn error
+      or a client that exits inside the settle window opens the embedded web
+      client in the browser on both the first-start and reuse paths; a
+      running client opens no browser; `--no-open` opens nothing.
+- [x] 3.4 `cmd/keel/start.go`: a readiness timeout reports once and does not
+      call `openWhenReady` a second time (no double 120s wait).
 - [x] 3.5 Go tests: draining wait/fresh start, draining wait failure, health
       wire field, httpapi draining flag, reuse browser fallback (launch error,
-      early exit, running client), start fallback (failure, success).
+      early exit, late exit after the old 50ms window, running client), start
+      fallback (spawn error, early error exit, clean early exit, success, no
+      double wait after readiness timeout), `--no-open` opens nothing.
 
 ## 4. Verification and hand-off
 

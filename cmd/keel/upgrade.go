@@ -508,40 +508,25 @@ func openExistingInstance(addr string, stderr io.Writer) {
 		// The reuse path opens a window on the instance that is already serving;
 		// it starts no second server, so the launched child is not supervised
 		// here (the instance it points at owns its own teardown).
-		launched, err := launchNativeClientFunc(*client)
+		launched, err := startNativeClient(*client, stderr)
 		if err != nil {
 			// No window opened: fall back to the browser the embedded web
 			// client serves, instead of leaving the reuse path silent.
-			fmt.Fprintf(stderr, "keel start: launch native client %s: %v\n", client.Path, err)
-			if err := openBrowserFunc(browserURL(addr)); err != nil {
-				fmt.Fprintf(stderr, "keel start: open %s: %v\n", browserURL(addr), err)
-			}
-		} else if launched != nil {
+			openBrowserNow(addr, stderr)
+		} else if exited, exitErr := nativeExitedEarly(launched, nativeStartupSettle); exited {
 			// Nothing supervises this child in this process: the running
 			// instance keeps owning the product, so its exit is not a host
-			// trigger here. The launcher already runs cmd.Wait in its own
-			// goroutine (startDesktopNative), so this must NOT Wait again (a
-			// second Wait is an error and races the first); join the observation
-			// channel only, and only transiently, so the process is reaped by
-			// that same goroutine.
-			if launched.exited != nil {
-				select {
-				case <-launched.exited:
-					// The child left at once with an error: it opened no window
-					// (a broken client payload, a launch that failed before the
-					// window). Fall back to the browser the embedded web client
-					// serves rather than leaving the reuse path silent (#774).
-					if launched.err != nil {
-						fmt.Fprintf(stderr, "keel start: native client exited early: %v\n", launched.err)
-						if err := openBrowserFunc(browserURL(addr)); err != nil {
-							fmt.Fprintf(stderr, "keel start: open %s: %v\n", browserURL(addr), err)
-						}
-					}
-				case <-time.After(50 * time.Millisecond):
-					// Still running: that is the normal case (a window the reader
-					// keeps open). The launcher's goroutine reaps it when it ends.
-				}
+			// trigger here (the launcher's goroutine reaps it). A child that
+			// left within the settle window opened no window — a broken client
+			// payload or a launch that failed before the window — so the reuse
+			// path falls back to the browser the same way the first-start path
+			// does, with the same settle window (#774).
+			if exitErr != nil {
+				fmt.Fprintf(stderr, "keel start: native client exited early: %v\n", exitErr)
+			} else {
+				fmt.Fprintf(stderr, "keel start: native client exited before its window opened\n")
 			}
+			openBrowserNow(addr, stderr)
 		}
 		return
 	}

@@ -28,12 +28,12 @@ NOT start a second host against the same address.
 
 ### Requirement: Native launch failure opens the embedded web fallback
 
-When a native client is selected but fails to start (spawn error, or the
-client exits at once with an error and opens no window), `keel start` and the
-reuse path MUST open the embedded web client in the system browser instead of
-leaving the server running with no window. A native client that keeps running
-MUST NOT open a browser. The fallback MUST reuse the web payload the binary
-already embeds; it MUST NOT embed a wasm runtime into the native client.
+When a native client is selected but no window opens, `keel start` MUST open
+the embedded web client in the system browser on both the first-start and
+reuse paths. A running client MUST NOT open a browser, `--no-open` MUST open
+nothing, and a readiness timeout MUST NOT run the wait a second time. The
+fallback reuses the embedded web payload; it MUST NOT add a wasm runtime to
+the native client.
 
 #### Scenario: native client fails to spawn
 
@@ -41,13 +41,24 @@ already embeds; it MUST NOT embed a wasm runtime into the native client.
 - **THEN** the browser opens the loopback web client served by the host
 - **AND** the failure is printed with the launch error
 
-#### Scenario: native client exits immediately
+#### Scenario: native client exits early on either path
 
-- **WHEN** the reuse path launches a native client that exits at once with an
-  error
+- **WHEN** the first-start or reuse path launches a native client that exits
+  inside the startup settle window (with an error, or cleanly before a window)
 - **THEN** the browser opens the loopback web client served by the host
+- **AND** the first-start path attaches no native observation to the host exit
 
 #### Scenario: native window keeps running
 
 - **WHEN** the native client launches and stays running
 - **THEN** no browser is opened
+
+#### Scenario: readiness timeout
+
+- **WHEN** the server never becomes ready inside the readiness budget
+- **THEN** the failure is reported once and the fallback does not wait again
+
+#### Scenario: --no-open
+
+- **WHEN** the launch passes `--no-open`
+- **THEN** neither the native window nor the browser is opened

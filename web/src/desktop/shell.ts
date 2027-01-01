@@ -18,9 +18,11 @@ export interface DesktopShellHandlers {
 
 const WAKE_SHORTCUT = "mod+shift+k";
 
-/** The window handles the shell has wired for close-to-hide. Identity (not id)
- * so a window that is closed and reopened with the same id is wired again. */
-const wiredWindows = new Set<WindowRef>();
+/** The window handles the shell has wired for close-to-hide, each with the
+ * unlisten function its `closePress` listener returned. Identity (not id) so a
+ * window that is closed and reopened with the same id is wired again; the
+ * cleanup hands each unlisten back so no listener outlives the install. */
+const wiredWindows = new Map<WindowRef, () => void>();
 
 /** The main window the shell wakes and hides: the implicit first window
  * (`"main"`), else the first open window when it exists. `windows()` is a
@@ -47,9 +49,11 @@ const focusMain = () => {
  * changes, so a window that reopened after a real close gets the same policy. */
 const wireMainWindow = (win: WindowRef) => {
   if (wiredWindows.has(win)) return;
-  wiredWindows.add(win);
   win.set({ closeOnPress: false });
-  win.on("closePress", () => win.hide());
+  wiredWindows.set(
+    win,
+    win.on("closePress", () => win.hide()),
+  );
 };
 
 /** Installs the desktop-only listeners; returns a cleanup for a host that
@@ -99,7 +103,12 @@ export function installDesktopShell(handlers: DesktopShellHandlers): () => void 
   // opens and again if it ever reopens. A plain top-level read would have
   // found no window, leaving the default `closeOnPress: true`: closing the
   // window then destroyed it and the tray / second launch had nothing to show.
+  // The effect outlives a host's cleanup (it has no component owner at module
+  // evaluation), so a stopped install must stop rewiring: `active` gates it,
+  // and the cleanup below unlistens every wired window and clears the set.
+  let active = true;
   effect(() => {
+    if (!active) return;
     const win = mainWindow();
     if (win) wireMainWindow(win);
   });
@@ -115,12 +124,14 @@ export function installDesktopShell(handlers: DesktopShellHandlers): () => void 
   const offExit = installDesktopExit();
 
   return () => {
+    active = false;
     offReopen();
     offSecond();
     offLink();
     offExit();
     GlobalShortcut.unregisterAll();
     Tray.set(null);
+    for (const offClose of wiredWindows.values()) offClose();
     wiredWindows.clear();
   };
 }

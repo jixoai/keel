@@ -478,6 +478,41 @@ func launchNativeClientObserved(client nativeClientLaunch) (*desktopNative, erro
 	return startDesktopNative(client)
 }
 
+// nativeStartupSettle bounds how long a freshly launched tray client is watched
+// for an exit before the launch counts as a window that opened. The tray client
+// reports no "window shown" fact; its only early observable fact is leaving
+// before a window exists (a spawn that failed after exec, a broken payload or
+// a WebView initialisation that failed). A crash after this window is the
+// host's exit supervision: a window was already up. Tests scale it through the
+// var.
+var nativeStartupSettle = 2 * time.Second
+
+// nativeExitedEarly reports whether launched left within settle and the exit
+// error (nil for a clean exit). The launcher writes launched.err before closing
+// exited, so the read after <-exited is ordered.
+func nativeExitedEarly(launched *desktopNative, settle time.Duration) (bool, error) {
+	if launched == nil || launched.exited == nil {
+		return false, nil
+	}
+	timer := time.NewTimer(settle)
+	defer timer.Stop()
+	select {
+	case <-launched.exited:
+		return true, launched.err
+	case <-timer.C:
+		return false, nil
+	}
+}
+
+// openBrowserNow opens the embedded web client at addr in the system browser.
+// Callers that already confirmed readiness use it; openWhenReady waits first.
+func openBrowserNow(addr string, stderr io.Writer) {
+	url := browserURL(addr)
+	if err := openBrowserFunc(url); err != nil {
+		fmt.Fprintf(stderr, "keel start: open %s: %v\n", url, err)
+	}
+}
+
 const (
 	// readyTimeout bounds how long a bare `keel start` waits for /v1/ready
 	// before the first client launch. On a cold first run runServe binds the
@@ -521,6 +556,16 @@ var (
 	openBrowserFunc        = openBrowser
 )
 
+// startNativeClient is the one launch call: start the tray client and report a
+// spawn error with the command line the reader can run manually.
+func startNativeClient(client nativeClientLaunch, stderr io.Writer) (*desktopNative, error) {
+	launched, err := launchNativeClientFunc(client)
+	if err != nil {
+		fmt.Fprintf(stderr, "keel start: launch native client %s: %v\n", client.Path, err)
+	}
+	return launched, err
+}
+
 // launchNativeWhenReady waits for readiness, then launches the tray client and
 // returns its exit observation (nil when the launch did not happen). The host
 // attaches the observation to its exit supervision.
@@ -528,27 +573,47 @@ func launchNativeWhenReady(ctx context.Context, addr string, client nativeClient
 	if !waitForReadyForLaunch(ctx, addr, stderr, "launch "+client.Path+" manually") {
 		return nil
 	}
-	launched, err := launchNativeClientFunc(client)
+	launched, err := startNativeClient(client, stderr)
 	if err != nil {
-		fmt.Fprintf(stderr, "keel start: launch native client %s: %v\n", client.Path, err)
 		return nil
 	}
 	return launched
 }
 
-// launchNativeWithBrowserFallback launches the native window and, when that
-// launch fails (a spawn error or no client returned), opens the web client the
-// binary already embeds in the system browser, as the browser-fallback start
-// does. Issue #774: after the Web-Wasm fallback was removed, a native launch
-// failure left no window at all. The fallback is the embedded web payload the
-// server already serves; it adds no wasm runtime to the native client.
+// launchNativeWithBrowserFallback launches the native window and, when no
+// window opens, opens the web client the binary already embeds in the system
+// browser. Issue #774: after the Web-Wasm fallback was removed, a native
+// launch failure left no window at all. Three failure shapes fall back: a
+// spawn error, a client that exits at once (any early exit after readiness —
+// this host opened the only window it had), and a readiness timeout (the
+// fallback does not wait a second full budget after the first one expired).
+// The fallback is the embedded web payload the server already serves; it adds
+// no wasm runtime to the native client.
 func launchNativeWithBrowserFallback(ctx context.Context, addr string, client nativeClientLaunch, stderr io.Writer) *desktopNative {
-	native := launchNativeWhenReady(ctx, addr, client, stderr)
-	if native == nil && ctx.Err() == nil {
-		fmt.Fprintf(stderr, "keel start: the native window did not open; opening the web client in the browser\n")
-		openWhenReady(ctx, addr, stderr)
+	if !waitForReadyForLaunch(ctx, addr, stderr, "launch "+client.Path+" manually") {
+		return nil
 	}
-	return native
+	launched, err := startNativeClient(client, stderr)
+	if err != nil {
+		fmt.Fprintf(stderr, "keel start: the native window did not open; opening the web client in the browser\n")
+		if ctx.Err() == nil {
+			openBrowserNow(addr, stderr)
+		}
+		return nil
+	}
+	if exited, exitErr := nativeExitedEarly(launched, nativeStartupSettle); exited {
+		if exitErr != nil {
+			fmt.Fprintf(stderr, "keel start: native client exited early: %v\n", exitErr)
+		} else {
+			fmt.Fprintf(stderr, "keel start: native client exited before its window opened\n")
+		}
+		fmt.Fprintf(stderr, "keel start: the native window did not open; opening the web client in the browser\n")
+		if ctx.Err() == nil {
+			openBrowserNow(addr, stderr)
+		}
+		return nil
+	}
+	return launched
 }
 
 func openWhenReady(ctx context.Context, addr string, stderr io.Writer) {
@@ -556,9 +621,7 @@ func openWhenReady(ctx context.Context, addr string, stderr io.Writer) {
 	if !waitForReadyForLaunch(ctx, addr, stderr, "open "+url+" manually") {
 		return
 	}
-	if err := openBrowserFunc(url); err != nil {
-		fmt.Fprintf(stderr, "keel start: open %s: %v\n", url, err)
-	}
+	openBrowserNow(addr, stderr)
 }
 
 // readyHTTPClient bounds one readiness probe.

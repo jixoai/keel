@@ -20,6 +20,9 @@ tracked window-list read, set `closeOnPress: false` on it and bind
 - **AND** `Application.on("reopen")` (a second launch) shows and focuses the
   same window again
 - **AND** a second close/reopen cycle keeps the same behavior
+- **AND** the install's cleanup removes the `closePress` listener and clears
+  the wired set, so a stale listener does not outlive the install and a
+  re-installed shell wires the window again
 
 ### Requirement: Wake actions resolve the current main window
 

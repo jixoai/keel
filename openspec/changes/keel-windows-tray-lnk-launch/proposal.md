@@ -20,8 +20,9 @@ Three separate defects combine into the Windows restart failure:
    destroys it. After the first close the window is gone; `focusMain()` (tray
    `显示 Keel`, tray click, second launch / `reopen`, wake shortcut) finds
    `windows()[0] === undefined` and is a no-op — "关窗后托盘根本开不了".
-   `nsh.json`'s `window.closeOnPress` does not reach the implicit app window
-   (verified by test), so the shell must wire it after mount.
+   The manifest's `window.closeOnPress` is not the lever for the implicit app
+   window (not separately proven here), so the shell wires the policy on the
+   mounted handle itself.
 
 2. **Relaunch reused a host that was draining (Go start preflight).**
    Tray `退出 Keel` posts `POST /v1/runtime/shutdown` and calls
@@ -39,8 +40,9 @@ Three separate defects combine into the Windows restart failure:
    immediate exit): it printed to a console nobody reads (or no console at all).
 
 3. **The removed Web-Wasm fallback left no fallback.** The native app never
-   embedded a second wasm runtime after the #59 raw-only work; the web client
-   lives as the embedded `web.tar.gz` served on loopback by the same binary.
+   embedded a second wasm runtime after the raw-only web payload work (PR #65;
+   #59 was the Windows binary size breakdown); the web client lives as the
+   embedded `web.tar.gz` served on loopback by the same binary.
    Previously the launcher opened the browser when no native client could be
    launched. Today `keel start`'s own launch path (`desktopLaunchFor == nil`)
    still opens the browser, but once a native client is selected, a launch
@@ -71,8 +73,10 @@ Three separate defects combine into the Windows restart failure:
   launch returns no client while the host is still alive, it opens the
   embedded web client in the system browser (`openWhenReady`), the same
   fallback the no-native-client start already uses. The reuse path
-  (`openExistingInstance`) falls back to the browser on a spawn error and on a
-  client that exits at once with an error. This reuses the web payload the
+  (`openExistingInstance`) shares the same launch observation: a spawn error or
+  a client that exits inside the startup settle window on either path opens
+  the browser. A readiness timeout prints its failure once and does not wait
+  a second full budget. This reuses the web payload the
   binary already embeds; it adds no wasm runtime to the native client.
 - **Tests**: TUI/headless desktop tests pin close→hide→reopen→show on
   `windows` and `macos` (`web/src/desktop/shell.test.tsx`), failing on the

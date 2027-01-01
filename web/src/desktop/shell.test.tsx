@@ -61,6 +61,20 @@ if (desktopWindowHonored) {
       await app.reopen();
       expect(app.window("main").state()?.visible).toBe(true);
       expect(app.quit()).toBe(false);
+
+      // P2-1: the cleanup removes the close-to-hide listener and clears the
+      // wired set, so a stale listener (and the window handle it holds) does
+      // not outlive installDesktopShell's cleanup. With `closeOnPress: false`
+      // and no listener, a close press reaches the app and hides nothing: the
+      // window stays visible. Re-installing wires it again and close hides.
+      await app.press("id:shell-cleanup");
+      await app.window("main").pressClose();
+      expect(app.windowIds()).toEqual(["main"]);
+      expect(app.window("main").state()?.visible).toBe(true);
+      await app.press("id:shell-reinstall");
+      await app.window("main").pressClose();
+      expect(app.windowIds()).toEqual(["main"]);
+      expect(app.window("main").state()?.visible).toBe(false);
     });
   }
 } else {
