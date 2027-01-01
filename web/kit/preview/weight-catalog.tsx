@@ -62,6 +62,45 @@ export function resolveWeightMachineState(meta: WeightMeta, variantId: string, s
   return match ?? chosen;
 }
 
+/** What one Weight renderer saw at its previous bay render. The sg
+ * PreviewPanel only reports the (variant, state) pair and its Variant picker
+ * does not move the State tab (#738 P1-5, upstream jixoai/nsh-solid-glass
+ * PreviewPanel), so the renderer infers the latest user interaction by diffing
+ * consecutive pairs: a Variant pick changes only `variantId` while the State
+ * tab stays stale; a State pick (or a deep link / entry switch) changes
+ * `state` (or both). */
+export type WeightPanelSelection = { readonly variantId: string; readonly state: PreviewStateId };
+
+/** Whether a selection change is a Variant-only pick: the variant moved and
+ * the state tab stayed exactly where it was. */
+export function isVariantOnlyChange(previous: WeightPanelSelection | null, current: WeightPanelSelection): boolean {
+  return previous !== null && current.variantId !== previous.variantId && current.state === previous.state;
+}
+
+/** The machine state and the effective PreviewPanel state a Weight renders for
+ * the next (variant, state) pair, given what it rendered last:
+ * - a Variant-only pick renders that variant's machine state (the variant is
+ *   the newest interaction; the State tab is stale until touched), and its
+ *   effective panel state is the tab that machine state maps to;
+ * - a State pick (or a both-axis change such as a deep link / entry switch)
+ *   keeps the tab-priority rule: the first machine state that maps to the
+ *   selected tab wins over a stale variant;
+ * - the first render (no previous pair) keeps the tab-priority rule, so the
+ *   catalog's default-mapped-first ordering still lines up picker and face. */
+export function resolveWeightSelection(
+  meta: WeightMeta,
+  previous: WeightPanelSelection | null,
+  current: WeightPanelSelection,
+): { readonly machineState: string; readonly panelState: PreviewStateId } {
+  const tabResolved = resolveWeightMachineState(meta, current.variantId, current.state);
+  if (!isVariantOnlyChange(previous, current)) return { machineState: tabResolved, panelState: current.state };
+  const states = Object.keys(meta.states);
+  const variantState = states.includes(current.variantId) ? current.variantId : tabResolved;
+  const mapped = meta.states[variantState];
+  const panelState = isPanelState(mapped ?? "") ? (mapped as PreviewStateId) : current.state;
+  return { machineState: variantState, panelState };
+}
+
 /** Every state field is explicit: mapped tabs are declared live; a panel tab
  * the machine never maps gets a state-named explanation (never a default
  * look-alike). */
@@ -148,13 +187,19 @@ export function GenericWeightFace(props: { meta: WeightMeta; machineState: strin
 }
 
 /** A renderer for one Weight entry: the domain adapter when present, else the
- * generic state face. `variantId` is the machine state; `state` the tab. */
+ * generic state face. `variantId` is the machine state; `state` the tab.
+ * The closure remembers the previous (variant, state) pair the bay rendered so
+ * a Variant-only pick resolves to that variant's machine state (#738 P1-5):
+ * sg's PreviewPanel only moves `variantId` when its Variant picker changes. */
 function weightRendererFor(meta: WeightMeta): WeightPreviewRenderer {
   const adapter = domainWeightRenderers[meta.id];
+  let previous: WeightPanelSelection | null = null;
   return (props) => {
-    const machineState = resolveWeightMachineState(meta, props.variantId, props.state);
-    if (adapter) return <>{adapter({ variantId: machineState, state: props.state })}</>;
-    return <GenericWeightFace meta={meta} machineState={machineState} panelState={props.state} />;
+    const current: WeightPanelSelection = { variantId: props.variantId, state: props.state };
+    const { machineState, panelState } = resolveWeightSelection(meta, previous, current);
+    previous = current;
+    if (adapter) return <>{adapter({ variantId: machineState, state: panelState })}</>;
+    return <GenericWeightFace meta={meta} machineState={machineState} panelState={panelState} />;
   };
 }
 

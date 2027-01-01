@@ -141,3 +141,72 @@ test("TUI: an unknown ?entry= deep link shows a visible notice and falls back to
   // The fallback still renders a real entry (Button is the first manifest entry).
   expect(app.shows("id:preview-panel-bay")).toBe(true);
 });
+
+test("TUI: a Variant-only pick renders that variant's machine state (settings.about loading → loading with the State tab still default)", async () => {
+  // #738 P1-5: sg's PreviewPanel Variant picker only moves `variantId`; the
+  // State tab stays `default`. The Weight renderer diffs the (variant, state)
+  // pair and renders the newly picked variant's machine state; a State pick
+  // afterwards keeps tab priority.
+  const app = await open("./WeightAboutSyncHarness.tsx", { width: 1440, height: 900, locale: "zh-CN", localeSettings: { languages: ["zh-CN"] } });
+  await app.waitFor("id:weight-generic-settings.about", { timeout: 10_000 });
+  const page = () => app.texts().join("\n");
+  // First paint: default-mapped `online → default`.
+  expect(page()).toContain("online → default");
+  expect(page()).toContain("状态机状态 online");
+  expect(page()).not.toContain("状态机状态 loading");
+  // The Variant-only pick: loading → loading. The State tab stays `default`
+  // (sg's picker is unchanged), yet the bay renders the loading machine state
+  // and its effective panel state is the mapped tab `loading`.
+  await app.press("id:preview-panel-variant-picker-select");
+  await app.press("text:loading → loading");
+  await app.waitUntil(() => page().includes("状态机状态 loading"), { timeout: 5000 });
+  const afterVariant = page();
+  expect(afterVariant).toContain("loading → loading");
+  expect(afterVariant).toContain("状态机状态 loading · PreviewPanel 态 loading · 映射 loading");
+  expect(afterVariant).not.toContain("状态机状态 online");
+  // A second Variant-only pick (offline → disabled) renders offline.
+  await app.press("id:preview-panel-variant-picker-select");
+  await app.press("text:offline → disabled");
+  await app.waitUntil(() => page().includes("状态机状态 offline"), { timeout: 5000 });
+  expect(page()).toContain("状态机状态 offline · PreviewPanel 态 disabled · 映射 disabled");
+  // A State pick keeps tab priority: the stale `offline` variant does not map
+  // to `error`, so the machine state that maps to `error` renders.
+  await app.press("id:preview-panel-state-picker-select");
+  await app.press("text:error");
+  await app.waitUntil(() => page().includes("状态机状态 error"), { timeout: 5000 });
+  expect(page()).toContain("状态机状态 error · PreviewPanel 态 error · 映射 error");
+  expect(page()).not.toContain("状态机状态 offline");
+});
+
+test("TUI: a Variant-only pick renders the real adapter's machine state (example.status-card submitting → loading with the State tab still default)", async () => {
+  // #738 P1-5 on the real production adapter: the State picker path is already
+  // covered above; this proves the Variant picker now follows through the real
+  // StatusCard adapter and the State pick still wins afterwards.
+  const app = await harness();
+  await app.waitFor("id:weight-example-status-card");
+  const page = () => app.texts().join("\n");
+  expect(page()).toContain("example.status-card: ready");
+  await app.press("id:preview-panel-variant-picker-select");
+  await app.press("text:submitting → loading");
+  await app.waitUntil(() => page().includes("example.status-card: submitting"), { timeout: 5000 });
+  expect(app.shows("id:weight-example-status-card-submit")).toBe(false);
+  // The variant pick also renders failed immediately (tab still default).
+  await app.press("id:preview-panel-variant-picker-select");
+  await app.press("text:failed → error");
+  await app.waitUntil(() => app.shows("id:weight-example-status-card-error"), { timeout: 5000 });
+  expect(page()).toContain("example.status-card: failed");
+  // State pick still wins over a stale variant: loading with failed selected
+  // renders submitting.
+  await app.press("id:preview-panel-state-picker-select");
+  await app.press("text:loading");
+  await app.waitUntil(() => !app.shows("id:weight-example-status-card-error") && page().includes("example.status-card: submitting"), { timeout: 5000 });
+});
+
+test("TUI: ?variant=submitting&state=loading deep link still renders submitting after the Variant fix", async () => {
+  const app = await open("./WeightUrlSyncHarness.tsx", { width: 1440, height: 900, locale: "zh-CN", localeSettings: { languages: ["zh-CN"] } });
+  await app.waitFor("id:weight-example-status-card", { timeout: 10_000 });
+  const page = app.texts().join("\n");
+  expect(page).toContain("example.status-card: submitting");
+  expect(page).toContain("submitting → loading");
+  expect(app.shows("id:weight-example-status-card-submit")).toBe(false);
+});

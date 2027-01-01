@@ -1,4 +1,4 @@
-import { Clipboard, ErrorBoundary, Scroll, Text, UrlScheme, View, cleanup, effect, setColorScheme, signal, windowSize, type JSX, type ViewRef } from "nsh";
+import { Clipboard, ErrorBoundary, Scroll, Text, UrlScheme, View, cleanup, effect, keymap, setColorScheme, signal, windowSize, type JSX, type ViewRef } from "nsh";
 import { Button } from "../../src/ui/kit/components/button";
 import { Input } from "../../src/ui/kit/components/input";
 import { Select } from "../../src/ui/kit/components/select";
@@ -655,6 +655,10 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
     cards: Partial<Record<string, LayoutFrame>>;
   } = { groups: {}, rows: {}, cards: {} };
   let surface: ViewRef | null = null;
+  // The camera-key arm function (#738 P1-6); assigned by the keymap effect
+  // below and re-invoked by a section switch so page cards that mount with the
+  // new section cannot stay newer than the canvas camera bindings.
+  let armCameraKeys: (() => void) | null = null;
   // onLayout 是未变换的父级坐标；逐层相加，包含 viewport 内 padding，不能重复扣除。
   const centerOnCard = (id = COMPONENTS_MANIFEST[0].id, view = viewport(), modal = false) => {
     const entry = COMPONENTS_MANIFEST.find((candidate) => candidate.id === id);
@@ -770,6 +774,7 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
     if (scope === lastSection) return;
     lastSection = scope;
     fit();
+    setTimeout(() => armCameraKeys?.(), 0);
   });
   // Escape 的 keydown 在 web host 会被已挂载浮层预览的 overlay 取消绑定抢先消费；keyup 不受 keymap 影响，故背景面在释放时回总览。
   const capture = signal<GestureCapture | null>(null);
@@ -780,20 +785,74 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
   const moveCamera = (dx: number, dy: number) => { manual(); clearModalTimers(); camera.set(clampCamera({ ...camera(), panX: camera().panX + dx, panY: camera().panY + dy }, world(), viewport(), cameraOrigin())); };
   const setScale = (next: number, anchor = { x: viewport().width / 2, y: viewport().height / 2 }) => { manual(); clearModalTimers(); camera.set(clampCamera(zoomAt(camera(), next, anchor, cameraOrigin(), zoomFloor(world(), viewport())), world(), viewport(), cameraOrigin())); };
   // KeyEvent/WheelEvent 没有 target；相机监听只挂在不含任何真实控件的兄弟背景面上，键盘/滚轮从控件冒泡到的是其内容祖先，不会进入相机链。
-  const onCameraKey = (event: { key: string }) => {
-    if (event.key === "+" || event.key === "=") setScale(camera().scale * 1.2);
-    else if (event.key === "-") setScale(camera().scale / 1.2);
-    else if (event.key === "0") reset();
-    else if (event.key === "f" || event.key === "F") fit();
-    else if (event.key === "ArrowLeft") moveCamera(48, 0);
-    else if (event.key === "ArrowRight") moveCamera(-48, 0);
-    else if (event.key === "ArrowUp") moveCamera(0, 48);
-    else if (event.key === "ArrowDown") moveCamera(0, -48);
-    else if (event.key === "Home") reset();
-    else if (event.key === "End" || event.key === "Escape") fit();
-    else if (event.key === CANVAS_CARD_STEP_KEYS.next) stepCard(1);
-    else if (event.key === CANVAS_CARD_STEP_KEYS.previous) stepCard(-1);
+  const handleCameraKey = (key: string) => {
+    if (key === "+" || key === "=") setScale(camera().scale * 1.2);
+    else if (key === "-") setScale(camera().scale / 1.2);
+    else if (key === "0") reset();
+    else if (key === "f" || key === "F") fit();
+    else if (key === "ArrowLeft") moveCamera(48, 0);
+    else if (key === "ArrowRight") moveCamera(-48, 0);
+    else if (key === "ArrowUp") moveCamera(0, 48);
+    else if (key === "ArrowDown") moveCamera(0, -48);
+    else if (key === "Home") reset();
+    else if (key === "End" || key === "Escape") fit();
+    else if (key === CANVAS_CARD_STEP_KEYS.next) stepCard(1);
+    else if (key === CANVAS_CARD_STEP_KEYS.previous) stepCard(-1);
   };
+  const onCameraKey = (event: { key: string }) => handleCameraKey(event.key);
+  // Camera keymap (#738 P1-6): the canvas is a tool surface whose camera keys
+  // must work as soon as it loads and after a click on any non-focusable card
+  // content. Raw `onKeyDown` on the focused camera surface only runs after the
+  // app's global shortcuts, and mounted page cards (RecordsChapter) register
+  // `notEditing` arrow keys while they render — so the camera keys are bound
+  // app-level while the canvas is mounted, newest: text inputs keep their keys
+  // (`notEditing`), a focused component's own bindings (an open Select listbox,
+  // a board card's own keys) win because they bind without `overFocused`, and
+  // any key a focused control owns (Return/Space press) is decided first.
+  // Page cards mount asynchronously after the canvas, so the binding is
+  // re-asserted a few bounded times to stay the newest binding, the same
+  // bounded-retry pattern as the modal recenter timers above. Escape stays on
+  // the surface's raw `onKeyUp` so an open dialog's own Escape is never
+  // swallowed.
+  effect(() => {
+    let unbind: Array<() => void> = [];
+    const drop = () => {
+      for (const remove of unbind) remove();
+      unbind = [];
+    };
+    const arm = () => {
+      drop();
+      const bindings: Array<[string, () => void]> = [
+        ["plus", () => handleCameraKey("+")],
+        ["minus", () => handleCameraKey("-")],
+        ["0", () => handleCameraKey("0")],
+        ["f", () => handleCameraKey("f")],
+        ["left", () => handleCameraKey("ArrowLeft")],
+        ["right", () => handleCameraKey("ArrowRight")],
+        ["up", () => handleCameraKey("ArrowUp")],
+        ["down", () => handleCameraKey("ArrowDown")],
+        ["home", () => handleCameraKey("Home")],
+        ["end", () => handleCameraKey("End")],
+        ["[", () => handleCameraKey(CANVAS_CARD_STEP_KEYS.previous)],
+        ["]", () => handleCameraKey(CANVAS_CARD_STEP_KEYS.next)],
+      ];
+      for (const [stroke, handler] of bindings) {
+        try {
+          unbind.push(keymap.bind(stroke, handler, { when: "notEditing", repeat: true }));
+        } catch {
+          // A reserved or invalid keystroke leaves that one on the raw surface path.
+        }
+      }
+    };
+    armCameraKeys = arm;
+    arm();
+    const timers = [250, 700, 1500].map((delay) => setTimeout(arm, delay));
+    return () => {
+      armCameraKeys = null;
+      for (const timer of timers) clearTimeout(timer);
+      drop();
+    };
+  });
   const onWheel = (event: { delta: { x: number; y: number }; deltaMode: "points" | "lines"; position: { x: number; y: number }; modifiers: { control: boolean; platform: boolean } }) => {
     if (capture() !== null) return;
     const multiplier = event.deltaMode === "lines" ? 16 : 1;

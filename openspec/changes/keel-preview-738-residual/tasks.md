@@ -1,0 +1,23 @@
+# Tasks: keel-preview-738-residual (#738 vision recheck residual)
+
+- [x] 1. P1-5 Variant→state sync (Keel-side renderer diffing)
+  - [x] 1.1 `weight-catalog.tsx`: `WeightPanelSelection`, `isVariantOnlyChange`, `resolveWeightSelection(meta, previous, current)`; `weightRendererFor` remembers the last (variant, state) pair per Weight renderer.
+  - [x] 1.2 Variant-only pick renders that variant's machine state and passes its mapped PreviewPanel state as the effective face state; State picks, URL deep links and entry switches keep tab priority; first paint keeps tab priority (default-mapped-first catalog ordering).
+  - [x] 1.3 No existing state-picker test assertion weakened; `resolveWeightMachineState` unchanged.
+  - [x] 1.4 Upstream issue `jixoai/nsh-solid-glass#215` filed for the PreviewPanel Variant picker not syncing `stateId`; sg pin not bumped, submodule untouched.
+- [x] 2. P1-6 Canvas keyboard from load (no background click)
+  - [x] 2.1 `BoardSurfaceProps.focusOnMount?: boolean` (default true); app route/embed keep auto-focus; canvas preview wrapper passes `false` (`previewStage === "canvas"`).
+  - [x] 2.2 `components-canvas.tsx`: app-level `notEditing` camera keymap (newest, bounded re-arm 0/250/700/1500 ms + section switch), raw surface `onKeyDown` fallback kept, Escape on raw `onKeyUp`, focused inputs/controls keep their keys.
+- [x] 3. P2-10 390 first-screen anchor no longer covers the stage
+  - [x] 3.1 `SelectedEntryAnchor` inline block variant (`preview-review-anchor`) below 520px inside `preview-panel-scroll` after the panel; fixed `preview-review-scroll` strip unchanged at ≥520.
+  - [x] 3.2 Inline anchor keeps dock clearance (`paddingBottom: padding + DOCK_HEIGHT + DOCK_RAMP_HEIGHT`) and no max-height cap.
+- [x] 4. Tests (real TUI/headless)
+  - [x] 4.1 `preview/weight-catalog.test.ts`: pure `resolveWeightSelection` (variant-only, state-only, both, unknown variant).
+  - [x] 4.2 `WeightPreview.test.tsx`: generic face `settings.about` variant-only loading → loading then offline; real adapter `example.status-card` variant-only submitting/failed; URL `?variant=submitting&state=loading` harness.
+  - [x] 4.3 `ComponentsPreviewShell.test.tsx`: 390 narrow branch (host meets dock, no fixed anchor, anchor box disjoint from bay/panel, anchor reserved dock clearance, scrolled card above ramp); existing ≥520 assertions unchanged.
+  - [x] 4.4 `preview/preview-canvas-keyboard.test.tsx`: initial focus survives async page-card mount, `+`/arrows work with no click, card focus + `0` Reset, focused input keeps `=`.
+- [x] 5. Evidence + gates
+  - [x] 5.1 `evidence/capture.mjs` + `evidence/report.json` + 34 PNGs: before (clean origin/main `308ad37c6` package) vs after (working tree package) on Chromium 1259; 16/16 checks.
+  - [x] 5.2 Gates: `cd web && nsh check`; `cd web/kit && nsh check`; `gen-weight-registry.mjs --check`; `gen-weight-renderers.mjs --check`; `web/kit/gen-registry.mjs --check`; `preview-boundary.mjs`; `i18n-lint.mjs`; `site/scripts/check-citations.mjs`; targeted TUI suites.
+  - [x] 5.3 Change validates `openspec validate keel-preview-738-residual --strict` (WARNINGs fatal).
+  - [x] 5.4 Process cleanup: loopback serve nodes + Playwright Chromium closed; `pgrep` leftover evidence recorded.

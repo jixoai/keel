@@ -120,12 +120,16 @@ const boardFixture = (state: string) => {
 
 /** BoardPage: the real board route adapter + BoardSurface at queue/task/sync/
  * automation, over a real BoardApi whose failure faces are scripted (the same
- * shapes a live server answers). */
-export function BoardPage(props: { state?: string; boardView?: string; boardTask?: string }) {
+ * shapes a live server answers). On the canvas stage the surface does not take
+ * keyboard focus on mount (#738 P1-6): a grid of every page must leave the
+ * canvas camera surface's keys intact; the panel stage keeps the app's own
+ * auto-focus. */
+export function BoardPage(props: { state?: string; boardView?: string; boardTask?: string; previewStage?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
   const view = () => (props.boardView ?? "queue") as "queue" | "task" | "sync" | "automation";
   const task = () => props.boardTask ?? null;
+  const focusOnMount = () => props.previewStage !== "canvas";
   usePreviewState(state, async (current) => {
     const fixture = boardFixture(current);
     store.setBoardTransport(fixture as never);
@@ -138,7 +142,7 @@ export function BoardPage(props: { state?: string; boardView?: string; boardTask
   });
   return (
     <View testID="preview-page-board" accessibilityLabel={`BoardPage 页面预览 · ${view()} · ${state()}`} style={{ flex: 1, minHeight: 0, backgroundColor: color.background }}>
-      <ProdBoardPage />
+      <ProdBoardPage focusOnMount={focusOnMount()} />
     </View>
   );
 }
