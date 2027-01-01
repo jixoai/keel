@@ -23,9 +23,9 @@ Owner 2027-01-01：「应用升级 应该支持 双 channel：stable channel 和
 - **PR head 说明**：上一轮交付的 PR head `dd54f3141` 相对其时的代码 head `aa77824ac`
   只多了 docs/tests/evidence（`bd33f7041` 测试 + `7a6815bd7` 证据 + `dd54f3141`
   tasks）。复核修复后的提交序列：`3adcb7b4d`（产品代码）+ `05ab53563`（测试）+
-  `d791e4d34`/`70e0084f6`（证据与 README 说明）+ 末尾 HEAD `1933da3ca`（仅 README/
-  tasks 文字）；after 构建与 capture 绑定 `05ab535632b4c22b70479a669e098f6540e3019d`，
-  上述后续提交相对它仅改 `openspec/` 文档与证据，`web/` 树未变。
+  其后若干 evidence/文档提交（`d791e4d34` 起，见 `git log`；只改 `openspec/` 下的
+  证据与 tasks/README 文字）；after 构建与 capture 绑定
+  `05ab535632b4c22b70479a669e098f6540e3019d`，这些后续提交相对它 `web/` 树未变。
 - 报告：`report.json` 的 `provenance` / `servers` / `runs` / `checks` 为脚本实测值；
   `report.html` 是同一份数据的图文版（`shots/*.png` 内嵌引用）。
 
