@@ -247,6 +247,152 @@ func TestAnthropicDecoderNativeWebSearchError(t *testing.T) {
 	}
 }
 
+// TestAnthropicDecoderNativeWebSearchUsageFallback pins the issue #777 gateway
+// behavior: a gateway omits usage.server_tool_use.web_search_requests and only
+// emits server_tool_use + web_search_tool_result blocks. The terminal usage must
+// report the block count (1 search = one server_tool_use + one
+// web_search_tool_result, counted ONCE, not summed to 2).
+func TestAnthropicDecoderNativeWebSearchUsageFallback(t *testing.T) {
+	d := NewAnthropicDecoder()
+	events := []string{
+		`{"type":"message_start","message":{"id":"msg_gw","model":"claude-haiku-4-5","usage":{"input_tokens":40,"output_tokens":1}}}`,
+		`{"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","id":"srvtoolu_gw1","name":"web_search","input":{}}}`,
+		`{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"query\":\"keel runtime\"}"}}`,
+		`{"type":"content_block_stop","index":0}`,
+		`{"type":"content_block_start","index":1,"content_block":{"type":"web_search_tool_result","tool_use_id":"srvtoolu_gw1","content":[{"type":"web_search_result","url":"https://example.test/keel","title":"Keel Runtime","encrypted_content":"enc-1"}]}}`,
+		`{"type":"content_block_stop","index":1}`,
+		`{"type":"content_block_start","index":2,"content_block":{"type":"text","text":""}}`,
+		`{"type":"content_block_delta","index":2,"delta":{"type":"text_delta","text":"Keel is a runtime."}}`,
+		`{"type":"content_block_stop","index":2}`,
+		// No server_tool_use usage counter at all (gateway variant).
+		`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":7}}`,
+		`{"type":"message_stop"}`,
+	}
+	msg := decodeAnthropicTerminal(t, d, events)
+	if msg.Usage == nil || msg.Usage.WebSearchRequests != 1 {
+		t.Fatalf("usage = %+v, want fallback webSearchRequests 1", msg.Usage)
+	}
+}
+
+// TestAnthropicDecoderNativeWebSearchUsageWinsNoDoubleCount pins the other
+// side of the fallback: a reported usage counter wins over the block count and
+// the two are never summed (2 reported + 2 server_tool_use blocks => 2).
+func TestAnthropicDecoderNativeWebSearchUsageWinsNoDoubleCount(t *testing.T) {
+	d := NewAnthropicDecoder()
+	events := []string{
+		`{"type":"message_start","message":{"id":"msg_dup","model":"claude-sonnet-4-5","usage":{"input_tokens":10,"output_tokens":1}}}`,
+		`{"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","id":"srvtoolu_a","name":"web_search","input":{}}}`,
+		`{"type":"content_block_start","index":1,"content_block":{"type":"web_search_tool_result","tool_use_id":"srvtoolu_a","content":[]}}`,
+		`{"type":"content_block_start","index":2,"content_block":{"type":"server_tool_use","id":"srvtoolu_b","name":"web_search","input":{}}}`,
+		`{"type":"content_block_start","index":3,"content_block":{"type":"web_search_tool_result","tool_use_id":"srvtoolu_b","content":[]}}`,
+		`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":5,"server_tool_use":{"web_search_requests":2}}}`,
+		`{"type":"message_stop"}`,
+	}
+	msg := decodeAnthropicTerminal(t, d, events)
+	if msg.Usage == nil || msg.Usage.WebSearchRequests != 2 {
+		t.Fatalf("usage = %+v, want reported webSearchRequests 2 (not 4)", msg.Usage)
+	}
+}
+
+// TestAnthropicDecoderNativeWebSearchFallbackBlockShapes pins the fallback
+// counting rules: an error result still counts (the search was executed), a
+// truncated stream with only a server_tool_use still counts 1, and a text-only
+// turn with no search blocks keeps the count at 0 (no usage block reported).
+func TestAnthropicDecoderNativeWebSearchFallbackBlockShapes(t *testing.T) {
+	cases := []struct {
+		name   string
+		events []string
+		want   int
+	}{
+		{
+			name: "error result counts",
+			events: []string{
+				`{"type":"message_start","message":{"id":"m1","model":"claude-haiku-4-5","usage":{"input_tokens":5,"output_tokens":1}}}`,
+				`{"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","id":"srvtoolu_e","name":"web_search","input":{}}}`,
+				`{"type":"content_block_start","index":1,"content_block":{"type":"web_search_tool_result","tool_use_id":"srvtoolu_e","content":{"type":"web_search_tool_result_error","error_code":"max_uses_exceeded"}}}`,
+				`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":3}}`,
+				`{"type":"message_stop"}`,
+			},
+			want: 1,
+		},
+		{
+			name: "truncated stream with server_tool_use only",
+			events: []string{
+				`{"type":"message_start","message":{"id":"m2","model":"claude-haiku-4-5","usage":{"input_tokens":5,"output_tokens":1}}}`,
+				`{"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","id":"srvtoolu_t","name":"web_search","input":{}}}`,
+				// Stream ends before the result block: the call still happened.
+				`{"type":"message_stop"}`,
+			},
+			want: 1,
+		},
+		{
+			name: "truncated stream with result block only",
+			events: []string{
+				`{"type":"message_start","message":{"id":"m3","model":"claude-haiku-4-5","usage":{"input_tokens":5,"output_tokens":1}}}`,
+				`{"type":"content_block_start","index":0,"content_block":{"type":"web_search_tool_result","tool_use_id":"srvtoolu_r","content":[]}}`,
+				`{"type":"message_stop"}`,
+			},
+			want: 1,
+		},
+		{
+			name: "no search blocks stays zero",
+			events: []string{
+				`{"type":"message_start","message":{"id":"m4","model":"claude-haiku-4-5","usage":{"input_tokens":5,"output_tokens":1}}}`,
+				`{"type":"content_block_start","index":0,"content_block":{"type":"text","text":"hi"}}`,
+				`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":3}}`,
+				`{"type":"message_stop"}`,
+			},
+			want: 0,
+		},
+		{
+			name: "server_tool_use with another name is not a search",
+			events: []string{
+				`{"type":"message_start","message":{"id":"m5","model":"claude-haiku-4-5","usage":{"input_tokens":5,"output_tokens":1}}}`,
+				`{"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","id":"srvtoolu_f","name":"web_fetch","input":{}}}`,
+				`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":3}}`,
+				`{"type":"message_stop"}`,
+			},
+			want: 0,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			d := NewAnthropicDecoder()
+			msg := decodeAnthropicTerminal(t, d, tc.events)
+			if tc.want == 0 {
+				if msg.Usage != nil && msg.Usage.WebSearchRequests != 0 {
+					t.Fatalf("usage = %+v, want zero webSearchRequests", msg.Usage)
+				}
+				return
+			}
+			if msg.Usage == nil || msg.Usage.WebSearchRequests != tc.want {
+				t.Fatalf("usage = %+v, want fallback webSearchRequests %d", msg.Usage, tc.want)
+			}
+		})
+	}
+}
+
+func decodeAnthropicTerminal(t *testing.T, d *AnthropicDecoder, events []string) agentcore.AssistantMessage {
+	t.Helper()
+	var terminal *StreamDoneEvent
+	for _, ev := range events {
+		decoded, err := d.Decode([]byte(ev))
+		if err != nil {
+			t.Fatalf("Decode(%s): %v", ev, err)
+		}
+		for _, event := range decoded {
+			if done, ok := event.(StreamDoneEvent); ok {
+				copy := done
+				terminal = &copy
+			}
+		}
+	}
+	if terminal == nil {
+		t.Fatal("no terminal done event")
+	}
+	return terminal.Message
+}
+
 // TestAnthropicReplayEncodesSearchBlocksVerbatim pins the multi-turn replay:
 // the assistant message with the webSearch block encodes its server_tool_use
 // and web_search_tool_result blocks (with encrypted content) exactly as

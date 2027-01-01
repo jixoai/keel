@@ -68,6 +68,8 @@ type AnthropicDecoder struct {
 	stopReason       string // mapped pigo stop reason (empty until message_delta)
 	done             bool   // message_stop / done already emitted
 	// Native web search (issue #761): provider-reported search call count.
+	// Gateways may omit this usage counter (issue #777), so partial() falls
+	// back to counting the search blocks when it is zero.
 	webSearchRequests int
 }
 
@@ -369,13 +371,14 @@ func (d *AnthropicDecoder) partial() agentcore.AssistantMessage {
 		ResponseID:    d.responseID,
 		ResponseModel: d.responseModel,
 	}
-	if d.inputTokens != 0 || d.outputTokens != 0 || d.cacheReadTokens != 0 || d.cacheWriteTokens != 0 || d.webSearchRequests != 0 {
+	searchRequests := d.webSearchRequestCount()
+	if d.inputTokens != 0 || d.outputTokens != 0 || d.cacheReadTokens != 0 || d.cacheWriteTokens != 0 || searchRequests != 0 {
 		msg.Usage = &agentcore.Usage{
 			InputTokens:       d.inputTokens,
 			OutputTokens:      d.outputTokens,
 			CacheReadTokens:   d.cacheReadTokens,
 			CacheWriteTokens:  d.cacheWriteTokens,
-			WebSearchRequests: d.webSearchRequests,
+			WebSearchRequests: searchRequests,
 		}
 	}
 
@@ -415,6 +418,45 @@ func (d *AnthropicDecoder) partial() agentcore.AssistantMessage {
 		msg.Content = appendNativeSearchContent(msg.Content, block)
 	}
 	return msg
+}
+
+// webSearchRequestCount returns the turn's native web search call count: the
+// provider-reported usage counter when present, otherwise the count of search
+// blocks (issue #777).
+//
+// A gateway (observed on a Claude Haiku gateway) omits
+// usage.server_tool_use.web_search_requests and only carries the
+// server_tool_use / web_search_tool_result blocks; without this fallback the
+// ledger would record 0 searches for a turn that searched. The two sources are
+// never summed: usage wins when reported, and the block kinds are counted with
+// server_tool_use preferred over web_search_tool_result (one search emits one
+// server_tool_use AND one web_search_tool_result, so summing the two block
+// kinds would count every search twice). A search whose result is an error
+// still counts — the provider executed the call — and a truncated stream that
+// has only a server_tool_use (or only a result) still reports 1.
+func (d *AnthropicDecoder) webSearchRequestCount() int {
+	if d.webSearchRequests > 0 {
+		return d.webSearchRequests
+	}
+	uses, results := 0, 0
+	for _, i := range d.order {
+		b := d.blocks[i]
+		if b == nil {
+			continue
+		}
+		switch b.kind {
+		case "server_tool_use":
+			if b.searchName == "web_search" || b.toolName == "web_search" {
+				uses++
+			}
+		case "web_search_tool_result":
+			results++
+		}
+	}
+	if uses > 0 {
+		return uses
+	}
+	return results
 }
 
 // nativeWebSearchBlock builds the durable webSearch block from the server tool
