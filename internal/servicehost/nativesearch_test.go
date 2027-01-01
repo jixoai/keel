@@ -24,20 +24,26 @@ func testNativeSearchLLM() LLMOptions {
 		"ANTHROPIC_API_KEY": "anthropic-key",
 		"OPENAI_API_KEY":    "openai-key",
 		"GW_KEY":            "gw-key",
+		"MAGPIE_KEY":        "magpie-key",
 	}, "")
 }
 
 // nativeSearchModelsDocumentWithTenantSwitch is nativeSearchModelsDocument with
-// the tenant default selection opting into native web search (a switch chosen
-// for the tenant's default anthropic/claude-sonnet-4-5 model).
+// the tenant default selection pointing at an anthropic-messages GATEWAY
+// (magpie) and opting into native web search. The gateway endpoint defaults
+// native search OFF (see TestModelServiceNativeWebSearchGatewayDefaultOff), so
+// `nativeWebSearch:true` on the resolved model can only come from inheriting
+// the tenant selection switch — making the inheritance assertion self-contained
+// instead of riding on the first-party default-on.
 func nativeSearchModelsDocumentWithTenantSwitch(switchValue string) string {
 	return `{
   "providers": [
     {"id": "anthropic", "api": {"type": "anthropic-messages", "baseUrl": "https://api.anthropic.com"}, "access": {"type": "api-key", "env": "ANTHROPIC_API_KEY"}, "modelIds": ["claude-sonnet-4-5"]},
     {"id": "openai", "api": {"type": "openai-responses", "baseUrl": "https://api.openai.com/v1"}, "access": {"type": "api-key", "env": "OPENAI_API_KEY"}, "modelIds": ["gpt-5"]},
-    {"id": "mygw", "api": {"type": "openai-chat-completions", "baseUrl": "https://gw.example/v1"}, "access": {"type": "api-key", "env": "GW_KEY"}, "modelIds": ["deepseek-v4.1-flash"]}
+    {"id": "mygw", "api": {"type": "openai-chat-completions", "baseUrl": "https://gw.example/v1"}, "access": {"type": "api-key", "env": "GW_KEY"}, "modelIds": ["deepseek-v4.1-flash"]},
+    {"id": "magpie", "api": {"type": "anthropic-messages", "baseUrl": "https://magpie.aiweb.xin"}, "access": {"type": "api-key", "env": "MAGPIE_KEY"}, "modelIds": ["claude-sonnet-4-5"]}
   ],
-  "selection": {"providerId": "anthropic", "modelId": "claude-sonnet-4-5", "reasoningLevel": "off", "nativeWebSearch": ` + switchValue + `}
+  "selection": {"providerId": "magpie", "modelId": "claude-sonnet-4-5", "reasoningLevel": "off", "nativeWebSearch": ` + switchValue + `}
 }`
 }
 
@@ -71,17 +77,20 @@ func TestModelServiceNativeWebSearchInheritedOnlyOnTenantModel(t *testing.T) {
 	}
 
 	// c) A fact naming the tenant's own model still inherits the tenant switch.
-	inherited, err := service.Resolve(context.Background(), kernel.Scope{}, json.RawMessage(`{"providerId":"anthropic","modelId":"claude-sonnet-4-5"}`))
+	// The tenant model sits on a gateway endpoint whose own default is OFF, so
+	// this true can only come from inheritance.
+	inherited, err := service.Resolve(context.Background(), kernel.Scope{}, json.RawMessage(`{"providerId":"magpie","modelId":"claude-sonnet-4-5"}`))
 	if err != nil {
 		t.Fatalf("Resolve tenant model: %v", err)
 	}
 	if !inherited.NativeWebSearch {
-		t.Fatal("tenant model did not inherit the tenant default nativeWebSearch:true")
+		t.Fatal("tenant model did not inherit the tenant default nativeWebSearch:true (gateway default is off)")
 	}
 
 	// d) Regression: a tenant switch of false (or absent) leaves another model
 	// unaffected — the other model keeps its own capability (the first-party
-	// gpt-5 defaults on, the unsupported gateway model stays off).
+	// gpt-5 defaults on, the unsupported gateway model stays off), and the
+	// tenant gateway model stays off since its endpoint default is off.
 	for _, value := range []string{"false", "null"} {
 		other := newTestModels(t, host.TenantConfig{Models: json.RawMessage(nativeSearchModelsDocumentWithTenantSwitch(value))}, testNativeSearchLLM())
 		offModel, err := other.Resolve(context.Background(), kernel.Scope{}, json.RawMessage(`{"providerId":"mygw","modelId":"deepseek-v4.1-flash"}`))
@@ -97,6 +106,13 @@ func TestModelServiceNativeWebSearchInheritedOnlyOnTenantModel(t *testing.T) {
 		}
 		if !supported.NativeWebSearch {
 			t.Fatalf("first-party gpt-5 native search = false with tenant switch %s; want its own default on", value)
+		}
+		tenantModel, err := other.Resolve(context.Background(), kernel.Scope{}, json.RawMessage(`{"providerId":"magpie","modelId":"claude-sonnet-4-5"}`))
+		if err != nil {
+			t.Fatalf("Resolve tenant gateway model (tenant switch %s): %v", value, err)
+		}
+		if tenantModel.NativeWebSearch {
+			t.Fatalf("tenant gateway model enabled native search with tenant switch %s", value)
 		}
 	}
 }
