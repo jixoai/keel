@@ -2,22 +2,23 @@
 
 ## ADDED Requirements
 
-### Requirement: Weight Variant-only pick renders that machine state
+### Requirement: Weight Variant pick renders that machine state
 
-A Weight MUST render the machine state the reviewer last chose. A Variant-only
-pick (variant changed, State tab unchanged) MUST render that variant's machine
-state with its mapped tab as the effective face state; a State pick, a URL
-deep link and an entry switch MUST keep tab priority; first paint keeps tab
+A Weight MUST render the machine state the reviewer last chose. With the
+sg-v2.14.1 `syncStateToVariant` prop enabled, a Variant pick whose mapped
+`props.previewState` is declared syncs the State tab to it; an unmapped or
+undeclared Variant keeps the pair-diff fallback (variant wins). A State pick,
+URL deep link and entry switch keep tab priority; first paint keeps tab
 priority.
 
-#### Scenario: Variant-only pick on the generic Weight face
-- **WHEN** a reviewer opens `settings.about` and selects Variant `loading → loading` while the State tab stays `default`
-- **THEN** the bay renders machine state `loading` (mapped tab `loading`), not the stale `online → default`
+#### Scenario: Variant pick on the generic Weight face
+- **WHEN** a reviewer opens `settings.about` and selects Variant `loading → loading`
+- **THEN** the State tab syncs to `loading` (`loading → loading · loading`) and the bay renders machine state `loading`, not the stale `online → default`
 - **AND** a subsequent State pick (`error`) renders the machine state that maps to `error` (tab priority still wins)
 
-#### Scenario: Variant-only pick through the real adapter
-- **WHEN** `example.status-card` selects Variant `submitting → loading` or `failed → error` with the State tab still `default`
-- **THEN** the production StatusCard renders `submitting` / `failed`
+#### Scenario: Variant pick through the real adapter
+- **WHEN** `example.status-card` selects Variant `submitting → loading` or `failed → error`
+- **THEN** the State tab syncs to `loading` / `error` and the production StatusCard renders `submitting` / `failed`
 - **AND** `?variant=submitting&state=loading` still renders `submitting`
 
 ### Requirement: Canvas camera keys work from load
