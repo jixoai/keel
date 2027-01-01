@@ -54,8 +54,8 @@ the store's per-tenant watcher follows it (`cdc.Watch("events")` + `queue.Follow
 session's SSE subscribers with a coalescing signal (`internal/store/cdc_watch.go:509`). `cdc.ErrChangesLost`
 / `queue.ErrGap` wake every tenant subscriber coarsely, and each handler re-reads the ledger
 after its cursor (`internal/store/cdc_watch.go:25`, `internal/store/cdc_watch.go:26`). A dropped wake
-costs one 30s fallback scan (`internal/httpapi/server.go:1301`) or one heartbeat
-(`internal/httpapi/server.go:1292`), never data. The hub's historical PostgreSQL LISTEN loop
+costs one 30s fallback scan (`internal/httpapi/server.go:1308`) or one heartbeat
+(`internal/httpapi/server.go:1299`), never data. The hub's historical PostgreSQL LISTEN loop
 (`internal/httpapi/hub.go:186`) is a documented no-op: wakeups come only from the cdc/queue
 watcher. Identity SSE uses the same cdc/queue mechanism over the identity tables
 (`internal/store/tenant_watch.go:12`); the old `PRAGMA data_version` probe is gone (issue #749).

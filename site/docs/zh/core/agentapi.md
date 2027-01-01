@@ -37,7 +37,7 @@
 | `PUT`/`GET` | `/v1/tenants/{id}/config` | 替换/读取租户配置文档；未知字段或非法值 400，body 超限 413，租户不存在 404 |
 | `GET` | `/v1/tenants/{id}/usage` | 按 session/provider/model 分组的 token 计数与总计（只有计数，无金额） |
 | `POST` | `/v1/sessions` | 建会话；返回 `{"sessionId":"…"}` |
-| `POST` | `/v1/sessions/{id}/input` | 提交输入；body `{"text","requestId?","delivery?:queue\|guide","selection?"}`。**201** 新提交、**200** 幂等重投、**202** 该 run 正在等组槽位（`queued{position,etaSeconds}`）；429 只留给租户配额/内存上限，绝不用来表示排队（`internal/httpapi/server.go:566`） |
+| `POST` | `/v1/sessions/{id}/input` | 提交输入；body `{"text","requestId?","delivery?:queue\|guide","selection?"}`。**201** 新提交、**200** 幂等重投、**202** 该 run 正在等组槽位（`queued{position,etaSeconds}`）；429 只留给租户配额/内存上限，绝不用来表示排队（`internal/httpapi/server.go:573`） |
 | `POST` | `/v1/sessions/{id}/retry` | 重问早先的输入；账本记录 `retryOf` 与早先的 seq |
 | `POST` | `/v1/sessions/{id}/run` | 不新增输入也入队一个 run（缺失/跨租户会话 404，且不为它建 runs 行） |
 | `GET` | `/v1/sessions/{id}/run` | run 行：`status`/`attempts`/`cursorSeq`/`lastError`/`leaseUntil` |
@@ -54,7 +54,7 @@
 | `POST` | `/v1/runtime/stop` | 桌面优雅停止：先 shutdown 排水再退出（桌面 loopback 免 admin key，其余部署仍用 operator key；无停止路径答 501） |
 
 实测响应形状（`created` 区分 201 与幂等的 200；排队的 run 以 202 返回同一 body 外加 `queued` 块——
-`internal/httpapi/server.go:636`）：
+`internal/httpapi/server.go:643`）：
 
 ```json
 // POST /v1/sessions
@@ -164,7 +164,7 @@
 | 404 | 本租户视角下不存在的会话/租户（别家租户的资源给出完全相同的回答） |
 | 409 | 状态冲突：原生端点遇到外部会话、decision 已作答/锁定题被改成不同答案、向外部会话写原生 edge，或 stop 的 `requestId` 被换到另一 scope |
 | 413 | 请求体超过配置上限 |
-| 429 | 容量拒绝：租户 run 配额或内存预算已用尽，按 `Retry-After` 重试。**组槽位**满不是 429——而是上面的 202 排队准入（`internal/httpapi/server.go:636`） |
+| 429 | 容量拒绝：租户 run 配额或内存预算已用尽，按 `Retry-After` 重试。**组槽位**满不是 429——而是上面的 202 排队准入（`internal/httpapi/server.go:643`） |
 | 501 | 本进程没有该操作的 seam——API 拒绝，而不是假装成功 |
 | 503 | 未就绪、排水中，或某产品 seam 未接线（"decisions are not wired"、"triggers are not wired"、"run stop is not wired"） |
 | 502 | 子代理或 backend 失败 |
@@ -227,4 +227,4 @@ durable 审批、webview 桥）、`session.*`（搜索、导出、交付物、�
 | token partial 帧（`partials=1`） | `event: partial`，**不带** `id:`，不落库、不重放 |
 | drain | 先补发未读事件，再发 `event: drain` 带 `{"retry_after_ms":N}`；用 `Last-Event-ID` 重连 |
 | 顺序 | `seq` 严格递增，无缺口、不回退 |
-| 唤醒 | SQLite 内核：liustack `cdc.Watch("events")` + `queue.Follow` 合并唤醒；30 秒兜底扫描（`internal/httpapi/server.go:1301`），15 秒心跳（`internal/httpapi/server.go:1292`）；丢一次唤醒只损失一次扫描/心跳，永不丢数据 |
+| 唤醒 | SQLite 内核：liustack `cdc.Watch("events")` + `queue.Follow` 合并唤醒；30 秒兜底扫描（`internal/httpapi/server.go:1308`），15 秒心跳（`internal/httpapi/server.go:1299`）；丢一次唤醒只损失一次扫描/心跳，永不丢数据 |

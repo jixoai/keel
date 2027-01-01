@@ -16,18 +16,18 @@ The invariant is stated in the transport itself: a partial frame is not an
 event — it is never stored, never replayed and never carries an SSE `id`, so it
 cannot move a client's `Last-Event-ID` cursor, and a client that resumes from a
 cursor never sees a partial twice
-(`internal/httpapi/partials.go:5`, `internal/httpapi/server.go:1434`).
+(`internal/httpapi/partials.go:5`, `internal/httpapi/server.go:1441`).
 
 ## 2. The committed stream
 
-`streamEvents` (`internal/httpapi/server.go:1152`) does the following, in order:
+`streamEvents` (`internal/httpapi/server.go:1159`) does the following, in order:
 
 1. **tenant boundary first** — a foreign or missing session is a 404 *before*
    any SSE headers are written; a stream that would answer 200 with an empty
-   body and never end is rejected instead (`internal/httpapi/server.go:1172`).
+   body and never end is rejected instead (`internal/httpapi/server.go:1179`).
 2. **admission** — a token-bucket admitter bounds new streams with 429 +
    `Retry-After`, and the control lane takes a scheduler slot; exhaustion is
-   answered the same way (`internal/httpapi/server.go:1177`, `:1185`).
+   answered the same way (`internal/httpapi/server.go:1184`, `:1185`).
 3. **headers** — `text/event-stream`, `no-store`, `X-Accel-Buffering: no`, then
    an immediate flush so the client sees the stream is live.
 4. **wakeups** — the handler subscribes to the hub (`internal/httpapi/hub.go:153`); on the
@@ -37,14 +37,14 @@ cursor never sees a partial twice
    `queue.ErrGap` produces a coarse tenant-wide wake; the handler always re-reads the ledger
    after its cursor. The hub's LISTEN connection is refused on SQLite
    (`internal/httpapi/hub.go:186`); the fallback scan is 30s on SQLite
-   (`internal/httpapi/server.go:1301`) and the 15-second heartbeat keeps intermediaries from
-   reaping an idle stream (`internal/httpapi/server.go:1292`).
+   (`internal/httpapi/server.go:1308`) and the 15-second heartbeat keeps intermediaries from
+   reaping an idle stream (`internal/httpapi/server.go:1299`).
 5. **frames** — committed events are written as
    `id: <seq>\nevent: <kind>\ndata: <payload>\n\n`; the `seq` is the resume
-   cursor (`internal/httpapi/server.go:1365`).
+   cursor (`internal/httpapi/server.go:1372`).
 
 Clients resume with `Last-Event-ID` (header) or `?after=` (query); both land on
-the same parser (`internal/httpapi/server.go:1163`). A non-streaming snapshot is
+the same parser (`internal/httpapi/server.go:1170`). A non-streaming snapshot is
 `GET /v1/sessions/{id}/events?after=&limit=`, and the turn-aligned window page is
 `GET /v1/sessions/{id}/events/range` (`before`/`after` cursors, `turns` default 100
 max 500, terminal `event: range` metadata frame; `internal/httpapi/events_range.go:25`).
@@ -84,7 +84,7 @@ committed while its run waits behind a full group slot answers **202** with a
 `Retry-After` when the ETA is known) instead of 429 — the durable input is not
 rejected, it is queued FIFO, and 429 stays reserved for the tenant quota and the
 memory ceiling so the queue cannot become an oversell channel
-(`internal/httpapi/server.go:566`, `internal/httpapi/server.go:636`, `internal/httpapi/server.go:986`).
+(`internal/httpapi/server.go:573`, `internal/httpapi/server.go:643`, `internal/httpapi/server.go:993`).
 
 ## 4. Partials: the token-level bypass
 

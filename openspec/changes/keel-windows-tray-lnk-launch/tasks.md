@@ -47,6 +47,8 @@
 ## 4. Verification and hand-off
 
 - [x] 4.1 `cd web && nsh test src/desktop/shell.test.tsx src/desktop/exit.test.ts`.
+      The shell cases run headless (TUI self-skips: no desktop windows); CI
+      `web-extras` runs them headless as a gate and the shard suite skips them.
 - [x] 4.2 `go test ./cmd/keel ./internal/httpapi` targeted runs.
 - [x] 4.3 `openspec validate keel-windows-tray-lnk-launch --strict`.
 - [ ] 4.4 Windows real-machine acceptance (Owner): close window → tray 显示

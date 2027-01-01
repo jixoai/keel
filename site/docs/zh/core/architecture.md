@@ -49,7 +49,7 @@
 以合并信号唤醒该会话的 SSE 订阅者（`internal/store/cdc_watch.go:509`）。`cdc.ErrChangesLost` /
 `queue.ErrGap` 会粗粒度唤醒该租户所有订阅者，每个 handler 按游标重读账本
 （`internal/store/cdc_watch.go:25`、`internal/store/cdc_watch.go:26`）。丢一次唤醒只损失一次 30 秒兜底扫描
-（`internal/httpapi/server.go:1301`）或一个心跳（`internal/httpapi/server.go:1292`），永不丢数据。hub 的历史 PostgreSQL LISTEN 循环
+（`internal/httpapi/server.go:1308`）或一个心跳（`internal/httpapi/server.go:1299`），永不丢数据。hub 的历史 PostgreSQL LISTEN 循环
 （`internal/httpapi/hub.go:186`）是明确的 no-op：唤醒只来自 cdc/queue 监视器。identity SSE 用同一套 cdc/queue
 机制跟随身份表（`internal/store/tenant_watch.go:12`）；旧的 `PRAGMA data_version` 探针已删除（issue #749）。
 

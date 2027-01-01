@@ -155,7 +155,7 @@ SSE 客户端用 `Last-Event-ID`（或 `after`）续传，绝不丢已提交事�
 `internal/store/cdc_watch.go:509`）：每次追加合并成一条按会话的唤醒，丢失变更信号
 （`cdc.ErrChangesLost` / `queue.ErrGap`）会粗粒度唤醒该租户所有订阅者，每个 handler 按游标重读账本
 （`internal/store/cdc_watch.go:25`、`internal/store/cdc_watch.go:26`）。SQLite 的兜底扫描为 30 秒
-（`internal/httpapi/server.go:1301`），心跳 15 秒（`internal/httpapi/server.go:1292`）；丢一次唤醒永不丢数据。
+（`internal/httpapi/server.go:1308`），心跳 15 秒（`internal/httpapi/server.go:1299`）；丢一次唤醒永不丢数据。
 
 **按 turn 对齐的 range 分页**。`GET /v1/sessions/{id}/events/range` 通过 SSE 返回一页已提交事件，
 按 turn 而非原始事件数分页（`internal/httpapi/events_range.go:25`）。`before=<seq>` 是排他上界（更旧
