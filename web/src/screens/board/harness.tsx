@@ -739,6 +739,7 @@ function Harness() {
       activeId={store.route()}
       onNavigate={navigatePrimaryNav}
       brand={{ name: "Keel", logo: <KeelMark size={24} /> }}
+      brandMode="logo"
       title={appRouteTitle()}
       headerMeta={<AppHeaderMeta />}
       toolbarActions={windowSize().width <= 767 ? undefined : <AppGlobalActions />}

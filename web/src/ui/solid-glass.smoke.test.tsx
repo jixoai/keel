@@ -30,7 +30,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect([STOCK_BRAND.dark, `${STOCK_BRAND.dark}ff`].some((hex) => brand === `brand=${hex}`)).toBe(true);
   // Solid Glass's own radii (14 card / 11 control).
   expect(texts.find((text) => text.startsWith("radii="))).toBe("radii=14/11");
-  // `sg-v2.13.1` publishes the three layout entries, the generic kit, the
+  // `sg-v2.14.0` publishes the three layout entries, the generic kit, the
   // Batch 1 families (date/time, color, emoji, data collections, toolbar,
   // drawer/scrollbar) and the Batch 2 families (editors; split/dock/nav/title
   // bar; menu): the barrel must forward them; the smoke checks one
@@ -50,7 +50,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect(texts).toContain("scrollbar=function");
   expect(texts).toContain("accordionTrigger=function");
   expect(texts).toContain("accordionPanel=function");
-  expect(texts).toContain("sgVersion=2.13.1");
+  expect(texts).toContain("sgVersion=2.14.0");
   // sg-v2.1.0 additive surface (HUD primitives, HUD material, frameless
   // Windows caption helpers): absent on sg-v1.11.1, so these fail there.
   // sg-v2.1.0 GlassSwitch accessibilityLabel prop: names a bare/visible row by
@@ -137,7 +137,7 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // Assert one representative per group (not an exhaustive name list) so a
   // dropped public re-export fails without tying the test to every upstream
   // symbol.
-  expect(solidGlass.SG_VERSION).toBe("2.13.1");
+  expect(solidGlass.SG_VERSION).toBe("2.14.0");
   expect(solidGlass.SG_RELEASE).toBe(`sg-v${solidGlass.SG_VERSION}`);
   expect(typeof solidGlass.SG_RELEASES_URL).toBe("string");
   expect(typeof solidGlass.Bubble).toBe("function");
@@ -552,48 +552,128 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(points[0].failed).toBe(1);
   expect(solidGlass.utcDayKey(new Date("2026-12-30T23:59:59Z"))).toBe("2026-12-30");
   expect(solidGlass.utcDayStartMs(new Date("2026-12-30T23:59:59Z"))).toBe(Date.UTC(2026, 11, 30));
-  // sg-v2.13.1 is a patch on top of sg-v2.13.0 (PR #200 release; 11 commits /
-  // 49 files +2223/−362; no breaking change; no `src/sg/**` product change; no
+  // sg-v2.14.0 is an additive minor on top of sg-v2.13.2 (35 commits / 118
+  // files +11524/−645 since sg-v2.13.1; no breaking public API change; no
   // theme/motion/runtime change; theme/ and scripts/lint-solid-glass.mjs diffs
-  // empty; nsh.json 2.13.1; src/sg/index.ts diff empty — no new export). Its
-  // addition is PR #197 `feat-sg-testing-best-practice` (issue #196; upstream
-  // longbridge/nsh#9240): `scripts/check-test-practice.mjs` (`--self-test` 31
-  // checks; consumer `--root <consumer-root>` mode skipping pinned sg copies)
-  // enforcing the one-app-per-test practice, plus the upstream suite refactor
-  // (1001 tests / 79 files, no assertion removed). It supersedes sg-v2.13.0 and
-  // is a superset of sg-v2.12.0 + sg-v2.13.0 (cumulative `sg-v2.12.0..sg-v2.13.1`
-  // 17 commits / 65 files +3296/−558). On top of sg-v2.12.0 it carries:
-  // (a) PR #199 `fix-native-windows-left-rail` (issue #198 / jixoai/keel#746):
-  // NativeShell's Windows desktop windows keep first-level navigation in the
-  // LEFT sidebar (`full`/`collapsed`/`drawer`), `ShellMode` drops
-  // `"horizontal"`, the `native-nav-strip` strip/testID and
-  // `stripButton`/`navStrip` are removed, and `nativeToolbarBrandShown` narrows
-  // its public mode union 5→4 (`"full" | "collapsed" | "drawer" | "mobile"`);
-  // Windows chrome (frameless caption reserve 138 pt, Mica wash,
-  // `chromeWindowsBlur(mica())`) unchanged; (b) PR #195
-  // `refactor-navpage-back` (issue #194): the three shells register their
-  // `nsh/mobile` `BackHandler` listener only while their drawer is open or
-  // `onBack` is passed, and the kit `NavPage` passes the official back contract
-  // (`popOnBack` reactive boolean default true, `onBackPress`, `onDismiss`,
-  // `popOnSwipe`) straight through to `nsh/base` (no API change). Upstream
-  // counts: 1001 tests / 79 files, contract gate 804 self-checks (rule (x)
-  // 782→800; rule (ab) 800→804), 140 Preview entries / 280 components / 39
-  // modules, state matrix 61/99/160. Keel call sites: no Keel code consumes the
-  // narrowed `nativeToolbarBrandShown` union or renders `native-nav-strip`
-  // (grep 0); the Windows left-sidebar behaviour is proved in the headless
-  // `web-extras` test `web/src/screens/windows-nav.tui.test.tsx` (skips
-  // honestly under `--target tui`, where `platform.os` is forced to
-  // `"macos"`); the NavPage back contract is exercised below through a
-  // Keel-kit harness (`navpage-back.harness.tsx`); the consumer test-practice
-  // gate is run in CI (`gates`) and locally (`--root .`). Public export still
-  // present at the narrowed type; the removed `"horizontal"` member is a
-  // compile error (`nsh check`).
+  // empty; nsh.json 2.14.0). It lands three PRs plus docs:
+  // (a) PR #207 `feat-sg-shell-header-brand` (issue #206): all three shells
+  // render ONE header block (left = toggle + brand block, middle = page
+  // title/subtitle centered on wide desktops and left-aligned on narrow/
+  // drawer/compact bars, right = headerMeta/headerActions/captions); the brand
+  // leaves the sidebar body (AppShell rail overlay keeps sidebarSearch only;
+  // NativeShell sidebar `TitleBar` pane `native-sidebar-brand` full /
+  // `native-toolbar-brand` otherwise; UnifiedShell `unified-sidebar-brand` /
+  // `unified-main-brand`, sidebar body brandRow removed). New additive prop
+  // `brandMode?: ShellBrandMode` (`"none" | "logo" | "full"`, default `"full"`)
+  // on AppShell/NativeShell/UnifiedShell, barrel-exported with
+  // `DEFAULT_BRAND_MODE` and `shellBrandMode()`; narrow bars shrink `"full"` to
+  // the mark only. `shellSidebarBrandForm` (window.ts, pure, exported) shrinks
+  // the full block to the mark only when the pane room after the runtime
+  // `titleBar().left` inset (≈77 pt macOS traffic lights), toggle, padding and
+  // an optional sidebarHeader slot cannot hold it. `nativeToolbarBrandShown`
+  // now answers exactly `mode !== "full"` and its two legacy flags
+  // (compactToolbar, drawerOpen) no longer change the answer (kept in the
+  // signature for existing callers); a drawer open or closed, collapsed and
+  // mobile bars all carry the brand in the toolbar pane.
+  // (b) PR #210 `feat-sg-edge-fade` (issue #206): additive `edgeFade?: boolean`
+  // (default false) on AppShellProps/NativeShellProps/UnifiedShellProps and
+  // PreviewPanelProps; pure `edgeFadeMask`, `edgeFadeMaskFor` (8–48 pt depth,
+  // capped at 50 % per edge), `edgeFadeViewStyle` and the `EdgeFade` wrapper
+  // (exported through the existing `export * from "./progressive-blur"`);
+  // `useSidebarBlur` gains edgeFade()/edgeState() and resets offsetY only on
+  // the measuring() false→true transition.
+  // (c) PR #211 `feat-sg-liquid-glass-9376` (issue #206; upstream
+  // longbridge/nsh#9376): native Liquid Glass tints follow `LIQUID_TINT_TABLE`
+  // (tint-only: transparent background, borderWidth 0, glassTintColor, own edge
+  // `liquidEdgeShadow`, disabled drops "interactive"); new exports
+  // `liquidTintFor`, `liquidEdgeShadow`, `liquidButtonControl`,
+  // `LIQUID_TINT_TABLE`, `LIQUID_GLASS_TINT_MAX` (0.8),
+  // `LIQUID_GLASS_TINT_MAIN_MAX` (0.9), `LiquidTintSurface`; **helper semantic
+  // change:** `liquidTint` now returns the calibrated native tint (quiet
+  // button: rgba(255,255,255,0.56) in light, 0.08 in dark) instead of
+  // `token("glass-control")`.
+  // (d) PR #208 `docs-agent-and-library-docs` (consumer skill/llms.txt/docs
+  // staging) and PR #209 `docs-vitro-icon-standard` (docs/ICONS.md +
+  // assets/icon.icon template), plus sg-v2.13.2 PR #204 which made
+  // `check-test-practice.mjs` follow simple test/describe aliases (#203).
+  // Upstream counts at the tag: 1070 tests / 81 files, contract gate 950
+  // self-checks (rule (ac) 808→855; rule (ad) 855→923; rule (ae) 923→950),
+  // contrast gate 97 self-tests, 140 Preview entries / 281 components / 39
+  // modules, state matrix 61/99/160. Keel call sites: no product code consumes
+  // `brandMode` except the deliberate `brandMode="logo"` on the product
+  // NativeShell (Owner 2027-01-01: brand in the top bar as the logo only);
+  // nowhere calls `liquidTint`/`liquid*` controls, `edgeFade` stays the default
+  // false, and no Keel code renders `native-sidebar-brand` /
+  // `native-toolbar-brand` selectors (only `windows-nav` asserts the toolbar
+  // brand's absence in `full` mode).
   expect(typeof solidGlass.nativeToolbarBrandShown).toBe("function");
   expect(solidGlass.nativeToolbarBrandShown("full", false, false)).toBe(false);
+  expect(solidGlass.nativeToolbarBrandShown("full", true, true)).toBe(false);
   expect(solidGlass.nativeToolbarBrandShown("mobile", false, false)).toBe(true);
   expect(solidGlass.nativeToolbarBrandShown("drawer", false, false)).toBe(true);
-  expect(solidGlass.nativeToolbarBrandShown("drawer", false, true)).toBe(false);
-  expect(solidGlass.nativeToolbarBrandShown("collapsed", false, false)).toBe(false);
+  expect(solidGlass.nativeToolbarBrandShown("drawer", false, true)).toBe(true);
+  expect(solidGlass.nativeToolbarBrandShown("drawer", true, false)).toBe(true);
+  expect(solidGlass.nativeToolbarBrandShown("collapsed", false, false)).toBe(true);
+  expect(solidGlass.nativeToolbarBrandShown("collapsed", true, true)).toBe(true);
+  // sg-v2.14.0 brandMode contract: the default is `full` and the resolver
+  // passes explicit modes through.
+  expect(solidGlass.DEFAULT_BRAND_MODE).toBe("full");
+  expect(solidGlass.shellBrandMode(undefined)).toBe("full");
+  expect(solidGlass.shellBrandMode("logo")).toBe("logo");
+  expect(solidGlass.shellBrandMode("none")).toBe("none");
+  expect(solidGlass.shellBrandMode("full")).toBe("full");
+  // shellSidebarBrandForm (pure): the NativeShell 192 pt pane keeps the full
+  // block only when the left inset is 0 and there is no slot; the macOS 77 pt
+  // traffic-light inset or a sidebarHeader slot shrinks it to the mark; none
+  // stays none, logo stays logo, narrow always shrinks to logo.
+  const nativeBrandPane = { paneWidth: 192, toggleWidth: 31, pad: 16, slot: false };
+  expect(solidGlass.shellSidebarBrandForm({ ...nativeBrandPane, mode: "full", narrow: false, leftInset: 0 })).toBe("full");
+  expect(solidGlass.shellSidebarBrandForm({ ...nativeBrandPane, mode: "full", narrow: false, leftInset: 77 })).toBe("logo");
+  expect(solidGlass.shellSidebarBrandForm({ ...nativeBrandPane, mode: "full", narrow: false, leftInset: 0, slot: true })).toBe("logo");
+  expect(solidGlass.shellSidebarBrandForm({ ...nativeBrandPane, mode: "none", narrow: false, leftInset: 0 })).toBe("none");
+  expect(solidGlass.shellSidebarBrandForm({ ...nativeBrandPane, mode: "logo", narrow: false, leftInset: 0 })).toBe("logo");
+  expect(solidGlass.shellSidebarBrandForm({ ...nativeBrandPane, mode: "full", narrow: true, leftInset: 0 })).toBe("logo");
+  // edgeFade helpers (pure): percentage-only mask, 0/0 undefined, overflow
+  // scroll state semantics (bottom only at top, both mid-scroll, top only at
+  // the end), fit/unmeasured none, and edgeFadeViewStyle adds maskImage only
+  // when a mask exists.
+  expect(typeof solidGlass.EdgeFade).toBe("function");
+  expect(solidGlass.edgeFadeMask({ top: 0, bottom: 0 })).toBeUndefined();
+  expect(solidGlass.edgeFadeMask({ top: 12, bottom: 18 })).toBe("linear-gradient(to bottom, transparent 0%, black 12%, black 82%, transparent 100%)");
+  expect(solidGlass.edgeFadeMask({ top: 0, bottom: 18 })).toBe("linear-gradient(to bottom, black 0%, black 82%, transparent 100%)");
+  expect(solidGlass.edgeFadeMaskFor({ offsetY: 0, contentHeight: 1000, viewportHeight: 500, height: 18 })).toBe("linear-gradient(to bottom, black 0%, black 96.4%, transparent 100%)");
+  expect(solidGlass.edgeFadeMaskFor({ offsetY: 9, contentHeight: 1000, viewportHeight: 500, height: 18 })).toBe("linear-gradient(to bottom, transparent 0%, black 1.8%, black 96.4%, transparent 100%)");
+  expect(solidGlass.edgeFadeMaskFor({ offsetY: 500, contentHeight: 1000, viewportHeight: 500, height: 18 })).toBe("linear-gradient(to bottom, transparent 0%, black 3.6%, black 100%)");
+  expect(solidGlass.edgeFadeMaskFor({ offsetY: 0, contentHeight: 500, viewportHeight: 500, height: 18 })).toBeUndefined();
+  const edgeMask = solidGlass.edgeFadeMask({ top: 0, bottom: 5.2 });
+  expect(solidGlass.edgeFadeViewStyle(edgeMask, { flex: 1 })).toEqual({ flex: 1, maskImage: "linear-gradient(to bottom, black 0%, black 94.8%, transparent 100%)" });
+  expect("maskImage" in solidGlass.edgeFadeViewStyle(undefined, { flex: 1 })).toBe(false);
+  // Liquid Glass nsh#9376 tuning: the tint table and caps, the calibrated
+  // native tints, the own-edge shadow and the button-control seam. `liquidTint`
+  // is a semantic change (calibrated tint instead of token("glass-control")).
+  expect(solidGlass.LIQUID_TINT_TABLE.menu).toEqual({ light: 0.34, dark: 0.42 });
+  expect(solidGlass.LIQUID_TINT_TABLE.composerTyping).toEqual({ light: 0.5, dark: 0.64 });
+  expect(solidGlass.LIQUID_TINT_TABLE.main).toEqual({ light: 0.88, dark: 0.88 });
+  expect(solidGlass.LIQUID_GLASS_TINT_MAX).toBe(0.8);
+  expect(solidGlass.LIQUID_GLASS_TINT_MAIN_MAX).toBe(0.9);
+  expect(solidGlass.liquidTintFor("quiet", false)).toBe("rgba(255, 255, 255, 0.56)");
+  expect(solidGlass.liquidTintFor("quiet", true)).toBe("rgba(255, 255, 255, 0.08)");
+  expect(solidGlass.liquidTintFor("composer", false, true)).toBe("rgba(255, 255, 255, 0.5)");
+  expect(solidGlass.liquidTintFor("main", false)).toBe("rgba(0, 0, 0, 0.88)");
+  expect(solidGlass.liquidTintFor("main", true)).toBe("rgba(255, 255, 255, 0.88)");
+  expect(String(solidGlass.liquidTintFor("tone", false))).toBe(`color-mix(in oklab, ${token("destructive")} 20%, transparent)`);
+  expect(solidGlass.liquidTint("glass", undefined, false)).toBe("rgba(255, 255, 255, 0.56)");
+  expect(solidGlass.liquidTint("glass", undefined, false)).not.toBe(token("glass-control"));
+  expect(solidGlass.liquidTint("glass", "custom-tint")).toBe("custom-tint");
+  expect(solidGlass.liquidEdgeShadow(false)).toBe("0 0 0 0.5px rgba(0,0,0,0.16), 0 6px 20px rgba(0,0,0,0.10)");
+  expect(solidGlass.liquidEdgeShadow(true)).toContain("inset 0 0 0 0.5px rgba(255,255,255,0.14)");
+  const liquidEnabled = solidGlass.liquidButtonControl({ tier: "interactive", dark: true });
+  expect(liquidEnabled.glassEffect).toBe("regular interactive");
+  expect(liquidEnabled.backgroundColor).toBe("transparent");
+  expect(liquidEnabled.borderWidth).toBe(0);
+  expect(liquidEnabled.glassTintColor).toBe("rgba(255, 255, 255, 0.08)");
+  expect(solidGlass.liquidButtonControl({ tier: "interactive", disabled: true, dark: true }).glassEffect).toBe("regular");
+  expect(solidGlass.liquidButtonControl({ tier: "fallback" }).backgroundColor).toBe(token("glass-control"));
 });
 
 test("TUI: sg-v2.13.1 NavPage back contract — default pop, guard, unguard", async () => {

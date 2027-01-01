@@ -3,11 +3,20 @@
 Applies to every migrated kit component and its tests/harnesses. The B0
 snapshot below was verified against the then-pinned `sg-v1.8.1` (`312ad02`)
 its `src/sg/**` and its TUI a11y tree (no paint added). The current pin is
-**`sg-v2.13.1`** (`989bed52…`, annotated tag `df0bbca7…`, 1 tag on
-`sg-v2.13.0`: PR #197 `feat-sg-testing-best-practice` consumer test-practice
-gate (`scripts/check-test-practice.mjs` + `--self-test` 31 checks + `--root`
+**`sg-v2.14.0`** (`b28e1663…`, annotated tag object `04fd3130…`; additive
+minor on `sg-v2.13.2` + 35 commits / 118 files +11524/−645 after `sg-v2.13.1`:
+PR #207 unified shell header brand (`brandMode` `none`/`logo`/`full`,
+`native-sidebar-brand`/`native-toolbar-brand`, centered page title), PR #210
+`edgeFade`, PR #211 Liquid Glass nsh#9376 tuning, PR #208/#209 consumer docs
++ icons): `SG_VERSION` `"2.13.1"` → `"2.14.0"`; `src/sg/index.ts` adds
+`DEFAULT_BRAND_MODE` + `shellBrandMode`; theme/ and lint diffs empty; 1070
+tests / 81 files; catalog 140 Preview entries / 281 components / 39 modules;
+state matrix 61/99/160; contract gate 950 self-checks; prior pin `sg-v2.13.1`
+(`989bed52…`, annotated tag `df0bbca7…`, 1 tag on `sg-v2.13.0`: PR #197
+`feat-sg-testing-best-practice` consumer test-practice gate
+(`scripts/check-test-practice.mjs` + `--self-test` 31 checks + `--root`
 consumer mode, one app per test; upstream suite refactor to 1001 tests / 79
-files) — patch; no `src/sg/**` product change except `version.ts` + tests):
+files) — patch; no `src/sg/**` product change except `version.ts` + tests);
 `SG_VERSION` `"2.13.0"` → `"2.13.1"`; `src/sg/index.ts` diff empty; cumulative
 delta `sg-v2.12.0..sg-v2.13.1` 17 commits / 65 files +3296/−558; 1001 tests /
 79 files; catalog 140 Preview entries / 280 components / 39 modules; state
@@ -178,7 +187,7 @@ Keel in the bump (their selector contracts belong to the migration PR).
 6. **TUI + web parity:** a batch updates its TUI/web tests to the sg contract
    in the same PR; gallery/preview entries use sg's API.
 
-## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.13.1; Segmented's row changed at sg-v2.9.4)
+## 2. sg-v1.8.1 selector surface observed by B0 (snapshot; current pin is sg-v2.14.0; Segmented's row changed at sg-v2.9.4)
 
 | Component | testID on sg? | role / accessible name | state exposed | Recommended test selector |
 |---|---|---|---|---|

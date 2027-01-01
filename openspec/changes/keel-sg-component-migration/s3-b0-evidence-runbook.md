@@ -6,16 +6,35 @@ single recipe; nothing below is hand-written per batch.
 
 ## 1. Baseline facts (record before any capture)
 
-- **Pinned sg:** `sg-v2.13.1` (`989bed52c954e6d1fd733fc3e087e787440dc866`,
-  annotated tag `df0bbca7…`, published 2026-12-30T22:48:34Z; 1 upstream tag after
-  `sg-v2.13.0`: PR #197 `feat-sg-testing-best-practice` (sg#196 /
-  longbridge/nsh#9240) — patch on `sg-v2.13.0`: `scripts/check-test-practice.mjs`
-  (`--self-test` 31 checks; consumer `--root <consumer-root>` mode skipping
-  pinned sg copies) enforcing one app per test, upstream suite refactor to 1001
-  tests / 79 files; no `src/sg/**` product change except `src/sg/version.ts` +
-  tests; `SG_VERSION` `"2.13.0"` → `"2.13.1"`; cumulative delta
-  `sg-v2.12.0..sg-v2.13.1` 17 commits / 65 files +3296/−558) and on top of
-  `sg-v2.12.0` PR #199 `fix-native-windows-left-rail` (sg#198 / jixoai/keel#746)
+- **Pinned sg:** `sg-v2.14.0` (`b28e1663d7bff7edcadee96025259c80652b3b0a`,
+  annotated tag object `04fd3130…`, published 2026-12-31T15:17:53Z; additive
+  minor on `sg-v2.13.2` (12 commits / 37 files +1380/−79: PR #204 test-practice
+  aliases #203 + README screenshots) and 35 commits / 118 files +11524/−645
+  after `sg-v2.13.1`: PR #207 `feat-sg-shell-header-brand` — brand in the top
+  bar (`native-sidebar-brand` full / `native-toolbar-brand` otherwise),
+  `brandMode` (`none`/`logo`/`full`, default `full`), `shellSidebarBrandForm`,
+  centered page title, `nativeToolbarBrandShown` = `mode !== "full"`; PR #210
+  `feat-sg-edge-fade` — `edgeFade` default false, `edgeFadeMask`/
+  `edgeFadeMaskFor`/`edgeFadeViewStyle`/`EdgeFade`; PR #211
+  `feat-sg-liquid-glass-9376` — nsh#9376 tint-only Liquid Glass, new
+  `liquidTintFor`/`liquidEdgeShadow`/`liquidButtonControl`/`LIQUID_TINT_TABLE`,
+  `liquidTint` semantic change; PR #208 consumer skill/llms docs; PR #209
+  `docs/ICONS.md` + `assets/icon.icon`; `SG_VERSION` `"2.13.1"` → `"2.14.0"`;
+  1070 tests / 81 files; contract gate 950 self-checks; contrast gate 97;
+  140 Preview entries / 281 components / 39 modules; state matrix 61/99/160;
+  theme/ and `scripts/lint-solid-glass.mjs` diffs empty; Keel: product
+  NativeShell `brandMode="logo"`, smoke/header/window tests updated, #760
+  header evidence invalid pending recapture, sg#214 residuals wait for a later
+  sg tag; Keel's own nsh pin untouched). Prior pin: `sg-v2.13.1`
+  (`989bed52…`, annotated tag `df0bbca7…`, published 2026-12-30T22:48:34Z; PR
+  #197 `feat-sg-testing-best-practice` (sg#196 / longbridge/nsh#9240) — patch
+  on `sg-v2.13.0`: `scripts/check-test-practice.mjs` (`--self-test` 31 checks;
+  consumer `--root <consumer-root>` mode skipping pinned sg copies) enforcing
+  one app per test, upstream suite refactor to 1001 tests / 79 files; no
+  `src/sg/**` product change except `src/sg/version.ts` + tests; `SG_VERSION`
+  `"2.13.0"` → `"2.13.1"`; cumulative delta `sg-v2.12.0..sg-v2.13.1` 17 commits
+  / 65 files +3296/−558) and on top of `sg-v2.12.0` PR #199
+  `fix-native-windows-left-rail` (sg#198 / jixoai/keel#746)
   — NativeShell's Windows desktop nav is now the left sidebar (`ShellMode` drops
   `"horizontal"`, `native-nav-strip` removed; `nativeToolbarBrandShown` narrows
   5→4) — and PR #195 `refactor-navpage-back` (sg#194): conditional shell

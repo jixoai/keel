@@ -8,7 +8,7 @@ keep the retained interfaces explicit (**5 retained** historically; the
 `sg-v1.10.1` bump dropped `nav-stack`; B0's `sg-v1.8.1` snapshot had 6;
 `sg-v2.1.0`/`sg-v2.1.1` added no retained item; **`sg-v2.2.0` shipped all 5
 retained counterparts, issue #135 — migrated in the separate
-`keel-sg-retained-migration` PR #611; on the current `sg-v2.13.1` pin
+`keel-sg-retained-migration` PR #611; on the current `sg-v2.14.0` pin
 disposition is consumed=46/migrating=1/retained=0/waiting=0**; plus
 published/consumable `toolbar`), and record the upstream
 contribution path without changing upstream. Planning rows written against
@@ -174,7 +174,7 @@ removed/changed symbols
 `github` `IconName`); Keel's own nsh pin untouched; theme sha unchanged, lint
 script unchanged; no migration content change; disposition
 consumed=46/migrating=1/retained=0/waiting=0.
-The `sg-v2.13.1` consumer test-practice gate + Windows left-sidebar nav +
+The current pin is `sg-v2.14.0` (additive minor on `sg-v2.13.2` + 35 commits / 118 files after `sg-v2.13.1`: PR #207 unified shell header brand — `brandMode` `none`/`logo`/`full` default `full`, brand in the top bar, centered page title; PR #210 `edgeFade`; PR #211 Liquid Glass nsh#9376 tuning; PR #208/#209 consumer docs + icons; `SG_VERSION` `"2.13.1"` → `"2.14.0"`; 1070 tests / 81 files; contract gate 950 self-checks; 140 entries / 281 components / 39 modules; theme/ and lint diffs empty); prior pin `sg-v2.13.1` landed the consumer test-practice gate + Windows left-sidebar nav +
 NavPage back contract patch bump (2026-12-31, `design.md` §9.9.21,
 jixoai/keel#746) lands `sg-v2.13.1` (PR #197 `feat-sg-testing-best-practice`
 issue #196; patch on `sg-v2.13.0`: `scripts/check-test-practice.mjs` +
@@ -305,7 +305,7 @@ Refs #528, #485, #519.
 The change MUST record the 47-component inventory as 8 already consuming sg,
 32 to migrate, 5 retained on the pinned `sg-v2.2.0`, and `toolbar`
 published/consumable. The 5 retained counterparts are available upstream on
-`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.13.1`
+`sg-v2.2.0` (issue #135) and were migrated in PR #611 (current `sg-v2.14.0`
 disposition: consumed=46/migrating=1/retained=0/waiting=0).
 
 #### Scenario: the 47-module split is verified

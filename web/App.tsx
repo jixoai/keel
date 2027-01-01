@@ -636,6 +636,14 @@ function ProductShell() {
         activeId={store.route()}
         onNavigate={navigatePrimaryNav}
         brand={{ name: "Keel", logo: <KeelMark size={24} /> }}
+        // Owner 2027-01-01: the brand in the top bar is the LOGO only, never
+        // the brand name text. sg-v2.14.0 draws the brand block in the top
+        // bar (the sidebar TitleBar pane in `full` mode, the toolbar pane in
+        // collapsed/drawer/phone); `"logo"` keeps only the mark. The remaining
+        // #214 items (brand in the main toolbar rather than the pane, the
+        // Windows left gap, the toolbarActions capsule radius) wait for a
+        // later sg tag (sg-v2.14.1); see jixoai/nsh-solid-glass#214.
+        brandMode="logo"
         title={shellTitle()}
         subtitle={shellSubtitle()}
         headerMeta={<AppHeaderMeta />}
