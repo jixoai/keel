@@ -268,7 +268,11 @@ function Body(props: { weight: string; state: string }) {
             ],
           }),
     );
-    return <ComposerContextReadout />;
+    return (
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <ComposerContextReadout />
+      </View>
+    );
   }
   if (weight() === "composer-access-mode") {
     const loadError = state() === "error" && host.params.loadError === "1";
