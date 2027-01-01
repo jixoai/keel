@@ -170,10 +170,10 @@ This site uses three tiers, and every row below names the tier it is in:
 | Creation mode (`keel.creation`) | Implemented actions/template; end-to-end gate G8 Deferred | [Creation mode](/harness/creation-mode) |
 | Official plugin suite coverage matrix | Implemented (catalog + CI gate); per-plugin status is the matrix's own vocabulary | [Plugins overview](/harness/plugins/) |
 
-`internal/httpapi/server.go:566` is the status-code truth for input: `201` when
+`internal/httpapi/server.go:573` is the status-code truth for input: `201` when
 the submission is created, `200` when the same `requestId` is replayed, `202`
 when the input is durable but its run waits for a group slot, and `429` only for
-tenant quota or the in-memory cap (`internal/httpapi/server.go:939`).
+tenant quota or the in-memory cap (`internal/httpapi/server.go:946`).
 
 ## 6. Where to go next
 

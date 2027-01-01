@@ -820,6 +820,13 @@ jobs:
         # TUI shards self-skip its cases; run it headless once so the gate has
         # teeth in CI (it fails on base 983849172).
         run: cd web && nsh test src/screens/header-layout.test.tsx
+      - name: headless desktop shell close-to-hide gate (extras)
+        # #774: shell.test.tsx opens a desktop harness and closes/reopens the
+        # implicit main window; the terminal host has no windows (the TUI
+        # shards self-skip it), so run it headless once where `platform:
+        # "windows" | "macos"` and window state are honoured. It fails on the
+        # old shell.ts (`expected [] to equal ["main"]`).
+        run: cd web && nsh test src/desktop/shell.test.tsx
 
   kit:
     # Issue #445: `web/tsconfig.json` excludes `kit/**` (it must never pull the

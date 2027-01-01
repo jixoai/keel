@@ -617,3 +617,45 @@ func TestHealthReportsInstanceIdentity(t *testing.T) {
 		t.Fatalf("a multi-tenant deployment advertised a local home: %v", body)
 	}
 }
+
+// TestHealthReportsDraining pins the #774 wire contract: a desktop host in its
+// teardown drain still answers /v1/health (probes stay drain-exempt) but marks
+// itself draining so a relaunch waits for the exit instead of reusing a dying
+// instance. A healthy instance omits the field.
+func TestHealthReportsDraining(t *testing.T) {
+	drain := NewDrainer(3000, 1000)
+	server := New(Config{
+		Logger:          discardLogger(),
+		Drain:           drain,
+		InstanceHome:    "/home/user/.keel",
+		InstanceVersion: "0.41.0",
+	})
+	hs := httptest.NewServer(server)
+	defer hs.Close()
+	get := func() map[string]any {
+		res, err := http.Get(hs.URL + "/v1/health")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("health = %d", res.StatusCode)
+		}
+		var body map[string]any
+		if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		return body
+	}
+	if body := get(); body["draining"] != nil {
+		t.Fatalf("healthy health advertised draining: %v", body)
+	}
+	drain.Begin()
+	body := get()
+	if body["draining"] != true {
+		t.Fatalf("draining health = %v; want draining=true", body)
+	}
+	if body["homeId"] != "/home/user/.keel" {
+		t.Fatalf("draining health lost its identity: %v", body)
+	}
+}

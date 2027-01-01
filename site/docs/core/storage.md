@@ -75,7 +75,7 @@ Two store behaviours matter for the runtime:
   change by `(tenant_id, session_id, seq)` into a capacity-1 coalescing wake per session.
   `cdc.ErrChangesLost` and `queue.ErrGap` wake the whole tenant coarsely; subscribers re-read the
   log after their cursor (`internal/store/cdc_watch.go:25`, `internal/store/cdc_watch.go:26`). The fallback scan is 30s
-  (`internal/httpapi/server.go:1301`) and the heartbeat 15s (`internal/httpapi/server.go:1292`).
+  (`internal/httpapi/server.go:1308`) and the heartbeat 15s (`internal/httpapi/server.go:1299`).
   A crashed process's orphaned watches are cleaned at `Store.Open` under the
   `<tenant-file>.cdc.lock` sidecar flock (`internal/store/cdc_orphan.go:33`,
   `internal/store/sqlite_open.go:75`). **Identity SSE uses the same cdc/queue mechanism**: its own
@@ -118,7 +118,7 @@ decoded transcript (`internal/agent/stream.go:372`).
 
 `writeJSON` still encodes into a buffer and holds one full encoded copy before writing the status
 line; several of its callers can still be large (`externalList`, `getTenantUsage`,
-`pendingInputs`, `media/chat raw`) and are not a streaming path (`internal/httpapi/server.go:1906`).
+`pendingInputs`, `media/chat raw`) and are not a streaming path (`internal/httpapi/server.go:1913`).
 Only the session event list streams through `streamingEventList`.
 
 `TestRangeHundredKEventMemoryBounded` (the test name names the original 100k target; the fixture

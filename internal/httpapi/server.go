@@ -345,6 +345,13 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.InstanceVersion != "" {
 		body["version"] = s.cfg.InstanceVersion
 	}
+	// A desktop instance in its ordered teardown still answers health (probes
+	// are drain-exempt), but it is not a reusable instance: a launch that saw
+	// it as healthy would reuse a host that is about to exit and hand the new
+	// window to a client that is already quitting (issue #774).
+	if s.cfg.Drain != nil && s.cfg.Drain.Draining() {
+		body["draining"] = true
+	}
 	writeJSON(w, 200, body)
 }
 

@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -257,12 +258,15 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 	opts.Stop = localStopFunc(true, func() { exit.Request(desktopStopSourceOperator) })
 	if client != nil {
 		go func() {
-			defer exit.LaunchFinished()
-			native := launchNativeWhenReady(serveCtx, *addr, *client, stderr)
-			if native == nil {
-				return
+			var finishOnce sync.Once
+			finish := func() { finishOnce.Do(exit.LaunchFinished) }
+			attach := func(native *desktopNative) {
+				exit.AttachNative(native)
+				finish()
 			}
-			exit.AttachNative(native)
+			if !launchNativeWithBrowserFallback(serveCtx, *addr, *client, stderr, attach, finish) {
+				finish()
+			}
 		}()
 	} else {
 		// No client means no launch goroutine to join. Recording the launch as
@@ -480,6 +484,41 @@ func launchNativeClientObserved(client nativeClientLaunch) (*desktopNative, erro
 	return startDesktopNative(client)
 }
 
+// nativeStartupSettle bounds how long a freshly launched tray client is watched
+// for an exit before the launch counts as a window that opened. The tray client
+// reports no "window shown" fact; its only early observable fact is leaving
+// before a window exists (a spawn that failed after exec, a broken payload or
+// a WebView initialisation that failed). A crash after this window is the
+// host's exit supervision: a window was already up. Tests scale it through the
+// var.
+var nativeStartupSettle = 2 * time.Second
+
+// nativeExitedEarly reports whether launched left within settle and the exit
+// error (nil for a clean exit). The launcher writes launched.err before closing
+// exited, so the read after <-exited is ordered.
+func nativeExitedEarly(launched *desktopNative, settle time.Duration) (bool, error) {
+	if launched == nil || launched.exited == nil {
+		return false, nil
+	}
+	timer := time.NewTimer(settle)
+	defer timer.Stop()
+	select {
+	case <-launched.exited:
+		return true, launched.err
+	case <-timer.C:
+		return false, nil
+	}
+}
+
+// openBrowserNow opens the embedded web client at addr in the system browser.
+// Callers that already confirmed readiness use it; openWhenReady waits first.
+func openBrowserNow(addr string, stderr io.Writer) {
+	url := browserURL(addr)
+	if err := openBrowserFunc(url); err != nil {
+		fmt.Fprintf(stderr, "keel start: open %s: %v\n", url, err)
+	}
+}
+
 const (
 	// readyTimeout bounds how long a bare `keel start` waits for /v1/ready
 	// before the first client launch. On a cold first run runServe binds the
@@ -523,19 +562,85 @@ var (
 	openBrowserFunc        = openBrowser
 )
 
-// launchNativeWhenReady waits for readiness, then launches the tray client and
-// returns its exit observation (nil when the launch did not happen). The host
-// attaches the observation to its exit supervision.
-func launchNativeWhenReady(ctx context.Context, addr string, client nativeClientLaunch, stderr io.Writer) *desktopNative {
-	if !waitForReadyForLaunch(ctx, addr, stderr, "launch "+client.Path+" manually") {
-		return nil
-	}
+// startNativeClient is the one launch call: start the tray client and report a
+// spawn error with the command line the reader can run manually.
+func startNativeClient(client nativeClientLaunch, stderr io.Writer) (*desktopNative, error) {
 	launched, err := launchNativeClientFunc(client)
 	if err != nil {
 		fmt.Fprintf(stderr, "keel start: launch native client %s: %v\n", client.Path, err)
-		return nil
 	}
-	return launched
+	return launched, err
+}
+
+// launchNativeWithBrowserFallback waits for readiness, launches the tray
+// client and reports a window once it survives the startup settle window. It
+// returns immediately after the spawn: the settle observation runs in a
+// goroutine so the first-run readiness budget is not extended by the settle
+// (review P2). `attach` receives the child only after it survived settle, so
+// an early exit is handled here instead of being attached and ending the host
+// with no window.
+//
+// First-start fallback shapes (issue #774): a readiness timeout (reported
+// once; the fallback does not run the readiness wait a second time), a spawn
+// error, or a child that exits inside the settle window — with an error or
+// cleanly, because this host opened the only window it had and a tray client
+// leaving before a window is no window. The fallback opens the embedded web
+// client in the system browser, the payload the server already serves; it adds
+// no wasm runtime to the native client.
+//
+// The reuse path (openExistingInstance) differs: there a clean exit 0 is the
+// successful single-instance forward to an existing window and MUST NOT open a
+// browser; only a spawn error or an error exit does.
+func launchNativeWithBrowserFallback(ctx context.Context, addr string, client nativeClientLaunch, stderr io.Writer, attach func(*desktopNative), finish func()) bool {
+	if !waitForReadyForLaunch(ctx, addr, stderr, "launch "+client.Path+" manually") {
+		return false
+	}
+	launched, err := startNativeClient(client, stderr)
+	if err != nil {
+		fmt.Fprintf(stderr, "keel start: the native window did not open; opening the web client in the browser\n")
+		if ctx.Err() == nil {
+			openBrowserNow(addr, stderr)
+		}
+		return false
+	}
+	if launched == nil {
+		// A launcher seam returned no observation: the launch was recorded but
+		// there is nothing to attach or observe. Report the launch finished so
+		// the caller's launch wait does not wait out its grace.
+		if finish != nil {
+			finish()
+		}
+		return true
+	}
+	go watchNativeStartup(ctx, addr, launched, stderr, attach, finish)
+	return true
+}
+
+// watchNativeStartup observes the freshly launched child for nativeStartupSettle
+// and either attaches it to the host's exit supervision or, on an early exit,
+// opens the browser fallback. It runs off the launch path so the first-run
+// readiness wait and launch goroutine are not held for the settle duration;
+// finish always runs after the attach/fallback decision so the host's launch
+// wait still covers the settle observation.
+func watchNativeStartup(ctx context.Context, addr string, launched *desktopNative, stderr io.Writer, attach func(*desktopNative), finish func()) {
+	if finish != nil {
+		defer finish()
+	}
+	if exited, exitErr := nativeExitedEarly(launched, nativeStartupSettle); exited {
+		if exitErr != nil {
+			fmt.Fprintf(stderr, "keel start: native client exited early: %v\n", exitErr)
+		} else {
+			fmt.Fprintf(stderr, "keel start: native client exited before its window opened\n")
+		}
+		fmt.Fprintf(stderr, "keel start: the native window did not open; opening the web client in the browser\n")
+		if ctx.Err() == nil {
+			openBrowserNow(addr, stderr)
+		}
+		return
+	}
+	if attach != nil {
+		attach(launched)
+	}
 }
 
 func openWhenReady(ctx context.Context, addr string, stderr io.Writer) {
@@ -543,9 +648,7 @@ func openWhenReady(ctx context.Context, addr string, stderr io.Writer) {
 	if !waitForReadyForLaunch(ctx, addr, stderr, "open "+url+" manually") {
 		return
 	}
-	if err := openBrowserFunc(url); err != nil {
-		fmt.Fprintf(stderr, "keel start: open %s: %v\n", url, err)
-	}
+	openBrowserNow(addr, stderr)
 }
 
 // readyHTTPClient bounds one readiness probe.

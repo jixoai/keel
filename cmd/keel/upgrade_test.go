@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -463,6 +464,18 @@ func TestStartAcceptsYesAndNoOpen(t *testing.T) {
 	f.probeRunning = true
 	f.probeReturns = instanceInfo{PID: 4242, Version: version}
 	swapBundledAssets(t, map[string][]byte{embeddedReadme: []byte("source build\n")})
+	oldDesktop, oldLaunch, oldOpen := desktopLaunchFunc, launchNativeClientFunc, openBrowserFunc
+	t.Cleanup(func() { desktopLaunchFunc, launchNativeClientFunc, openBrowserFunc = oldDesktop, oldLaunch, oldOpen })
+	desktopCalled, launchCalled, openCalled := false, false, false
+	desktopLaunchFunc = func(string, string) *nativeClientLaunch {
+		desktopCalled = true
+		return &nativeClientLaunch{Path: "/fake/Keel"}
+	}
+	launchNativeClientFunc = func(nativeClientLaunch) (*desktopNative, error) {
+		launchCalled = true
+		return &desktopNative{cmd: &exec.Cmd{}, exited: make(chan struct{})}, nil
+	}
+	openBrowserFunc = func(string) error { openCalled = true; return nil }
 
 	var stdout, stderr bytes.Buffer
 	code := runStartCmd([]string{"--addr", free, "--yes", "--no-open"}, &stdout, &stderr)
@@ -471,6 +484,9 @@ func TestStartAcceptsYesAndNoOpen(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "nothing to install") {
 		t.Fatalf("reuse path did not run:\n%s", stderr.String())
+	}
+	if desktopCalled || launchCalled || openCalled {
+		t.Fatalf("--no-open opened a surface: desktop=%v launch=%v browser=%v", desktopCalled, launchCalled, openCalled)
 	}
 	_ = f
 }
@@ -755,5 +771,256 @@ func TestLoopbackAddrMatchesBrowserURL(t *testing.T) {
 		if got := loopbackAddr(tc.addr); got != tc.want {
 			t.Errorf("loopbackAddr(%q) = %t, want %t", tc.addr, got, tc.want)
 		}
+	}
+}
+
+// TestUpgradeDrainingInstanceWaitsThenStartsFresh is issue #774's relaunch
+// right after 退出 Keel: the old host is still in its ordered drain and
+// answers /v1/health with draining=true. Reusing it would launch a second
+// client that forwards to the dying instance and exits, leaving no window.
+// The preflight waits for the exit and then lets the normal first start run.
+func TestUpgradeDrainingInstanceWaitsThenStartsFresh(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	swapBundledAssets(t, map[string][]byte{embeddedReadme: []byte("source build\n")})
+	f := newUpgradeFixture(t)
+	f.probeRunning = true
+	f.probeReturns = instanceInfo{PID: 4242, Version: version, HomeID: homeID(), Draining: true}
+	f.terminal = false
+
+	code, handled, log := f.run(false, false)
+	if code != 0 || handled {
+		t.Fatalf("run = (%d, %v); want (0, false) so the fresh start continues", code, handled)
+	}
+	if f.waitCalls != 1 {
+		t.Fatalf("waitInstanceExit calls = %d; want 1 waiting out the drain", f.waitCalls)
+	}
+	if f.stopCalls != 0 || f.installCalls != 0 {
+		t.Fatalf("draining wait performed effects: stop=%d install=%d", f.stopCalls, f.installCalls)
+	}
+	for _, want := range []string{"shutting down", "waiting for it to exit", "starting a fresh instance"} {
+		if !strings.Contains(log, want) {
+			t.Fatalf("draining wait log missing %q:\n%s", want, log)
+		}
+	}
+	if strings.Contains(log, "nothing to install") {
+		t.Fatalf("a draining host was reported as reusable:\n%s", log)
+	}
+}
+
+// TestUpgradeDrainingInstanceWaitFailureStops is the failure half: a drain
+// that never releases the port reports the retryable failure instead of
+// starting a second host against the same address.
+func TestUpgradeDrainingInstanceWaitFailureStops(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("KEEL_HOME", home)
+	swapBundledAssets(t, map[string][]byte{embeddedReadme: []byte("source build\n")})
+	f := newUpgradeFixture(t)
+	f.probeRunning = true
+	f.probeReturns = instanceInfo{PID: 4242, Version: version, HomeID: homeID(), Draining: true}
+	f.waitErr = errors.New("the running Keel (pid 4242) did not exit within 30s")
+
+	code, handled, log := f.run(false, false)
+	if code != 1 || !handled {
+		t.Fatalf("run = (%d, %v); want (1, true)", code, handled)
+	}
+	if !strings.Contains(log, string(stateFailedRetry)) || !strings.Contains(log, "4242") {
+		t.Fatalf("drain wait failure is not diagnosable:\n%s", log)
+	}
+	if f.notifyCalls == 0 {
+		t.Fatal("a window-less reader was not told the drain never finished")
+	}
+	if f.installCalls != 0 || f.stopCalls != 0 {
+		t.Fatalf("failed drain wait performed effects: stop=%d install=%d", f.stopCalls, f.installCalls)
+	}
+}
+
+// TestProbeInstanceReadsDraining pins the wire contract: /v1/health's
+// draining flag reaches instanceInfo, and an older peer that omits it is
+// still a running instance (false).
+func TestProbeInstanceReadsDraining(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		body map[string]any
+		want bool
+	}{
+		{"draining", map[string]any{"ok": true, "pid": 11, "homeId": "/h", "version": "0.41.0", "draining": true}, true},
+		{"healthy", map[string]any{"ok": true, "pid": 12, "homeId": "/h", "version": "0.41.0"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/v1/health" {
+					http.NotFound(w, r)
+					return
+				}
+				_ = json.NewEncoder(w).Encode(tc.body)
+			}))
+			t.Cleanup(srv.Close)
+			info, ok := probeInstance(strings.TrimPrefix(srv.URL, "http://"))
+			if !ok {
+				t.Fatal("probe did not see the health fixture")
+			}
+			if info.Draining != tc.want {
+				t.Fatalf("Draining = %v; want %v", info.Draining, tc.want)
+			}
+		})
+	}
+}
+
+// TestOpenExistingInstanceFallsBackToBrowserWhenLaunchFails pins issue #774's
+// fallback consequence: when the reuse path cannot start the native client,
+// the embedded web client is opened in the browser instead of leaving the
+// relaunch silent.
+func TestOpenExistingInstanceFallsBackToBrowserWhenLaunchFails(t *testing.T) {
+	f := newUpgradeFixture(t)
+	oldLaunchDesktop, oldLaunchNative, oldOpen, oldSettle := desktopLaunchFunc, launchNativeClientFunc, openBrowserFunc, nativeStartupSettle
+	t.Cleanup(func() {
+		desktopLaunchFunc, launchNativeClientFunc, openBrowserFunc, nativeStartupSettle = oldLaunchDesktop, oldLaunchNative, oldOpen, oldSettle
+	})
+	nativeStartupSettle = 200 * time.Millisecond
+	desktopLaunchFunc = func(string, string) *nativeClientLaunch {
+		return &nativeClientLaunch{Path: "/fake/Keel.exe"}
+	}
+	launchNativeClientFunc = func(nativeClientLaunch) (*desktopNative, error) {
+		return nil, errors.New("spawn Keel.exe: access denied")
+	}
+	opened := ""
+	openBrowserFunc = func(url string) error { opened = url; return nil }
+
+	var stderr bytes.Buffer
+	openExistingInstance(f.addr, &stderr)
+	if opened == "" {
+		t.Fatalf("native launch failure did not fall back to the browser; log:\n%s", stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "access denied") {
+		t.Fatalf("launch failure was not reported:\n%s", stderr.String())
+	}
+}
+
+// TestOpenExistingInstanceFallsBackWhenClientExitsEarly: the launcher returned
+// a child that left at once with an error (no window opened). The reuse path
+// falls back to the browser instead of returning silently.
+func TestOpenExistingInstanceFallsBackWhenClientExitsEarly(t *testing.T) {
+	f := newUpgradeFixture(t)
+	oldLaunchDesktop, oldLaunchNative, oldOpen, oldSettle := desktopLaunchFunc, launchNativeClientFunc, openBrowserFunc, nativeStartupSettle
+	t.Cleanup(func() {
+		desktopLaunchFunc, launchNativeClientFunc, openBrowserFunc, nativeStartupSettle = oldLaunchDesktop, oldLaunchNative, oldOpen, oldSettle
+	})
+	nativeStartupSettle = 200 * time.Millisecond
+	desktopLaunchFunc = func(string, string) *nativeClientLaunch {
+		return &nativeClientLaunch{Path: "/fake/Keel.exe"}
+	}
+	exited := make(chan struct{})
+	launchNativeClientFunc = func(nativeClientLaunch) (*desktopNative, error) {
+		close(exited)
+		return &desktopNative{cmd: &exec.Cmd{}, exited: exited, err: errors.New("exit status 1")}, nil
+	}
+	opened := ""
+	openBrowserFunc = func(url string) error { opened = url; return nil }
+
+	var stderr bytes.Buffer
+	openExistingInstance(f.addr, &stderr)
+	if opened == "" {
+		t.Fatalf("early-exiting native client did not fall back to the browser; log:\n%s", stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "exited early") || !strings.Contains(stderr.String(), "exit status 1") {
+		t.Fatalf("early exit was not reported:\n%s", stderr.String())
+	}
+}
+
+// TestOpenExistingInstanceKeepsRunningClient is the positive control: a native
+// client that keeps running (the normal window) opens no browser.
+func TestOpenExistingInstanceKeepsRunningClient(t *testing.T) {
+	f := newUpgradeFixture(t)
+	oldLaunchDesktop, oldLaunchNative, oldOpen, oldSettle := desktopLaunchFunc, launchNativeClientFunc, openBrowserFunc, nativeStartupSettle
+	t.Cleanup(func() {
+		desktopLaunchFunc, launchNativeClientFunc, openBrowserFunc, nativeStartupSettle = oldLaunchDesktop, oldLaunchNative, oldOpen, oldSettle
+	})
+	nativeStartupSettle = 200 * time.Millisecond
+	desktopLaunchFunc = func(string, string) *nativeClientLaunch {
+		return &nativeClientLaunch{Path: "/fake/Keel.exe"}
+	}
+	launchNativeClientFunc = func(nativeClientLaunch) (*desktopNative, error) {
+		return &desktopNative{cmd: &exec.Cmd{}, exited: make(chan struct{})}, nil
+	}
+	opened := false
+	openBrowserFunc = func(string) error { opened = true; return nil }
+
+	var stderr bytes.Buffer
+	openExistingInstance(f.addr, &stderr)
+	if opened {
+		t.Fatalf("a running native window opened a browser too:\n%s", stderr.String())
+	}
+	if strings.Contains(stderr.String(), "exited early") {
+		t.Fatalf("running client reported as exited:\n%s", stderr.String())
+	}
+}
+
+// TestOpenExistingInstanceFallsBackWhenClientExitsAfterOldWindow proves the
+// reuse path's settle window is the shared startup window, not the old 50ms
+// observation: a child that fails 120ms after the spawn (a WebView init
+// failure, a missing payload file checked after start) is still caught and
+// falls back to the browser.
+func TestOpenExistingInstanceFallsBackWhenClientExitsAfterOldWindow(t *testing.T) {
+	f := newUpgradeFixture(t)
+	oldLaunchDesktop, oldLaunchNative, oldOpen, oldSettle := desktopLaunchFunc, launchNativeClientFunc, openBrowserFunc, nativeStartupSettle
+	t.Cleanup(func() {
+		desktopLaunchFunc, launchNativeClientFunc, openBrowserFunc, nativeStartupSettle = oldLaunchDesktop, oldLaunchNative, oldOpen, oldSettle
+	})
+	nativeStartupSettle = 500 * time.Millisecond
+	desktopLaunchFunc = func(string, string) *nativeClientLaunch {
+		return &nativeClientLaunch{Path: "/fake/Keel.exe"}
+	}
+	launchNativeClientFunc = func(nativeClientLaunch) (*desktopNative, error) {
+		exited := make(chan struct{})
+		go func() {
+			time.Sleep(120 * time.Millisecond)
+			close(exited)
+		}()
+		return &desktopNative{cmd: &exec.Cmd{}, exited: exited, err: errors.New("exit status 1")}, nil
+	}
+	opened := ""
+	openBrowserFunc = func(url string) error { opened = url; return nil }
+
+	var stderr bytes.Buffer
+	openExistingInstance(f.addr, &stderr)
+	if opened == "" {
+		t.Fatalf("a client that failed after the old 50ms window did not fall back; log:\n%s", stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "exited early") {
+		t.Fatalf("late early-exit was not reported:\n%s", stderr.String())
+	}
+}
+
+// TestOpenExistingInstanceCleanExitNoBrowser is reviewer P1: on the reuse path
+// a native client exiting 0 within the settle window is the single-instance
+// forward to the existing window that succeeded, NOT a failed launch. Opening
+// a browser for it would pop a browser on every Keel.lnk press while a healthy
+// instance runs. Only a spawn error or an error exit falls back.
+func TestOpenExistingInstanceCleanExitNoBrowser(t *testing.T) {
+	f := newUpgradeFixture(t)
+	oldLaunchDesktop, oldLaunchNative, oldOpen, oldSettle := desktopLaunchFunc, launchNativeClientFunc, openBrowserFunc, nativeStartupSettle
+	t.Cleanup(func() {
+		desktopLaunchFunc, launchNativeClientFunc, openBrowserFunc, nativeStartupSettle = oldLaunchDesktop, oldLaunchNative, oldOpen, oldSettle
+	})
+	nativeStartupSettle = 200 * time.Millisecond
+	desktopLaunchFunc = func(string, string) *nativeClientLaunch {
+		return &nativeClientLaunch{Path: "/fake/Keel.exe"}
+	}
+	exited := make(chan struct{})
+	close(exited)
+	launchNativeClientFunc = func(nativeClientLaunch) (*desktopNative, error) {
+		return &desktopNative{cmd: &exec.Cmd{}, exited: exited}, nil
+	}
+	opened := false
+	openBrowserFunc = func(string) error { opened = true; return nil }
+
+	var stderr bytes.Buffer
+	openExistingInstance(f.addr, &stderr)
+	if opened {
+		t.Fatalf("a clean exit (single-instance forward) opened the browser; log:\n%s", stderr.String())
+	}
+	if strings.Contains(stderr.String(), "exited early") || strings.Contains(stderr.String(), "before its window opened") {
+		t.Fatalf("a clean exit was reported as a failure; log:\n%s", stderr.String())
 	}
 }

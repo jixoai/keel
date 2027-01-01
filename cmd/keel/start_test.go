@@ -3,11 +3,13 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -335,15 +337,17 @@ func TestWaitForReadyCanceled(t *testing.T) {
 	}
 }
 
-// TestLaunchNativeWhenReadyUsesProductionWaiter drives the real production
-// caller with scaled windows and a recording launcher. The retry notice proves
-// it went through waitForReadyForLaunch rather than a direct short wait.
-func TestLaunchNativeWhenReadyUsesProductionWaiter(t *testing.T) {
+// TestLaunchNativeUsesProductionWaiter drives the real production caller with
+// scaled windows and a recording launcher. The retry notice proves it went
+// through waitForReadyForLaunch rather than a direct short wait.
+func TestLaunchNativeUsesProductionWaiter(t *testing.T) {
 	addr := unreachableReadinessServer(t, 700*time.Millisecond)
 	launched, _ := withScaledWaiters(t, 200*time.Millisecond, 3*time.Second)
 
 	var stderr bytes.Buffer
-	launchNativeWhenReady(context.Background(), addr, nativeClientLaunch{Path: "/nonexistent/Keel"}, &stderr)
+	if !launchNativeWithBrowserFallback(context.Background(), addr, nativeClientLaunch{Path: "/nonexistent/Keel"}, &stderr, nil, nil) {
+		t.Fatalf("native client was not launched; log:\n%s", stderr.String())
+	}
 	if !launched.Load() {
 		t.Fatalf("native client was not launched; log:\n%s", stderr.String())
 	}
@@ -395,5 +399,274 @@ func TestWaitForReadyStopsOnCancelWhileWaiting(t *testing.T) {
 
 	if waitForReadyWithRetry(ctx, addr, readyWindows{primary: 50 * time.Millisecond, retry: 10 * time.Second}, io.Discard, "manual") {
 		t.Fatal("waitForReadyWithRetry = true after cancellation")
+	}
+}
+
+// waitForCondition polls a test condition until it holds or the deadline
+// passes, so the async startup settle can be observed without sleeping a fixed
+// duration that could flake on a slow runner.
+func waitForCondition(t *testing.T, timeout time.Duration, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if cond() {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("timed out after %s waiting for %s", timeout, what)
+}
+
+// TestLaunchNativeFailureOpensBrowserFallback is issue #774's start-path
+// fallback: when the native client cannot start (spawn error), the embedded
+// web client is opened in the browser so the launch still shows a window.
+func TestLaunchNativeFailureOpensBrowserFallback(t *testing.T) {
+	addr := statusReadinessServer(t, http.StatusOK)
+	oldLaunch, oldOpen, oldWindows, oldSettle := launchNativeClientFunc, openBrowserFunc, readyWindowsForLaunch, nativeStartupSettle
+	t.Cleanup(func() {
+		launchNativeClientFunc, openBrowserFunc, readyWindowsForLaunch, nativeStartupSettle = oldLaunch, oldOpen, oldWindows, oldSettle
+	})
+	readyWindowsForLaunch = func() readyWindows { return readyWindows{primary: time.Second, retry: time.Second} }
+	nativeStartupSettle = 50 * time.Millisecond
+	launchNativeClientFunc = func(nativeClientLaunch) (*desktopNative, error) {
+		return nil, errors.New("spawn Keel.exe: not found")
+	}
+	opened := false
+	openBrowserFunc = func(string) error { opened = true; return nil }
+	attached := false
+	attach := func(*desktopNative) { attached = true }
+
+	var stderr bytes.Buffer
+	ok := launchNativeWithBrowserFallback(context.Background(), addr, nativeClientLaunch{Path: "/missing/Keel.exe"}, &stderr, attach, nil)
+	if ok {
+		t.Fatal("a spawn failure reported a launched native window")
+	}
+	if attached {
+		t.Fatal("a spawn failure attached a native observation")
+	}
+	if !opened {
+		t.Fatalf("native launch failure did not open the browser fallback; log:\n%s", stderr.String())
+	}
+	for _, want := range []string{"did not open", "in the browser"} {
+		if !strings.Contains(stderr.String(), want) {
+			t.Fatalf("fallback log missing %q:\n%s", want, stderr.String())
+		}
+	}
+}
+
+// TestLaunchNativeSuccessNoBrowser is the positive control: a launched native
+// client never opens a browser and is attached only after surviving settle.
+func TestLaunchNativeSuccessNoBrowser(t *testing.T) {
+	addr := statusReadinessServer(t, http.StatusOK)
+	oldLaunch, oldOpen, oldWindows, oldSettle := launchNativeClientFunc, openBrowserFunc, readyWindowsForLaunch, nativeStartupSettle
+	t.Cleanup(func() {
+		launchNativeClientFunc, openBrowserFunc, readyWindowsForLaunch, nativeStartupSettle = oldLaunch, oldOpen, oldWindows, oldSettle
+	})
+	readyWindowsForLaunch = func() readyWindows { return readyWindows{primary: time.Second, retry: time.Second} }
+	nativeStartupSettle = 80 * time.Millisecond
+	child := &desktopNative{cmd: &exec.Cmd{}, exited: make(chan struct{})}
+	launchNativeClientFunc = func(nativeClientLaunch) (*desktopNative, error) { return child, nil }
+	opened := false
+	openBrowserFunc = func(string) error { opened = true; return nil }
+	attached := make(chan *desktopNative, 1)
+	attach := func(native *desktopNative) { attached <- native }
+
+	var stderr bytes.Buffer
+	ok := launchNativeWithBrowserFallback(context.Background(), addr, nativeClientLaunch{Path: "/fake/Keel"}, &stderr, attach, nil)
+	if !ok {
+		t.Fatal("a successful native launch reported no window")
+	}
+	select {
+	case got := <-attached:
+		if got != child {
+			t.Fatalf("attached %+v, want the launched child", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("a running native client was not attached after settle")
+	}
+	if opened {
+		t.Fatalf("a native window launch also opened the browser; log:\n%s", stderr.String())
+	}
+}
+
+// TestLaunchNativeStartDoesNotBlockOnSettle is reviewer P2: the first-start
+// launch must not hold the launch path for the 2s settle window. The returned
+// bool is immediate; attach arrives only after the (scaled) settle passes.
+func TestLaunchNativeStartDoesNotBlockOnSettle(t *testing.T) {
+	addr := statusReadinessServer(t, http.StatusOK)
+	oldLaunch, oldOpen, oldWindows, oldSettle := launchNativeClientFunc, openBrowserFunc, readyWindowsForLaunch, nativeStartupSettle
+	t.Cleanup(func() {
+		launchNativeClientFunc, openBrowserFunc, readyWindowsForLaunch, nativeStartupSettle = oldLaunch, oldOpen, oldWindows, oldSettle
+	})
+	readyWindowsForLaunch = func() readyWindows { return readyWindows{primary: time.Second, retry: time.Second} }
+	nativeStartupSettle = 400 * time.Millisecond
+	child := &desktopNative{cmd: &exec.Cmd{}, exited: make(chan struct{})}
+	launchNativeClientFunc = func(nativeClientLaunch) (*desktopNative, error) { return child, nil }
+	openBrowserFunc = func(string) error { return nil }
+	attached := make(chan *desktopNative, 1)
+
+	var stderr bytes.Buffer
+	started := time.Now()
+	if !launchNativeWithBrowserFallback(context.Background(), addr, nativeClientLaunch{Path: "/fake/Keel"}, &stderr, func(n *desktopNative) { attached <- n }, nil) {
+		t.Fatal("spawn did not report a launched client")
+	}
+	if elapsed := time.Since(started); elapsed > 150*time.Millisecond {
+		t.Fatalf("launch path blocked %s on the 400ms settle window", elapsed)
+	}
+	select {
+	case <-attached:
+		t.Fatalf("native attached %s after launch, before the 400ms settle elapsed", time.Since(started))
+	case <-time.After(150 * time.Millisecond):
+	}
+	select {
+	case got := <-attached:
+		if got != child {
+			t.Fatalf("attached %+v, want the launched child", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("native was never attached after settle")
+	}
+	if elapsed := time.Since(started); elapsed < 350*time.Millisecond {
+		t.Fatalf("attach arrived after %s, before settle", elapsed)
+	}
+}
+
+// TestLaunchNativeEarlyExitOpensBrowserFallback is reviewer P1: a spawn that
+// succeeds but whose child leaves at once with an error opened no window. The
+// first-start path must not attach that child (AttachNative would end the host
+// with neither window nor browser) and opens the embedded web client instead.
+func TestLaunchNativeEarlyExitOpensBrowserFallback(t *testing.T) {
+	addr := statusReadinessServer(t, http.StatusOK)
+	oldLaunch, oldOpen, oldWindows, oldSettle := launchNativeClientFunc, openBrowserFunc, readyWindowsForLaunch, nativeStartupSettle
+	t.Cleanup(func() {
+		launchNativeClientFunc, openBrowserFunc, readyWindowsForLaunch, nativeStartupSettle = oldLaunch, oldOpen, oldWindows, oldSettle
+	})
+	readyWindowsForLaunch = func() readyWindows { return readyWindows{primary: time.Second, retry: time.Second} }
+	nativeStartupSettle = 120 * time.Millisecond
+	exited := make(chan struct{})
+	close(exited)
+	launchNativeClientFunc = func(nativeClientLaunch) (*desktopNative, error) {
+		return &desktopNative{cmd: &exec.Cmd{}, exited: exited, err: errors.New("exit status 1")}, nil
+	}
+	opened := make(chan struct{}, 1)
+	openBrowserFunc = func(string) error { opened <- struct{}{}; return nil }
+	attached := false
+	attach := func(*desktopNative) { attached = true }
+
+	finished := make(chan struct{})
+	var stderr bytes.Buffer
+	if !launchNativeWithBrowserFallback(context.Background(), addr, nativeClientLaunch{Path: "/fake/Keel.exe"}, &stderr, attach, func() { close(finished) }) {
+		t.Fatal("a spawned client was reported as not launched")
+	}
+	select {
+	case <-opened:
+	case <-time.After(2 * time.Second):
+		t.Fatalf("early-exiting native did not open the browser fallback; log:\n%s", stderr.String())
+	}
+	waitForCondition(t, time.Second, "early-exit log", func() bool {
+		return strings.Contains(stderr.String(), "exited early")
+	})
+	waitForCondition(t, time.Second, "launch finished", func() bool {
+		select {
+		case <-finished:
+			return true
+		default:
+			return false
+		}
+	})
+	if attached {
+		t.Fatal("an early-exiting native was attached; AttachNative would end the host with no window")
+	}
+	for _, want := range []string{"exited early", "exit status 1", "did not open", "in the browser"} {
+		if !strings.Contains(stderr.String(), want) {
+			t.Fatalf("early-exit fallback log missing %q:\n%s", want, stderr.String())
+		}
+	}
+}
+
+// TestLaunchNativeCleanEarlyExitOpensBrowserFallback: on the FIRST-START path
+// even a clean exit before any window is no window (this host opened the only
+// window it had), so the same fallback runs. The reuse path treats a clean
+// exit differently: its clean exit is a successful single-instance forward.
+func TestLaunchNativeCleanEarlyExitOpensBrowserFallback(t *testing.T) {
+	addr := statusReadinessServer(t, http.StatusOK)
+	oldLaunch, oldOpen, oldWindows, oldSettle := launchNativeClientFunc, openBrowserFunc, readyWindowsForLaunch, nativeStartupSettle
+	t.Cleanup(func() {
+		launchNativeClientFunc, openBrowserFunc, readyWindowsForLaunch, nativeStartupSettle = oldLaunch, oldOpen, oldWindows, oldSettle
+	})
+	readyWindowsForLaunch = func() readyWindows { return readyWindows{primary: time.Second, retry: time.Second} }
+	nativeStartupSettle = 120 * time.Millisecond
+	exited := make(chan struct{})
+	close(exited)
+	launchNativeClientFunc = func(nativeClientLaunch) (*desktopNative, error) {
+		return &desktopNative{cmd: &exec.Cmd{}, exited: exited}, nil
+	}
+	opened := make(chan struct{}, 1)
+	openBrowserFunc = func(string) error { opened <- struct{}{}; return nil }
+	attached := false
+	attach := func(*desktopNative) { attached = true }
+
+	var stderr bytes.Buffer
+	if !launchNativeWithBrowserFallback(context.Background(), addr, nativeClientLaunch{Path: "/fake/Keel.exe"}, &stderr, attach, nil) {
+		t.Fatal("a spawned client was reported as not launched")
+	}
+	select {
+	case <-opened:
+	case <-time.After(2 * time.Second):
+		t.Fatalf("clean early exit did not open the browser fallback; log:\n%s", stderr.String())
+	}
+	waitForCondition(t, time.Second, "clean early-exit log", func() bool {
+		return strings.Contains(stderr.String(), "exited before its window opened")
+	})
+	if attached {
+		t.Fatal("a clean early-exiting native was attached on the first-start path")
+	}
+}
+
+// TestLaunchNativeReadyTimeoutNoDoubleWait is the reviewer P2-2: after the
+// readiness budget expires the fallback used to call openWhenReady, which ran
+// the entire primary+retry wait a second time (up to 120s). The timeout now
+// reports once, launches nothing and opens no browser.
+func TestLaunchNativeReadyTimeoutNoDoubleWait(t *testing.T) {
+	addr := statusReadinessServer(t, http.StatusServiceUnavailable)
+	oldLaunch, oldOpen, oldWindows, oldSettle := launchNativeClientFunc, openBrowserFunc, readyWindowsForLaunch, nativeStartupSettle
+	t.Cleanup(func() {
+		launchNativeClientFunc, openBrowserFunc, readyWindowsForLaunch, nativeStartupSettle = oldLaunch, oldOpen, oldWindows, oldSettle
+	})
+	readyWindowsForLaunch = func() readyWindows {
+		return readyWindows{primary: 150 * time.Millisecond, retry: 150 * time.Millisecond}
+	}
+	nativeStartupSettle = 50 * time.Millisecond
+	launched := false
+	launchNativeClientFunc = func(nativeClientLaunch) (*desktopNative, error) {
+		launched = true
+		return &desktopNative{cmd: &exec.Cmd{}, exited: make(chan struct{})}, nil
+	}
+	opened := false
+	openBrowserFunc = func(string) error { opened = true; return nil }
+
+	var stderr bytes.Buffer
+	started := time.Now()
+	ok := launchNativeWithBrowserFallback(context.Background(), addr, nativeClientLaunch{Path: "/fake/Keel.exe"}, &stderr, func(*desktopNative) {
+		t.Error("readiness timeout attached a native")
+	}, nil)
+	elapsed := time.Since(started)
+	if ok {
+		t.Fatal("readiness timeout reported a launched native")
+	}
+	if launched {
+		t.Fatalf("native client was launched after readiness timed out; log:\n%s", stderr.String())
+	}
+	if opened {
+		t.Fatalf("browser opened although the server never became ready; log:\n%s", stderr.String())
+	}
+	if elapsed > 700*time.Millisecond {
+		t.Fatalf("readiness timeout took %s with a 300ms budget; the fallback waited twice:\n%s", elapsed, stderr.String())
+	}
+	if got := strings.Count(stderr.String(), "still not ready"); got != 1 {
+		t.Fatalf("readiness timeout reported %d final failures, want 1; log:\n%s", got, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "launch /fake/Keel.exe manually") {
+		t.Fatalf("readiness timeout lost the manual launch instruction:\n%s", stderr.String())
 	}
 }

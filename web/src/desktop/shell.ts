@@ -5,8 +5,8 @@
 // The shell never navigates by itself: it parses a link and hands a valid
 // KeelLink to the app's handler. An invalid link is reported, not followed.
 
-import { UrlScheme } from "nsh";
-import { Application, GlobalShortcut, isAvailable, Tray, windows } from "nsh/desktop";
+import { effect, UrlScheme } from "nsh";
+import { Application, GlobalShortcut, isAvailable, Tray, windows, type WindowRef } from "nsh/desktop";
 import trayStar from "../../assets/tray-star.svg";
 import { installDesktopExit } from "./exit";
 import { type KeelLink, parseKeelLink } from "./links";
@@ -18,11 +18,42 @@ export interface DesktopShellHandlers {
 
 const WAKE_SHORTCUT = "mod+shift+k";
 
+/** The window handles the shell has wired for close-to-hide, each with the
+ * unlisten function its `closePress` listener returned. Identity (not id) so a
+ * window that is closed and reopened with the same id is wired again; the
+ * cleanup hands each unlisten back so no listener outlives the install. */
+const wiredWindows = new Map<WindowRef, () => void>();
+
+/** The main window the shell wakes and hides: the implicit first window
+ * (`"main"`), else the first open window when it exists. `windows()` is a
+ * tracked read, so a caller inside an effect re-runs when the list changes
+ * (the window closed or reopened). On the Windows platform a plain root's
+ * implicit window is an app window of its own, and a close button with
+ * `closeOnPress: true` destroys it instead of hiding it. */
+const mainWindow = () => {
+  const list = windows();
+  return list.find((win) => win.main) ?? list[0];
+};
+
+/** Shows and focuses the current main window, if it is open. */
 const focusMain = () => {
-  const win = windows()[0];
+  const win = mainWindow();
   if (!win) return;
   win.show();
   win.focus();
+};
+
+/** Wires one window for close-to-hide: the close button hides it so the tray,
+ * the second instance and the wake shortcut can show the same window again.
+ * Wiring is idempotent per window handle and runs again when the window list
+ * changes, so a window that reopened after a real close gets the same policy. */
+const wireMainWindow = (win: WindowRef) => {
+  if (wiredWindows.has(win)) return;
+  win.set({ closeOnPress: false });
+  wiredWindows.set(
+    win,
+    win.on("closePress", () => win.hide()),
+  );
 };
 
 /** Installs the desktop-only listeners; returns a cleanup for a host that
@@ -66,12 +97,21 @@ export function installDesktopShell(handlers: DesktopShellHandlers): () => void 
 
   // A tray app's close button hides the main window; destroying it would
   // leave the tray and the single-instance wake-up with nothing to show.
-  let offClosePress = () => {};
-  const mainWindow = windows()[0];
-  if (mainWindow) {
-    mainWindow.set({ closeOnPress: false });
-    offClosePress = mainWindow.on("closePress", () => mainWindow.hide());
-  }
+  // installDesktopShell runs before `mount(App)` (the implicit first window
+  // is created by that mount), so the policy is wired from a root effect:
+  // `windows()` tracks the window list, and wiring runs as soon as the window
+  // opens and again if it ever reopens. A plain top-level read would have
+  // found no window, leaving the default `closeOnPress: true`: closing the
+  // window then destroyed it and the tray / second launch had nothing to show.
+  // The effect outlives a host's cleanup (it has no component owner at module
+  // evaluation), so a stopped install must stop rewiring: `active` gates it,
+  // and the cleanup below unlistens every wired window and clears the set.
+  let active = true;
+  effect(() => {
+    if (!active) return;
+    const win = mainWindow();
+    if (win) wireMainWindow(win);
+  });
 
   void GlobalShortcut.register(WAKE_SHORTCUT, focusMain).catch(() => {
     /* another app may hold it; the tray and the window still work */
@@ -83,13 +123,19 @@ export function installDesktopShell(handlers: DesktopShellHandlers): () => void 
   // listener running with no way back (issue #75).
   const offExit = installDesktopExit();
 
+  // The cleanup unlistens every wired window and clears the set; it leaves
+  // `closeOnPress: false` on the handle (the install never reverts a window
+  // attribute; the standard shell pattern), so a close after cleanup neither
+  // hides nor destroys the window until a re-install wires it again.
   return () => {
+    active = false;
     offReopen();
     offSecond();
     offLink();
-    offClosePress();
     offExit();
     GlobalShortcut.unregisterAll();
     Tray.set(null);
+    for (const offClose of wiredWindows.values()) offClose();
+    wiredWindows.clear();
   };
 }

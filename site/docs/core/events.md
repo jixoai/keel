@@ -184,7 +184,7 @@ the store's per-tenant liustack cdc/queue watcher (`cdc.Watch("events")` + `queu
 signal (`cdc.ErrChangesLost` / `queue.ErrGap`) wakes every tenant subscriber coarsely, and each
 handler re-reads the ledger after its cursor (`internal/store/cdc_watch.go:25`,
 `internal/store/cdc_watch.go:26`). The fallback scan is 30s on SQLite
-(`internal/httpapi/server.go:1301`) and the heartbeat 15s (`internal/httpapi/server.go:1292`); a
+(`internal/httpapi/server.go:1308`) and the heartbeat 15s (`internal/httpapi/server.go:1299`); a
 missed wake never loses data.
 
 **Turn-aligned range pages.** `GET /v1/sessions/{id}/events/range` returns one streaming page of

@@ -67,8 +67,8 @@ ledger；外来或更新的 ledger 一律 fail closed。租户 schema 当前为 
   存储层每租户监视器跟随队列（`cdc.Watch("events")` + `queue.Follow`，
   `internal/store/cdc_watch.go:509`），并按 `(tenant_id, session_id, seq)` 路由成每会话容量 1 的
   合并唤醒。`cdc.ErrChangesLost` / `queue.ErrGap` 粗粒度唤醒整个租户；订阅者按自己的游标重读日志
-  （`internal/store/cdc_watch.go:25`、`internal/store/cdc_watch.go:26`）。兜底扫描为 30 秒（`internal/httpapi/server.go:1301`），
-  心跳 15 秒（`internal/httpapi/server.go:1292`）。崩溃进程遗留的孤儿监视在 `Store.Open` 时经
+  （`internal/store/cdc_watch.go:25`、`internal/store/cdc_watch.go:26`）。兜底扫描为 30 秒（`internal/httpapi/server.go:1308`），
+  心跳 15 秒（`internal/httpapi/server.go:1299`）。崩溃进程遗留的孤儿监视在 `Store.Open` 时经
   `<tenant-file>.cdc.lock` sidecar flock 清理（`internal/store/cdc_orphan.go:33`、
   `internal/store/sqlite_open.go:75`）。**identity SSE 用同一套 cdc/queue 机制**：它自己的
   引用计数监视器跟随 24 张身份表（`internal/store/tenant_watch.go:12`、
@@ -105,7 +105,7 @@ checkpoint 摘要与 `kept_from_seq..` 尾部并按页流式解码（`internal/a
 
 `writeJSON` 仍编码进缓冲区、在写状态行之前持有完整一份编码响应；它的若干调用方仍可能很大
 （`externalList`、`getTenantUsage`、`pendingInputs`、`media/chat raw`），不是流式路径
-（`internal/httpapi/server.go:1906`）。只有会话事件列表走 `streamingEventList`。
+（`internal/httpapi/server.go:1913`）。只有会话事件列表走 `streamingEventList`。
 
 `TestRangeHundredKEventMemoryBounded`（测试名沿用原 10 万事件目标；夹具为 20,000 轮 × 3 事件 + 1 条
 `task.created` 簿记行 = **60,001 个事件**、约 6.2 MiB 日志内容）向后翻 5 页吐出 1,500 个事件；断言比较
