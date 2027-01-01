@@ -14,14 +14,14 @@ import {
   Field,
   Input,
   Progress,
-  Select,
+  Segmented,
   Skeleton,
   color,
   lineHeight,
   space,
   typeScale,
   weight,
-  type SelectItem,
+  type SegmentedProps,
 } from "../../ui/kit";
 import { t } from "nsh/i18n";
 import { can, permissionHint } from "../../data/permissions";
@@ -152,10 +152,13 @@ const updateProgressLabel = (status: UpdateStatus | null): string => {
 /** The channel options; built per render so `t()` follows a locale change
  * instead of evaluating once at module load (other panels build items in
  * render functions). */
-const channelItems = (): SelectItem[] => [
-  { value: "stable", title: t("settings.update.channelStable") },
-  { value: "alpha", title: t("settings.update.channelAlpha") },
+const channelItems = (disabled: boolean): SegmentedProps["items"] => [
+  { id: "stable", label: t("settings.update.channelStable"), disabled, testID: "settings-update-channel-stable" },
+  { id: "alpha", label: t("settings.update.channelAlpha"), disabled, testID: "settings-update-channel-alpha" },
 ];
+
+const channelName = (channel: "stable" | "alpha"): string =>
+  channel === "alpha" ? t("settings.update.channelAlpha") : t("settings.update.channelStable");
 
 export function UpdatePanel(props: {
   state: () => UpdateStateName;
@@ -224,7 +227,11 @@ export function UpdatePanel(props: {
                   </Text>
                   <Badge variant={updateStateVariant(status()?.state)} label={updateStateLabel(status()?.state)} />
                   <If when={status()?.prerelease === true}>
-                    <Badge variant="warning" label={t("settings.update.prereleaseBadge")} />
+                    <Badge
+                      testID="settings-update-prerelease"
+                      variant="warning"
+                      label={t("settings.update.prereleaseBadge")}
+                    />
                   </If>
                   <View style={{ flex: 1 }} />
                   <Button
@@ -243,6 +250,60 @@ export function UpdatePanel(props: {
                     当前运行在 NSH 原生宿主，更新由 nsh/updater 签名清单处理；镜像地址由 nsh.json 的 updater 配置决定。
                   </Text>
                 </If>
+                {/* The active channel is a first-screen fact: it sits in the card
+                    body, never inside the advanced disclosure. A holder of
+                    update.manage gets the Stable/Alpha segmented control, which
+                    persists the channel and re-checks at once; a read-only
+                    account sees the channel named but no switch. */}
+                <View testID="settings-update-channel-row" style={{ gap: space.sm }}>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: space.md,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <Text style={{ fontSize: typeScale.sm, fontWeight: weight.medium, color: color.foreground }}>
+                      {t("settings.update.channelLabel")}
+                    </Text>
+                    <View style={{ flex: 1 }} />
+                    <If when={canManage()}>
+                      <Segmented
+                        testID="settings-update-channel"
+                        accessibilityLabel={t("settings.update.channelA11y")}
+                        value={updateChannelDraft()}
+                        items={channelItems(busy())}
+                        onChange={(value) => {
+                          if (value !== "stable" && value !== "alpha") return;
+                          if (value === updateChannelDraft()) return;
+                          updateChannelDraft.set(value);
+                          // One switch = PUT channel + immediate re-check through
+                          // the existing save-settings machine port.
+                          props.onSave();
+                        }}
+                      />
+                    </If>
+                  </View>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+                    {/* Optimistic UI: the badge and the selected segment read the
+                        draft so a press shows the chosen lane at once; the save +
+                        re-check then confirms it (setUpdateStatus syncs the draft
+                        from the answered channel) and a failed save restores the
+                        draft from the last status (`restoreChannelDraft`). */}
+                    <Badge
+                      testID="settings-update-channel-current"
+                      variant={updateChannelDraft() === "alpha" ? "warning" : "secondary"}
+                      label={t("settings.update.channelCurrent", { channel: channelName(updateChannelDraft()) })}
+                    />
+                  </View>
+                  <Text style={hintStyle()}>{t("settings.update.channelHint")}</Text>
+                  <If when={!canManage()}>
+                    <Text testID="settings-update-channel-readonly" style={hintStyle()}>
+                      {t("settings.update.channelReadOnly")}
+                    </Text>
+                  </If>
+                </View>
                 <If when={showProgress()}>
                   <View style={{ gap: space.xs }}>
                     <Progress testID="settings-update-progress" value={updateProgressPercent(status()) / 100} label="更新进度" />
@@ -306,21 +367,6 @@ export function UpdatePanel(props: {
                     onOpenChange={props.onAdvancedChange}
                   >
                     <View style={{ gap: space.md }}>
-                      <Field
-                        label={t("settings.update.channelLabel")}
-                        hint={t("settings.update.channelHint")}
-                      >
-                        <Select
-                          testID="settings-update-channel"
-                          accessibilityLabel={t("settings.update.channelA11y")}
-                          items={channelItems()}
-                          value={updateChannelDraft()}
-                          size="field"
-                          onChange={(value) => {
-                            if (value === "stable" || value === "alpha") updateChannelDraft.set(value);
-                          }}
-                        />
-                      </Field>
                       <Field
                         label="镜像地址"
                         hint="gh-proxy 前缀（如 https://gh-proxy.com）或 {url} 模板（如 https://proxy.example/?url={url}）。只接受 HTTPS，回环地址除外。"

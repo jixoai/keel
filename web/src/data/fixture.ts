@@ -82,7 +82,7 @@ import type {
 } from "./contract";
 import { KeelApiError } from "./http";
 import { can } from "./permissions";
-import type { UpdateStatus } from "./update";
+import type { UpdateChannel, UpdateStatus } from "./update";
 import { providerCredentialSecretName } from "./model-catalog";
 import { FixtureBoard } from "./fixture-board";
 import type { BoardApi, BoardStreamOptions } from "./board-wire";
@@ -2954,12 +2954,17 @@ export class FixtureClient implements SettingsApi, BoardApi {
   // The fixture is a browser demo, not a local install; there is nothing to
   // update and no process to replace. It answers the neutral idle shape so the
   // settings card explains the deployment instead of showing a fake version.
+  // The selected lane is remembered (the demo has no signed release to offer
+  // on either channel, so the card shows the lane it would check and still
+  // reports no pending update).
+  private updateChannel: UpdateChannel = "stable";
+
   private fixtureUpdateStatus(): UpdateStatus {
     return {
       state: "idle",
       current: "demo",
       latest: "",
-      channel: "stable",
+      channel: this.updateChannel,
       prerelease: false,
       notes: "",
       assets: [],
@@ -2988,7 +2993,11 @@ export class FixtureClient implements SettingsApi, BoardApi {
     return this.fixtureUpdateStatus();
   }
 
-  async saveUpdateSettings(_settings: { mirrorUrl?: string; manifestUrl?: string }): Promise<UpdateStatus> {
+  async saveUpdateSettings(settings: { mirrorUrl?: string; manifestUrl?: string; channel?: UpdateChannel }): Promise<UpdateStatus> {
+    // Only the channel is remembered (omitted keeps the stored lane, the
+    // server's PUT semantics); the baseline fixture ignores mirror/manifest
+    // (they stay "" on the status, a browser demo has no release host).
+    if (settings.channel === "stable" || settings.channel === "alpha") this.updateChannel = settings.channel;
     return this.fixtureUpdateStatus();
   }
 

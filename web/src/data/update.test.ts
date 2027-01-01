@@ -4,6 +4,7 @@ import { expect, test } from "nsh/test";
 import {
   applyKeelUpdate,
   checkForUpdates,
+  isPrereleaseVersion,
   parseUpdateStatus,
   resetUpdateState,
   saveUpdateSettings,
@@ -21,6 +22,8 @@ import {
   type UpdateApi,
   type UpdateStatus,
 } from "./update";
+import { nshCheckForUpdate, nshUpdateStatus, nshUpdaterAvailable, setNshUpdaterForTest } from "./update-nsh";
+import { FixtureClient } from "./fixture";
 
 const statusOf = (overrides: Partial<UpdateStatus> = {}): UpdateStatus => ({
   ...parseUpdateStatus({}),
@@ -259,4 +262,438 @@ test("channel: parseUpdateStatus reads channel and prerelease; save sends the ch
   expect(api.saved[1].channel).toBe("stable");
   resetUpdateState();
   expect(updateChannelDraft()).toBe("stable");
+});
+
+// ---- native adapter + fixture channel wiring -------------------------------
+
+test("isPrereleaseVersion: the Go tag rule (`-` after an optional leading v)", () => {
+  expect(isPrereleaseVersion("0.41.0-alpha.2")).toBe(true);
+  expect(isPrereleaseVersion("v1.2.3-rc1")).toBe(true);
+  expect(isPrereleaseVersion("0.40.0")).toBe(false);
+  expect(isPrereleaseVersion(" v0.40.0 ")).toBe(false);
+  expect(isPrereleaseVersion("")).toBe(false);
+});
+
+test("fixture: the selected channel round-trips through save/status/check/apply", async () => {
+  const client = new FixtureClient();
+  const initial = await client.updateStatus();
+  expect(initial.channel).toBe("stable");
+  expect(initial.prerelease).toBe(false);
+
+  const saved = await client.saveUpdateSettings({ channel: "alpha" });
+  expect(saved.channel).toBe("alpha");
+  expect(saved.prerelease).toBe(false);
+  expect((await client.updateStatus()).channel).toBe("alpha");
+  expect((await client.checkUpdate()).channel).toBe("alpha");
+  expect((await client.applyUpdate()).channel).toBe("alpha");
+
+  // Omitted fields keep the stored channel (the server's PUT semantics).
+  expect((await client.saveUpdateSettings({})).channel).toBe("alpha");
+  expect((await client.saveUpdateSettings({ mirrorUrl: "https://gh-proxy.com" })).channel).toBe("alpha");
+
+  expect((await client.saveUpdateSettings({ channel: "stable" })).channel).toBe("stable");
+  expect((await client.updateStatus()).channel).toBe("stable");
+});
+
+test("nsh adapter: the selected channel is forwarded to checkForUpdate and reported", async () => {
+  const calls: Array<{ locale?: string | null; channel?: string | null } | undefined> = [];
+  const update = {
+    version: "0.42.0-alpha.3",
+    notes: "alpha notes",
+    url: "https://example.com/keel-alpha.tar.gz",
+    canInstall: true,
+    shell: false,
+  };
+  setNshUpdaterForTest(async () => ({
+    shellInfo: () => ({ version: "0.41.0", build: 53, nshVersion: "0.11.1", packages: false }),
+    checkForUpdate: async (options) => {
+      calls.push(options);
+      return options?.channel === "alpha" ? update : null;
+    },
+    downloadUpdate: async () => {},
+    installAndRestart: async () => {},
+  }));
+  try {
+    expect(await nshUpdaterAvailable()).toBe(true);
+
+    const alpha = await nshCheckForUpdate("alpha");
+    expect(calls[0]).toEqual({ locale: "zh-CN", channel: "alpha" });
+    expect(alpha?.channel).toBe("alpha");
+    expect(alpha?.prerelease).toBe(true);
+    expect(alpha?.state).toBe("available");
+    expect(alpha?.latest).toBe("0.42.0-alpha.3");
+    expect(alpha?.canInstall).toBe(true);
+
+    const stable = await nshCheckForUpdate("stable");
+    expect(calls[1]).toEqual({ locale: "zh-CN", channel: "stable" });
+    expect(stable?.channel).toBe("stable");
+    expect(stable?.prerelease).toBe(false);
+    expect(stable?.state).toBe("up-to-date");
+    expect(stable?.latest).toBe("0.41.0");
+
+    // The adapter's status load forwards the lane too (not a hardcoded stable).
+    const loaded = await nshUpdateStatus("alpha");
+    expect(calls[2]).toEqual({ locale: "zh-CN", channel: "alpha" });
+    expect(loaded?.channel).toBe("alpha");
+  } finally {
+    setNshUpdaterForTest(null);
+  }
+});
+
+test("nsh adapter: a channel the package does not declare rejects (never silently stable)", async () => {
+  setNshUpdaterForTest(async () => ({
+    shellInfo: () => ({ version: "0.41.0", build: 53, nshVersion: "0.11.1", packages: false }),
+    checkForUpdate: async (options) => {
+      if (options?.channel === "alpha") {
+        throw new Error('channel "alpha": the package declares no such channel (`"updater": { "channels" }`)');
+      }
+      return null;
+    },
+    downloadUpdate: async () => {},
+    installAndRestart: async () => {},
+  }));
+  try {
+    let message = "";
+    try {
+      await nshCheckForUpdate("alpha");
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).toContain("declares no such channel");
+    // The status load degrades to null so the caller falls back to the Keel API.
+    expect(await nshUpdateStatus("alpha")).toBe(null);
+  } finally {
+    setNshUpdaterForTest(null);
+  }
+});
+
+test("nsh adapter: without a native updater the web fallback stays intact", async () => {
+  setNshUpdaterForTest(null);
+  expect(await nshUpdaterAvailable()).toBe(false);
+  expect(await nshCheckForUpdate("alpha")).toBe(null);
+  expect(await nshUpdateStatus("alpha")).toBe(null);
+});
+
+test("update-card: a native save forwards the selected channel instead of swallowing it", async () => {
+  const { saveUpdateCardSettings } = await import("./update-card");
+  const seen: Array<string | null | undefined> = [];
+  setNshUpdaterForTest(async () => ({
+    shellInfo: () => ({ version: "0.41.0", build: 53, nshVersion: "0.11.1", packages: false }),
+    checkForUpdate: async (options) => {
+      seen.push(options?.channel);
+      return options?.channel === "alpha"
+        ? { version: "0.42.0-alpha.3", notes: "", url: "https://example.com/a.tar.gz", canInstall: true, shell: false }
+        : null;
+    },
+    downloadUpdate: async () => {},
+    installAndRestart: async () => {},
+  }));
+  try {
+    resetUpdateState();
+    updateChannelDraft.set("alpha");
+    const native = { value: true, get() { return this.value; }, set(next: boolean) { this.value = next; } };
+    saveUpdateCardSettings(native);
+    for (let i = 0; i < 50 && updateBusy(); i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(seen).toEqual(["alpha"]);
+    expect(native.value).toBe(true);
+    expect(updateStatus()?.channel).toBe("alpha");
+    expect(updateStatus()?.prerelease).toBe(true);
+    expect(updateStatus()?.latest).toBe("0.42.0-alpha.3");
+  } finally {
+    setNshUpdaterForTest(null);
+  }
+});
+
+test("update-card: a native save with no native answer falls back to the Keel API", async () => {
+  const { saveUpdateCardSettings } = await import("./update-card");
+  const { store } = await import("./store");
+  setNshUpdaterForTest(async () => null);
+  try {
+    resetUpdateState();
+    let saved: { channel?: "stable" | "alpha" } | null = null;
+    store.setUpdateTransport({
+      updateStatus: async () => statusOf({ state: "idle", channel: "stable" }),
+      checkUpdate: async () => statusOf({ state: "available", channel: "alpha", latest: "0.42.0-alpha.3", prerelease: true, updateAvailable: true }),
+      applyUpdate: async () => statusOf({ state: "idle" }),
+      saveUpdateSettings: async (settings) => {
+        saved = settings;
+        return statusOf({ state: "idle", channel: settings.channel === "alpha" ? "alpha" : "stable" });
+      },
+    });
+    updateChannelDraft.set("alpha");
+    const native = { value: true, get() { return this.value; }, set(next: boolean) { this.value = next; } };
+    saveUpdateCardSettings(native);
+    for (let i = 0; i < 100 && (updateBusy() || saved === null); i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(saved).toEqual({ mirrorUrl: "", manifestUrl: "", channel: "alpha" });
+    expect(native.value).toBe(false);
+    expect(updateStatus()?.channel).toBe("alpha");
+  } finally {
+    setNshUpdaterForTest(null);
+    store.setUpdateTransport(null);
+    resetUpdateState();
+  }
+});
+
+test("update-card: load and check forward the selected channel on the native path", async () => {
+  const { checkUpdateCard, loadUpdateCard } = await import("./update-card");
+  const seen: Array<string | null | undefined> = [];
+  setNshUpdaterForTest(async () => ({
+    shellInfo: () => ({ version: "0.41.0", build: 53, nshVersion: "0.11.1", packages: false }),
+    checkForUpdate: async (options) => {
+      seen.push(options?.channel);
+      return options?.channel === "alpha"
+        ? { version: "0.42.0-alpha.3", notes: "alpha notes", url: "https://example.com/a.tar.gz", canInstall: true, shell: false }
+        : null;
+    },
+    downloadUpdate: async () => {},
+    installAndRestart: async () => {},
+  }));
+  try {
+    resetUpdateState();
+    updateChannelDraft.set("alpha");
+    const native = { value: false, get() { return this.value; }, set(next: boolean) { this.value = next; } };
+    await loadUpdateCard(native);
+    expect(seen).toEqual(["alpha"]);
+    expect(native.value).toBe(true);
+    expect(updateStatus()?.channel).toBe("alpha");
+    expect(updateStatus()?.prerelease).toBe(true);
+    expect(updateStatus()?.latest).toBe("0.42.0-alpha.3");
+
+    updateChannelDraft.set("stable");
+    checkUpdateCard(native);
+    for (let i = 0; i < 50 && (updateBusy() || seen.length < 2); i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(seen[1]).toBe("stable");
+    // The stable check answers "no update": the status records the stable lane
+    // and the current version, not the previous alpha answer.
+    expect(updateStatus()?.channel).toBe("stable");
+    expect(updateStatus()?.prerelease).toBe(false);
+    expect(updateStatus()?.state).toBe("up-to-date");
+  } finally {
+    setNshUpdaterForTest(null);
+  }
+});
+
+test("update-card: a web save sends channel in the PUT payload and re-checks (calls save then check)", async () => {
+  const { saveUpdateCardSettings } = await import("./update-card");
+  const { store } = await import("./store");
+  const calls: string[] = [];
+  const saved: Array<{ mirrorUrl?: string; manifestUrl?: string; channel?: "stable" | "alpha" }> = [];
+  const api: UpdateApi = {
+    updateStatus: async () => statusOf({ state: "idle", channel: "stable" }),
+    checkUpdate: async () => {
+      calls.push("check");
+      return statusOf({
+        state: "available",
+        channel: "alpha",
+        latest: "0.42.0-alpha.3",
+        prerelease: true,
+        updateAvailable: true,
+      });
+    },
+    applyUpdate: async () => statusOf({ state: "idle" }),
+    saveUpdateSettings: async (settings) => {
+      calls.push("save");
+      saved.push(settings);
+      return statusOf({ state: "idle", channel: settings.channel === "alpha" ? "alpha" : "stable" });
+    },
+  };
+  store.setUpdateTransport(api);
+  try {
+    resetUpdateState();
+    updateChannelDraft.set("alpha");
+    const native = { value: false, get() { return this.value; }, set(next: boolean) { this.value = next; } };
+    saveUpdateCardSettings(native);
+    for (let i = 0; i < 50 && (updateBusy() || updateStatus()?.channel !== "alpha"); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(calls).toEqual(["save", "check"]);
+    expect(saved).toEqual([{ mirrorUrl: "", manifestUrl: "", channel: "alpha" }]);
+    expect(updateStatus()?.channel).toBe("alpha");
+    expect(updateStatus()?.prerelease).toBe(true);
+  } finally {
+    store.setUpdateTransport(null);
+    resetUpdateState();
+  }
+});
+
+test("update-card: a failed save restores the visible channel draft and keeps the error", async () => {
+  const { saveUpdateCardSettings } = await import("./update-card");
+  const { store } = await import("./store");
+  const api: UpdateApi = {
+    updateStatus: async () => statusOf({ state: "idle", channel: "stable" }),
+    checkUpdate: async () => statusOf({ state: "idle", channel: "stable" }),
+    applyUpdate: async () => statusOf({ state: "idle" }),
+    saveUpdateSettings: async () => {
+      throw new Error("PUT failed: channel rejected");
+    },
+  };
+  store.setUpdateTransport(api);
+  try {
+    resetUpdateState();
+    // A status is known (stable); the user optimistically picks alpha, the
+    // PUT rejects: the draft goes back to the confirmed lane, the error stays.
+    setUpdateStatus({ state: "idle", channel: "stable", current: "0.41.0" });
+    updateChannelDraft.set("alpha");
+    const native = { value: false, get() { return this.value; }, set(next: boolean) { this.value = next; } };
+    saveUpdateCardSettings(native);
+    for (let i = 0; i < 50 && updateError() === null; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(updateError()).toBe("PUT failed: channel rejected");
+    expect(updateChannelDraft()).toBe("stable");
+    expect(updateStatus()?.channel).toBe("stable");
+  } finally {
+    store.setUpdateTransport(null);
+    resetUpdateState();
+  }
+});
+
+test("update-card: a failed check restores the visible channel draft (web path)", async () => {
+  const { checkUpdateCard } = await import("./update-card");
+  const { store } = await import("./store");
+  const api: UpdateApi = {
+    updateStatus: async () => statusOf({ state: "idle", channel: "stable" }),
+    checkUpdate: async () => {
+      throw new Error("check unreachable");
+    },
+    applyUpdate: async () => statusOf({ state: "idle" }),
+    saveUpdateSettings: async (settings) => statusOf({ state: "idle", channel: settings.channel ?? "stable" }),
+  };
+  store.setUpdateTransport(api);
+  try {
+    resetUpdateState();
+    setUpdateStatus({ state: "idle", channel: "stable", current: "0.41.0" });
+    updateChannelDraft.set("alpha");
+    const native = { value: false, get() { return this.value; }, set(next: boolean) { this.value = next; } };
+    checkUpdateCard(native);
+    for (let i = 0; i < 50 && updateError() === null; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(updateError()).toBe("check unreachable");
+    expect(updateChannelDraft()).toBe("stable");
+  } finally {
+    store.setUpdateTransport(null);
+    resetUpdateState();
+  }
+});
+
+test("update-card: a native save whose native check rejects restores the draft and keeps the error", async () => {
+  const { saveUpdateCardSettings } = await import("./update-card");
+  setNshUpdaterForTest(async () => ({
+    shellInfo: () => ({ version: "0.41.0", build: 53, nshVersion: "0.11.1", packages: false }),
+    checkForUpdate: async (options) => {
+      if (options?.channel === "alpha") throw new Error('channel "alpha": the package declares no such channel');
+      return null;
+    },
+    downloadUpdate: async () => {},
+    installAndRestart: async () => {},
+  }));
+  try {
+    resetUpdateState();
+    setUpdateStatus({ state: "idle", channel: "stable", current: "0.41.0" });
+    updateChannelDraft.set("alpha");
+    const native = { value: true, get() { return this.value; }, set(next: boolean) { this.value = next; } };
+    saveUpdateCardSettings(native);
+    for (let i = 0; i < 50 && updateError() === null; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(updateError()).toContain("declares no such channel");
+    expect(updateChannelDraft()).toBe("stable");
+    // The native flag stays on: the host still has an updater, the selected
+    // channel was just refused.
+    expect(native.value).toBe(true);
+  } finally {
+    setNshUpdaterForTest(null);
+    resetUpdateState();
+  }
+});
+
+test("native fallback: the 'nsh' manifest sentinel is sent as empty, never as a manifest URL", async () => {
+  const { saveUpdateCardSettings } = await import("./update-card");
+  const { loadUpdateCard } = await import("./update-card");
+  const { store } = await import("./store");
+  const saved: Array<{ mirrorUrl?: string; manifestUrl?: string; channel?: "stable" | "alpha" }> = [];
+  const api: UpdateApi = {
+    updateStatus: async () => statusOf({ state: "idle", channel: "stable", current: "0.41.0" }),
+    checkUpdate: async () => statusOf({ state: "idle", channel: "alpha", current: "0.41.0" }),
+    applyUpdate: async () => statusOf({ state: "idle" }),
+    saveUpdateSettings: async (settings) => {
+      saved.push(settings);
+      return statusOf({ state: "idle", channel: settings.channel === "alpha" ? "alpha" : "stable" });
+    },
+  };
+  store.setUpdateTransport(api);
+  // 1) A native status load writes the adapter's sentinel manifestUrl ("nsh")
+  //    into the manifest draft (setUpdateStatus copies status.manifestUrl).
+  setNshUpdaterForTest(async () => ({
+    shellInfo: () => ({ version: "0.41.0", build: 53, nshVersion: "0.11.1", packages: false }),
+    checkForUpdate: async () => null,
+    downloadUpdate: async () => {},
+    installAndRestart: async () => {},
+  }));
+  try {
+    resetUpdateState();
+    const native = { value: false, get() { return this.value; }, set(next: boolean) { this.value = next; } };
+    await loadUpdateCard(native);
+    expect(native.value).toBe(true);
+    expect(updateManifestDraft()).toBe("nsh");
+    expect(updateStatus()?.manifestUrl).toBe("nsh");
+
+    // 2) Now the native check returns null (the app stopped declaring an
+    //    updater): the save falls back to the Keel API and must not PUT the
+    //    "nsh" sentinel (ValidateManifestURL only accepts absolute URLs/empty).
+    setNshUpdaterForTest(async () => null);
+    updateChannelDraft.set("alpha");
+    saveUpdateCardSettings(native);
+    for (let i = 0; i < 100 && (updateBusy() || saved.length === 0); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(saved.length).toBe(1);
+    expect(saved[0]).toEqual({ mirrorUrl: "", manifestUrl: "", channel: "alpha" });
+    expect(native.value).toBe(false);
+    expect(updateStatus()?.channel).toBe("alpha");
+  } finally {
+    setNshUpdaterForTest(null);
+    store.setUpdateTransport(null);
+    resetUpdateState();
+  }
+});
+
+test("update-card: load falls back to the Keel API symmetrically when the native status answers null", async () => {
+  const { loadUpdateCard } = await import("./update-card");
+  const { store } = await import("./store");
+  let statusCalls = 0;
+  const api: UpdateApi = {
+    updateStatus: async () => {
+      statusCalls += 1;
+      return statusOf({ state: "idle", channel: "stable", current: "0.41.0" });
+    },
+    checkUpdate: async () => statusOf({ state: "idle" }),
+    applyUpdate: async () => statusOf({ state: "idle" }),
+    saveUpdateSettings: async (settings) => statusOf({ state: "idle", channel: settings.channel ?? "stable" }),
+  };
+  store.setUpdateTransport(api);
+  // The module reports an updater (shellInfo has a version) but the status
+  // check fails (nshUpdateStatus swallows the rejection as null): the flag
+  // must not stay on, or later check/save would keep taking the dead native path.
+  setNshUpdaterForTest(async () => ({
+    shellInfo: () => ({ version: "0.41.0", build: 53, nshVersion: "0.11.1", packages: false }),
+    checkForUpdate: async () => {
+      throw new Error("native check failed");
+    },
+    downloadUpdate: async () => {},
+    installAndRestart: async () => {},
+  }));
+  try {
+    resetUpdateState();
+    const native = { value: false, get() { return this.value; }, set(next: boolean) { this.value = next; } };
+    await loadUpdateCard(native);
+    expect(statusCalls).toBe(1);
+    expect(native.value).toBe(false);
+    expect(updateStatus()?.current).toBe("0.41.0");
+  } finally {
+    setNshUpdaterForTest(null);
+    store.setUpdateTransport(null);
+    resetUpdateState();
+  }
 });

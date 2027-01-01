@@ -3312,6 +3312,8 @@
   "settings.update.channelHint": "Stable \u8ddf\u968f\u6b63\u5f0f\u7248\uff1bAlpha \u8ddf\u968f\u9884\u53d1\u5e03\u7248\uff08\u4ec5 macOS arm64 \u4e0e Windows x64\uff09\u3002",
   "settings.update.channelA11y": "\u9009\u62e9\u66f4\u65b0\u901a\u9053",
   "settings.update.prereleaseBadge": "Alpha \u9884\u53d1\u5e03",
+  "settings.update.channelCurrent": "当前通道：%{channel}",
+  "settings.update.channelReadOnly": "只读账号：需要 update.manage 权限才能切换通道。",
   "settings.models.advanced.rawTitle": "原始配置文档",
   "settings.models.advanced.modelTitle": "高级模型参数",
   "settings.models.advanced.modelDescription": "思考档、模态、能力标记与价格；只影响这个模型。",
