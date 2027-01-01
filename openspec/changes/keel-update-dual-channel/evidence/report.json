@@ -3,18 +3,18 @@
   "issue": "jixoai/keel#784",
   "provenance": {
     "branch": "feat/update-dual-channel",
-    "head": "bd33f70416d4858ec6e35fbaa93ca28996025d1a",
+    "head": "05ab535632b4c22b70479a669e098f6540e3019d",
     "before": {
       "head": "718dc3771",
       "indexSha256": "aaf727ec4e8be07683c67463b3e4ad1d7275900a3048fe057a3ff27a1159e15e",
       "root": "/private/tmp/keel-update-dual-before-build/Keel"
     },
     "after": {
-      "head": "bd33f70416d4858ec6e35fbaa93ca28996025d1a",
-      "indexSha256": "d1d3773d30dfdfe64961ab4be22ba35453f46a74945657ac9096fadadba8e32f",
+      "head": "05ab535632b4c22b70479a669e098f6540e3019d",
+      "indexSha256": "d310c3bfd180ddb7d441079170f334fe957f087e088b0405cf290706291d29bc",
       "root": "/private/tmp/keel-update-dual-after/Keel"
     },
-    "generatedAt": "2027-01-01T16:29:34.494Z"
+    "generatedAt": "2027-01-01T17:27:24.613Z"
   },
   "matrix": {
     "viewports": [
@@ -29,6 +29,7 @@
     "states": [
       "first-screen",
       "alpha-selected",
+      "alpha-prerelease-observation",
       "disclosure-open"
     ]
   },
@@ -38,13 +39,13 @@
   },
   "servers": {
     "before": {
-      "pid": 85381,
+      "pid": 48286,
       "port": 13711,
       "stopped": true,
       "portFreeAfter": true
     },
     "after": {
-      "pid": 85381,
+      "pid": 48286,
       "port": 13712,
       "stopped": true,
       "portFreeAfter": true
@@ -442,8 +443,46 @@
       "viewport": "1280x900",
       "theme": "dark",
       "state": "alpha-prerelease-observation",
-      "screenshot": "shots/after-1280x900-dark-alpha-selected.png",
+      "screenshot": "shots/after-1280x900-dark-alpha-prerelease-observation.png",
       "metrics": {
+        "card": {
+          "x": 516,
+          "y": 366,
+          "width": 720,
+          "height": 261,
+          "right": 1236,
+          "bottom": 627
+        },
+        "channelCount": 1,
+        "channelVisible": true,
+        "channel": {
+          "x": 1003,
+          "y": 474,
+          "width": 217,
+          "height": 36,
+          "right": 1220,
+          "bottom": 510
+        },
+        "channelText": "Stable 稳定版 Alpha 预发布",
+        "currentVisible": true,
+        "current": {
+          "x": 532,
+          "y": 514,
+          "width": 140,
+          "height": 18,
+          "right": 672,
+          "bottom": 532
+        },
+        "currentText": "当前通道：Alpha 预发布",
+        "disclosureVisible": true,
+        "disclosureExpanded": "false",
+        "mirrorVisible": false,
+        "hasCurrentChannelText": true,
+        "hasChannelLabel": true,
+        "hasAlphaLabel": true,
+        "hasPrereleaseBadge": false,
+        "bodyScrollWidth": 1280,
+        "pageWidth": 1280,
         "prereleaseBadgeVisible": false,
         "note": "fixture demo has no pending update; prerelease badge not expected"
       }
@@ -594,8 +633,46 @@
       "viewport": "1280x900",
       "theme": "light",
       "state": "alpha-prerelease-observation",
-      "screenshot": "shots/after-1280x900-light-alpha-selected.png",
+      "screenshot": "shots/after-1280x900-light-alpha-prerelease-observation.png",
       "metrics": {
+        "card": {
+          "x": 516,
+          "y": 366,
+          "width": 720,
+          "height": 261,
+          "right": 1236,
+          "bottom": 627
+        },
+        "channelCount": 1,
+        "channelVisible": true,
+        "channel": {
+          "x": 1003,
+          "y": 474,
+          "width": 217,
+          "height": 36,
+          "right": 1220,
+          "bottom": 510
+        },
+        "channelText": "Stable 稳定版 Alpha 预发布",
+        "currentVisible": true,
+        "current": {
+          "x": 532,
+          "y": 514,
+          "width": 140,
+          "height": 18,
+          "right": 672,
+          "bottom": 532
+        },
+        "currentText": "当前通道：Alpha 预发布",
+        "disclosureVisible": true,
+        "disclosureExpanded": "false",
+        "mirrorVisible": false,
+        "hasCurrentChannelText": true,
+        "hasChannelLabel": true,
+        "hasAlphaLabel": true,
+        "hasPrereleaseBadge": false,
+        "bodyScrollWidth": 1280,
+        "pageWidth": 1280,
         "prereleaseBadgeVisible": false,
         "note": "fixture demo has no pending update; prerelease badge not expected"
       }
@@ -746,8 +823,46 @@
       "viewport": "390x844",
       "theme": "dark",
       "state": "alpha-prerelease-observation",
-      "screenshot": "shots/after-390x844-dark-alpha-selected.png",
+      "screenshot": "shots/after-390x844-dark-alpha-prerelease-observation.png",
       "metrics": {
+        "card": {
+          "x": 32,
+          "y": 473,
+          "width": 326,
+          "height": 293,
+          "right": 358,
+          "bottom": 766
+        },
+        "channelCount": 1,
+        "channelVisible": true,
+        "channel": {
+          "x": 125,
+          "y": 581,
+          "width": 217,
+          "height": 36,
+          "right": 342,
+          "bottom": 617
+        },
+        "channelText": "Stable 稳定版 Alpha 预发布",
+        "currentVisible": true,
+        "current": {
+          "x": 48,
+          "y": 621,
+          "width": 140,
+          "height": 18,
+          "right": 188,
+          "bottom": 639
+        },
+        "currentText": "当前通道：Alpha 预发布",
+        "disclosureVisible": true,
+        "disclosureExpanded": "false",
+        "mirrorVisible": false,
+        "hasCurrentChannelText": true,
+        "hasChannelLabel": true,
+        "hasAlphaLabel": true,
+        "hasPrereleaseBadge": false,
+        "bodyScrollWidth": 390,
+        "pageWidth": 390,
         "prereleaseBadgeVisible": false,
         "note": "fixture demo has no pending update; prerelease badge not expected"
       }
@@ -898,8 +1013,46 @@
       "viewport": "390x844",
       "theme": "light",
       "state": "alpha-prerelease-observation",
-      "screenshot": "shots/after-390x844-light-alpha-selected.png",
+      "screenshot": "shots/after-390x844-light-alpha-prerelease-observation.png",
       "metrics": {
+        "card": {
+          "x": 32,
+          "y": 473,
+          "width": 326,
+          "height": 293,
+          "right": 358,
+          "bottom": 766
+        },
+        "channelCount": 1,
+        "channelVisible": true,
+        "channel": {
+          "x": 125,
+          "y": 581,
+          "width": 217,
+          "height": 36,
+          "right": 342,
+          "bottom": 617
+        },
+        "channelText": "Stable 稳定版 Alpha 预发布",
+        "currentVisible": true,
+        "current": {
+          "x": 48,
+          "y": 621,
+          "width": 140,
+          "height": 18,
+          "right": 188,
+          "bottom": 639
+        },
+        "currentText": "当前通道：Alpha 预发布",
+        "disclosureVisible": true,
+        "disclosureExpanded": "false",
+        "mirrorVisible": false,
+        "hasCurrentChannelText": true,
+        "hasChannelLabel": true,
+        "hasAlphaLabel": true,
+        "hasPrereleaseBadge": false,
+        "bodyScrollWidth": 390,
+        "pageWidth": 390,
         "prereleaseBadgeVisible": false,
         "note": "fixture demo has no pending update; prerelease badge not expected"
       }
@@ -1788,7 +1941,7 @@
       "name": "server on port 13711 closed and port free after capture",
       "ok": true,
       "detail": {
-        "pid": 85381,
+        "pid": 48286,
         "port": 13711,
         "stopped": true,
         "portFreeAfter": true
@@ -1801,7 +1954,7 @@
       "name": "server on port 13712 closed and port free after capture",
       "ok": true,
       "detail": {
-        "pid": 85381,
+        "pid": 48286,
         "port": 13712,
         "stopped": true,
         "portFreeAfter": true

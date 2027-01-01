@@ -2,8 +2,10 @@
 
 > Owner 2027-01-01：「应用升级 应该支持 双 channel：stable channel 和 alpha channel」。
 > Base: `origin/main` @ `718dc3771`。Branch `feat/update-dual-channel`（worktree
-> `/private/tmp/keel-update-dual-channel`）。Evidence head: `bd33f7041`（代码
-> `aa77824ac` + 测试 `bd33f7041` + 证据 `7a6815bd7`）。
+> `/private/tmp/keel-update-dual-channel`）。Evidence head: `05ab53563`（复核修复后；
+> 代码 `3adcb7b4d` + 测试 `05ab53563`；证据 README 绑定 after head `05ab53563`，
+> 相对 `dd54f3141` 的差异只是 P2/P3 修复与重绑；PR head `dd54f3141` 相对代码 head
+> 仅 docs/tasks）。
 
 ## 1. OpenSpec
 
@@ -72,17 +74,21 @@
 ## 4. Tests
 
 - [x] 4.1 `web/src/data/update.test.ts`: channel parse/save/draft assertions
-      stay green; cover the fixture channel behavior if added there. — 17 tests
-      passed（原 9 + 新增 8：`isPrereleaseVersion`、fixture channel 往返、native 适配器
-      转发/推导、未声明通道抛错、web 回退、`update-card` native save/load/check 转发与
-      Keel API 回退）。`cd web && nsh test src/data/update.test.ts` → `17 tests: 17 passed, 0 failed`。
+      stay green; cover the fixture channel behavior if added there. — 复核后 23 tests
+      passed（原 9 + 首轮新增 8 + 复核 P2-2/P2-3/P2-4 新增 6：web save 的
+      `[save, check]` 与 PUT payload channel、`restoreChannelDraft` 的 save/check/native
+      reject 三条失败路径、native `nsh` manifest sentinel 在 fallback 时发空、
+      `loadUpdateCard` 对 native null 的对称清 flag）。`cd web && nsh test src/data/update.test.ts`
+      → `23 tests: 23 passed, 0 failed`。
 - [x] 4.2 TUI test: the channel control is visible without expanding the
       advanced disclosure; switching persists + rechecks; read-only shows the
       active channel without a switch; the 4 bare `Collapsible` assertions in
       `settings-ia.tui.test.tsx` still hold. — 新增
       `web/src/weights/settings/update-panel.tui.test.tsx`（+ harness
-      `update-panel.harness.tsx`）5 tests passed：首屏可见/布局在卡片内、切 Alpha 同步徽标
-      且折叠区无重复控件、readonly 无控件、manage 有控件、静态审计不在折叠块内。
+      `update-panel.harness.tsx`）复核后 6 tests passed：首屏可见/布局在卡片内、切 Alpha
+      同步徽标且折叠区无重复控件、readonly 无控件、manage 有控件、切 Alpha 走
+      save-settings 端口（spy 断言 `save:alpha|check:alpha`，删 `props.onSave()` 会让
+      该用例与切换用例失败，已实测负向对照）、静态审计不在折叠块内。
       `settings-ia.tui.test.tsx`: 22 passed / 2 failed — 失败的两条（树键盘、键盘光标）
       在 `718dc3771` 基线同样失败（已用 stash 还原旧面板/基线实测复现），不是本 change 回归；
       其中「四个 Card 内折叠行使用 Collapsible variant=bare」用例通过。
@@ -100,8 +106,8 @@
       no new findings; `check-test-practice.mjs --root .` clean;
       `web-tests-shards --check` up to date (if test files added).
       - `cd web && nsh check` → `✓ No type errors in .`（exit 0；nsh.lock 已还原未提交）。
-      - `nsh test src/data/update.test.ts` → `17 tests: 17 passed, 0 failed`。
-      - `nsh test src/weights/settings/update-panel.tui.test.tsx` → `5 tests: 5 passed, 0 failed`。
+      - `nsh test src/data/update.test.ts` → `23 tests: 23 passed, 0 failed`。
+      - `nsh test src/weights/settings/update-panel.tui.test.tsx` → `6 tests: 6 passed, 0 failed`。
       - `nsh test src/screens/settings-about.tui.test.tsx src/weights/settings/weights.tui.test.tsx`
         → `9 tests: 8 passed, 1 failed`（about 3/3；weights 5/6——失败的是
         `weight-settings-models-state-error`，在 `718dc3771` 基线同样失败，非本 change 回归）。
@@ -118,17 +124,15 @@
       visible channel control, alpha selected state with prerelease badge, and
       the read-only account face; before/after committed under
       `openspec/changes/keel-update-dual-channel/evidence/` with a README.
-      — `nsh package --target web -o /private/tmp/keel-update-dual-after`（after，
-      `bd33f7041` 干净树）与 `/private/tmp/keel-update-dual-before-build`（before，
-      `718dc3771` detached worktree）经 `evidence/capture.mjs` 实测：
-      **24 runs / 72 checks / 0 failed**，24 张 PNG + `report.json` + `report.html` +
-      `README.md` 入库（commit `7a6815bd7`）。诚实标注：fixture 两条通道都没有待更新
-      版本，切 Alpha 后无 `prerelease` 徽标（状态由「当前通道：Alpha 预发布」徽标与选中
-      Alpha 分段证明；prerelease 推导由数据单测覆盖）；只读账号面未能在打包浏览器构建
-      截图（`store.ts` 的 fixture 权限剥离开关不在本 change 文件范围，未改），由 TUI
-      harness `update-panel.harness.tsx` 的 `readonly` 场景覆盖并断言无可切换控件。
-      静态 server 端口 13711/13712，pid 85381，关闭后 `portFreeAfter=true`（记录在
-      `report.json.servers`）。
+      — 复核后重打包：after = `05ab53563` 干净树
+      `/private/tmp/keel-update-dual-after`；before = `718dc3771` 的
+      `/private/tmp/keel-update-dual-before-build` 复用。经 `evidence/capture.mjs`
+      实测：**24 runs / 24 张唯一 PNG / 72 checks / 0 failed**（`alpha-prerelease-observation`
+      有独立截图文件，`report.json.matrix.states` 含 4 个状态）。截图展示的是：当前通道
+      徽标 + Alpha 选中态分段；**prerelease badge 不由截图展示**（fixture 两条通道都无
+      待更新版本），其推导由 `nshStatusForCheck` 单测覆盖。只读账号面由 TUI harness
+      `update-panel.harness.tsx` 的 `readonly` 场景覆盖。静态 server 端口 13711/13712，
+      pid 48286，关闭后 `portFreeAfter=true`（`report.json.servers`）。
 - [x] 5.3 `pnpm exec openspec validate keel-update-dual-channel --strict` valid;
       `git diff --check` clean; `node site/scripts/check-citations.mjs` OK if
       any cited doc lines moved. — validate valid；`git diff --check` exit 0；
@@ -136,6 +140,9 @@
 
 ## 6. 未做 / 交给后续
 
+- **native 通道跨重载不持久化**：`updateChannelDraft` 是内存 signal，`nsh/updater`
+  无持久化通道 API，native 重载回到 `stable`（Keel API 路径持久化在 `update.json`）；
+  已在 `web/src/data/update.ts` 注释与 evidence README「已知限制」记录，不实现存储。
 - 只读账号的打包浏览器截图（需要在 `web/src/data/store.ts` 加 `denyUpdateManage`
   dev 标志，超出本 change 文件范围）——由 TUI harness 覆盖。
 - `settings-ia` / `weights` 基线已存在的 3 条失败（2 条树键盘 + 1 条 weights models

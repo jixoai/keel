@@ -341,8 +341,11 @@ try {
             // Honest observation: the demo fixture has no signed release on
             // either lane, so no pending-update prerelease badge appears; the
             // alpha lane is named by the current-channel badge and the checked
-            // segment. Record the fact rather than faking an update.
-            addRun(combo, "alpha-prerelease-observation", switchedFile, {
+            // segment. Its own screenshot file keeps every run's image unique
+            // (24 runs = 24 PNGs). Record the fact rather than faking an update.
+            const observationFile = await shot("alpha-prerelease-observation");
+            addRun(combo, "alpha-prerelease-observation", observationFile, {
+              ...switched,
               prereleaseBadgeVisible: switched.hasPrereleaseBadge,
               note: "fixture demo has no pending update; prerelease badge not expected",
             });
@@ -418,7 +421,12 @@ const report = {
     after: { head: AFTER_HEAD, indexSha256: packages.after.indexSha256, root: PACKAGES.after },
     generatedAt: new Date().toISOString(),
   },
-  matrix: { viewports: VIEWPORTS.map((v) => v.name), themes: THEMES, locale: LOCALE, states: ["first-screen", "alpha-selected", "disclosure-open"] },
+  matrix: {
+    viewports: VIEWPORTS.map((v) => v.name),
+    themes: THEMES,
+    locale: LOCALE,
+    states: ["first-screen", "alpha-selected", "alpha-prerelease-observation", "disclosure-open"],
+  },
   observation: {
     prereleaseBadge: "The ?fixture=1 demo transport reports no pending release on either lane, so no prerelease badge is shown after switching to Alpha; the selected lane is proven by the current-channel badge and the checked Alpha segment. The native adapter derives `prerelease` from the checked version (unit-tested in web/src/data/update.test.ts).",
     readOnlyFace: "Not captured in the packaged browser build: stripping update.manage on the fixture whoami needs a store.ts dev flag outside this change's file scope. The face is covered by web/src/weights/settings/update-panel.harness.tsx (scenario=readonly) in update-panel.tui.test.tsx.",
