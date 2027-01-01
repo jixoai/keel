@@ -63,5 +63,11 @@ the fix and fail the script (exit 1) when any measure regresses.
 - skips: before/approval-harness/expired — the BEFORE harness has no expired branch; expired before/after is covered by the weights harness.
 - before/after screenshots share the same names; pairs where the face changed are listed in the report checks (each after check names the measured detail, each before check records the defect).
 - No upstream sg change: `toolbarActions`, `CardHeader`/`CardContent`/`Separator` are existing `sg-v2.13.1` APIs; `sg-no-style-override` stays clean.
+- **Stale under `sg-v2.14.0` (#778):** this evidence is bound to **`sg-v2.13.1`** (`989bed52c`) and code commit `4140a3185`.
+  `sg-v2.14.0` (PR #778, `chore/sg-v2.14.0-bump`) moves the brand into the top bar and centers the page
+  title on wide desktops, so the 1280 long-title header measurement changes: title `x/w` becomes
+  `407/455` (was `202/864`), and `capture.mjs`'s `titleSpan.w >= 550` assertion (`capture.mjs:517`) no
+  longer holds under the new pin. The evidence still reflects the #767 delivery, but MUST be
+  recaptured on `sg-v2.14.0` before it is cited as current; tracked in jixoai/keel#770.
 - `nsh 0.11.1` rewrote `web/nsh.lock` during builds; restored before committing (`git checkout -- web/nsh.lock`).
 - Not run: macOS/Windows native window capture (no AppKit host here) — the header/approval work is host-agnostic web/TUI; no pixel claims on native.

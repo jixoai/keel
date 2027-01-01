@@ -1780,3 +1780,49 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   `openspec/specs/app-shell/spec.md`; inventory `design.md` §9.9.21.
   `web/nsh.lock`/`web/kit/nsh.lock` untouched. Not merged; independent review
   follows.
+
+- [x] X.32 `sg-v2.14.0` unified shell header (brandMode, top-bar brand, centered
+  page title) + edgeFade + Liquid Glass nsh#9376 tuning + consumer docs minor
+  bump (separate PR `chore/sg-v2.14.0-bump`, jixoai/keel#770): pinned the
+  released tag `sg-v2.14.0` (annotated tag object
+  `04fd313025e90ffc7631ab1e7cc8eb865ad93631` → commit
+  `b28e1663d7bff7edcadee96025259c80652b3b0a`; GitHub release published
+  2026-12-31T15:17:53Z; assets macos 21880201 sha256 `138e3771…`, web 20165982
+  sha256 `111864b7…`, SHA256SUMS 188 sha256 `831ad30c…`) from `sg-v2.13.1`
+  (`989bed52…`), landing 12 commits / 37 files +1380/−79 on `sg-v2.13.2` (PR
+  #204 test-practice gate follows simple test/describe aliases #203 + README
+  screenshots) and 35 commits / 118 files +11524/−645 after `sg-v2.13.1`:
+  PR #207 `feat-sg-shell-header-brand` (issue #206) — one header block per
+  shell, brand in the top bar (`native-sidebar-brand` full /
+  `native-toolbar-brand` otherwise), additive `brandMode?: "none" | "logo" |
+  "full"` default `full` (`DEFAULT_BRAND_MODE`, `shellBrandMode()` exported),
+  `shellSidebarBrandForm` pure helper, centered page title,
+  `nativeToolbarBrandShown` = `mode !== "full"`; PR #210 `feat-sg-edge-fade` —
+  additive `edgeFade` default false on the three shells + `PreviewPanel`, pure
+  `edgeFadeMask`/`edgeFadeMaskFor`/`edgeFadeViewStyle`, `EdgeFade`; PR #211
+  `feat-sg-liquid-glass-9376` — nsh#9376 tint-only Liquid Glass,
+  `LIQUID_TINT_TABLE`, `LIQUID_GLASS_TINT_MAX` 0.8,
+  `LIQUID_GLASS_TINT_MAIN_MAX` 0.9, `liquidTintFor`, `liquidEdgeShadow`,
+  `liquidButtonControl`, `liquidTint` semantic change; PR #208 consumer
+  skill/llms docs; PR #209 `docs/ICONS.md` + `assets/icon.icon`.
+  `SG_VERSION` `"2.13.1"` → `"2.14.0"`; `src/sg/index.ts` adds
+  `DEFAULT_BRAND_MODE` + `shellBrandMode`; theme/ and
+  `scripts/lint-solid-glass.mjs` diffs empty; upstream counts 1070 tests / 81
+  files; contract gate 950 self-checks (rule (ac) 808→855; rule (ad) 855→923;
+  rule (ae) 923→950); contrast gate 97 self-tests; 140 Preview entries / 281
+  components / 39 modules; state matrix 61/99/160. **Keel impact:** product
+  NativeShell passes `brandMode="logo"` (Owner 2027-01-01: top-bar LOGO only,
+  no `Keel` name text; `web/App.tsx` + `web/src/screens/board/harness.tsx`);
+  brand leaves the sidebar body and draws the mark only; no `edgeFade`/`liquid*`
+  call site; smoke test updates `SG_VERSION`/`sgVersion` `2.14.0`,
+  `nativeToolbarBrandShown` (collapsed/drawer open → true), brandMode/
+  edgeFade/liquid pure assertions; `header-layout` adds centered title +
+  `native-sidebar-brand` in the bar (not body) + no `Keel` text; `windows-nav`
+  adds collapse → `native-toolbar-brand`, drawer/phone toolbar brand; pin text
+  updated (NOTICE, PRODUCT-DESIGN, web/README, kit-disposition, kit comment
+  pin wording, `s3-b0-form-contract.ts`, `s3-b0-*`/proposal/tasks/spec,
+  `openspec/specs/app-shell/spec.md`, `keel-native-header-actions/design.md`,
+  `design.md` §9.9.22); `#760` header evidence invalid pending recapture;
+  sg#214 residuals (brand in main toolbar, Windows left gap, capsule radius)
+  wait for a later sg tag (sg-v2.14.1); `web/nsh.lock`/`web/kit/nsh.lock`
+  untouched. Not merged; independent review follows.

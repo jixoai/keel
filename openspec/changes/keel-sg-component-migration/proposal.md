@@ -3,16 +3,37 @@
 Refs: #528, #485, #519. Planning only; no product code, no sg pin change, no
 issue edit, no upstream issue/PR.
 
-> **Current status (2026-12-31; B0/B1/B2/B3/B4 landed, and the separate
-> `chore/sg-v2.13.1-bump` PR now pins `sg-v2.13.1`):** the pinned
-> `third_party/nsh-solid-glass` is **`sg-v2.13.1`** (`989bed52…`, 1 upstream tag
-> after `sg-v2.13.0`, theme sha unchanged: `sg-v2.13.1` — PR #197
-> `feat-sg-testing-best-practice` (issue #196 / longbridge/nsh#9240) — a patch
-> on `sg-v2.13.0`: `scripts/check-test-practice.mjs` (`--self-test` 31 checks;
-> consumer `--root <consumer-root>` mode skipping pinned sg copies) enforcing
-> the one-app-per-test practice, upstream suite refactor to 1001 tests / 79
-> files, no `src/sg/**` product change except `src/sg/version.ts` + tests) —
-> and on top of `sg-v2.12.0` PR #199 `fix-native-windows-left-rail` (issue
+> **Current status (2027-01-01; B0/B1/B2/B3/B4 landed, and the separate
+> `chore/sg-v2.14.0-bump` PR now pins `sg-v2.14.0`):** the pinned
+> `third_party/nsh-solid-glass` is **`sg-v2.14.0`** (`b28e1663…`, added minor on
+> `sg-v2.13.2` — 12 commits / 37 files +1380/−79: PR #204 test-practice gate
+> follows simple test/describe aliases #203 + README screenshots — and 35
+> commits / 118 files +11524/−645 after `sg-v2.13.1`, theme sha unchanged:
+> PR #207 `feat-sg-shell-header-brand` (issue #206) — one unified header block
+> per shell, brand in the top bar (`native-sidebar-brand` full /
+> `native-toolbar-brand` otherwise), additive `brandMode?: "none" | "logo" |
+> "full"` default `full`, `DEFAULT_BRAND_MODE`/`shellBrandMode` barrel-exported,
+> `shellSidebarBrandForm`, centered page title, `nativeToolbarBrandShown` =
+> `mode !== "full"`; PR #210 `feat-sg-edge-fade` — additive `edgeFade` default
+> false, `edgeFadeMask`/`edgeFadeMaskFor`/`edgeFadeViewStyle`/`EdgeFade`; PR #211
+> `feat-sg-liquid-glass-9376` — nsh#9376 tint-only Liquid Glass, `LIQUID_TINT_TABLE`,
+> `liquidTintFor`/`liquidEdgeShadow`/`liquidButtonControl`, `liquidTint`
+> semantic change; PR #208 consumer skill/llms docs; PR #209 `docs/ICONS.md` +
+> `assets/icon.icon`; `SG_VERSION` `"2.13.1"` → `"2.14.0"`; 1070 tests / 81
+> files; contract gate 950 self-checks (rule (ac) 808→855; rule (ad)
+> 855→923; rule (ae) 923→950); contrast gate 97; 140 Preview entries / 281
+> components / 39 modules; state matrix 61/99/160; theme/ and
+> `scripts/lint-solid-glass.mjs` diffs empty; Keel impact: product NativeShell
+> `brandMode="logo"` (Owner 2027-01-01: top-bar LOGO only; `web/App.tsx` +
+> `web/src/screens/board/harness.tsx`), smoke test updates `SG_VERSION`/
+> `nativeToolbarBrandShown` + brandMode/edgeFade/liquid pure assertions,
+> `header-layout` adds centered title + top-bar brand + no `Keel` text,
+> `windows-nav` adds collapse/drawer/phone brand handoff; #760 header evidence
+> invalid pending recapture; sg#214 residuals wait for a later sg tag; Keel's
+> own nsh pin untouched; §9.9.22). The prior current state was the
+> `chore/sg-v2.13.1-bump` PR pinning
+> **`sg-v2.13.1`** (`989bed52…`; PR #197 consumer test-practice gate patch on
+> `sg-v2.13.0` and, on top of `sg-v2.12.0`, PR #199 `fix-native-windows-left-rail` (issue
 > #198 / jixoai/keel#746): NativeShell's Windows desktop windows keep
 > first-level nav in the LEFT sidebar (`full` / `collapsed` / `drawer`),
 > `ShellMode` drops `"horizontal"`, the `native-nav-strip` strip/testID is
