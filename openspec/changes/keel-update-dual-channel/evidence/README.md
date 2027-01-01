@@ -22,9 +22,9 @@ Owner 2027-01-01：「应用升级 应该支持 双 channel：stable channel 和
   - `index.html` sha256：`aaf727ec4e8be07683c67463b3e4ad1d7275900a3048fe057a3ff27a1159e15e`
 - **PR head 说明**：上一轮交付的 PR head `dd54f3141` 相对其时的代码 head `aa77824ac`
   只多了 docs/tests/evidence（`bd33f7041` 测试 + `7a6815bd7` 证据 + `dd54f3141`
-  tasks）。复核修复后当前 HEAD 为 `d791e4d34`（产品代码 `3adcb7b4d` + 测试 `05ab53563`
-  + 证据/文档 `d791e4d34`；after 构建与 capture 绑定 `05ab53563`，因 `d791e4d34` 相对它
-  仅改 `openspec/` 文档与证据，`web/` 树未变）。
+  tasks）。复核修复后当前 HEAD 为 `70e0084f6`（产品代码 `3adcb7b4d` + 测试 `05ab53563`
+  + 证据 `d791e4d34` + README 说明 `70e0084f6`；after 构建与 capture 绑定 `05ab53563`，
+  因 `d791e4d34`/`70e0084f6` 相对它仅改 `openspec/` 文档与证据，`web/` 树未变）。
 - 报告：`report.json` 的 `provenance` / `servers` / `runs` / `checks` 为脚本实测值；
   `report.html` 是同一份数据的图文版（`shots/*.png` 内嵌引用）。
 

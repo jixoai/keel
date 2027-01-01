@@ -2,10 +2,9 @@
 
 > Owner 2027-01-01：「应用升级 应该支持 双 channel：stable channel 和 alpha channel」。
 > Base: `origin/main` @ `718dc3771`。Branch `feat/update-dual-channel`（worktree
-> `/private/tmp/keel-update-dual-channel`）。Evidence head: `05ab53563`（复核修复后；
-> 代码 `3adcb7b4d` + 测试 `05ab53563`；证据 README 绑定 after head `05ab53563`，
-> 相对 `dd54f3141` 的差异只是 P2/P3 修复与重绑；PR head `dd54f3141` 相对代码 head
-> 仅 docs/tasks）。
+> `/private/tmp/keel-update-dual-channel`）。Evidence head: `05ab53563`（复核修复后
+> 的代码+测试树；HEAD `70e0084f6` 相对它仅多 `openspec/` 文档与证据；PR head
+> `dd54f3141` 相对首轮代码 head `aa77824ac` 仅 docs/tests）。
 
 ## 1. OpenSpec
 
