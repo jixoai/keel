@@ -9,8 +9,22 @@
 //
 // The module is imported dynamically, behind the `nsh/desktop` availability
 // guard, so the web build never evaluates an NSH-only module.
+//
+// Channels: `checkForUpdate` accepts `channel` only for names the package's
+// `"updater": { "channels" }` declares (nsh 0.11: an undeclared name rejects
+// with a config error). Keel's nsh.json declares no `updater` block today, so
+// `nshUpdaterAvailable()` is false and the Keel API answers; a future native
+// package that adds one declares the `stable` and `alpha` channels. The
+// selected channel is forwarded as-is (never swallowed into an assumed
+// stable), and the reported status carries it.
 import { isAvailable as desktopAvailable } from "nsh/desktop";
-import { parseUpdateStatus, type UpdateProgress, type UpdateStatus } from "./update";
+import {
+  isPrereleaseVersion,
+  parseUpdateStatus,
+  type UpdateChannel,
+  type UpdateProgress,
+  type UpdateStatus,
+} from "./update";
 
 interface NshShellInfo {
   version?: string | null;
@@ -27,17 +41,37 @@ interface NshAppUpdate {
   shell: boolean;
 }
 
-interface NshUpdaterModule {
+export interface NshUpdaterModule {
   shellInfo(): NshShellInfo;
-  checkForUpdate(options?: { locale?: string | null }): Promise<NshAppUpdate | null>;
+  checkForUpdate(options?: { locale?: string | null; channel?: string | null }): Promise<NshAppUpdate | null>;
   downloadUpdate(onProgress?: ((progress: { received: number; total?: number | null }) => void) | null): Promise<void>;
   installAndRestart(): Promise<void>;
 }
 
 let loaded: NshUpdaterModule | null | undefined;
 let lastCheck: UpdateStatus | null = null;
+/** Test seam: a scripted updater module. `null` restores the real dynamic
+ * import behind the `nsh/desktop` guard. */
+let testLoader: (() => Promise<NshUpdaterModule | null>) | null = null;
+
+/** Test seam: answer the native updater surface without an NSH host. */
+export function setNshUpdaterForTest(loader: (() => Promise<NshUpdaterModule | null>) | null): void {
+  testLoader = loader;
+  loaded = undefined;
+  lastCheck = null;
+}
 
 async function loadNshUpdater(): Promise<NshUpdaterModule | null> {
+  if (testLoader) {
+    if (loaded === undefined) {
+      try {
+        loaded = await testLoader();
+      } catch {
+        loaded = null;
+      }
+    }
+    return loaded;
+  }
   if (!desktopAvailable) return null;
   if (loaded !== undefined) return loaded;
   try {
@@ -48,12 +82,14 @@ async function loadNshUpdater(): Promise<NshUpdaterModule | null> {
   return loaded;
 }
 
-function baseStatus(current: string): UpdateStatus {
+/** The neutral status before a check answers. The channel is the selected
+ * lane, never a hardcoded stable. */
+export function nshBaseStatus(current: string, channel: UpdateChannel): UpdateStatus {
   return {
     state: "idle",
     current,
     latest: "",
-    channel: "stable",
+    channel,
     prerelease: false,
     notes: "",
     assets: [],
@@ -70,6 +106,33 @@ function baseStatus(current: string): UpdateStatus {
   };
 }
 
+/** Map a native check answer to the shared status: the selected channel is
+ * carried, and `prerelease` comes from the version the check names (the
+ * update's version, else the running shell version). */
+export function nshStatusForCheck(
+  current: string,
+  channel: UpdateChannel,
+  update: NshAppUpdate | null,
+): UpdateStatus {
+  if (!update) {
+    return {
+      ...nshBaseStatus(current, channel),
+      state: "up-to-date",
+      latest: current,
+      prerelease: isPrereleaseVersion(current),
+    };
+  }
+  return {
+    ...nshBaseStatus(current, channel),
+    state: "available",
+    latest: update.version,
+    prerelease: isPrereleaseVersion(update.version),
+    notes: update.notes ?? "",
+    canInstall: update.canInstall,
+    updateAvailable: true,
+  };
+}
+
 /** Is a native NSH updater in charge here? False on the web, in a terminal,
  * and in an NSH app without an `updater` declaration (which is Keel today). */
 export async function nshUpdaterAvailable(): Promise<boolean> {
@@ -83,35 +146,25 @@ export async function nshUpdaterAvailable(): Promise<boolean> {
   }
 }
 
-/** Check through nsh/updater. `null` means "not an NSH-updatable app"; the
- * caller then uses the Keel API. A genuine check failure rejects so the page
- * can show it instead of pretending the app is current. */
-export async function nshCheckForUpdate(): Promise<UpdateStatus | null> {
+/** Check through nsh/updater for the selected channel. `null` means "not an
+ * NSH-updatable app"; the caller then uses the Keel API. A genuine check
+ * failure (including a channel the package does not declare) rejects so the
+ * page can show it instead of pretending the app is current on another lane. */
+export async function nshCheckForUpdate(channel: UpdateChannel = "stable"): Promise<UpdateStatus | null> {
   const mod = await loadNshUpdater();
   if (!mod) return null;
   const shell = mod.shellInfo();
   if (!shell?.version) return null;
-  const update = await mod.checkForUpdate({ locale: "zh-CN" });
-  if (!update) {
-    lastCheck = { ...baseStatus(shell.version), state: "up-to-date", latest: shell.version };
-    return lastCheck;
-  }
-  lastCheck = {
-    ...baseStatus(shell.version),
-    state: "available",
-    latest: update.version,
-    notes: update.notes ?? "",
-    canInstall: update.canInstall,
-    updateAvailable: true,
-  };
+  const update = await mod.checkForUpdate({ locale: "zh-CN", channel });
+  lastCheck = nshStatusForCheck(shell.version, channel, update);
   return lastCheck;
 }
 
 /** Load the native status for the About card; up-to-date is the safe initial
  * answer when NSH has no pending update. */
-export async function nshUpdateStatus(): Promise<UpdateStatus | null> {
+export async function nshUpdateStatus(channel: UpdateChannel = "stable"): Promise<UpdateStatus | null> {
   try {
-    return await nshCheckForUpdate();
+    return await nshCheckForUpdate(channel);
   } catch {
     return null;
   }

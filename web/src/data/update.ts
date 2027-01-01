@@ -6,6 +6,8 @@
 // The NSH-native adapter lives in update-nsh.ts; it returns the same shape.
 import { signal } from "nsh";
 
+export type UpdateChannel = "stable" | "alpha";
+
 export type UpdateState =
   | "idle"
   | "checking"
@@ -35,7 +37,7 @@ export interface UpdateStatus {
   state: UpdateState;
   current: string;
   latest: string;
-  channel: "stable" | "alpha";
+  channel: UpdateChannel;
   prerelease: boolean;
   notes: string;
   assets: UpdateAsset[];
@@ -56,7 +58,7 @@ export interface UpdateApi {
   updateStatus(): Promise<UpdateStatus>;
   checkUpdate(): Promise<UpdateStatus>;
   applyUpdate(): Promise<UpdateStatus>;
-  saveUpdateSettings(settings: { mirrorUrl?: string; manifestUrl?: string; channel?: "stable" | "alpha" }): Promise<UpdateStatus>;
+  saveUpdateSettings(settings: { mirrorUrl?: string; manifestUrl?: string; channel?: UpdateChannel }): Promise<UpdateStatus>;
 }
 
 const STATES: UpdateState[] = [
@@ -160,6 +162,14 @@ export function updateProgressPercent(status: UpdateStatus | null): number {
   return Math.max(0, Math.min(100, progress.percent));
 }
 
+/** Is this a prerelease version? The rule the Go manager applies to a tag:
+ * a `-` after the optional leading `v` marks a prerelease (`0.41.0-alpha.2`).
+ * The native adapter derives the status' `prerelease` from the version it
+ * reports instead of assuming false. */
+export function isPrereleaseVersion(version: string): boolean {
+  return version.trim().replace(/^v/, "").includes("-");
+}
+
 /** One readable line for the version pair. */
 export function updateVersionLine(status: UpdateStatus | null, fallbackCurrent: string): string {
   const current = status?.current || fallbackCurrent || "—";
@@ -172,7 +182,7 @@ export const updateBusy = signal(false);
 export const updateError = signal<string | null>(null);
 export const updateMirrorDraft = signal("");
 export const updateManifestDraft = signal("");
-export const updateChannelDraft = signal<"stable" | "alpha">("stable");
+export const updateChannelDraft = signal<UpdateChannel>("stable");
 
 /** Record a status answer and its editable mirror/manifest values. */
 export function setUpdateStatus(raw: unknown): UpdateStatus {

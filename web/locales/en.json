@@ -3312,6 +3312,8 @@
   "settings.update.channelHint": "Stable follows official releases; Alpha follows prerelease builds (macOS arm64 and Windows x64 only).",
   "settings.update.channelA11y": "Select update channel",
   "settings.update.prereleaseBadge": "Alpha prerelease",
+  "settings.update.channelCurrent": "Current channel: %{channel}",
+  "settings.update.channelReadOnly": "Read-only account: requires update.manage to switch channels.",
   "settings.models.advanced.rawTitle": "Raw configuration document",
   "settings.models.advanced.modelTitle": "Advanced model parameters",
   "settings.models.advanced.modelDescription": "Reasoning levels, modalities, capability flags and pricing; this model only.",

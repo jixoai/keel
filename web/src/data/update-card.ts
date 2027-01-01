@@ -11,6 +11,7 @@ import {
   saveUpdateSettings,
   setUpdateStatus,
   updateBusy,
+  updateChannelDraft,
   updateError,
   updateStatus,
 } from "./update";
@@ -29,15 +30,22 @@ export interface UpdateNativeFlag {
   readonly set: (value: boolean) => void;
 }
 
+/** A failed save leaves the stored channel where it was: restore the visible
+ * draft from the last known status so the card does not claim a lane the
+ * host did not accept. */
+function restoreChannelDraft(): void {
+  updateChannelDraft.set(updateStatus()?.channel ?? "stable");
+}
+
 /** Load the update status once the permission answer arrives. A native NSH
  * host with an `updater` declaration wins; every other host uses the Keel
- * API. */
+ * API. The native check asks for the channel the card last showed. */
 export async function loadUpdateCard(native: UpdateNativeFlag): Promise<void> {
   try {
     const usesNative = await nshUpdaterAvailable();
     native.set(usesNative);
     if (usesNative) {
-      const nativeStatus = await nshUpdateStatus();
+      const nativeStatus = await nshUpdateStatus(updateChannelDraft());
       if (nativeStatus) {
         setUpdateStatus(nativeStatus);
         return;
@@ -54,14 +62,16 @@ export function checkUpdateCard(native: UpdateNativeFlag): void {
   if (native.get()) {
     updateBusy.set(true);
     updateError.set(null);
+    const channel = updateChannelDraft();
     void (async () => {
       try {
-        const nativeStatus = await nshCheckForUpdate();
+        const nativeStatus = await nshCheckForUpdate(channel);
         if (nativeStatus) {
           setUpdateStatus(nativeStatus);
           return;
         }
         native.set(false);
+        restoreChannelDraft();
         await checkForUpdates(store.updateApi());
       } catch (error) {
         updateError.set(errorMessageOf(error));
@@ -73,6 +83,7 @@ export function checkUpdateCard(native: UpdateNativeFlag): void {
   }
   void checkForUpdates(store.updateApi()).catch(() => {
     /* the update store records the readable message */
+    restoreChannelDraft();
   });
 }
 
@@ -105,12 +116,43 @@ export function installUpdateCard(native: UpdateNativeFlag): void {
   });
 }
 
-/** Save the mirror/manifest drafts and re-check. */
+/** Save the mirror/manifest drafts and the channel, then re-check.
+ *
+ * The native adapter has no mirror/manifest write (its source is the signed
+ * `updater` block of nsh.json), but it does own the channel: a native save
+ * runs the check for the selected lane and records its answer instead of
+ * swallowing the switch. A null native check (the app stopped declaring an
+ * `updater`) falls back to the Keel API like `checkUpdateCard`. */
 export function saveUpdateCardSettings(native: UpdateNativeFlag): void {
-  if (native.get()) return;
+  if (native.get()) {
+    updateBusy.set(true);
+    updateError.set(null);
+    const channel = updateChannelDraft();
+    void (async () => {
+      try {
+        const nativeStatus = await nshCheckForUpdate(channel);
+        if (nativeStatus) {
+          setUpdateStatus(nativeStatus);
+          return;
+        }
+        native.set(false);
+        // No native updater after all: persist the selected lane through the
+        // Keel API (the draft is the user's intended channel) and re-check.
+        await saveUpdateSettings(store.updateApi());
+        await checkForUpdates(store.updateApi());
+      } catch (error) {
+        updateError.set(errorMessageOf(error));
+        restoreChannelDraft();
+      } finally {
+        updateBusy.set(false);
+      }
+    })();
+    return;
+  }
   void saveUpdateSettings(store.updateApi())
     .then(() => checkForUpdates(store.updateApi()))
     .catch(() => {
       /* the update store records the readable message */
+      restoreChannelDraft();
     });
 }
