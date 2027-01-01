@@ -176,6 +176,18 @@ test("TUI: a Variant-only pick renders that variant's machine state (settings.ab
   await app.waitUntil(() => page().includes("状态机状态 error"), { timeout: 5000 });
   expect(page()).toContain("状态机状态 error · PreviewPanel 态 error · 映射 error");
   expect(page()).not.toContain("状态机状态 offline");
+  // An entry switch resets the remembered pair: switching to settings.models
+  // renders its own default-mapped face (no stale `error`/`offline` variant
+  // carried across entries), and switching back to settings.about renders its
+  // first paint `online → default` again.
+  await app.press("label:SettingsModels");
+  await app.waitUntil(() => app.shows("id:weight-generic-settings.models"), { timeout: 5000 });
+  expect(page()).toContain("状态机状态 provider-editing");
+  expect(page()).not.toContain("状态机状态 error");
+  await app.press("label:SettingsAbout");
+  await app.waitUntil(() => app.shows("id:weight-generic-settings.about"), { timeout: 5000 });
+  expect(page()).toContain("状态机状态 online");
+  expect(page()).not.toContain("状态机状态 error");
 });
 
 test("TUI: a Variant-only pick renders the real adapter's machine state (example.status-card submitting → loading with the State tab still default)", async () => {

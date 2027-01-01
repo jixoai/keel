@@ -2,6 +2,14 @@
 // real page wrappers (both generated registries), its default view stacks no
 // global dialogs, Reset returns to the browse overview (not a scrolled focus),
 // and the header counts the Weight roster honestly as a separate panel lane.
+//
+// (#776 CI flake fix) `app.layoutTree()` walks every rendered node in native
+// code; over all 90 canvas cards on the unfiltered overview that is ~5.5k nodes
+// and its single host step sits right at nsh's fixed 30 s step timeout on a
+// loaded CI runner (run 53087436807 attempt 1 timed out at `layoutTree` with
+// the base commit `308ad37c6` also failing the same way under CPU load). The
+// dialog-trigger existence check now runs on the Composites section (415 nodes)
+// while the full-view counts stay asserted on the unfiltered overview.
 import { expect, open, test } from "nsh/test";
 import { COMPONENTS_MANIFEST } from "./preview-manifest";
 
@@ -27,8 +35,22 @@ async function openCanvas(attempt = 0): Promise<Awaited<ReturnType<typeof open>>
 test("TUI: ?mode=canvas full host — no default-open dialogs, closed triggers exist, Reset returns to browse, counts honest", async () => {
   const app = await openCanvas();
   await app.waitFor("id:canvas-root", { timeout: 30_000 });
-  await app.waitFor("id:canvas-card-DeleteDialog", { timeout: 10_000 }).catch(() => {});
-  await new Promise((resolve) => setTimeout(resolve, 600));
+  // Honest counts on the unfiltered overview: no "0 blocked" lie while the full
+  // host resolves every composite, the component count is the manifest length
+  // (never hardcoded), and the Weight roster is named separately from the cards.
+  const expectedCards = COMPONENTS_MANIFEST.length;
+  const summary = app.texts().find((line) => line.includes("个组件")) ?? "";
+  expect(summary).toContain("0 blocked");
+  expect(summary).toContain(`${expectedCards} 个组件`);
+  expect(summary).toContain("个 Weight");
+  expect(app.shows("id:delete-session-dialog")).toBe(false);
+  expect(app.shows("id:session-freeze-dialog")).toBe(false);
+  // Switch to the Composites section — every modal-dialog page wrapper lives there
+  // and the filtered world is ~415 nodes instead of the ~5.5k-node overview, so
+  // the single layoutTree host step stays far inside nsh's 30 s step budget.
+  await app.press("label:Composites · 复合组件");
+  // The section switch re-fits the world in an effect; give it one layout round.
+  await new Promise((resolve) => setTimeout(resolve, 900));
   const tree = ids(app.layoutTree() as unknown as Node[]);
   // The five modal-dialog page wrappers mount closed on a canvas card (a grid
   // of every entry must not open Delete/Freeze/Share/Palette/Picker dialogs).
@@ -37,14 +59,6 @@ test("TUI: ?mode=canvas full host — no default-open dialogs, closed triggers e
   }
   expect(app.shows("id:delete-session-dialog")).toBe(false);
   expect(app.shows("id:session-freeze-dialog")).toBe(false);
-  // Honest counts: no "0 blocked" lie while the full host resolves every
-  // composite, the component count is the manifest length (never hardcoded),
-  // and the Weight roster is named separately from the cards.
-  const expectedCards = COMPONENTS_MANIFEST.length;
-  const summary = app.texts().find((line) => line.includes("个组件")) ?? "";
-  expect(summary).toContain("0 blocked");
-  expect(summary).toContain(`${expectedCards} 个组件`);
-  expect(summary).toContain("个 Weight");
   // Reset clears a focused card and returns to the browse overview (the
   // first-paint camera), not a scrolled focus on the first card.
   await app.press("label:Reset");

@@ -12,6 +12,7 @@ import { identityAccess } from "../../../src/data/identity-access";
 import { botAccess } from "../../../src/data/bots";
 import { appFixtureClient, applyFixturePermissions, APP_PREVIEW_RUN_ID, APP_PREVIEW_SESSION_ID, APP_PREVIEW_TEAM_ID, bootAppFixture, resetAppPreview, scriptedIdentityClient, setAppFixtureFailure } from "./app-fixture";
 import { PreviewGate, usePreviewReady } from "./state-ready";
+import { holdPreviewLayerWhile } from "../preview-layer";
 import { paletteOpen, setPaletteQuery, CommandPalette as ProdCommandPalette } from "../../../src/screens/command-palette";
 import { SessionModelPicker as ProdSessionModelPicker, pickerOpen } from "../../../src/screens/model-picker";
 import { openBotShare, openSessionShare, shares } from "../../../src/data/shares";
@@ -52,6 +53,9 @@ const frame = (): ViewStyle => ({ width: "100%", flex: 1, minHeight: 0, overflow
 function useCanvasModal(props: { previewStage?: string }): { closed: () => boolean; open: () => void } {
   const open = signal(false);
   const closed = () => props.previewStage === "canvas" && !open();
+  // While the real dialog is open on the canvas stage it is a top layer
+  // (#738 P2-1): canvas camera shortcuts stay off until it closes.
+  holdPreviewLayerWhile(() => props.previewStage === "canvas" && open());
   return { closed, open: () => open.set(true) };
 }
 

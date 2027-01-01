@@ -183,6 +183,7 @@
       "kit/preview/canvas/world-app.test.tsx",
       "kit/preview/overlay-control.test.ts",
       "kit/preview/pages-render.test.tsx",
+      "kit/preview/preview-canvas-overlay-keys.test.tsx",
       "kit/preview/preview-manifest.test.ts",
       "kit/preview/preview-pages.test.ts",
       "src/data/attachments.test.ts",

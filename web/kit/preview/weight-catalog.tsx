@@ -71,8 +71,16 @@ export function resolveWeightMachineState(meta: WeightMeta, variantId: string, s
  * `state` (or both). */
 export type WeightPanelSelection = { readonly variantId: string; readonly state: PreviewStateId };
 
-/** Whether a selection change is a Variant-only pick: the variant moved and
- * the state tab stayed exactly where it was. */
+/** Whether a selector pair is a Variant-only pick: the variant moved and the
+ * state tab stayed exactly where it was.
+ *
+ * Known limit (#738 P3, upstream jixoai/nsh-solid-glass#215): re-selecting the
+ * SAME machine state after switching the State tab away (variant unchanged,
+ * state changed) is indistinguishable from a State pick — the tab wins by
+ * design and the variant must be re-picked after returning the tab to the
+ * variant's mapped state. The sg Variant picker does not move `stateId`, so
+ * the pair diff is the only signal; syncing the State tab upstream removes the
+ * limit. */
 export function isVariantOnlyChange(previous: WeightPanelSelection | null, current: WeightPanelSelection): boolean {
   return previous !== null && current.variantId !== previous.variantId && current.state === previous.state;
 }
@@ -190,7 +198,11 @@ export function GenericWeightFace(props: { meta: WeightMeta; machineState: strin
  * generic state face. `variantId` is the machine state; `state` the tab.
  * The closure remembers the previous (variant, state) pair the bay rendered so
  * a Variant-only pick resolves to that variant's machine state (#738 P1-5):
- * sg's PreviewPanel only moves `variantId` when its Variant picker changes. */
+ * sg's PreviewPanel only moves `variantId` when its Variant picker changes.
+ * An entry switch remounts the bay with the new entry's first variant / default
+ * tab (a both-axis or first-paint pair), so the closure never carries a stale
+ * variant across entries; a re-selected identical variant after a State tab
+ * change is a State pick (tab priority) — upstream jixoai/nsh-solid-glass#215. */
 function weightRendererFor(meta: WeightMeta): WeightPreviewRenderer {
   const adapter = domainWeightRenderers[meta.id];
   let previous: WeightPanelSelection | null = null;

@@ -22,6 +22,7 @@ import {
   type PreviewOverlayName,
   type PreviewOverlayState,
 } from "./overlay-control";
+import { holdPreviewLayerWhile, previewLayerOpen, watchPreviewLayersEffect } from "./preview-layer";
 
 export { CANVAS_CARD_STEP_KEYS, cardStepIndex } from "./canvas-card-step";
 
@@ -262,6 +263,10 @@ function PreviewWindowOverlay(props: { entryId: string; kind: "Dialog" | "AlertD
   const isOpen = () => forced() ?? open();
   const setLocal = (value: boolean) => { if (forced() === undefined) open.set(value); };
   const close = () => setLocal(false);
+  // A window-layer dialog covers the window; the contained (`layer=container`)
+  // modal is still a top layer over the canvas card — either way the camera
+  // shortcuts must not fire while it is open (#738 P2-1).
+  holdPreviewLayerWhile(isOpen);
   // Explicit window-layer mode: the legacy route (a caller-supplied
   // windowPopupRequest) keeps its trigger-only forward; otherwise the real
   // component mounts with the sg default layer and opens on the window layer.
@@ -632,6 +637,12 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
     void Clipboard.writeText(overlayUrlText()).then((result) => overlayCopied.set(result !== "failed"), () => overlayCopied.set(false));
   };
   const overlayOpenFor = (entryId: string) => overlayControlOpen(overlayControl(), entryId);
+  // (#738 P2-1) Preview-owned layers: a forced overlay (Dialog/AlertDialog/
+  // Sheet open, or an anchored popup bay) and any contained modal card report
+  // their open state so the camera keys drop while they are up.
+  const forcedModalOpen = () => MODAL_OVERLAY_NAMES.some((name) => overlayControlState(overlayControl(), name) === "open");
+  holdPreviewLayerWhile(forcedModalOpen);
+  holdPreviewLayerWhile(() => anchoredBayEntry() !== null);
   const camera = signal<Camera>({ scale: 0.65, panX: 32, panY: 32 });
   const viewport = signal({ width: 800, height: 600 });
   const world = signal<{ width: number; height: number }>({ width: CANVAS_WORLD_BOUNDS.width, height: CANVAS_WORLD_BOUNDS.height });
@@ -799,7 +810,10 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
     else if (key === CANVAS_CARD_STEP_KEYS.next) stepCard(1);
     else if (key === CANVAS_CARD_STEP_KEYS.previous) stepCard(-1);
   };
-  const onCameraKey = (event: { key: string }) => handleCameraKey(event.key);
+  const onCameraKey = (event: { key: string }) => {
+    if (previewLayerOpen()) return;
+    handleCameraKey(event.key);
+  };
   // Camera keymap (#738 P1-6): the canvas is a tool surface whose camera keys
   // must work as soon as it loads and after a click on any non-focusable card
   // content. Raw `onKeyDown` on the focused camera surface only runs after the
@@ -814,7 +828,20 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
   // bounded-retry pattern as the modal recenter timers above. Escape stays on
   // the surface's raw `onKeyUp` so an open dialog's own Escape is never
   // swallowed.
+  // (#738 P2-1) The bindings DROP while any modal/sheet/popup layer is open
+  // (`previewLayerOpen()`): a forced `overlay=Dialog:open` or a real window
+  // dialog must not see `=`/arrows pan the camera behind it; closing the layer
+  // re-arms them. The raw surface `onKeyDown` also checks the same flag, since
+  // the focused surface keeps focus under a contained dialog layer.
+  watchPreviewLayersEffect();
   effect(() => {
+    // Reading `previewLayerOpen()` in the effect body subscribes to both the
+    // preview-held layer count and the web-host DOM flag: a layer opening drops
+    // the bindings; closing re-arms them.
+    if (previewLayerOpen()) {
+      armCameraKeys = null;
+      return;
+    }
     let unbind: Array<() => void> = [];
     const drop = () => {
       for (const remove of unbind) remove();
@@ -822,6 +849,7 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
     };
     const arm = () => {
       drop();
+      if (previewLayerOpen()) return;
       const bindings: Array<[string, () => void]> = [
         ["plus", () => handleCameraKey("+")],
         ["minus", () => handleCameraKey("-")],
@@ -846,10 +874,14 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
     };
     armCameraKeys = arm;
     arm();
-    const timers = [250, 700, 1500].map((delay) => setTimeout(arm, delay));
+    // Re-assert after async page-card mounts (same bounded pattern as the modal
+    // recenter timers); each tick re-reads the layer flag and skips while blocked.
+    const timers = [250, 700, 1500].map((delay) => setTimeout(() => {
+      if (!previewLayerOpen()) arm();
+    }, delay));
     return () => {
+      for (const pending of timers) clearTimeout(pending);
       armCameraKeys = null;
-      for (const timer of timers) clearTimeout(timer);
       drop();
     };
   });
