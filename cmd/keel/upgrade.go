@@ -516,17 +516,18 @@ func openExistingInstance(addr string, stderr io.Writer) {
 		} else if exited, exitErr := nativeExitedEarly(launched, nativeStartupSettle); exited {
 			// Nothing supervises this child in this process: the running
 			// instance keeps owning the product, so its exit is not a host
-			// trigger here (the launcher's goroutine reaps it). A child that
-			// left within the settle window opened no window — a broken client
-			// payload or a launch that failed before the window — so the reuse
-			// path falls back to the browser the same way the first-start path
-			// does, with the same settle window (#774).
+			// trigger here (the launcher's goroutine reaps it). Only an ERROR
+			// exit is a failed launch that opened no window. A clean exit 0 is
+			// the single-instance forward to the existing window that succeeded
+			// (the second client sees the first instance and exits); opening a
+			// browser for that would pop a browser on every Keel.lnk press
+			// while a healthy instance runs (review P1). The first-start path
+			// differs: there this host opened the only window, so even a clean
+			// early exit is no window and falls back.
 			if exitErr != nil {
 				fmt.Fprintf(stderr, "keel start: native client exited early: %v\n", exitErr)
-			} else {
-				fmt.Fprintf(stderr, "keel start: native client exited before its window opened\n")
+				openBrowserNow(addr, stderr)
 			}
-			openBrowserNow(addr, stderr)
 		}
 		return
 	}

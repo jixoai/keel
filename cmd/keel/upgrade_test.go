@@ -991,3 +991,36 @@ func TestOpenExistingInstanceFallsBackWhenClientExitsAfterOldWindow(t *testing.T
 		t.Fatalf("late early-exit was not reported:\n%s", stderr.String())
 	}
 }
+
+// TestOpenExistingInstanceCleanExitNoBrowser is reviewer P1: on the reuse path
+// a native client exiting 0 within the settle window is the single-instance
+// forward to the existing window that succeeded, NOT a failed launch. Opening
+// a browser for it would pop a browser on every Keel.lnk press while a healthy
+// instance runs. Only a spawn error or an error exit falls back.
+func TestOpenExistingInstanceCleanExitNoBrowser(t *testing.T) {
+	f := newUpgradeFixture(t)
+	oldLaunchDesktop, oldLaunchNative, oldOpen, oldSettle := desktopLaunchFunc, launchNativeClientFunc, openBrowserFunc, nativeStartupSettle
+	t.Cleanup(func() {
+		desktopLaunchFunc, launchNativeClientFunc, openBrowserFunc, nativeStartupSettle = oldLaunchDesktop, oldLaunchNative, oldOpen, oldSettle
+	})
+	nativeStartupSettle = 200 * time.Millisecond
+	desktopLaunchFunc = func(string, string) *nativeClientLaunch {
+		return &nativeClientLaunch{Path: "/fake/Keel.exe"}
+	}
+	exited := make(chan struct{})
+	close(exited)
+	launchNativeClientFunc = func(nativeClientLaunch) (*desktopNative, error) {
+		return &desktopNative{cmd: &exec.Cmd{}, exited: exited}, nil
+	}
+	opened := false
+	openBrowserFunc = func(string) error { opened = true; return nil }
+
+	var stderr bytes.Buffer
+	openExistingInstance(f.addr, &stderr)
+	if opened {
+		t.Fatalf("a clean exit (single-instance forward) opened the browser; log:\n%s", stderr.String())
+	}
+	if strings.Contains(stderr.String(), "exited early") || strings.Contains(stderr.String(), "before its window opened") {
+		t.Fatalf("a clean exit was reported as a failure; log:\n%s", stderr.String())
+	}
+}

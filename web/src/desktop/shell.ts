@@ -123,6 +123,10 @@ export function installDesktopShell(handlers: DesktopShellHandlers): () => void 
   // listener running with no way back (issue #75).
   const offExit = installDesktopExit();
 
+  // The cleanup unlistens every wired window and clears the set; it leaves
+  // `closeOnPress: false` on the handle (the install never reverts a window
+  // attribute; the standard shell pattern), so a close after cleanup neither
+  // hides nor destroys the window until a re-install wires it again.
   return () => {
     active = false;
     offReopen();

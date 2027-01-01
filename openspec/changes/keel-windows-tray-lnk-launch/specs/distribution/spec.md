@@ -41,12 +41,19 @@ the native client.
 - **THEN** the browser opens the loopback web client served by the host
 - **AND** the failure is printed with the launch error
 
-#### Scenario: native client exits early on either path
+#### Scenario: native client exits early on the first-start path
 
-- **WHEN** the first-start or reuse path launches a native client that exits
-  inside the startup settle window (with an error, or cleanly before a window)
+- **WHEN** the first-start path launches a native client that exits inside the
+  startup settle window (with an error, or cleanly before a window)
 - **THEN** the browser opens the loopback web client served by the host
 - **AND** the first-start path attaches no native observation to the host exit
+
+#### Scenario: reuse path clean exit is a successful forward
+
+- **WHEN** the reuse path launches a native client that exits 0 inside the
+  startup settle window (it forwarded the launch to the existing window)
+- **THEN** no browser is opened
+- **AND** only a spawn error or an error exit falls back to the browser
 
 #### Scenario: native window keeps running
 
