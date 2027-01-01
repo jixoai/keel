@@ -1,0 +1,63 @@
+# Evidence: keel-native-search-777 (#777)
+# Date: 2027-01-01T16:34:14Z
+# Base: origin/main @ 718dc3771
+
+## 1. gofmt -l internal/provider internal/servicehost
+```
+(exit=0, no output = clean)
+```
+
+## 2. go vet ./internal/provider/... ./internal/servicehost/...
+```
+(exit=0)
+```
+
+## 3. openspec validate keel-native-search-777 --strict
+```
+Change 'keel-native-search-777' is valid
+(exit=0)
+```
+
+## 4. git diff --check
+```
+(exit=0, no output = clean)
+```
+
+## 5. Focused tests (new behavior)
+```
+=== RUN   TestAnthropicDecoderNativeWebSearch
+--- PASS: TestAnthropicDecoderNativeWebSearch (0.00s)
+=== RUN   TestAnthropicDecoderNativeWebSearchError
+--- PASS: TestAnthropicDecoderNativeWebSearchError (0.00s)
+=== RUN   TestAnthropicDecoderNativeWebSearchUsageFallback
+--- PASS: TestAnthropicDecoderNativeWebSearchUsageFallback (0.00s)
+=== RUN   TestAnthropicDecoderNativeWebSearchUsageWinsNoDoubleCount
+--- PASS: TestAnthropicDecoderNativeWebSearchUsageWinsNoDoubleCount (0.00s)
+=== RUN   TestAnthropicDecoderNativeWebSearchFallbackBlockShapes
+=== RUN   TestAnthropicDecoderNativeWebSearchFallbackBlockShapes/error_result_counts
+=== RUN   TestAnthropicDecoderNativeWebSearchFallbackBlockShapes/truncated_stream_with_server_tool_use_only
+=== RUN   TestAnthropicDecoderNativeWebSearchFallbackBlockShapes/truncated_stream_with_result_block_only
+=== RUN   TestAnthropicDecoderNativeWebSearchFallbackBlockShapes/no_search_blocks_stays_zero
+=== RUN   TestAnthropicDecoderNativeWebSearchFallbackBlockShapes/server_tool_use_with_another_name_is_not_a_search
+--- PASS: TestAnthropicDecoderNativeWebSearchFallbackBlockShapes (0.00s)
+PASS
+ok  	github.com/jixoai/keel/internal/provider	0.152s
+=== RUN   TestModelServiceNativeWebSearchInheritedOnlyOnTenantModel
+--- PASS: TestModelServiceNativeWebSearchInheritedOnlyOnTenantModel (0.01s)
+=== RUN   TestModelServiceNativeWebSearchDefaultOnAndSelectionOff
+--- PASS: TestModelServiceNativeWebSearchDefaultOnAndSelectionOff (0.00s)
+=== RUN   TestModelServiceNativeWebSearchTenantSwitchDisables
+--- PASS: TestModelServiceNativeWebSearchTenantSwitchDisables (0.00s)
+=== RUN   TestModelServiceNativeWebSearchGatewayDefaultOff
+--- PASS: TestModelServiceNativeWebSearchGatewayDefaultOff (0.00s)
+PASS
+ok  	github.com/jixoai/keel/internal/servicehost	0.208s
+```
+
+## 6. Package tests
+```
+$ go test ./internal/provider/... -count=1
+ok  	github.com/jixoai/keel/internal/provider	0.226s
+$ go test ./internal/servicehost/... -count=1
+ok  	github.com/jixoai/keel/internal/servicehost	4.202s
+```
