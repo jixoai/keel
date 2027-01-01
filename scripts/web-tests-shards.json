@@ -82,6 +82,7 @@
       "src/ui/session-title.test.ts",
       "src/weights/board/manifest.test.ts",
       "src/weights/books/machines.test.ts",
+      "src/weights/settings/update-panel.tui.test.tsx",
       "src/weights/settings/weights.tui.test.tsx",
       "src/weights/workspace-chat/manifest.test.ts",
       "src/weights/workspace-chat/per-weight.machine.test.ts",
