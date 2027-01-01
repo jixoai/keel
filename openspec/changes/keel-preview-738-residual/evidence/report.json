@@ -1,10 +1,10 @@
 {
   "issue": "jixoai/keel#738 residual (P1-5, P1-6 keyboard, P2-10, P2-1 modal key isolation)",
-  "codeCommit": "60f41b518156edac07e92bd58d9dbd051b2fa85f",
-  "beforeCommit": "308ad37c655c5332ab278627961ce47c306144cf",
+  "codeCommit": "92abd792c7a6103c935452ac42201df28673cd72",
+  "beforeCommit": "0707e65c79135a1ce42399d3f56efd92e0700f7b",
   "builtFrom": {
-    "before": "clean origin/main 308ad37c6 packaged web/preview-app.tsx (bundle app.e0aba4a331.js)",
-    "after": "PR #776 code commit 60f41b518 packaged web/preview-app.tsx (bundle app.9c73fe19d8.js)"
+    "before": "clean origin/main 0707e65c7 packaged web/preview-app.tsx (bundle app.817a57ba10.js)",
+    "after": "PR #776 code commit 92abd792c packaged web/preview-app.tsx (bundle app.4cc9e6e8cc.js)"
   },
   "chromium": "chromium-1259 (Playwright chromium headless)",
   "checks": [
@@ -189,6 +189,16 @@
       "ok": true
     },
     {
+      "id": "P2-1-modal-open-escape-stays-100",
+      "expected": {
+        "before": "100%",
+        "after": "100%"
+      },
+      "before": "100%",
+      "after": "100%",
+      "ok": true
+    },
+    {
       "id": "P2-1-modal-open-ArrowDown-no-pan",
       "expected": {
         "before": "no move",
@@ -217,10 +227,20 @@
       "before": "100%",
       "after": "75%",
       "ok": true
+    },
+    {
+      "id": "P2-1-modal-close-rearms-escape-fit",
+      "expected": {
+        "before": "no fit (dead keys)",
+        "after": "fit overview (<100%)"
+      },
+      "before": "no fit (dead keys)",
+      "after": "fit overview (<100%)",
+      "ok": true
     }
   ],
-  "passed": 21,
-  "total": 21,
+  "passed": 23,
+  "total": 23,
   "raw": {
     "about": {
       "before": {
@@ -720,6 +740,15 @@
           "pct": "100%",
           "dialogs": 1
         },
+        "afterEscapeOpen": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 1
+        },
         "afterDown": {
           "transform": {
             "tx": -80,
@@ -755,6 +784,15 @@
           },
           "pct": "100%",
           "dialogs": 0
+        },
+        "rearmedEscape": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 0
         }
       },
       "after": {
@@ -770,6 +808,15 @@
           "dialogs": 1
         },
         "afterPlus": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 1
+        },
+        "afterEscapeOpen": {
           "transform": {
             "tx": -80,
             "ty": -9979,
@@ -812,6 +859,15 @@
             "scale": 0.75
           },
           "pct": "75%",
+          "dialogs": 0
+        },
+        "rearmedEscape": {
+          "transform": {
+            "tx": 472,
+            "ty": 20,
+            "scale": 0.035
+          },
+          "pct": "3%",
           "dialogs": 0
         }
       }

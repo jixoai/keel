@@ -42,13 +42,14 @@ text input or control keeps its own keys.
 While any modal, sheet or popup layer is open over the canvas — a forced
 `overlay=Dialog:open`, a card's contained Dialog/AlertDialog/Sheet or anchored
 popup bay, a page wrapper's canvas dialog, or a web-host top-layer
-dialog/listbox/menu — the canvas camera shortcuts MUST NOT fire. Closing the
-last layer MUST re-arm them; a focused text input keeps its keys.
+dialog/listbox/menu — the canvas camera shortcuts MUST NOT fire, including the
+`Escape`→fit path. Closing the last layer MUST re-arm them; a focused text
+input keeps its keys.
 
 #### Scenario: forced Dialog overlay holds and re-arms the camera keys
-- **WHEN** `?mode=canvas&overlay=Dialog:open` is open and the reviewer presses `=` or `ArrowDown`
-- **THEN** the camera stays at 100% and does not pan
-- **AND** closing the overlay through the toolbar state control re-arms `=` (100% → 120%) and `0` (→ 75%)
+- **WHEN** `?mode=canvas&overlay=Dialog:open` is open and the reviewer presses `=`, `Escape`, or `ArrowDown`
+- **THEN** the camera stays at 100%, does not fit or pan, and the focused Dialog card is not dropped
+- **AND** closing the overlay through the toolbar state control re-arms `=` (100% → 120%), `0` (→ 75%), and `Escape`→fit
 
 #### Scenario: popup listbox blocks camera keys
 - **WHEN** a Select popup listbox opened by a canvas card is visible and the reviewer presses `=`

@@ -1,7 +1,8 @@
 // #738 residual evidence: before = packaged `web/preview-app.tsx` from clean
-// origin/main (`308ad37c6`); after = packaged from PR #776 code head
-// (`60f41b518`), the commit recorded as `codeCommit` in report.json. Later
-// commits on the same PR touch only evidence/OpenSpec docs, never `web/`.
+// origin/main (`0707e65c7`, the rebased branch base, sg-v2.14.0 pin);
+// after = packaged from PR #776 code head (`92abd792c`), the commit recorded
+// as `codeCommit` in report.json. Later commits on the same PR touch only
+// evidence/OpenSpec docs, never `web/`.
 // The served `app.<hash>.js` bundle names are recorded so the report is bound
 // to the exact built artifact checked at capture time.
 // Real Chromium (chromium-1259) over loopback HTTP; each check is an explicit
@@ -19,8 +20,8 @@ const BEFORE = process.argv[2] || "http://127.0.0.1:13791/";
 const AFTER = process.argv[3] || "http://127.0.0.1:13792/";
 const OUT = process.argv[4] || "/private/tmp/keel-738-residual-evidence";
 
-const CODE_COMMIT = "60f41b518156edac07e92bd58d9dbd051b2fa85f";
-const BEFORE_COMMIT = "308ad37c655c5332ab278627961ce47c306144cf";
+const CODE_COMMIT = "92abd792c7a6103c935452ac42201df28673cd72";
+const BEFORE_COMMIT = "0707e65c79135a1ce42399d3f56efd92e0700f7b";
 const bundleOf = async (base) => {
   try {
     const html = await (await fetch(base)).text();
@@ -381,6 +382,10 @@ const modalCase = async (base, prefix, out) => {
   await page.keyboard.press("Equal");
   await page.waitForTimeout(400);
   const afterPlus = await read();
+  // Escape while the forced Dialog is open must not fit the camera (#746 review).
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+  const afterEscapeOpen = await read();
   await page.keyboard.press("ArrowDown");
   await page.waitForTimeout(400);
   const afterDown = await read();
@@ -394,9 +399,13 @@ const modalCase = async (base, prefix, out) => {
   await page.keyboard.press("0");
   await page.waitForTimeout(500);
   const rearmedZero = await read();
+  // Escape after close fits the camera (the world overview).
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(600);
+  const rearmedEscape = await read();
   await page.screenshot({ path: path.join(out, `${prefix}-p2-1-modal-closed.png`) });
   await ctx.close();
-  return { prefix, errs, initial, afterPlus, afterDown, afterClose, rearmedPlus, rearmedZero };
+  return { prefix, errs, initial, afterPlus, afterEscapeOpen, afterDown, afterClose, rearmedPlus, rearmedZero, rearmedEscape };
 };
 const modal = {};
 modal.before = await modalCase(BEFORE, "before", OUT);
@@ -414,10 +423,16 @@ record(
   modal.after.afterPlus.pct ?? "none",
 );
 record(
+  "P2-1-modal-open-escape-stays-100",
+  { before: "100%", after: "100%" },
+  modal.before.afterEscapeOpen.pct ?? "none",
+  modal.after.afterEscapeOpen.pct ?? "none",
+);
+record(
   "P2-1-modal-open-ArrowDown-no-pan",
   { before: "no move", after: "no move" },
-  modal.before.initial.transform?.ty === modal.before.afterDown.transform?.ty ? "no move" : "moved",
-  modal.after.afterPlus.transform?.ty === modal.after.afterDown.transform?.ty ? "no move" : "moved",
+  modal.before.afterEscapeOpen.transform?.ty === modal.before.afterDown.transform?.ty ? "no move" : "moved",
+  modal.after.afterEscapeOpen.transform?.ty === modal.after.afterDown.transform?.ty ? "no move" : "moved",
 );
 record(
   "P2-1-modal-close-rearms-plus",
@@ -430,6 +445,12 @@ record(
   { before: "100%", after: "75%" },
   modal.before.rearmedZero.pct ?? "none",
   modal.after.rearmedZero.pct ?? "none",
+);
+record(
+  "P2-1-modal-close-rearms-escape-fit",
+  { before: "no fit (dead keys)", after: "fit overview (<100%)" },
+  modal.before.rearmedEscape.pct === modal.before.rearmedZero.pct ? "no fit (dead keys)" : `fit ${modal.before.rearmedEscape.pct}`,
+  modal.after.rearmedEscape.pct !== modal.after.rearmedZero.pct && modal.after.rearmedEscape.pct !== "100%" ? "fit overview (<100%)" : `still ${modal.after.rearmedEscape.pct}`,
 );
 
 const report = {

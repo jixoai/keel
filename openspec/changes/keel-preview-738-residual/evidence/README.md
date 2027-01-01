@@ -1,16 +1,18 @@
 # keel-preview-738-residual evidence
 
-- **Before**: clean `origin/main` `308ad37c6` (`beforeCommit`
-  `308ad37c655c5332ab278627961ce47c306144cf`) packaged `web/preview-app.tsx`
-  (`cd web && nsh package --target web preview-app.tsx -o /tmp/keel-738-residual-before`).
-  Served bundle: `app.e0aba4a331.js`.
-- **After**: PR #776 code commit `60f41b518` (`codeCommit`
-  `60f41b518156edac07e92bd58d9dbd051b2fa85f`) packaged the same way to
-  `/private/tmp/keel-738-residual-after`. Served bundle: `app.9c73fe19d8.js`.
-  Later commits on this PR touch only `openspec/changes/` evidence/docs, never
-  `web/`, so the packaged code is identical to the final head.
+- **Before**: clean `origin/main` `0707e65c7` (`beforeCommit`
+  `0707e65c79135a1ce42399d3f56efd92e0700f7b`, the branch's rebased base
+  including sg-v2.14.0 pin bump) packaged `web/preview-app.tsx`
+  (`cd web && nsh package --target web preview-app.tsx -o /private/tmp/keel-738-before2`).
+  Served bundle: `app.817a57ba10.js`.
+- **After**: PR #776 code commit `92abd792c` (`codeCommit`
+  `92abd792c7a6103c935452ac42201df28673cd72`, includes the Escape→fit gate)
+  packaged the same way to `/private/tmp/keel-738-after2`. Served bundle:
+  `app.4cc9e6e8cc.js`. Later commits on this PR touch only
+  `openspec/changes/` evidence/docs, never `web/`, so the packaged code is
+  identical to the final head.
 - **Runner**: `capture.mjs` (Playwright `chromium-1259` headless, loopback
-  HTTP servers closed after capture), 22 PNGs + `report.json` (21/21 checks).
+  HTTP servers closed after capture), 22 PNGs + `report.json` (23/23 checks).
   No page errors on either side.
 - Screenshots: 1280×800 dark for P1-5/P1-6/P2-1, 390×844 dark for P2-10, each
   with before/after pairs (`before-*` / `after-*`).
@@ -35,13 +37,19 @@
 | P2-10 390 horizontal overflow | docW=winW=390 | docW=winW=390 |
 | P2-1 forced `overlay=Dialog:open` dialog count | 1 → 0 | 1 → 0 |
 | P2-1 `=` while Dialog open | 100% | 100% (held) |
+| P2-1 `Escape` while Dialog open | 100% | 100% (held; the delta-review bug: ungated key-up fit 100% → 4%) |
 | P2-1 `ArrowDown` while Dialog open | no move | no move |
 | P2-1 `=` after closing Dialog | 100% (dead keys) | 120% (re-armed) |
 | P2-1 `0` after closing Dialog | 100% | 75% (re-armed) |
+| P2-1 `Escape` after closing Dialog | no fit (dead keys) | fit overview (`3%`) |
 
-Note: the before column for P2-1 `=` while Dialog open reads 100% only because
-the base build has no app-level camera keymap at all (keys do nothing without
-a click). The round-1 PR head `2a5996c26` (which introduced the app-level
-keymap but not the layer hold) zooms 100% → 120% under the same forced overlay
-and 120% → 144% after close; the current head keeps 100% while open and
-re-arms to 120% / 75% after close.
+Note: the before column for P2-1 `=`/`Escape` while Dialog open reads 100%
+only because the base build has no app-level camera keymap at all (keys do
+nothing without a click). The round-1 PR head `2a5996c26` (which introduced the
+app-level keymap but not the layer hold) zooms 100% → 120% under the same
+forced overlay and 120% → 144% after close; and before the delta fix
+(`92abd792c`) Escape's key-up `onKeyUp` bypassed the gate, fitting 100% → 4%
+and dropping the focused Dialog card (verified in `escape-probe` on the
+pre-fix build and by `preview-canvas-overlay-keys.test.tsx` failing with
+`expected "4%" to be "100%"`). The current head keeps 100% while open and
+re-arms `=` 120%, `0` 75%, Escape→fit after close.

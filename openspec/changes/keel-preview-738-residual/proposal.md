@@ -77,15 +77,21 @@
    survives the async page-card mount, `+`/arrows/Reset work without a click,
    card-focus then Reset still works, a focused input keeps its keys); new
    `preview/preview-canvas-overlay-keys.test.tsx` (a forced `Dialog:open`
-   holds `=`/`ArrowDown` at 100% and closing re-arms `=`, `0`; layer holds are
-   counted and nested releases are safe).
+   holds `=`/`Escape`/`ArrowDown` at 100% and closing re-arms `=`, `0`, and
+   `Escape`→fit; layer holds are counted and nested releases are safe; the
+   key-up case runs on targets that deliver raw key input and skips on the
+   headless phone engine).
 5. **Evidence**: `evidence/report.json` + `evidence/capture.mjs` + 22
    before/after PNGs on the real packaged `web/preview-app.tsx` (before =
-   clean origin/main `308ad37c6` = `beforeCommit`, after = PR #776 code commit
-   `60f41b518` = `codeCommit`; bundles `app.e0aba4a331.js` and
-   `app.9c73fe19d8.js` recorded in the report), Chromium 1259: 21/21 checks
-   pass (16 from the first round + 5 modal-isolation checks). Later commits on
-   the PR touch only this evidence/OpenSpec folder, never `web/`.
+   clean origin/main `0707e65c7` = `beforeCommit`, the rebased branch base
+   including the sg-v2.14.0 pin bump; after = PR #776 code commit `92abd792c`
+   = `codeCommit`; bundles `app.817a57ba10.js` and `app.4cc9e6e8cc.js` recorded
+   in the report), Chromium 1259: 23/23 checks pass (16 from the first round +
+   5 modal-isolation + 2 Escape-fit checks). **Evidence is a local before/after
+   comparison of the packaged `web/preview-app.tsx` on Chromium 1259; no alpha
+   deploy and no re-run of the #738 vision script against a deployed bundle was
+   done.** Later commits on the PR touch only this evidence/OpenSpec folder,
+   never `web/`.
 6. **Review round (independent reviewer NO-MERGE on `2a5996c26`)**:
    - **P1 (CI `web-tests (b)` red, pre-existing flake, NOT caused by this PR)**:
      the timeout was `preview-canvas-full.test.tsx` step `app.layoutTree()`
@@ -106,15 +112,30 @@
      probe (`=` 100% under `Dialog:open`, 120% after close) and Playwright
      evidence (round-1 head `2a5996c26` zoomed 120% under the same overlay).
    - **P2-2 evidence binding**: `report.json` records `codeCommit`
-     (`60f41b518…`), `beforeCommit` (`308ad37c6…`) and the served bundle names;
-     screenshots/proposal/tasks counts aligned to 22 PNG / 21/21 checks.
+     (`92abd792c…`), `beforeCommit` (`0707e65c7…`) and the served bundle names;
+     screenshots/proposal/tasks counts aligned to 22 PNG / 23/23 checks.
    - **P3**: `weight-catalog.tsx` documents the Variant-only detection limit
      for re-selecting the same machine state (upstream
      `jixoai/nsh-solid-glass#215`); entry-switch reset covered by a TUI
      assertion.
-7. **Upstream**: filed `jixoai/nsh-solid-glass#215` (PreviewPanel Variant
+7. **Delta review round (NO-MERGE on `948cb7cec`, one P2 remaining)**:
+   - **P2-1 Escape→fit path**: `onKeyUp`'s `Escape` handler bypassed the layer
+     gate (the review caught a forced `Dialog:open` + Escape fitting 100% → 4%
+     and dropping the focused card). `components-canvas.tsx` routes `onKeyUp`
+     through `onCameraKeyUp`, which checks `previewLayerOpen()` before `fit()`;
+     `preview-canvas-overlay-keys.test.tsx` gains a key-up case (Escape keeps
+     100% / focused Dialog while open; after close Escape→fit runs; the case
+     fails on the ungated code with `expected "4%" to be "100%"` and is
+     skipped on the headless phone engine that delivers no key-up).
+   - **Rebase**: branch rebased onto `origin/main` `0707e65c7` (sg-v2.14.0 pin
+     bump; no conflicts), submodule updated to sg-v2.14.0 (`b28e166`), affected
+     suites and packages re-run at the new base.
+   - **P3 note**: evidence is explicitly a local packaged `preview-app.tsx`
+     before/after on Chromium 1259, not an alpha deploy (stated above).
+8. **Upstream**: filed `jixoai/nsh-solid-glass#215` (PreviewPanel Variant
    picker should sync the State tab to the variant's mapped state); Keel's
-   fix does not depend on it and needs no sg pin bump.
+   fix does not depend on it and needs no sg pin bump. The branch now sits on
+   main's sg-v2.14.0 pin (`0707e65c7`) and still does not edit the submodule.
 
 ## Capabilities
 
