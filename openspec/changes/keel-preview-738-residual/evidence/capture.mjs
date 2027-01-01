@@ -1,5 +1,9 @@
 // #738 residual evidence: before = packaged `web/preview-app.tsx` from clean
-// origin/main (`308ad37c6`); after = packaged from this branch's working tree.
+// origin/main (`308ad37c6`); after = packaged from PR #776 code head
+// (`60f41b518`), the commit recorded as `codeCommit` in report.json. Later
+// commits on the same PR touch only evidence/OpenSpec docs, never `web/`.
+// The served `app.<hash>.js` bundle names are recorded so the report is bound
+// to the exact built artifact checked at capture time.
 // Real Chromium (chromium-1259) over loopback HTTP; each check is an explicit
 // before/after assertion so a regression on either side fails the run.
 //
@@ -13,7 +17,20 @@ const { chromium } = require("playwright-core");
 const CHROME = "/Users/admin/Library/Caches/ms-playwright/chromium-1259/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
 const BEFORE = process.argv[2] || "http://127.0.0.1:13791/";
 const AFTER = process.argv[3] || "http://127.0.0.1:13792/";
-const OUT = process.argv[4] || "/private/tmp/keel-738-residual-evidence/clean";
+const OUT = process.argv[4] || "/private/tmp/keel-738-residual-evidence";
+
+const CODE_COMMIT = "60f41b518156edac07e92bd58d9dbd051b2fa85f";
+const BEFORE_COMMIT = "308ad37c655c5332ab278627961ce47c306144cf";
+const bundleOf = async (base) => {
+  try {
+    const html = await (await fetch(base)).text();
+    return html.match(/app\.[a-z0-9]+\.js/)?.[0] ?? null;
+  } catch {
+    return null;
+  }
+};
+const beforeBundle = await bundleOf(BEFORE);
+const afterBundle = await bundleOf(AFTER);
 
 const init = () => {
   localStorage.setItem("nsh:com.fde2e.keel:keel:locale", "zh-CN");
@@ -334,17 +351,100 @@ record(
   `${mob.after.rects.docW}=${mob.after.rects.winW}`,
 );
 
+// ---- P2-1: forced Dialog overlay holds the camera keys; close re-arms them ----
+const modalCase = async (base, prefix, out) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: "dark", locale: "zh-CN" });
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on("pageerror", (e) => errs.push(String(e).slice(0, 200)));
+  await page.addInitScript(init);
+  await page.goto(`${base}?mode=canvas&overlay=Dialog:open`, { waitUntil: "load", timeout: 60000 });
+  await page.waitForTimeout(3000);
+  const read = () => page.evaluate(() => {
+    const w = document.querySelector('[data-testid="canvas-world"]')?.parentElement;
+    let transform = null;
+    if (w) {
+      const p = getComputedStyle(w).transform;
+      if (p.startsWith("matrix(")) {
+        const m = p.slice(7, -1).split(",").map(Number);
+        transform = { tx: Math.round(m[4]), ty: Math.round(m[5]), scale: Math.round(m[0] * 1000) / 1000 };
+      }
+    }
+    return {
+      transform,
+      pct: [...document.querySelectorAll('[data-testid="canvas-toolbar"] *')].map((e) => (e.innerText || "").trim()).filter((x) => /^[0-9]+%$/.test(x))[0] ?? null,
+      dialogs: [...document.querySelectorAll('[role="dialog"],[role="alertdialog"],.nsh-modal')].length,
+    };
+  });
+  const initial = await read();
+  await page.screenshot({ path: path.join(out, `${prefix}-p2-1-modal-open.png`) });
+  await page.keyboard.press("Equal");
+  await page.waitForTimeout(400);
+  const afterPlus = await read();
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(400);
+  const afterDown = await read();
+  // Close the forced overlay through the toolbar state control.
+  await page.locator('[data-testid="canvas-overlay-state-closed"]').click();
+  await page.waitForTimeout(800);
+  const afterClose = await read();
+  await page.keyboard.press("Equal");
+  await page.waitForTimeout(500);
+  const rearmedPlus = await read();
+  await page.keyboard.press("0");
+  await page.waitForTimeout(500);
+  const rearmedZero = await read();
+  await page.screenshot({ path: path.join(out, `${prefix}-p2-1-modal-closed.png`) });
+  await ctx.close();
+  return { prefix, errs, initial, afterPlus, afterDown, afterClose, rearmedPlus, rearmedZero };
+};
+const modal = {};
+modal.before = await modalCase(BEFORE, "before", OUT);
+modal.after = await modalCase(AFTER, "after", OUT);
+record(
+  "P2-1-modal-dialog-present-then-gone",
+  { before: "1→0", after: "1→0" },
+  `${modal.before.initial.dialogs}→${modal.before.afterClose.dialogs}`,
+  `${modal.after.initial.dialogs}→${modal.after.afterClose.dialogs}`,
+);
+record(
+  "P2-1-modal-open-plus-stays-100",
+  { before: "100%", after: "100%" },
+  modal.before.afterPlus.pct ?? "none",
+  modal.after.afterPlus.pct ?? "none",
+);
+record(
+  "P2-1-modal-open-ArrowDown-no-pan",
+  { before: "no move", after: "no move" },
+  modal.before.initial.transform?.ty === modal.before.afterDown.transform?.ty ? "no move" : "moved",
+  modal.after.afterPlus.transform?.ty === modal.after.afterDown.transform?.ty ? "no move" : "moved",
+);
+record(
+  "P2-1-modal-close-rearms-plus",
+  { before: "100%", after: "120%" },
+  modal.before.rearmedPlus.pct ?? "none",
+  modal.after.rearmedPlus.pct ?? "none",
+);
+record(
+  "P2-1-modal-close-rearms-zero",
+  { before: "100%", after: "75%" },
+  modal.before.rearmedZero.pct ?? "none",
+  modal.after.rearmedZero.pct ?? "none",
+);
+
 const report = {
-  issue: "jixoai/keel#738 residual (P1-5, P1-6 keyboard, P2-10)",
+  issue: "jixoai/keel#738 residual (P1-5, P1-6 keyboard, P2-10, P2-1 modal key isolation)",
+  codeCommit: CODE_COMMIT,
+  beforeCommit: BEFORE_COMMIT,
   builtFrom: {
-    before: "clean origin/main 308ad37c6 packaged web/preview-app.tsx",
-    after: "working tree packaged web/preview-app.tsx",
+    before: `clean origin/main ${BEFORE_COMMIT.slice(0, 9)} packaged web/preview-app.tsx (bundle ${beforeBundle ?? "unknown"})`,
+    after: `PR #776 code commit ${CODE_COMMIT.slice(0, 9)} packaged web/preview-app.tsx (bundle ${afterBundle ?? "unknown"})`,
   },
   chromium: "chromium-1259 (Playwright chromium headless)",
   checks,
   passed: checks.filter((c) => c.ok).length,
   total: checks.length,
-  raw: { about, submit, failed, stateWin, deep, canvas: cv, mobile: mob },
+  raw: { about, submit, failed, stateWin, deep, canvas: cv, mobile: mob, modal },
   screenshots: fs.readdirSync(OUT).filter((name) => name.endsWith(".png")).sort(),
 };
 fs.writeFileSync(path.join(OUT, "report.json"), JSON.stringify(report, null, 2));

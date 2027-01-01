@@ -69,17 +69,50 @@
    (`weight-catalog.test.ts`); live TUI Variant-only tests for the generic
    face (`settings.about`) and the real adapter (`example.status-card`), plus
    the URL deep-link harness (`WeightPreview.test.tsx`,
-   `WeightAboutSyncHarness.tsx`, `WeightUrlSyncHarness.tsx`); narrow layout
-   390 assertions in `ComponentsPreviewShell.test.tsx` (host meets dock, no
-   fixed anchor, disjoint anchor/bay boxes, scrolled card above ramp); new
-   `preview/preview-canvas-keyboard.test.tsx` (initial focus survives the
-   async page-card mount, `+`/arrows/Reset work without a click, card-focus
-   then Reset still works, a focused input keeps its keys).
-5. **Evidence**: `evidence/report.json` + `evidence/capture.mjs` + 34
+   `WeightAboutSyncHarness.tsx`, `WeightUrlSyncHarness.tsx`) and an
+   entry-switch reset assertion (switching entries resets the remembered
+   pair); narrow layout 390 assertions in `ComponentsPreviewShell.test.tsx`
+   (host meets dock, no fixed anchor, disjoint anchor/bay boxes, scrolled card
+   above ramp); new `preview/preview-canvas-keyboard.test.tsx` (initial focus
+   survives the async page-card mount, `+`/arrows/Reset work without a click,
+   card-focus then Reset still works, a focused input keeps its keys); new
+   `preview/preview-canvas-overlay-keys.test.tsx` (a forced `Dialog:open`
+   holds `=`/`ArrowDown` at 100% and closing re-arms `=`, `0`; layer holds are
+   counted and nested releases are safe).
+5. **Evidence**: `evidence/report.json` + `evidence/capture.mjs` + 22
    before/after PNGs on the real packaged `web/preview-app.tsx` (before =
-   clean origin/main `308ad37c6`, after = this branch's working tree,
-   Chromium 1259): 16/16 checks pass.
-6. **Upstream**: filed `jixoai/nsh-solid-glass#215` (PreviewPanel Variant
+   clean origin/main `308ad37c6` = `beforeCommit`, after = PR #776 code commit
+   `60f41b518` = `codeCommit`; bundles `app.e0aba4a331.js` and
+   `app.9c73fe19d8.js` recorded in the report), Chromium 1259: 21/21 checks
+   pass (16 from the first round + 5 modal-isolation checks). Later commits on
+   the PR touch only this evidence/OpenSpec folder, never `web/`.
+6. **Review round (independent reviewer NO-MERGE on `2a5996c26`)**:
+   - **P1 (CI `web-tests (b)` red, pre-existing flake, NOT caused by this PR)**:
+     the timeout was `preview-canvas-full.test.tsx` step `app.layoutTree()`
+     over the unfiltered overview (~5.5k nodes). Evidence: base `308ad37c6`
+     fails identically at the same step under CPU load (58.8 s, "the host did
+     not take the step in 30 s"), base idle 3× 23–33 s; CI attempt 2 passed
+     32.1 s; locally branch layoutTree 5.9 s vs base 6.0 s. The check now
+     walks the layout tree on the Composites section (415 nodes) while the
+     overview counts stay asserted on the unfiltered overview: 5.1–5.3 s idle,
+     11.0 s under 10 CPU burners, all assertions kept.
+   - **P2-1 modal isolation**: app-level `notEditing` camera keys now check
+     `previewLayerOpen()` (`web/kit/preview/preview-layer.ts`): explicit
+     holds from forced overlay, contained card modals, anchored popup bay,
+     canvas overlay control and page-wrapper canvas modals (`useCanvasModal`),
+     plus a web-host DOM fallback (live dialog/alertdialog/.nsh-modal/
+     dialog[open], popup listbox/menu outside `canvas-root`). The keymap effect
+     re-arms when the last layer closes. Confirmed by TUI test, headless
+     probe (`=` 100% under `Dialog:open`, 120% after close) and Playwright
+     evidence (round-1 head `2a5996c26` zoomed 120% under the same overlay).
+   - **P2-2 evidence binding**: `report.json` records `codeCommit`
+     (`60f41b518…`), `beforeCommit` (`308ad37c6…`) and the served bundle names;
+     screenshots/proposal/tasks counts aligned to 22 PNG / 21/21 checks.
+   - **P3**: `weight-catalog.tsx` documents the Variant-only detection limit
+     for re-selecting the same machine state (upstream
+     `jixoai/nsh-solid-glass#215`); entry-switch reset covered by a TUI
+     assertion.
+7. **Upstream**: filed `jixoai/nsh-solid-glass#215` (PreviewPanel Variant
    picker should sync the State tab to the variant's mapped state); Keel's
    fix does not depend on it and needs no sg pin bump.
 
@@ -90,5 +123,6 @@
 - `ui-composition`: the preview-panel requirements gain (a) Variant-only pick
   rendering the variant's machine state while a State pick keeps tab
   priority, (b) canvas camera keys working from load without a background
-  click, and (c) the narrow-width anchor living inside the panel scroll
-  instead of pinning a fixed strip over the stage.
+  click, (c) an open modal/sheet/popup layer holding the camera keys and
+  re-arming them on close, and (d) the narrow-width anchor living inside the
+  panel scroll instead of pinning a fixed strip over the stage.

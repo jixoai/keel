@@ -1,8 +1,10 @@
 {
-  "issue": "jixoai/keel#738 residual (P1-5, P1-6 keyboard, P2-10)",
+  "issue": "jixoai/keel#738 residual (P1-5, P1-6 keyboard, P2-10, P2-1 modal key isolation)",
+  "codeCommit": "60f41b518156edac07e92bd58d9dbd051b2fa85f",
+  "beforeCommit": "308ad37c655c5332ab278627961ce47c306144cf",
   "builtFrom": {
-    "before": "clean origin/main 308ad37c6 packaged web/preview-app.tsx",
-    "after": "working tree packaged web/preview-app.tsx"
+    "before": "clean origin/main 308ad37c6 packaged web/preview-app.tsx (bundle app.e0aba4a331.js)",
+    "after": "PR #776 code commit 60f41b518 packaged web/preview-app.tsx (bundle app.9c73fe19d8.js)"
   },
   "chromium": "chromium-1259 (Playwright chromium headless)",
   "checks": [
@@ -165,10 +167,60 @@
       "before": "390=390",
       "after": "390=390",
       "ok": true
+    },
+    {
+      "id": "P2-1-modal-dialog-present-then-gone",
+      "expected": {
+        "before": "1→0",
+        "after": "1→0"
+      },
+      "before": "1→0",
+      "after": "1→0",
+      "ok": true
+    },
+    {
+      "id": "P2-1-modal-open-plus-stays-100",
+      "expected": {
+        "before": "100%",
+        "after": "100%"
+      },
+      "before": "100%",
+      "after": "100%",
+      "ok": true
+    },
+    {
+      "id": "P2-1-modal-open-ArrowDown-no-pan",
+      "expected": {
+        "before": "no move",
+        "after": "no move"
+      },
+      "before": "no move",
+      "after": "no move",
+      "ok": true
+    },
+    {
+      "id": "P2-1-modal-close-rearms-plus",
+      "expected": {
+        "before": "100%",
+        "after": "120%"
+      },
+      "before": "100%",
+      "after": "120%",
+      "ok": true
+    },
+    {
+      "id": "P2-1-modal-close-rearms-zero",
+      "expected": {
+        "before": "100%",
+        "after": "75%"
+      },
+      "before": "100%",
+      "after": "75%",
+      "ok": true
     }
   ],
-  "passed": 16,
-  "total": 16,
+  "passed": 21,
+  "total": 21,
   "raw": {
     "about": {
       "before": {
@@ -645,6 +697,124 @@
           "bottom": 832
         }
       }
+    },
+    "modal": {
+      "before": {
+        "prefix": "before",
+        "errs": [],
+        "initial": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 1
+        },
+        "afterPlus": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 1
+        },
+        "afterDown": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 1
+        },
+        "afterClose": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 0
+        },
+        "rearmedPlus": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 0
+        },
+        "rearmedZero": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 0
+        }
+      },
+      "after": {
+        "prefix": "after",
+        "errs": [],
+        "initial": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 1
+        },
+        "afterPlus": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 1
+        },
+        "afterDown": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 1
+        },
+        "afterClose": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 0
+        },
+        "rearmedPlus": {
+          "transform": {
+            "tx": -196,
+            "ty": -12021,
+            "scale": 1.2
+          },
+          "pct": "120%",
+          "dialogs": 0
+        },
+        "rearmedZero": {
+          "transform": {
+            "tx": 24,
+            "ty": 24,
+            "scale": 0.75
+          },
+          "pct": "75%",
+          "dialogs": 0
+        }
+      }
     }
   },
   "screenshots": [
@@ -655,6 +825,8 @@
     "after-p1-5-url-deeplink.png",
     "after-p1-6-canvas-after-keys.png",
     "after-p1-6-canvas-initial.png",
+    "after-p2-1-modal-closed.png",
+    "after-p2-1-modal-open.png",
     "after-p2-10-mobile390-scrolled.png",
     "after-p2-10-mobile390.png",
     "before-p1-5-example-state-loading-tab-wins.png",
@@ -664,6 +836,8 @@
     "before-p1-5-url-deeplink.png",
     "before-p1-6-canvas-after-keys.png",
     "before-p1-6-canvas-initial.png",
+    "before-p2-1-modal-closed.png",
+    "before-p2-1-modal-open.png",
     "before-p2-10-mobile390-scrolled.png",
     "before-p2-10-mobile390.png"
   ]

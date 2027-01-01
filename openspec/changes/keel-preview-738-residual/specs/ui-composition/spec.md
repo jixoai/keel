@@ -37,6 +37,23 @@ text input or control keeps its own keys.
 - **WHEN** the canvas search input has focus and the reviewer types `=`
 - **THEN** the input receives `=` and the camera scale does not change
 
+### Requirement: An open modal layer holds the canvas camera shortcuts
+
+While any modal, sheet or popup layer is open over the canvas — a forced
+`overlay=Dialog:open`, a card's contained Dialog/AlertDialog/Sheet or anchored
+popup bay, a page wrapper's canvas dialog, or a web-host top-layer
+dialog/listbox/menu — the canvas camera shortcuts MUST NOT fire. Closing the
+last layer MUST re-arm them; a focused text input keeps its keys.
+
+#### Scenario: forced Dialog overlay holds and re-arms the camera keys
+- **WHEN** `?mode=canvas&overlay=Dialog:open` is open and the reviewer presses `=` or `ArrowDown`
+- **THEN** the camera stays at 100% and does not pan
+- **AND** closing the overlay through the toolbar state control re-arms `=` (100% → 120%) and `0` (→ 75%)
+
+#### Scenario: popup listbox blocks camera keys
+- **WHEN** a Select popup listbox opened by a canvas card is visible and the reviewer presses `=`
+- **THEN** the camera scale does not change until the popup closes
+
 ### Requirement: Narrow anchor never covers the preview stage
 
 At narrow widths (<520px, the sg picker compact breakpoint) the selected-entry

@@ -16,8 +16,15 @@
   - [x] 4.2 `WeightPreview.test.tsx`: generic face `settings.about` variant-only loading → loading then offline; real adapter `example.status-card` variant-only submitting/failed; URL `?variant=submitting&state=loading` harness.
   - [x] 4.3 `ComponentsPreviewShell.test.tsx`: 390 narrow branch (host meets dock, no fixed anchor, anchor box disjoint from bay/panel, anchor reserved dock clearance, scrolled card above ramp); existing ≥520 assertions unchanged.
   - [x] 4.4 `preview/preview-canvas-keyboard.test.tsx`: initial focus survives async page-card mount, `+`/arrows work with no click, card focus + `0` Reset, focused input keeps `=`.
-- [x] 5. Evidence + gates
-  - [x] 5.1 `evidence/capture.mjs` + `evidence/report.json` + 34 PNGs: before (clean origin/main `308ad37c6` package) vs after (working tree package) on Chromium 1259; 16/16 checks.
-  - [x] 5.2 Gates: `cd web && nsh check`; `cd web/kit && nsh check`; `gen-weight-registry.mjs --check`; `gen-weight-renderers.mjs --check`; `web/kit/gen-registry.mjs --check`; `preview-boundary.mjs`; `i18n-lint.mjs`; `site/scripts/check-citations.mjs`; targeted TUI suites.
-  - [x] 5.3 Change validates `openspec validate keel-preview-738-residual --strict` (WARNINGs fatal).
-  - [x] 5.4 Process cleanup: loopback serve nodes + Playwright Chromium closed; `pgrep` leftover evidence recorded.
+  - [x] 4.5 `preview/preview-canvas-overlay-keys.test.tsx`: forced `Dialog:open` holds `=`/`ArrowDown` at 100%, closing re-arms `=` (120%) and `0` (75%); layer holds count nested releases.
+  - [x] 4.6 `WeightPreview.test.tsx`: entry-switch reset assertion (switch entries resets the remembered variant/state pair).
+- [x] 5. Review round (independent reviewer NO-MERGE on `2a5996c26`)
+  - [x] 5.1 P1 CI flake triage: root cause = `preview-canvas-full` `layoutTree()` over ~5.5k overview nodes at nsh's 30 s step timeout on a loaded runner; base `308ad37c6` fails identically under CPU load (58.8 s), base idle 23–33 s, branch layoutTree 5.9 s vs base 6.0 s; CI attempt 2 green 32.1 s; test now walks the Composites section (415 nodes) with all assertions kept: 5.1–5.3 s idle, 11.0 s under 10 burners.
+  - [x] 5.2 P2-1 `preview/preview-layer.ts` + holds in `components-canvas.tsx`, `app-pages-preview.tsx`; keymap checks `previewLayerOpen()`, re-arms on close; DOM fallback for host dialogs/popups; verified by TUI test, headless probe and Playwright evidence (round-1 head zoomed 120% under forced overlay).
+  - [x] 5.3 P2-2 evidence binding: `report.json` records `codeCommit` (`60f41b518…`), `beforeCommit` (`308ad37c6…`), bundle names; 22 PNGs, 21/21 checks; README/proposal/tasks aligned.
+  - [x] 5.4 P3: `weight-catalog.tsx` documents the Variant-only re-select limit (upstream #215); entry-switch reset assertion added.
+- [x] 6. Evidence + gates
+  - [x] 6.1 `evidence/capture.mjs` + `evidence/report.json` + 22 PNGs: before (clean origin/main `308ad37c6` package) vs after (PR #776 code commit `60f41b518` package) on Chromium 1259; 21/21 checks.
+  - [x] 6.2 Gates: `cd web && nsh check`; `cd web/kit && nsh check`; `gen-weight-registry.mjs --check`; `gen-weight-renderers.mjs --check`; `web/kit/gen-registry.mjs --check`; `preview-boundary.mjs`; `i18n-lint.mjs`; `site/scripts/check-citations.mjs`; targeted TUI suites; `web-tests-shards --check`.
+  - [x] 6.3 Change validates `openspec validate keel-preview-738-residual --strict` (WARNINGs fatal).
+  - [x] 6.4 Process cleanup: loopback serve nodes + Playwright Chromium closed; `pgrep` leftover evidence recorded.
