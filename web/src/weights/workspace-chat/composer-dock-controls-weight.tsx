@@ -9,7 +9,7 @@
 // number. Geometry: one row inside the composer dock (above the input shell,
 // never inside the single-row `ComposerFooter`), widths from named column
 // tokens, every press target uses the touch floor through `touchTargetStyle`.
-import { effect, Text, View } from "nsh";
+import { effect, Text, View, type TextStyle } from "nsh";
 import { t } from "nsh/i18n";
 import { isMobile } from "./responsive";
 import { store } from "../../data/store";
@@ -54,19 +54,13 @@ import {
   createDerivedController,
 } from "./runtime";
 import { ComposerModelControl } from "./model-picker-weight";
+import { composerDockLayout } from "./composer-dock-layout";
 
 const touch = () => isMobile();
 
-/** The context readout's own width: the scope-label column role (150 px)
- * holds `1.6k / 128k` beside the percentage and the meter beside `剩余` without
- * wrapping, and still fits the 390 composer beside the model and access
- * controls (44 + 8 + 150 + 8 + 64 = 274 <= 308). A narrow composer (768's
- * 289 px column, whose controls row is 263 px: 44 + 8 + 132 + 8 + 64 = 256)
- * steps down to the account-scope role so the three controls never overflow
- * the shell. */
-const CONTEXT_READOUT_WIDTH_PX = column.scopeWide;
-const CONTEXT_READOUT_NARROW_PX = column.scope;
-const NARROW_COMPOSER_MAX_WIDTH_PX = 320;
+/** The context readout's error line width: the scope-label column role holds
+ * the access-mode server message without touching the row edge. */
+const CONTEXT_ERROR_WIDTH_PX = column.scopeWide;
 
 /** The effective model of the open session: the session's own selection else
  * the tenant default, resolved against the registry views. */
@@ -128,79 +122,96 @@ const contextAria = (facts: ComposerContextFacts): string => {
 };
 
 /** The context-capacity readout: used / window, percent, a kit Progress meter
- * and remaining; an honest `—` when a fact is unknown. Two compact lines so it
- * sits inside the composer's own header row. */
-export function ComposerContextReadout() {
+ * and remaining; an honest `—` when a fact is unknown. `layout="stacked"` is
+ * the narrow dock band (two compact lines, value + percent on the first and
+ * meter + remaining on the second); `layout="inline"` is one usage line —
+ * value, a flexible meter, percent and remaining adjacent — so the dock row
+ * never splits its facts across unrelated lines (issue #775). Sized by the
+ * dock tier: the free band between the model control and the access mode. */
+export function ComposerContextReadout(props: { layout?: "stacked" | "inline"; width?: "fill" | number } = {}) {
   const facts = (): ComposerContextFacts => composerContextFactsOf();
   const controller = createDerivedController(contextMachine, () => composerContextStateOf(facts()));
   const state = (): ComposerContextState => controller.state();
   const meter = () => composerContextMeter(facts());
   const reason = () => contextExplain(facts());
   const aria = () => contextAria(facts());
+  const stacked = () => (props.layout ?? composerDockLayout(composerWidth()).contextLayout) === "stacked";
+  const width = () => props.width ?? composerDockLayout(composerWidth()).contextWidth;
+  // The dock row always gives the block the free band between the model
+  // control and the access mode (`fill`); a caller may still pin a fixed
+  // width for a harness. The inline line's meter is `flex:1` inside this box.
+  const blockStyle = () =>
+    width() === "fill"
+      ? { flex: 1, minWidth: 0 }
+      : { width: width() as number, flexShrink: 0 };
+  const valueText = () => `${formatTokens(meter()!.used)} / ${formatTokens(meter()!.window)}`;
+  const percentText = () => `${meter()!.percent}%`;
+  const remainingText = () => t("composer.context.remaining", { tokens: formatTokens(meter()!.remaining) });
+  const valueStyle = (): TextStyle => ({ fontSize: typeScale.sm, color: color.foreground, fontVariant: ["tabular-nums"], numberOfLines: 1 });
+  const mutedStyle = (): TextStyle => ({ fontSize: typeScale.xs, color: color.mutedForeground, fontVariant: ["tabular-nums"], numberOfLines: 1 });
   return (
-    <Tooltip content={aria()}>
-      <View
-        testID="composer-context"
-        accessibilityLabel={aria()}
-        accessibilityDescription={state() === "unknown" ? reason() : undefined}
-        style={{
-          width: composerWidth() > 0 && composerWidth() < NARROW_COMPOSER_MAX_WIDTH_PX ? CONTEXT_READOUT_NARROW_PX : CONTEXT_READOUT_WIDTH_PX,
-          flexShrink: 0,
-          gap: space.xs,
-          justifyContent: "center",
-        }}
-      >
-        <If when={state() === "loading"}>
-          <Text
-            testID="composer-context-loading"
-            style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1 }}
-          >
-            {t("composer.context.loading")}
-          </Text>
-        </If>
-        <If when={state() === "known"}>
-          <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: space.xs }}>
+    // The layout box is the outer View, not the Tooltip wrapper: a row's flex
+    // child is its direct child, and Tooltip renders its own wrapper Views, so
+    // a `flex:1` on the inner View would never grow (issue #775 geometry).
+    <View
+      testID="composer-context"
+      accessibilityLabel={aria()}
+      accessibilityDescription={state() === "unknown" ? reason() : undefined}
+      style={{ ...blockStyle(), justifyContent: "center" }}
+    >
+      <Tooltip content={aria()}>
+        <View style={{ gap: space.xs, justifyContent: "center" }}>
+          <If when={state() === "loading"}>
             <Text
-              testID="composer-context-value"
-              style={{ fontSize: typeScale.sm, color: color.foreground, fontVariant: ["tabular-nums"], numberOfLines: 1 }}
+              testID="composer-context-loading"
+              style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1 }}
             >
-              {`${formatTokens(meter()!.used)} / ${formatTokens(meter()!.window)}`}
+              {t("composer.context.loading")}
             </Text>
-            <Text
-              testID="composer-context-percent"
-              style={{ fontSize: typeScale.xs, color: color.mutedForeground, fontVariant: ["tabular-nums"], numberOfLines: 1 }}
-            >
-              {`${meter()!.percent}%`}
-            </Text>
-          </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-            <View style={{ flex: 1, minWidth: 0, justifyContent: "center" }}>
-              <Progress testID="composer-context-meter" value={meter()!.ratio} label={aria()} />
+          </If>
+          <If when={state() === "known"}>
+            <If when={stacked()}>
+              <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: space.xs }}>
+                <Text testID="composer-context-value" style={valueStyle()}>{valueText()}</Text>
+                <Text testID="composer-context-percent" style={mutedStyle()}>{percentText()}</Text>
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
+                <View style={{ flex: 1, minWidth: 0, justifyContent: "center" }}>
+                  <Progress testID="composer-context-meter" value={meter()!.ratio} label={aria()} />
+                </View>
+                <Text testID="composer-context-remaining" style={mutedStyle()}>{remainingText()}</Text>
+              </View>
+            </If>
+            <If when={!stacked()}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                <Text testID="composer-context-value" style={valueStyle()}>{valueText()}</Text>
+                <View style={{ flex: 1, minWidth: 0, justifyContent: "center" }}>
+                  <Progress testID="composer-context-meter" value={meter()!.ratio} label={aria()} />
+                </View>
+                <Text testID="composer-context-percent" style={mutedStyle()}>{percentText()}</Text>
+                <Text testID="composer-context-remaining" style={mutedStyle()}>{remainingText()}</Text>
+              </View>
+            </If>
+          </If>
+          <If when={state() === "unknown"}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+              <Text
+                testID="composer-context-value"
+                style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1 }}
+              >
+                —
+              </Text>
+              <Text
+                testID="composer-context-unknown"
+                style={{ flexShrink: 1, minWidth: 0, fontSize: typeScale.xs, color: color.mutedForeground, numberOfLines: 1 }}
+              >
+                {reason()}
+              </Text>
             </View>
-            <Text
-              testID="composer-context-remaining"
-              style={{ fontSize: typeScale.xs, color: color.mutedForeground, fontVariant: ["tabular-nums"], numberOfLines: 1 }}
-            >
-              {t("composer.context.remaining", { tokens: formatTokens(meter()!.remaining) })}
-            </Text>
-          </View>
-        </If>
-        <If when={state() === "unknown"}>
-          <Text
-            testID="composer-context-value"
-            style={{ fontSize: typeScale.sm, color: color.mutedForeground, numberOfLines: 1 }}
-          >
-            —
-          </Text>
-          <Text
-            testID="composer-context-unknown"
-            style={{ fontSize: typeScale.xs, color: color.mutedForeground, numberOfLines: 1 }}
-          >
-            {reason()}
-          </Text>
-        </If>
-      </View>
-    </Tooltip>
+          </If>
+        </View>
+      </Tooltip>
+    </View>
   );
 }
 
@@ -423,7 +434,7 @@ export function ComposerAccessModeControl() {
       <If when={!!errorText()}>
         <Text
           testID="composer-access-mode-error"
-          style={{ width: CONTEXT_READOUT_WIDTH_PX, numberOfLines: 3, fontSize: typeScale.xs, color: color.danger }}
+          style={{ width: CONTEXT_ERROR_WIDTH_PX, numberOfLines: 3, fontSize: typeScale.xs, color: color.danger }}
         >
           {errorText()}
         </Text>
@@ -434,7 +445,20 @@ export function ComposerAccessModeControl() {
 
 /** The dock controls row: model, context capacity and access mode, placed
  * inside the composer dock above the input shell (the single-row narrow
- * `ComposerFooter` geometry stays untouched). */
+ * `ComposerFooter` geometry stays untouched). The row adapts to the composer's
+ * measured width in three tiers (composer-dock-layout.ts, issue #775):
+ *
+ *   · narrow: one compact row, icon-only model, the context block filling the
+ *     middle as a stacked two-line readout, access mode at the end;
+ *   · mid: two rows — model + access mode on the first (space-between), the
+ *     inline usage line filling the second;
+ *   · wide: one balanced row — model at the start, the inline usage line
+ *     filling the middle (its meter absorbs the free width), access mode at
+ *     the end.
+ *
+ * No tier keeps the old `flex:1` spacer between the model and the context
+ * block: that spacer was what opened the huge empty gap at mid widths and
+ * pushed the three controls into unrelated corners. */
 export function ComposerDockControls() {
   // The registry answers the effective model's declared contextWindow; load it
   // on the first open session (the picker shares the same read). The load is
@@ -448,24 +472,64 @@ export function ComposerDockControls() {
     if (!store.hasLiveTransport()) return;
     void store.loadRegistry();
   });
-  const wide = () => composerWidth() > 0 && composerWidth() >= column.scope * 3;
+  const layout = () => composerDockLayout(composerWidth());
+  const narrow = () => layout().tier === "narrow";
+  const mid = () => layout().tier === "mid";
   return (
     <View
       testID="composer-dock-controls"
       style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: space.md,
-        flexWrap: "nowrap",
+        flexDirection: "column",
+        alignItems: "stretch",
+        gap: narrow() ? 0 : space.sm,
         minHeight: rowHeight.compact,
       }}
     >
-      <ComposerModelControl iconOnly={!wide()} />
-      <View style={{ flex: 1, minWidth: 0 }} />
-      <ComposerContextReadout />
-      <View style={{ flexShrink: 0, alignItems: "flex-end" }}>
-        <ComposerAccessModeControl />
-      </View>
+      <If when={narrow()}>
+        <View
+          testID="composer-dock-row"
+          style={{ alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: rowHeight.compact }}
+        >
+          <View style={{ flexShrink: 0 }}>
+            <ComposerModelControl iconOnly={true} />
+          </View>
+          <ComposerContextReadout layout="stacked" width="fill" />
+          <View style={{ flexShrink: 0, alignItems: "flex-end" }}>
+            <ComposerAccessModeControl />
+          </View>
+        </View>
+      </If>
+      <If when={mid()}>
+        <View
+          testID="composer-dock-row"
+          style={{ flexDirection: "column", gap: space.sm }}
+        >
+          <View
+            testID="composer-dock-row-top"
+            style={{ alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md, minHeight: rowHeight.compact }}
+          >
+            <ComposerModelControl iconOnly={false} />
+            <View style={{ flexShrink: 0, alignItems: "flex-end" }}>
+              <ComposerAccessModeControl />
+            </View>
+          </View>
+          <ComposerContextReadout layout="inline" width="fill" />
+        </View>
+      </If>
+      <If when={!narrow() && !mid()}>
+        <View
+          testID="composer-dock-row"
+          style={{ alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: space.md, minHeight: rowHeight.compact }}
+        >
+          <View style={{ flexShrink: 1, minWidth: 0 }}>
+            <ComposerModelControl iconOnly={false} />
+          </View>
+          <ComposerContextReadout layout="inline" width="fill" />
+          <View style={{ flexShrink: 0, alignItems: "flex-end" }}>
+            <ComposerAccessModeControl />
+          </View>
+        </View>
+      </If>
     </View>
   );
 }

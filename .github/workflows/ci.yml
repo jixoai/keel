@@ -827,6 +827,14 @@ jobs:
         # "windows" | "macos"` and window state are honoured. It fails on the
         # old shell.ts (`expected [] to equal ["main"]`).
         run: cd web && nsh test src/desktop/shell.test.tsx
+      - name: headless composer dock layout gate (extras)
+        # #775: composer-dock-layout-geometry.test.tsx is the pixel/geometry
+        # gate for the adaptive composer dock row (narrow one-row at 390/768,
+        # mid two-row at 480/1024, wide one-row at 1280; widest access label
+        # 完全访问 fits every tier; the 281 px mid void is gone). The TUI
+        # shards self-skip its cases, so run it headless once so the gate has
+        # teeth in CI (it fails on base 308ad37c6).
+        run: cd web && nsh test src/screens/composer-dock-layout-geometry.test.tsx
 
   kit:
     # Issue #445: `web/tsconfig.json` excludes `kit/**` (it must never pull the
