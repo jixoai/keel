@@ -136,6 +136,16 @@
    picker should sync the State tab to the variant's mapped state); Keel's
    fix does not depend on it and needs no sg pin bump. The branch now sits on
    main's sg-v2.14.0 pin (`0707e65c7`) and still does not edit the submodule.
+   **Follow-up `chore-sg-v2.14.1-bump` (#770, PR with the pin bump to
+   `sg-v2.14.1`, PR #216 / issue #215):** sg now ships the additive
+   `syncStateToVariant?: boolean` (default `false`) + `previewVariantState`;
+   `ComponentsPreview.tsx` passes `syncStateToVariant`, so a Weight Variant
+   pick sets `variantId` and `stateId` to the mapped tab in one update and
+   `WeightPreview.test.tsx` asserts the synced State tab. Keel's
+   `resolveWeightSelection`/`isVariantOnlyChange` stay as the fallback for
+   unmapped/undeclared states and pins without the sync; the
+   re-select-the-same-variant limit remains because nsh's Select reports
+   `onChange` only for a value change.
 
 ## Capabilities
 

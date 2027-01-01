@@ -58,22 +58,20 @@ test("TUI: switching the State picker renders the mapped machine state through t
   expect(app.shows("id:weight-example-status-card-reset")).toBe(false);
   // The metadata keeps the full machine-state → panel-tab mapping.
   expect(app.texts().join("\n")).toContain("submitting→loading");
-  // Selecting an explicit machine-state variant and returning the tab to the
-  // tab that variant maps to renders that chosen state (not a default one):
-  // confirmed maps to default, so the real card reads 已确认.
+  // Selecting an explicit machine-state variant renders that chosen state (not
+  // a default one). Since sg-v2.14.1 syncStateToVariant moves the State tab to
+  // the variant's mapped state on the same update (#215): confirmed maps to
+  // default, so the real card reads 已确认 without an extra State pick.
   await app.press("id:preview-panel-variant-picker-select");
   await app.press("text:confirmed → default");
-  await app.press("id:preview-panel-state-picker-select");
-  await app.press("text:default");
   await app.waitUntil(() => app.shows("id:weight-example-status-card-reset"), { timeout: 5000 });
   await app.waitUntil(() => app.texts().join("\n").includes("example.status-card: confirmed"), { timeout: 5000 });
   expect(app.texts().join("\n")).toContain("confirmed → default · default");
-  // A failed machine state maps to error: the real StatusCard shows its own
-  // failed face (destructive alert + 失败 badge).
+  // A failed machine state maps to error: the variant pick syncs the State tab
+  // to `error` as well; the real StatusCard shows its own failed face
+  // (destructive alert + 失败 badge).
   await app.press("id:preview-panel-variant-picker-select");
   await app.press("text:failed → error");
-  await app.press("id:preview-panel-state-picker-select");
-  await app.press("text:error");
   await app.waitUntil(() => app.shows("id:weight-example-status-card-error"), { timeout: 5000 });
   expect(app.texts().join("\n")).toContain("example.status-card: failed");
   // The tab mapping still wins for a tab whose mapped state differs from the
@@ -142,11 +140,12 @@ test("TUI: an unknown ?entry= deep link shows a visible notice and falls back to
   expect(app.shows("id:preview-panel-bay")).toBe(true);
 });
 
-test("TUI: a Variant-only pick renders that variant's machine state (settings.about loading → loading with the State tab still default)", async () => {
-  // #738 P1-5: sg's PreviewPanel Variant picker only moves `variantId`; the
-  // State tab stays `default`. The Weight renderer diffs the (variant, state)
-  // pair and renders the newly picked variant's machine state; a State pick
-  // afterwards keeps tab priority.
+test("TUI: a Variant-only pick renders that variant's machine state (settings.about loading → loading with the State tab synced to loading)", async () => {
+  // #738 P1-5 + sg-v2.14.1 #215: the Weight catalog's variants carry their
+  // machine state's mapped tab as `props.previewState`, and ComponentsPreview
+  // passes `syncStateToVariant`; picking a Variant sets `variantId` and
+  // `stateId` to the mapped tab in one update. The renderer's pair diff stays
+  // as the fallback for unmapped variants and pins without the sync.
   const app = await open("./WeightAboutSyncHarness.tsx", { width: 1440, height: 900, locale: "zh-CN", localeSettings: { languages: ["zh-CN"] } });
   await app.waitFor("id:weight-generic-settings.about", { timeout: 10_000 });
   const page = () => app.texts().join("\n");
@@ -154,20 +153,24 @@ test("TUI: a Variant-only pick renders that variant's machine state (settings.ab
   expect(page()).toContain("online → default");
   expect(page()).toContain("状态机状态 online");
   expect(page()).not.toContain("状态机状态 loading");
-  // The Variant-only pick: loading → loading. The State tab stays `default`
-  // (sg's picker is unchanged), yet the bay renders the loading machine state
-  // and its effective panel state is the mapped tab `loading`.
+  // The Variant pick: loading → loading. sg's syncStateToVariant moves the State
+  // tab to the mapped `loading` as well (the label chip reads `loading →
+  // loading · loading`, not `· default`), and the bay renders the loading
+  // machine state.
   await app.press("id:preview-panel-variant-picker-select");
   await app.press("text:loading → loading");
   await app.waitUntil(() => page().includes("状态机状态 loading"), { timeout: 5000 });
   const afterVariant = page();
   expect(afterVariant).toContain("loading → loading");
+  expect(afterVariant).toContain("loading → loading · loading");
   expect(afterVariant).toContain("状态机状态 loading · PreviewPanel 态 loading · 映射 loading");
   expect(afterVariant).not.toContain("状态机状态 online");
-  // A second Variant-only pick (offline → disabled) renders offline.
+  // A second Variant pick (offline → disabled) renders offline and moves the
+  // State tab to the mapped `disabled`.
   await app.press("id:preview-panel-variant-picker-select");
   await app.press("text:offline → disabled");
   await app.waitUntil(() => page().includes("状态机状态 offline"), { timeout: 5000 });
+  expect(page()).toContain("offline → disabled · disabled");
   expect(page()).toContain("状态机状态 offline · PreviewPanel 态 disabled · 映射 disabled");
   // A State pick keeps tab priority: the stale `offline` variant does not map
   // to `error`, so the machine state that maps to `error` renders.
@@ -190,10 +193,10 @@ test("TUI: a Variant-only pick renders that variant's machine state (settings.ab
   expect(page()).not.toContain("状态机状态 error");
 });
 
-test("TUI: a Variant-only pick renders the real adapter's machine state (example.status-card submitting → loading with the State tab still default)", async () => {
-  // #738 P1-5 on the real production adapter: the State picker path is already
-  // covered above; this proves the Variant picker now follows through the real
-  // StatusCard adapter and the State pick still wins afterwards.
+test("TUI: a Variant-only pick renders the real adapter's machine state (example.status-card submitting → loading with the State tab synced to loading)", async () => {
+  // #738 P1-5 on the real production adapter, with sg-v2.14.1
+  // syncStateToVariant moving the State tab: both pickers follow the chosen
+  // StatusCard machine state, and a State pick still wins afterwards.
   const app = await harness();
   await app.waitFor("id:weight-example-status-card");
   const page = () => app.texts().join("\n");
@@ -201,14 +204,17 @@ test("TUI: a Variant-only pick renders the real adapter's machine state (example
   await app.press("id:preview-panel-variant-picker-select");
   await app.press("text:submitting → loading");
   await app.waitUntil(() => page().includes("example.status-card: submitting"), { timeout: 5000 });
+  expect(page()).toContain("submitting → loading · loading");
   expect(app.shows("id:weight-example-status-card-submit")).toBe(false);
-  // The variant pick also renders failed immediately (tab still default).
+  // The variant pick also renders failed immediately and syncs the State tab
+  // to `error`.
   await app.press("id:preview-panel-variant-picker-select");
   await app.press("text:failed → error");
   await app.waitUntil(() => app.shows("id:weight-example-status-card-error"), { timeout: 5000 });
   expect(page()).toContain("example.status-card: failed");
-  // State pick still wins over a stale variant: loading with failed selected
-  // renders submitting.
+  expect(page()).toContain("failed → error · error");
+  // State pick still wins over a stale variant: switching the State tab to
+  // loading with failed selected resolves the submitting machine state.
   await app.press("id:preview-panel-state-picker-select");
   await app.press("text:loading");
   await app.waitUntil(() => !app.shows("id:weight-example-status-card-error") && page().includes("example.status-card: submitting"), { timeout: 5000 });

@@ -739,6 +739,8 @@ function Harness() {
       activeId={store.route()}
       onNavigate={navigatePrimaryNav}
       brand={{ name: "Keel", logo: <KeelMark size={24} /> }}
+      // Owner 2027-01-01: top-bar LOGO only (sg-v2.14.1 draws the brand in the
+      // main toolbar row on every mode, never in the sidebar pane/body).
       brandMode="logo"
       title={appRouteTitle()}
       headerMeta={<AppHeaderMeta />}

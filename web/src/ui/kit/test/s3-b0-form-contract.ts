@@ -1,7 +1,7 @@
 // S3 B0.4 form contract matrix (keel-sg-component-migration B0.4) as data.
 //
-// One row per B2 form component: the Keel legacy API, the pinned sg-v2.14.0
-// target (audited on sg-v1.8.1; sg-v1.10.1/sg-v1.11.0/sg-v1.11.1/sg-v2.1.0/sg-v2.1.1/sg-v2.2.0/sg-v2.3.0/sg-v2.4.0/sg-v2.4.1/sg-v2.4.2/sg-v2.9.1/sg-v2.9.3/sg-v2.9.5/sg-v2.9.6/sg-v2.9.7/sg-v2.9.8/sg-v2.9.9/sg-v2.9.10/sg-v2.9.11/sg-v2.9.12/sg-v2.9.13/sg-v2.10.0/sg-v2.11.0/sg-v2.12.0/sg-v2.13.0/sg-v2.13.1/sg-v2.13.2/sg-v2.14.0 keep these contracts and narrow
+// One row per B2 form component: the Keel legacy API, the pinned sg-v2.14.1
+// target (audited on sg-v1.8.1; sg-v1.10.1/sg-v1.11.0/sg-v1.11.1/sg-v2.1.0/sg-v2.1.1/sg-v2.2.0/sg-v2.3.0/sg-v2.4.0/sg-v2.4.1/sg-v2.4.2/sg-v2.9.1/sg-v2.9.3/sg-v2.9.5/sg-v2.9.6/sg-v2.9.7/sg-v2.9.8/sg-v2.9.9/sg-v2.9.10/sg-v2.9.11/sg-v2.9.12/sg-v2.9.13/sg-v2.10.0/sg-v2.11.0/sg-v2.12.0/sg-v2.13.0/sg-v2.13.1/sg-v2.13.2/sg-v2.14.0/sg-v2.14.1 keep these contracts and narrow
 // Input/Textarea host props), the disposition, the product call-site count, and a decision for
 // every prop/behaviour that cannot be forwarded unchanged. The decisions are
 // the machine-checkable half of the matrix (rendered by

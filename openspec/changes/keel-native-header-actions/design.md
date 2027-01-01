@@ -53,23 +53,28 @@ TitleBar (nsh/base, Rust component host)
   六张面板截图）。
 - 不改 `third_party/nsh-solid-glass` / `web/nsh.json` / `web/nsh.lock` / 产品代码。
 
-## 上游修复与当前 pin（2026-12-23 更新；2026-12-24 current pin sg-v2.4.2；2026-12-25 current pin sg-v2.9.1；2026-12-26 current pin sg-v2.9.3；2026-12-26 later current pin sg-v2.9.5；2026-12-26 later current pin sg-v2.9.6；2026-12-26 later current pin sg-v2.9.7；2026-12-26 later current pin sg-v2.9.8；2026-12-26 later current pin sg-v2.9.9；2026-12-26 latest current pin sg-v2.9.10；2026-12-26 later current pin sg-v2.9.11；2026-12-27 current pin sg-v2.9.12；2026-12-28 current pin sg-v2.9.13；2026-12-29 current pin sg-v2.10.0；2026-12-30 current pin sg-v2.12.0；2026-12-31 current pin sg-v2.13.1；2027-01-01 current pin sg-v2.14.0）
+## 上游修复与当前 pin（2026-12-23 更新；2026-12-24 current pin sg-v2.4.2；2026-12-25 current pin sg-v2.9.1；2026-12-26 current pin sg-v2.9.3；2026-12-26 later current pin sg-v2.9.5；2026-12-26 later current pin sg-v2.9.6；2026-12-26 later current pin sg-v2.9.7；2026-12-26 later current pin sg-v2.9.8；2026-12-26 later current pin sg-v2.9.9；2026-12-26 latest current pin sg-v2.9.10；2026-12-26 later current pin sg-v2.9.11；2026-12-27 current pin sg-v2.9.12；2026-12-28 current pin sg-v2.9.13；2026-12-29 current pin sg-v2.10.0；2026-12-30 current pin sg-v2.12.0；2026-12-31 current pin sg-v2.13.1；2027-01-01 current pin sg-v2.14.1）
 
 - 上游修复已随 **`sg-v2.3.0`**（annotated tag `053c2298…` → commit `eaa9a674…`，
   2026-12-23T13:29:33Z 发布；issue #141 / PR #144：三个 shell 与 kit `TitleBar` 在
   mount 时一次性快照原生标题栏高度 `barHeightInitial`）与运行时 **nsh 0.11.0**
-  （`02c8f4f`）交付；当前 pin 为 **`sg-v2.14.0`**（`b28e1663…`，annotated
-  tag 对象 `04fd3130…`，2026-12-31T15:17:53Z 发布；additive minor on
-  `sg-v2.13.2` + 35 commits / 118 files +11524/−645 after `sg-v2.13.1`：
-  PR #207 统一 shell header（brand 进顶栏、`brandMode` `none`/`logo`/`full`
-  默认 `full`、`shellSidebarBrandForm`、标题居中、`nativeToolbarBrandShown`
-  = `mode !== "full"`）、PR #210 `edgeFade` 默认 false、PR #211 Liquid Glass
-  nsh#9376 调优、PR #208 消费者文档、PR #209 `docs/ICONS.md` + icon 模板；
-  `SG_VERSION` `"2.13.1"` → `"2.14.0"`；1070 tests / 81 files；contract gate
-  950 self-checks；140 Preview entries / 281 components / 39 modules；Keel
-  产品 NativeShell 传 `brandMode="logo"`（Owner 2027-01-01：顶栏仅 LOGO），
-  #760 header 证据待重采，sg#214 残留等后续 sg tag；Keel 自身 nsh pin 不动）；
-  前一个 pin 为 **`sg-v2.13.1`**（`989bed52…`，1 个 tag 在
+  （`02c8f4f`）交付；当前 pin 为 **`sg-v2.14.1`**（`443d92c46…`，annotated
+  tag 对象 `6edba2a9…`，2027-01-01T11:23:03Z 发布；patch on `sg-v2.14.0`，
+  12 commits / 54 files +1859/−419：PR #217 NativeShell 顶栏品牌进主工具栏
+  （所有模式：侧栏 `TitleBar` pane 只留折叠按钮 + `sidebarHeader` 槽位；
+  `native-sidebar-brand` 移除；`nativeToolbarBrandShown` 恒 true）、Windows
+  侧栏顶带去 macOS inset（`native-sidebar-header` padding 8，不读
+  `titleBar().left`）、capsule 内按钮统一 pill 圆角 996；PR #216
+  `previewVariantState` + 可选 `syncStateToVariant`（默认 false）；
+  `SG_VERSION` `"2.14.0"` → `"2.14.1"`；1098 tests / 82 files；contract gate
+  985 self-checks；contrast gate 97；i18n 4001 keys；281 components / 39
+  modules；Keel 产品 NativeShell 保持 `brandMode="logo"`（Owner 2027-01-01：
+  顶栏仅 LOGO），`ComponentsPreview` 传 `syncStateToVariant`，#760 header
+  证据待重采；Keel 自身 nsh pin 不动）；前一个 pin 为 **`sg-v2.14.0`**
+  （`b28e1663…`，additive minor on `sg-v2.13.2` + 35 commits / 118 files：
+  PR #207 统一 shell header、PR #210 `edgeFade`、PR #211 Liquid Glass 调优、
+  PR #208/#209 文档；`SG_VERSION` `"2.13.1"` → `"2.14.0"`；1070 tests / 81
+  files；contract gate 950 self-checks）；前一个 pin 为 **`sg-v2.13.1`**（`989bed52…`，1 个 tag 在
   `sg-v2.13.0` 之后：`sg-v2.13.1` — PR #197 消费者 test-practice 门
   （`scripts/check-test-practice.mjs` + `--self-test` 31 checks + `--root`
   消费者模式跳过 pinned sg 副本；one app per test；上游 suite 重构到 1001
@@ -245,7 +250,7 @@ TitleBar (nsh/base, Rust component host)
 ## 风险 / 未覆盖
 
 - 旧 pin（`sg-v2.2.0` + nsh 0.10.1）下该测试是**红的**（真实反映 #603）；这不是
-  回归，是上游当时未修复的事实。当前 pin（`sg-v2.14.0` + Keel runtime nsh 0.11.0；自
+  回归，是上游当时未修复的事实。当前 pin（`sg-v2.14.1` + Keel runtime nsh 0.11.0；自
   `sg-v2.3.0` 起转绿）下已转绿。
   CI 不跑 `--target macos`（#199），因此不会把 main 变红。
 - 快照 workaround 的语义：全屏切入/切出时系统标题栏 area 变化不再跟随；上游

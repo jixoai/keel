@@ -6,11 +6,14 @@
 // `NativeShell`'s `mode()` no longer returns `"horizontal"` for
 // `platform.os === "windows"`, the `native-nav-strip` strip and `ShellMode`'s
 // `"horizontal"` member are removed, and `nativeToolbarBrandShown`'s mode union
-// narrows 5→4. The current pin `sg-v2.14.0` carries it unchanged, and PR #207
-// (unified shell header) moved the brand into the top bar: the sidebar
-// `TitleBar` pane owns `native-sidebar-brand` in `full` mode and the toolbar
-// pane owns `native-toolbar-brand` in collapsed/drawer/phone modes; the product
-// App.tsx passes `brandMode="logo"` (Owner 2027-01-01: mark only, no name).
+// narrows 5→4. The current pin `sg-v2.14.1` carries it unchanged. PR #207
+// (unified shell header) moved the brand into the top bar, and `sg-v2.14.1`
+// (PR #217, sg#214) moved it into the main toolbar row on every mode — the
+// sidebar `TitleBar` pane keeps only the collapse toggle + `sidebarHeader`
+// slot (`native-sidebar-brand` removed) and the Windows sidebar top band bakes
+// no macOS traffic-light inset (pane padding 8, no `titleBar().left` read);
+// the product App.tsx passes `brandMode="logo"` (Owner 2027-01-01: mark only,
+// no name).
 //
 // Target matrix (honest):
 //   · headless `nsh test` (no `--target`, the CI `web-extras` headless run):
@@ -69,20 +72,33 @@ if (windowsHonored) {
     expect(toolbar!.x).toBe(192);
     expect(toolbar!.width).toBe(1088);
     expect(app.shows("id:native-sidebar-bar")).toBe(true);
-    // No horizontal top strip anywhere; in `full` mode the sidebar TitleBar
-    // pane owns the brand (nativeToolbarBrandShown("full") is false), the
-    // toolbar carries none, and brandMode="logo" draws the mark only.
+    // No horizontal top strip anywhere; sg-v2.14.1 puts the brand in the main
+    // toolbar row on every mode (expanded `full` included), never in the
+    // sidebar TitleBar pane or body, and brandMode="logo" draws the mark only.
     expect(app.shows("id:native-nav-strip")).toBe(false);
-    expect(app.shows("id:native-sidebar-bar >> id:native-sidebar-brand")).toBe(true);
+    expect(app.shows("id:native-toolbar >> id:native-toolbar-brand")).toBe(true);
+    expect(app.shows("id:native-sidebar-bar >> id:native-sidebar-brand")).toBe(false);
     expect(app.shows("id:native-sidebar >> id:native-sidebar-brand")).toBe(false);
-    expect(app.shows("id:native-toolbar-brand")).toBe(false);
-    expect(app.shows("id:native-sidebar-brand >> text:Keel")).toBe(false);
+    expect(app.shows("id:native-sidebar-header >> id:native-brand-mark")).toBe(false);
+    expect(app.shows("id:native-toolbar-brand >> text:Keel")).toBe(false);
+    // sg-v2.14.1 Windows adaptive sidebar band (sg#214): the sidebar top band
+    // reserves no macOS traffic-lights room — the collapse toggle sits at the
+    // pane's own 8 pt padding, not shifted by a baked 77/80 pt inset, and the
+    // sidebar TitleBar pane keeps only the toggle (+ slot), no brand.
+    const bar = app.layout("id:native-sidebar-bar");
+    const header = app.layout("id:native-sidebar-header");
+    const toggle = app.layout("id:native-sidebar-header >> label:收起侧栏");
+    expect(bar).toBeDefined();
+    expect(header).toBeDefined();
+    expect(toggle).toBeDefined();
+    expect(header!.x).toBe(bar!.x);
+    expect(toggle!.x - bar!.x).toBe(8);
+    expect(toggle!.x).toBeLessThanOrEqual(20);
     // The active row is the workspace entry in the left sidebar.
     expect(app.shows(sidebarItem("workspace"))).toBe(true);
 
     // Collapse removes the left rail and moves the toggle into the toolbar; the
-    // toolbar pane spans the window and takes over the brand block (v2.14
-    // nativeToolbarBrandShown("collapsed") is true), still the mark only.
+    // toolbar pane spans the window; the toolbar brand stays the mark only.
     await app.press("label:收起侧栏");
     expect(app.shows("id:native-sidebar")).toBe(false);
     expect(app.shows("label:展开侧栏")).toBe(true);
@@ -109,12 +125,13 @@ if (windowsHonored) {
     });
     await narrow.waitFor("id:native-shell", { timeout: 30_000 });
 
-    // Left rail unmounted and no top strip; the drawer toggle is the only nav door.
-    // sg-v2.14.0: in drawer mode the toolbar pane carries the brand (PR #207).
+    // sg-v2.14.0/2.14.1: the drawer toolbar carries the brand (the sidebar
+    // TitleBar pane no longer renders one in any mode).
     expect(narrow.shows("id:native-sidebar")).toBe(false);
     expect(narrow.shows("id:native-nav-strip")).toBe(false);
     expect(narrow.shows("id:native-mobile-nav")).toBe(false);
     expect(narrow.shows("id:native-toolbar-brand")).toBe(true);
+    expect(narrow.shows("id:native-sidebar-brand")).toBe(false);
     expect(narrow.shows("label:Open menu")).toBe(true);
     await narrow.press("label:Open menu");
     await narrow.waitFor("id:native-drawer");
@@ -135,11 +152,12 @@ if (windowsHonored) {
     await phone.waitFor("id:native-mobile-nav", { timeout: 30_000 });
     expect(phone.shows("id:native-sidebar")).toBe(false);
     expect(phone.shows("id:native-nav-strip")).toBe(false);
-    // sg-v2.14.0: the phone toolbar carries the brand block. This opens the
-    // product App.tsx with brandMode="logo", so the brand draws the mark only
-    // — the `Keel` brand-name text is absent from the phone header tree.
+    // sg-v2.14.0/2.14.1: the phone toolbar carries the brand block. This opens
+    // the product App.tsx with brandMode="logo", so the brand draws the mark
+    // only — the `Keel` brand-name text is absent from the phone header tree.
     expect(phone.shows("id:native-toolbar-brand")).toBe(true);
     expect(phone.shows("id:native-toolbar-brand >> text:Keel")).toBe(false);
+    expect(phone.shows("id:native-sidebar-brand")).toBe(false);
     expect(phone.shows("text:Keel")).toBe(false);
   }, 60_000);
 } else {

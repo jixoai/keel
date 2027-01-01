@@ -70,7 +70,7 @@ only to identify the provider being configured.
 
 This product includes the Solid Glass theme tokens from the git submodule
 third_party/nsh-solid-glass (https://github.com/jixoai/nsh-solid-glass), pinned
-at tag sg-v2.14.0 (commit b28e1663d7bff7edcadee96025259c80652b3b0a). The upstream
+at tag sg-v2.14.1 (commit 443d92c46aa9dbe7ec414f7f4ca04ba6530dd6d9). The upstream
 repository is licensed under the MIT License — Copyright (c) 2026 jixoai; the
 license text is third_party/nsh-solid-glass/LICENSE
 (https://github.com/jixoai/nsh-solid-glass/blob/main/LICENSE). The pinned tag's

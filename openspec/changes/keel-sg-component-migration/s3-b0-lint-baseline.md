@@ -14,11 +14,16 @@ upstream script is `third_party/nsh-solid-glass/scripts/lint-solid-glass.mjs`
 `git diff sg-v2.4.2 sg-v2.9.1 -- scripts/lint-solid-glass.mjs` and
 `git diff sg-v2.9.1 sg-v2.9.3 -- scripts/lint-solid-glass.mjs` and
 `git diff sg-v2.9.3 sg-v2.9.5 -- scripts/lint-solid-glass.mjs` are all
-empty). The current pin `sg-v2.14.0` (`b28e1663…`, annotated tag object
-`04fd3130…`; additive minor on `sg-v2.13.2` + 35 commits / 118 files after
-`sg-v2.13.1`: PR #207 unified shell header / `brandMode`, PR #210 `edgeFade`,
-PR #211 Liquid Glass nsh#9376 tuning, PR #208/#209 consumer docs + icons)
-keeps the same lint script (verified `git diff sg-v2.13.1 sg-v2.14.0 --
+empty). The current pin `sg-v2.14.1` (`443d92c46…`, annotated tag object
+`6edba2a9…`; patch on `sg-v2.14.0`, 12 commits / 54 files +1859/−419: PR #217
+NativeShell top-bar brand in the main toolbar on every mode / Windows adaptive
+sidebar band / capsule all-pill radius, PR #216 `PreviewPanel
+syncStateToVariant`) keeps the same lint script (verified `git diff sg-v2.14.0
+sg-v2.14.1 -- scripts/lint-solid-glass.mjs` empty); prior `sg-v2.14.0`
+(`b28e1663…`, annotated tag `04fd3130…`; additive minor on `sg-v2.13.2` + 35
+commits / 118 files: PR #207 unified shell header / `brandMode`, PR #210
+`edgeFade`, PR #211 Liquid Glass nsh#9376 tuning, PR #208/#209 consumer docs +
+icons) had the same script (verified `git diff sg-v2.13.1 sg-v2.14.0 --
 scripts/lint-solid-glass.mjs` empty); prior `sg-v2.13.1` (`989bed52…`,
 annotated tag `df0bbca7…`, PR #197 consumer test-practice gate) had the same
 script (verified `git diff sg-v2.13.0 sg-v2.13.1 -- scripts/lint-solid-glass.mjs`
