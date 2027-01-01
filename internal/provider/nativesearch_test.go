@@ -372,6 +372,35 @@ func TestAnthropicDecoderNativeWebSearchFallbackBlockShapes(t *testing.T) {
 	}
 }
 
+// TestAnthropicDecoderNativeWebSearchFallbackUsageWhenTokensZero pins the
+// msg.Usage != nil condition in partial(): the fallback count alone must
+// materialize a Usage object even when every token counter is zero. Without the
+// `|| searchRequests != 0` clause the terminal Usage is nil and the usage
+// observer's settle() drops the search count (UsageRecord stays 0, the ledger
+// row loses the search), so this stream is the regression lock for that clause.
+func TestAnthropicDecoderNativeWebSearchFallbackUsageWhenTokensZero(t *testing.T) {
+	d := NewAnthropicDecoder()
+	events := []string{
+		// message_start usage omitted entirely (and message_delta reports nothing
+		// non-zero): every token counter stays 0.
+		`{"type":"message_start","message":{"id":"msg_zero","model":"claude-haiku-4-5"}}`,
+		`{"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","id":"srvtoolu_z","name":"web_search","input":{}}}`,
+		`{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"query\":\"keel\"}"}}`,
+		`{"type":"content_block_stop","index":0}`,
+		`{"type":"content_block_start","index":1,"content_block":{"type":"web_search_tool_result","tool_use_id":"srvtoolu_z","content":[]}}`,
+		`{"type":"content_block_stop","index":1}`,
+		`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":0}}`,
+		`{"type":"message_stop"}`,
+	}
+	msg := decodeAnthropicTerminal(t, d, events)
+	if msg.Usage == nil {
+		t.Fatal("Usage = nil; the fallback search count alone must materialize the usage report")
+	}
+	if msg.Usage.WebSearchRequests != 1 {
+		t.Fatalf("usage = %+v, want fallback webSearchRequests 1", msg.Usage)
+	}
+}
+
 func decodeAnthropicTerminal(t *testing.T, d *AnthropicDecoder, events []string) agentcore.AssistantMessage {
 	t.Helper()
 	var terminal *StreamDoneEvent

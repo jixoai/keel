@@ -446,7 +446,9 @@ func (d *AnthropicDecoder) webSearchRequestCount() int {
 		}
 		switch b.kind {
 		case "server_tool_use":
-			if b.searchName == "web_search" || b.toolName == "web_search" {
+			// onBlockStart sets searchName alongside toolName for a server tool
+			// block, so one field is the whole predicate.
+			if b.searchName == "web_search" {
 				uses++
 			}
 		case "web_search_tool_result":
