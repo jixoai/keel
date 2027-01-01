@@ -68,6 +68,9 @@ the fix and fail the script (exit 1) when any measure regresses.
   title on wide desktops, so the 1280 long-title header measurement changes: title `x/w` becomes
   `407/455` (was `202/864`), and `capture.mjs`'s `titleSpan.w >= 550` assertion (`capture.mjs:517`) no
   longer holds under the new pin. The evidence still reflects the #767 delivery, but MUST be
-  recaptured on `sg-v2.14.0` before it is cited as current; tracked in jixoai/keel#770.
+  recaptured on the pinned sg (`sg-v2.14.0` at PR #778; `sg-v2.14.1` from
+  `chore/sg-v2.14.1-bump`, which moves the NativeShell brand to the main toolbar
+  on every mode and removes the sidebar-band inset) before it is cited as
+  current; tracked in jixoai/keel#770.
 - `nsh 0.11.1` rewrote `web/nsh.lock` during builds; restored before committing (`git checkout -- web/nsh.lock`).
 - Not run: macOS/Windows native window capture (no AppKit host here) — the header/approval work is host-agnostic web/TUI; no pixel claims on native.

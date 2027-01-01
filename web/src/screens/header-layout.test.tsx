@@ -59,19 +59,21 @@ pixelTest("HEADLESS: 1280 header keeps one title with room and puts global actio
   expect(title!.width).toBeGreaterThanOrEqual(400);
   expect(title!.clipped).toBe(false);
   expect(app.texts()).toContain(LONG_TITLE);
-  // sg-v2.14.0 unified shell header: the brand lives in the top bar (the
-  // sidebar TitleBar pane in `full` mode), never in the sidebar body, and a
-  // wide desktop centres the title in the middle region (`native-title-region`).
+  // sg-v2.14.1 (PR #217, sg#214) top-bar brand: the brand lives in the main
+  // toolbar row on every mode — expanded `full` included — never in the
+  // sidebar TitleBar pane or the sidebar body, and a wide desktop centres the
+  // title in the middle region (`native-title-region`).
   const region = app.layout("id:native-title-region");
   expect(region).toBeDefined();
   expect(Math.abs(title!.x + title!.width / 2 - (region!.x + region!.width / 2))).toBeLessThanOrEqual(2);
-  expect(app.shows("id:native-sidebar-bar >> id:native-sidebar-brand")).toBe(true);
+  expect(app.shows("id:native-toolbar >> id:native-toolbar-brand")).toBe(true);
+  expect(app.shows("id:native-sidebar-bar >> id:native-sidebar-brand")).toBe(false);
   expect(app.shows("id:native-sidebar >> id:native-sidebar-brand")).toBe(false);
-  expect(app.shows("id:native-toolbar-brand")).toBe(false);
+  expect(app.shows("id:native-sidebar-header >> id:native-brand-mark")).toBe(false);
   // brandMode="logo" (Owner 2027-01-01): the top-bar brand draws the mark
   // only — no `Keel` brand-name text inside the header regions.
+  expect(app.shows("id:native-toolbar-brand >> text:Keel")).toBe(false);
   expect(app.shows("id:native-sidebar-bar >> text:Keel")).toBe(false);
-  expect(app.shows("id:native-sidebar-brand >> text:Keel")).toBe(false);
 
   // The non-critical global actions sit in the sg toolbar action capsule and
   // the minimal critical actions follow them, each group to the right of the
@@ -103,9 +105,11 @@ pixelTest("HEADLESS: 768 header keeps a readable long title beside the grouped a
   // Base: title width was 0 (`…`) while the breadcrumb took 188px.
   expect(title!.width).toBeGreaterThanOrEqual(150);
   expect(title!.clipped).toBe(false);
-  // sg-v2.14.0 compact bar keeps the brand mark in the toolbar (the sidebar
-  // toolbar owns it when the pane shrinks) with no `Keel` name text.
-  expect(app.shows("id:native-sidebar-bar >> id:native-sidebar-brand")).toBe(true);
+  // sg-v2.14.1: the compact bar keeps the brand mark in the toolbar (the
+  // sidebar TitleBar pane carries no brand), with no `Keel` name text.
+  expect(app.shows("id:native-toolbar >> id:native-toolbar-brand")).toBe(true);
+  expect(app.shows("id:native-toolbar-brand >> text:Keel")).toBe(false);
+  expect(app.shows("id:native-sidebar-bar >> id:native-sidebar-brand")).toBe(false);
   expect(app.shows("id:native-sidebar-bar >> text:Keel")).toBe(false);
   expect(app.shows("id:native-toolbar >> id:app-chrome-actions")).toBe(true);
   expect(actions!.x).toBeGreaterThanOrEqual(title!.x + title!.width - 1);
@@ -127,7 +131,7 @@ pixelTest("HEADLESS: 390 header hides the capsule, keeps the minimal actions and
   expect(app.shows("id:app-chrome-location")).toBe(false);
   expect(app.shows("id:books-top")).toBe(false);
   expect(title!.width).toBeGreaterThanOrEqual(80);
-  // sg-v2.14.0 phone layout carries the brand mark in the toolbar; brandMode
+  // sg-v2.14.1 phone layout carries the brand mark in the toolbar; brandMode
   // "logo" draws the mark only. Note: at 390 the compact bar shrinks even
   // brandMode="full" to the mark, so the no-`Keel`-text assertion here is not
   // brandMode-sensitive; the mutations that catch a dropped brandMode="logo"

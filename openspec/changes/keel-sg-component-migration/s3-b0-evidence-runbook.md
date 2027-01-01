@@ -6,14 +6,30 @@ single recipe; nothing below is hand-written per batch.
 
 ## 1. Baseline facts (record before any capture)
 
-- **Pinned sg:** `sg-v2.14.0` (`b28e1663d7bff7edcadee96025259c80652b3b0a`,
-  annotated tag object `04fd3130…`, published 2026-12-31T15:17:53Z; additive
-  minor on `sg-v2.13.2` (12 commits / 37 files +1380/−79: PR #204 test-practice
-  aliases #203 + README screenshots) and 35 commits / 118 files +11524/−645
-  after `sg-v2.13.1`: PR #207 `feat-sg-shell-header-brand` — brand in the top
-  bar (`native-sidebar-brand` full / `native-toolbar-brand` otherwise),
-  `brandMode` (`none`/`logo`/`full`, default `full`), `shellSidebarBrandForm`,
-  centered page title, `nativeToolbarBrandShown` = `mode !== "full"`; PR #210
+- **Pinned sg:** `sg-v2.14.1` (`443d92c46aa9dbe7ec414f7f4ca04ba6530dd6d9`,
+  annotated tag object `6edba2a9…`, published 2027-01-01T11:23:03Z; patch on
+  `sg-v2.14.0`, 12 commits / 54 files +1859/−419: PR #217 NativeShell top-bar
+  brand in the main toolbar on every mode (sidebar `TitleBar` pane keeps only
+  the toggle + `sidebarHeader` slot; `native-sidebar-brand` removed;
+  `nativeToolbarBrandShown` all true; brand wrapper `minWidth: 24` + title
+  region 72 pt floor), Windows adaptive sidebar band (`native-sidebar-header`
+  padding 8, no `titleBar().left` read), internal `src/sg/capsule.tsx` all-pill
+  radius 996 for capsule `Btn`/`Button`/`IconButton`; PR #216 `previewVariantState`
+  + additive `syncStateToVariant` (default false); `SG_VERSION` `"2.14.0"` →
+  `"2.14.1"`; 1098 tests / 82 files; contract gate 985 self-checks; contrast
+  gate 97; i18n 4001 keys; 281 components / 39 modules; theme/ and
+  `scripts/lint-solid-glass.mjs` diffs empty; Keel: product NativeShell keeps
+  `brandMode="logo"`, `ComponentsPreview` passes `syncStateToVariant`,
+  smoke/header/window/preview tests updated, #760 header evidence stale pending
+  recapture; Keel's own nsh pin untouched). Prior pin: `sg-v2.14.0`
+  (`b28e1663d7bff7edcadee96025259c80652b3b0a`, annotated tag object
+  `04fd3130…`, published 2026-12-31T15:17:53Z; additive minor on
+  `sg-v2.13.2` (12 commits / 37 files +1380/−79: PR #204 test-practice aliases
+  #203 + README screenshots) and 35 commits / 118 files +11524/−645 after
+  `sg-v2.13.1`: PR #207 `feat-sg-shell-header-brand` — brand in the top bar
+  (`native-sidebar-brand` full / `native-toolbar-brand` otherwise), `brandMode`
+  (`none`/`logo`/`full`, default `full`), `shellSidebarBrandForm`, centered page
+  title, `nativeToolbarBrandShown` = `mode !== "full"`; PR #210
   `feat-sg-edge-fade` — `edgeFade` default false, `edgeFadeMask`/
   `edgeFadeMaskFor`/`edgeFadeViewStyle`/`EdgeFade`; PR #211
   `feat-sg-liquid-glass-9376` — nsh#9376 tint-only Liquid Glass, new

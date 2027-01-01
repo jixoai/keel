@@ -259,6 +259,11 @@ function DefaultReview(props: { previewRegistry?: Record<string, unknown>; previ
             testID="preview-panel"
             style={{ width: "100%" }}
             onEntryIntent={(id) => selectedId.set(id)}
+            // sg-v2.14.1 (#215, PR #216): a Variant pick also selects the
+            // State tab its `props.previewState` maps to (the Weight catalog's
+            // variants all carry their machine state's mapped tab, so the
+            // State picker follows the variant instead of showing a stale tab).
+            syncStateToVariant
           />
           <If when={narrowViewport()}>
             <SelectedEntryAnchor entries={entries()} selectedId={selectedId()} inline />

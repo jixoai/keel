@@ -63,36 +63,42 @@ export function resolveWeightMachineState(meta: WeightMeta, variantId: string, s
 }
 
 /** What one Weight renderer saw at its previous bay render. The sg
- * PreviewPanel only reports the (variant, state) pair and its Variant picker
- * does not move the State tab (#738 P1-5, upstream jixoai/nsh-solid-glass
- * PreviewPanel), so the renderer infers the latest user interaction by diffing
- * consecutive pairs: a Variant pick changes only `variantId` while the State
- * tab stays stale; a State pick (or a deep link / entry switch) changes
- * `state` (or both). */
+ * PreviewPanel only reports the (variant, state) pair. Since `sg-v2.14.1`
+ * (PR #216, issue jixoai/nsh-solid-glass#215) the panel has an opt-in
+ * `syncStateToVariant` that ComponentsPreview enables, so a Variant pick with a
+ * mapped `props.previewState` sets `variantId` and `stateId` to that mapped tab
+ * in one update. The renderer still diffs consecutive pairs as the defensive
+ * fallback for variants with no mapped/declared state (sg leaves the State tab
+ * unchanged then) and for pins without the sync (#738 P1-5): a Variant-only
+ * change moves `variantId` while the State tab stays stale; a State pick (or a
+ * deep link / entry switch) changes `state` (or both). */
 export type WeightPanelSelection = { readonly variantId: string; readonly state: PreviewStateId };
 
 /** Whether a selector pair is a Variant-only pick: the variant moved and the
- * state tab stayed exactly where it was.
+ * state tab stayed exactly where it was. With `syncStateToVariant` enabled a
+ * normal Weight variant pick arrives as a both-axis change (the State tab
+ * follows the mapped state); this branch covers the fallback cases above.
  *
  * Known limit (#738 P3, upstream jixoai/nsh-solid-glass#215): re-selecting the
  * SAME machine state after switching the State tab away (variant unchanged,
  * state changed) is indistinguishable from a State pick — the tab wins by
- * design and the variant must be re-picked after returning the tab to the
- * variant's mapped state. The sg Variant picker does not move `stateId`, so
- * the pair diff is the only signal; syncing the State tab upstream removes the
- * limit. */
+ * design. Even with sg's `syncStateToVariant`, nsh's Select reports `onChange`
+ * only when the value changes (choosing the chosen item again only closes the
+ * list), so the variant must be re-picked through a different value after
+ * returning the tab to the variant's mapped state. */
 export function isVariantOnlyChange(previous: WeightPanelSelection | null, current: WeightPanelSelection): boolean {
   return previous !== null && current.variantId !== previous.variantId && current.state === previous.state;
 }
 
 /** The machine state and the effective PreviewPanel state a Weight renders for
  * the next (variant, state) pair, given what it rendered last:
- * - a Variant-only pick renders that variant's machine state (the variant is
- *   the newest interaction; the State tab is stale until touched), and its
+ * - a Variant-only pick (sg sync off, or the variant maps to an undeclared /
+ *   missing state) renders that variant's machine state (the variant is the
+ *   newest interaction; the State tab is stale until touched), and its
  *   effective panel state is the tab that machine state maps to;
- * - a State pick (or a both-axis change such as a deep link / entry switch)
- *   keeps the tab-priority rule: the first machine state that maps to the
- *   selected tab wins over a stale variant;
+ * - a State pick (or a both-axis change such as a deep link / entry switch /
+ *   a synced Variant pick) keeps the tab-priority rule: the first machine
+ *   state that maps to the selected tab wins over a stale variant;
  * - the first render (no previous pair) keeps the tab-priority rule, so the
  *   catalog's default-mapped-first ordering still lines up picker and face. */
 export function resolveWeightSelection(
@@ -197,12 +203,14 @@ export function GenericWeightFace(props: { meta: WeightMeta; machineState: strin
 /** A renderer for one Weight entry: the domain adapter when present, else the
  * generic state face. `variantId` is the machine state; `state` the tab.
  * The closure remembers the previous (variant, state) pair the bay rendered so
- * a Variant-only pick resolves to that variant's machine state (#738 P1-5):
- * sg's PreviewPanel only moves `variantId` when its Variant picker changes.
- * An entry switch remounts the bay with the new entry's first variant / default
- * tab (a both-axis or first-paint pair), so the closure never carries a stale
- * variant across entries; a re-selected identical variant after a State tab
- * change is a State pick (tab priority) — upstream jixoai/nsh-solid-glass#215. */
+ * a Variant-only pick resolves to that variant's machine state (#738 P1-5
+ * fallback; with sg-v2.14.1 `syncStateToVariant` enabled by ComponentsPreview a
+ * mapped Variant pick also moves the State tab, and tab priority resolves the
+ * same variant). An entry switch remounts the bay with the new entry's first
+ * variant / default tab (a both-axis or first-paint pair), so the closure
+ * never carries a stale variant across entries; a re-selected identical
+ * variant after a State tab change is a State pick (tab priority) — upstream
+ * jixoai/nsh-solid-glass#215. */
 function weightRendererFor(meta: WeightMeta): WeightPreviewRenderer {
   const adapter = domainWeightRenderers[meta.id];
   let previous: WeightPanelSelection | null = null;

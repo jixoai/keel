@@ -4,8 +4,35 @@ Refs: #528, #485, #519. Planning only; no product code, no sg pin change, no
 issue edit, no upstream issue/PR.
 
 > **Current status (2027-01-01; B0/B1/B2/B3/B4 landed, and the separate
-> `chore/sg-v2.14.0-bump` PR now pins `sg-v2.14.0`):** the pinned
-> `third_party/nsh-solid-glass` is **`sg-v2.14.0`** (`b28e1663…`, added minor on
+> `chore/sg-v2.14.1-bump` PR now pins `sg-v2.14.1`):** the pinned
+> `third_party/nsh-solid-glass` is **`sg-v2.14.1`** (`443d92c46…`, patch on
+> `sg-v2.14.0` — 12 commits / 54 files +1859/−419, theme sha unchanged: PR #217
+> `feat(sg): NativeShell top-bar brand, Windows adaptive sidebar band, capsule
+> ...` (issue #214; Owner 2027-01-01) — NativeShell renders the brand block
+> (`native-toolbar-brand`) in the MAIN toolbar row on every mode (expanded
+> `full` included; sidebar `TitleBar` pane keeps only the collapse toggle +
+> `sidebarHeader` slot; `native-sidebar-brand`/`sidebarBrandMode` removed;
+> `nativeToolbarBrandShown` returns true for every mode, signature unchanged;
+> `brandMode` `none`/`logo`/`full`, toolbar brand wrapper `minWidth: 24` +
+> title region 72 pt floor), Windows sidebar top band reserves no macOS
+> traffic-lights room (`native-sidebar-header` `paddingLeft:
+> nativePanelPadding(true)` = 8; no `titleBar().left` read; runtime `TitleBar`
+> owns `title_bar_insets`), internal `src/sg/capsule.tsx` all-pill radius 996
+> for capsule `Btn`/`Button`/`IconButton` (outside stays `R.control` 11); PR #216
+> `fix(sg): PreviewPanel syncStateToVariant` (issue #215) — pure
+> `previewVariantState` (barrel-exported) + additive `syncStateToVariant`
+> (default false) setting `variantId` and `stateId` in one batch when the
+> mapped state is declared; `SG_VERSION` `"2.14.0"` → `"2.14.1"`; 1098 tests /
+> 82 files; contract gate 985 self-checks (rule (ad) 70 self-test cases; rule
+> (ag) 16 probes + 19 self-test cases); contrast gate 97; i18n 4001 keys; 281
+> components / 39 modules; theme/ and `scripts/lint-solid-glass.mjs` diffs
+> empty; Keel impact: product NativeShell keeps `brandMode="logo"` (Owner
+> 2027-01-01: top-bar LOGO only), `ComponentsPreview` passes
+> `syncStateToVariant`, `weight-catalog` keeps its pair-diff fallback,
+> smoke/header/windows-nav/WeightPreview updated; #760 header evidence stale
+> pending recapture; Keel's own nsh pin untouched; §9.9.23). The prior current
+> state was the `chore/sg-v2.14.0-bump` PR pinning **`sg-v2.14.0`**
+> (`b28e1663…`, added minor on
 > `sg-v2.13.2` — 12 commits / 37 files +1380/−79: PR #204 test-practice gate
 > follows simple test/describe aliases #203 + README screenshots — and 35
 > commits / 118 files +11524/−645 after `sg-v2.13.1`, theme sha unchanged:

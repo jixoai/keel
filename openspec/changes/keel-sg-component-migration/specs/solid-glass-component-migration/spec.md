@@ -8,7 +8,7 @@ keep the retained interfaces explicit (**5 retained** historically; the
 `sg-v1.10.1` bump dropped `nav-stack`; B0's `sg-v1.8.1` snapshot had 6;
 `sg-v2.1.0`/`sg-v2.1.1` added no retained item; **`sg-v2.2.0` shipped all 5
 retained counterparts, issue #135 — migrated in the separate
-`keel-sg-retained-migration` PR #611; on the current `sg-v2.14.0` pin
+`keel-sg-retained-migration` PR #611; on the current `sg-v2.14.1` pin
 disposition is consumed=46/migrating=1/retained=0/waiting=0**; plus
 published/consumable `toolbar`), and record the upstream
 contribution path without changing upstream. Planning rows written against
@@ -174,7 +174,7 @@ removed/changed symbols
 `github` `IconName`); Keel's own nsh pin untouched; theme sha unchanged, lint
 script unchanged; no migration content change; disposition
 consumed=46/migrating=1/retained=0/waiting=0.
-The current pin is `sg-v2.14.0` (additive minor on `sg-v2.13.2` + 35 commits / 118 files after `sg-v2.13.1`: PR #207 unified shell header brand — `brandMode` `none`/`logo`/`full` default `full`, brand in the top bar, centered page title; PR #210 `edgeFade`; PR #211 Liquid Glass nsh#9376 tuning; PR #208/#209 consumer docs + icons; `SG_VERSION` `"2.13.1"` → `"2.14.0"`; 1070 tests / 81 files; contract gate 950 self-checks; 140 entries / 281 components / 39 modules; theme/ and lint diffs empty); prior pin `sg-v2.13.1` landed the consumer test-practice gate + Windows left-sidebar nav +
+The current pin is `sg-v2.14.1` (patch on `sg-v2.14.0`, 12 commits / 54 files +1859/−419: PR #217 NativeShell top-bar brand in the main toolbar on every mode (sidebar `TitleBar` pane keeps only the toggle + `sidebarHeader` slot; `native-sidebar-brand` removed; `nativeToolbarBrandShown` all true; brand wrapper `minWidth: 24` + title region 72 pt floor), Windows adaptive sidebar band (`native-sidebar-header` padding 8, no `titleBar().left` read), internal `src/sg/capsule.tsx` all-pill radius 996 for capsule `Btn`/`Button`/`IconButton`; PR #216 `previewVariantState` + additive `syncStateToVariant` (default false); `SG_VERSION` `"2.14.0"` → `"2.14.1"`; 1098 tests / 82 files; contract gate 985 self-checks; 281 components / 39 modules; theme/ and lint diffs empty); prior pin `sg-v2.14.0` landed the unified shell header brand + edgeFade + Liquid Glass tuning; prior pin `sg-v2.13.1` landed the consumer test-practice gate + Windows left-sidebar nav +
 NavPage back contract patch bump (2026-12-31, `design.md` §9.9.21,
 jixoai/keel#746) lands `sg-v2.13.1` (PR #197 `feat-sg-testing-best-practice`
 issue #196; patch on `sg-v2.13.0`: `scripts/check-test-practice.mjs` +

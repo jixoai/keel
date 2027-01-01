@@ -30,7 +30,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect([STOCK_BRAND.dark, `${STOCK_BRAND.dark}ff`].some((hex) => brand === `brand=${hex}`)).toBe(true);
   // Solid Glass's own radii (14 card / 11 control).
   expect(texts.find((text) => text.startsWith("radii="))).toBe("radii=14/11");
-  // `sg-v2.14.0` publishes the three layout entries, the generic kit, the
+  // `sg-v2.14.1` publishes the three layout entries, the generic kit, the
   // Batch 1 families (date/time, color, emoji, data collections, toolbar,
   // drawer/scrollbar) and the Batch 2 families (editors; split/dock/nav/title
   // bar; menu): the barrel must forward them; the smoke checks one
@@ -50,7 +50,7 @@ test("TUI: vendored Solid Glass renders through the barrel and loads the stock t
   expect(texts).toContain("scrollbar=function");
   expect(texts).toContain("accordionTrigger=function");
   expect(texts).toContain("accordionPanel=function");
-  expect(texts).toContain("sgVersion=2.14.0");
+  expect(texts).toContain("sgVersion=2.14.1");
   // sg-v2.1.0 additive surface (HUD primitives, HUD material, frameless
   // Windows caption helpers): absent on sg-v1.11.1, so these fail there.
   // sg-v2.1.0 GlassSwitch accessibilityLabel prop: names a bare/visible row by
@@ -137,7 +137,7 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // Assert one representative per group (not an exhaustive name list) so a
   // dropped public re-export fails without tying the test to every upstream
   // symbol.
-  expect(solidGlass.SG_VERSION).toBe("2.14.0");
+  expect(solidGlass.SG_VERSION).toBe("2.14.1");
   expect(solidGlass.SG_RELEASE).toBe(`sg-v${solidGlass.SG_VERSION}`);
   expect(typeof solidGlass.SG_RELEASES_URL).toBe("string");
   expect(typeof solidGlass.Bubble).toBe("function");
@@ -552,71 +552,73 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(points[0].failed).toBe(1);
   expect(solidGlass.utcDayKey(new Date("2026-12-30T23:59:59Z"))).toBe("2026-12-30");
   expect(solidGlass.utcDayStartMs(new Date("2026-12-30T23:59:59Z"))).toBe(Date.UTC(2026, 11, 30));
-  // sg-v2.14.0 is an additive minor on top of sg-v2.13.2 (35 commits / 118
-  // files +11524/−645 since sg-v2.13.1; no breaking public API change; no
-  // theme/motion/runtime change; theme/ and scripts/lint-solid-glass.mjs diffs
-  // empty; nsh.json 2.14.0). It lands three PRs plus docs:
-  // (a) PR #207 `feat-sg-shell-header-brand` (issue #206): all three shells
-  // render ONE header block (left = toggle + brand block, middle = page
-  // title/subtitle centered on wide desktops and left-aligned on narrow/
-  // drawer/compact bars, right = headerMeta/headerActions/captions); the brand
-  // leaves the sidebar body (AppShell rail overlay keeps sidebarSearch only;
-  // NativeShell sidebar `TitleBar` pane `native-sidebar-brand` full /
-  // `native-toolbar-brand` otherwise; UnifiedShell `unified-sidebar-brand` /
-  // `unified-main-brand`, sidebar body brandRow removed). New additive prop
-  // `brandMode?: ShellBrandMode` (`"none" | "logo" | "full"`, default `"full"`)
-  // on AppShell/NativeShell/UnifiedShell, barrel-exported with
-  // `DEFAULT_BRAND_MODE` and `shellBrandMode()`; narrow bars shrink `"full"` to
-  // the mark only. `shellSidebarBrandForm` (window.ts, pure, exported) shrinks
-  // the full block to the mark only when the pane room after the runtime
-  // `titleBar().left` inset (≈77 pt macOS traffic lights), toggle, padding and
-  // an optional sidebarHeader slot cannot hold it. `nativeToolbarBrandShown`
-  // now answers exactly `mode !== "full"` and its two legacy flags
-  // (compactToolbar, drawerOpen) no longer change the answer (kept in the
-  // signature for existing callers); a drawer open or closed, collapsed and
-  // mobile bars all carry the brand in the toolbar pane.
-  // (b) PR #210 `feat-sg-edge-fade` (issue #206): additive `edgeFade?: boolean`
-  // (default false) on AppShellProps/NativeShellProps/UnifiedShellProps and
-  // PreviewPanelProps; pure `edgeFadeMask`, `edgeFadeMaskFor` (8–48 pt depth,
-  // capped at 50 % per edge), `edgeFadeViewStyle` and the `EdgeFade` wrapper
-  // (exported through the existing `export * from "./progressive-blur"`);
-  // `useSidebarBlur` gains edgeFade()/edgeState() and resets offsetY only on
-  // the measuring() false→true transition.
-  // (c) PR #211 `feat-sg-liquid-glass-9376` (issue #206; upstream
-  // longbridge/nsh#9376): native Liquid Glass tints follow `LIQUID_TINT_TABLE`
-  // (tint-only: transparent background, borderWidth 0, glassTintColor, own edge
-  // `liquidEdgeShadow`, disabled drops "interactive"); new exports
-  // `liquidTintFor`, `liquidEdgeShadow`, `liquidButtonControl`,
-  // `LIQUID_TINT_TABLE`, `LIQUID_GLASS_TINT_MAX` (0.8),
-  // `LIQUID_GLASS_TINT_MAIN_MAX` (0.9), `LiquidTintSurface`; **helper semantic
-  // change:** `liquidTint` now returns the calibrated native tint (quiet
-  // button: rgba(255,255,255,0.56) in light, 0.08 in dark) instead of
-  // `token("glass-control")`.
-  // (d) PR #208 `docs-agent-and-library-docs` (consumer skill/llms.txt/docs
-  // staging) and PR #209 `docs-vitro-icon-standard` (docs/ICONS.md +
-  // assets/icon.icon template), plus sg-v2.13.2 PR #204 which made
-  // `check-test-practice.mjs` follow simple test/describe aliases (#203).
-  // Upstream counts at the tag: 1070 tests / 81 files, contract gate 950
-  // self-checks (rule (ac) 808→855; rule (ad) 855→923; rule (ae) 923→950),
-  // contrast gate 97 self-tests, 140 Preview entries / 281 components / 39
-  // modules, state matrix 61/99/160. Keel call sites: no product code consumes
-  // `brandMode` except the deliberate `brandMode="logo"` on the product
-  // NativeShell (Owner 2027-01-01: brand in the top bar as the logo only);
-  // nowhere calls `liquidTint`/`liquid*` controls, `edgeFade` stays the default
-  // false; no Keel source renders `native-sidebar-brand` / `native-toolbar-brand`
-  // selectors — only tests do: `header-layout` asserts the sidebar-bar brand
-  // (not the body) at 1280/768 and the toolbar brand mark-only at 390, and
-  // `windows-nav` asserts the full-mode sidebar-bar brand (no toolbar brand),
-  // the collapse → toolbar-brand handoff, and the drawer/phone toolbar brand.
+  // sg-v2.14.1 is a patch on sg-v2.14.0 (12 commits / 54 files +1859/−419; no
+  // breaking public API change; no theme/motion/runtime change; theme/ and
+  // scripts/lint-solid-glass.mjs diffs empty; nsh.json 2.14.1). It lands two
+  // merged PRs plus docs:
+  // (a) PR #217 `feat(sg): NativeShell top-bar brand, Windows adaptive sidebar
+  // band, capsule ...` (issue #214; Owner 2027-01-01): NativeShell renders the
+  // brand block (`native-toolbar-brand`) in the MAIN toolbar row on every mode
+  // — expanded `full` included, collapsed, drawer and phone; the sidebar
+  // `TitleBar` pane keeps only the collapse toggle and the optional
+  // `sidebarHeader` slot (`native-sidebar-brand` / `sidebarBrandMode`
+  // removed), `nativeToolbarBrandShown` keeps its signature and now returns
+  // `true` for every mode, `brandMode` (`none`/`logo`/`full`) and the narrow
+  // shrink still drive the toolbar brand, `shellSidebarBrandForm` stays
+  // exported for UnifiedShell. Narrow-width safety: the toolbar brand wrapper
+  // carries `minWidth: 24` and the title region a 72 pt floor. The Windows
+  // sidebar top band reserves no macOS traffic-lights room —
+  // `native-sidebar-header` uses `paddingLeft: nativePanelPadding(true)` (8
+  // pt), NativeShell no longer reads `titleBar().left` into its layout (the
+  // runtime `TitleBar` owns `title_bar_insets`). New internal
+  // `src/sg/capsule.tsx` (`CapsuleGroupProvider` / `inCapsule()` /
+  // `capsuleSelectedRadius()` = `concentric(R.pill, 3)` = 996) makes every
+  // `Btn`/`Button`/`IconButton` inside the `toolbarActions`/`toolbarLeading`
+  // capsule pill-radius (selected and unselected/hover share the capsule
+  // outline; outside a capsule the default `R.control` 11 is unchanged); no
+  // public export change. Contract gate rule (ad) 70 self-test cases, new rule
+  // (ag) 16 probes + 19 self-test cases → 985 self-checks; `shell-brand.test.tsx`
+  // 57 live tests; suite 1098 tests / 82 files.
+  // (b) PR #216 `fix(sg): PreviewPanel syncStateToVariant — variant picker
+  // syncs the State tab to the variant's mapped state` (issue #215): new pure
+  // `previewVariantState(variant)` in `src/sg/preview/catalog.ts` (exported
+  // from the barrel): returns `variant.props.previewState` only when it is a
+  // string in `PREVIEW_STATES`, else `undefined`; additive
+  // `syncStateToVariant?: boolean` (default `false`) on `PreviewPanelProps`
+  // sets `variantId` and `stateId` in one batch when true and the mapped state
+  // is declared by the entry (`entry.states.includes`); unmapped variant or an
+  // undeclared mapped state leaves the State tab unchanged; picker-only scope.
+  // Keel call sites: no product code consumes `brandMode` except the
+  // deliberate `brandMode="logo"` on the product NativeShell (Owner
+  // 2027-01-01: brand in the top bar as the logo only); nowhere calls
+  // `liquidTint`/`liquid*` controls, `edgeFade` stays the default false; no
+  // Keel source renders `native-sidebar-brand` / `native-toolbar-brand`
+  // selectors — only tests do: `header-layout` asserts the toolbar brand
+  // (full mode included, never the sidebar pane/body) at 1280/768 and the
+  // toolbar brand mark-only at 390; `windows-nav` asserts the toolbar brand in
+  // full mode, the collapse handoff, the 700 drawer and the 390 phone toolbar
+  // brand, plus the Windows sidebar band toggle x = bar.x + 8; `ComponentsPreview`
+  // passes `syncStateToVariant` to the public PreviewPanel so a Weight Variant
+  // pick syncs the State tab (#215); `weight-catalog` keeps its pair-diff
+  // fallback for unmapped variants/pins without the sync.
   expect(typeof solidGlass.nativeToolbarBrandShown).toBe("function");
-  expect(solidGlass.nativeToolbarBrandShown("full", false, false)).toBe(false);
-  expect(solidGlass.nativeToolbarBrandShown("full", true, true)).toBe(false);
+  expect(solidGlass.nativeToolbarBrandShown("full", false, false)).toBe(true);
+  expect(solidGlass.nativeToolbarBrandShown("full", true, true)).toBe(true);
   expect(solidGlass.nativeToolbarBrandShown("mobile", false, false)).toBe(true);
   expect(solidGlass.nativeToolbarBrandShown("drawer", false, false)).toBe(true);
   expect(solidGlass.nativeToolbarBrandShown("drawer", false, true)).toBe(true);
   expect(solidGlass.nativeToolbarBrandShown("drawer", true, false)).toBe(true);
   expect(solidGlass.nativeToolbarBrandShown("collapsed", false, false)).toBe(true);
   expect(solidGlass.nativeToolbarBrandShown("collapsed", true, true)).toBe(true);
+  // sg-v2.14.1 #215 pure helper: `previewVariantState` returns a valid
+  // PreviewStateId from `variant.props.previewState` only; anything else maps
+  // to undefined (the panel then leaves the State tab unchanged).
+  expect(typeof solidGlass.previewVariantState).toBe("function");
+  expect(solidGlass.previewVariantState({ id: "a", label: "a", props: { previewState: "loading" } })).toBe("loading");
+  expect(solidGlass.previewVariantState({ id: "b", label: "b", props: { previewState: "nope" } })).toBeUndefined();
+  expect(solidGlass.previewVariantState({ id: "c", label: "c", props: { previewState: 1 } })).toBeUndefined();
+  expect(solidGlass.previewVariantState({ id: "d", label: "d" })).toBeUndefined();
+  expect(solidGlass.previewVariantState(undefined)).toBeUndefined();
   // sg-v2.14.0 brandMode contract: the default is `full` and the resolver
   // passes explicit modes through.
   expect(solidGlass.DEFAULT_BRAND_MODE).toBe("full");
@@ -624,7 +626,9 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   expect(solidGlass.shellBrandMode("logo")).toBe("logo");
   expect(solidGlass.shellBrandMode("none")).toBe("none");
   expect(solidGlass.shellBrandMode("full")).toBe("full");
-  // shellSidebarBrandForm (pure): the NativeShell 192 pt pane keeps the full
+  // shellSidebarBrandForm (pure): since sg-v2.14.1 NativeShell no longer calls
+  // it (its sidebar pane carries no brand; UnifiedShell's control row is the
+  // caller). The helper's contract is unchanged: the 192 pt pane keeps the full
   // block only when the left inset is 0 and there is no slot; the macOS 77 pt
   // traffic-light inset or a sidebarHeader slot shrinks it to the mark; none
   // stays none, logo stays logo, narrow always shrinks to logo.

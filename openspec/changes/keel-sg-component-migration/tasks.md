@@ -1826,3 +1826,47 @@ in this change. Historical entries (B0/planning snapshots on `sg-v1.8.1`/
   sg#214 residuals (brand in main toolbar, Windows left gap, capsule radius)
   wait for a later sg tag (sg-v2.14.1); `web/nsh.lock`/`web/kit/nsh.lock`
   untouched. Not merged; independent review follows.
+
+- [x] X.33 `sg-v2.14.1` NativeShell top-bar brand in the main toolbar, Windows
+  adaptive sidebar band, capsule all-pill radius + PreviewPanel
+  `syncStateToVariant` patch bump (separate PR `chore/sg-v2.14.1-bump`,
+  jixoai/keel#770): pinned the released tag `sg-v2.14.1` (annotated tag object
+  `6edba2a987262cc8e00b7a73670aeae487c13e8d` → commit
+  `443d92c46aa9dbe7ec414f7f4ca04ba6530dd6d9`; GitHub release published
+  2027-01-01T11:23:03Z; assets macos 21882829 sha256 `497dd107…`, web 20167002
+  sha256 `15d621c9…`, SHA256SUMS 188 sha256 `c9ceeeec…`) from `sg-v2.14.0`
+  (`b28e1663…`), landing 12 commits / 54 files +1859/−419: PR #217
+  `feat(sg): NativeShell top-bar brand, Windows adaptive sidebar band,
+  capsule ...` (issue #214; Owner 2027-01-01) — brand block
+  (`native-toolbar-brand`) in the MAIN toolbar row on every mode (expanded
+  `full` included); sidebar `TitleBar` pane keeps only the collapse toggle +
+  `sidebarHeader` slot (`native-sidebar-brand` / `sidebarBrandMode` removed);
+  `nativeToolbarBrandShown` returns true for every mode (signature unchanged);
+  `brandMode`/narrow shrink drive the toolbar brand; `shellSidebarBrandForm`
+  stays for `UnifiedShell`; brand wrapper `minWidth: 24` + title region 72 pt
+  floor; Windows sidebar top band `native-sidebar-header` `paddingLeft:
+  nativePanelPadding(true)` = 8, no `titleBar().left` read (runtime `TitleBar`
+  owns `title_bar_insets`); internal `src/sg/capsule.tsx` all-pill radius 996
+  for capsule `Btn`/`Button`/`IconButton` (outside stays 11); PR #216
+  `fix(sg): PreviewPanel syncStateToVariant` (issue #215) — pure
+  `previewVariantState` (barrel-exported) + additive `syncStateToVariant`
+  (default false) setting `variantId`/`stateId` in one batch when the mapped
+  state is declared; `SG_VERSION` `"2.14.0"` → `"2.14.1"`; 1098 tests / 82
+  files; contract gate 985 self-checks; contrast gate 97; i18n 4001 keys; 281
+  components / 39 modules; theme/ and `scripts/lint-solid-glass.mjs` diffs
+  empty. **Keel impact:** product NativeShell keeps `brandMode="logo"` (Owner
+  2027-01-01: top-bar LOGO only; `web/App.tsx` + `web/src/screens/board/harness.tsx`
+  comments); `ComponentsPreview` passes `syncStateToVariant` to the public
+  `PreviewPanel`; `weight-catalog` keeps its pair-diff fallback; smoke test
+  updates `SG_VERSION`/`sgVersion` `2.14.1`, `nativeToolbarBrandShown` all true,
+  `previewVariantState` pure assertions; `header-layout` asserts
+  `native-toolbar >> native-toolbar-brand` at 1280/768 (no sidebar pane/body
+  brand, no `Keel` text); `windows-nav` asserts full-mode toolbar brand and the
+  Windows sidebar band toggle x = bar.x + 8; `WeightPreview` asserts the synced
+  State tab on Variant picks; pin text updated (NOTICE, PRODUCT-DESIGN,
+  web/README, kit-disposition, kit comment pin wording, `s3-b0-form-contract.ts`,
+  `s3-b0-*`/proposal/tasks/spec, `openspec/specs/app-shell/spec.md`,
+  `keel-native-header-actions/design.md`, `keel-preview-738-residual`,
+  `design.md` §9.9.23); `#760` header evidence remains stale pending recapture;
+  `web/nsh.lock`/`web/kit/nsh.lock` untouched. Not merged; independent review
+  follows.
