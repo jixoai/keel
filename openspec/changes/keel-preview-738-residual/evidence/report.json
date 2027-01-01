@@ -1,0 +1,900 @@
+{
+  "issue": "jixoai/keel#738 residual (P1-5, P1-6 keyboard, P2-10, P2-1 modal key isolation)",
+  "codeCommit": "92abd792c7a6103c935452ac42201df28673cd72",
+  "beforeCommit": "0707e65c79135a1ce42399d3f56efd92e0700f7b",
+  "builtFrom": {
+    "before": "clean origin/main 0707e65c7 packaged web/preview-app.tsx (bundle app.817a57ba10.js)",
+    "after": "PR #776 code commit 92abd792c packaged web/preview-app.tsx (bundle app.4cc9e6e8cc.js)"
+  },
+  "chromium": "chromium-1259 (Playwright chromium headless)",
+  "checks": [
+    {
+      "id": "P1-5-settings.about-variant-loading",
+      "expected": {
+        "before": "online (stale)",
+        "after": "loading"
+      },
+      "before": "online (stale)",
+      "after": "loading",
+      "ok": true
+    },
+    {
+      "id": "P1-5-example-variant-submitting",
+      "expected": {
+        "before": "ready (stale)",
+        "after": "submitting"
+      },
+      "before": "ready (stale)",
+      "after": "submitting",
+      "ok": true
+    },
+    {
+      "id": "P1-5-example-variant-failed",
+      "expected": {
+        "before": "ready (stale)",
+        "after": "failed"
+      },
+      "before": "ready (stale)",
+      "after": "failed",
+      "ok": true
+    },
+    {
+      "id": "P1-5-example-state-tab-wins",
+      "expected": {
+        "before": "submitting",
+        "after": "submitting"
+      },
+      "before": "submitting",
+      "after": "submitting",
+      "ok": true
+    },
+    {
+      "id": "P1-5-url-deeplink",
+      "expected": {
+        "before": "submitting",
+        "after": "submitting"
+      },
+      "before": "submitting",
+      "after": "submitting",
+      "ok": true
+    },
+    {
+      "id": "P1-6-initial-activeElement",
+      "expected": {
+        "before": "board-page",
+        "after": "canvas-camera-surface"
+      },
+      "before": "board-page",
+      "after": "canvas-camera-surface",
+      "ok": true
+    },
+    {
+      "id": "P1-6-initial-plus-zoom",
+      "expected": {
+        "before": "75%",
+        "after": "75%→90%"
+      },
+      "before": "75%",
+      "after": "75%→90%",
+      "ok": true
+    },
+    {
+      "id": "P1-6-initial-ArrowRight-pan",
+      "expected": {
+        "before": "no move",
+        "after": "moved"
+      },
+      "before": "no move",
+      "after": "moved",
+      "ok": true
+    },
+    {
+      "id": "P1-6-initial-ArrowDown-pan",
+      "expected": {
+        "before": "no move",
+        "after": "moved"
+      },
+      "before": "no move",
+      "after": "moved",
+      "ok": true
+    },
+    {
+      "id": "P1-6-card-click-keeps-camera",
+      "expected": {
+        "before": "board-page",
+        "after": "canvas-camera-surface"
+      },
+      "before": "board-page",
+      "after": "canvas-camera-surface",
+      "ok": true
+    },
+    {
+      "id": "P1-6-click-then-plus-zooms",
+      "expected": {
+        "before": "75%",
+        "after": "75%→90%"
+      },
+      "before": "75%",
+      "after": "75%→90%",
+      "ok": true
+    },
+    {
+      "id": "P1-6-focused-input-keeps-its-keys",
+      "expected": {
+        "before": "no zoom",
+        "after": "no zoom"
+      },
+      "before": "no zoom",
+      "after": "no zoom",
+      "ok": true
+    },
+    {
+      "id": "P2-10-anchor-bay-overlap-px",
+      "expected": {
+        "before": "168",
+        "after": "0"
+      },
+      "before": "168",
+      "after": "0",
+      "ok": true
+    },
+    {
+      "id": "P2-10-anchor-first-screen-height-px",
+      "expected": {
+        "before": "168",
+        "after": "0"
+      },
+      "before": "168",
+      "after": "0",
+      "ok": true
+    },
+    {
+      "id": "P2-10-host-first-screen-height-px",
+      "expected": {
+        "before": "527",
+        "after": "695"
+      },
+      "before": "527",
+      "after": "695",
+      "ok": true
+    },
+    {
+      "id": "P2-10-no-horizontal-overflow",
+      "expected": {
+        "before": "390=390",
+        "after": "390=390"
+      },
+      "before": "390=390",
+      "after": "390=390",
+      "ok": true
+    },
+    {
+      "id": "P2-1-modal-dialog-present-then-gone",
+      "expected": {
+        "before": "1→0",
+        "after": "1→0"
+      },
+      "before": "1→0",
+      "after": "1→0",
+      "ok": true
+    },
+    {
+      "id": "P2-1-modal-open-plus-stays-100",
+      "expected": {
+        "before": "100%",
+        "after": "100%"
+      },
+      "before": "100%",
+      "after": "100%",
+      "ok": true
+    },
+    {
+      "id": "P2-1-modal-open-escape-stays-100",
+      "expected": {
+        "before": "100%",
+        "after": "100%"
+      },
+      "before": "100%",
+      "after": "100%",
+      "ok": true
+    },
+    {
+      "id": "P2-1-modal-open-ArrowDown-no-pan",
+      "expected": {
+        "before": "no move",
+        "after": "no move"
+      },
+      "before": "no move",
+      "after": "no move",
+      "ok": true
+    },
+    {
+      "id": "P2-1-modal-close-rearms-plus",
+      "expected": {
+        "before": "100%",
+        "after": "120%"
+      },
+      "before": "100%",
+      "after": "120%",
+      "ok": true
+    },
+    {
+      "id": "P2-1-modal-close-rearms-zero",
+      "expected": {
+        "before": "100%",
+        "after": "75%"
+      },
+      "before": "100%",
+      "after": "75%",
+      "ok": true
+    },
+    {
+      "id": "P2-1-modal-close-rearms-escape-fit",
+      "expected": {
+        "before": "no fit (dead keys)",
+        "after": "fit overview (<100%)"
+      },
+      "before": "no fit (dead keys)",
+      "after": "fit overview (<100%)",
+      "ok": true
+    }
+  ],
+  "passed": 23,
+  "total": 23,
+  "raw": {
+    "about": {
+      "before": {
+        "prefix": "before",
+        "errs": [],
+        "clicked": "loading → loading",
+        "initial": {
+          "variantPicker": "online → default",
+          "statePicker": "default",
+          "bayText": "SettingsAbout / settings / online → default / 状态机状态 online · PreviewPanel 态 default · 映射 default / 真实状态面：web/src/weights/settings/about.machine.ts 声明 loading/online/offline/unknown-online/no- / host/build-missing/error；该域的生产 Weight 预览适配器不在本构建，未挂载生产组件。",
+          "genericText": "SettingsAbout / settings / online → default / 状态机状态 online · PreviewPanel 态 default · 映射 default / 真实状态面：web/src/weights/settings/about.machine.ts 声明 loading/online/offline/unknown-online/no- / host/build-missing/error；该域的生产 Weight 预览适配器不在本构建，未挂载生产组件。"
+        },
+        "after": {
+          "variantPicker": "loading → loading",
+          "statePicker": "default",
+          "bayText": "SettingsAbout / settings / online → default / 状态机状态 online · PreviewPanel 态 default · 映射 default / 真实状态面：web/src/weights/settings/about.machine.ts 声明 loading/online/offline/unknown-online/no- / host/build-missing/error；该域的生产 Weight 预览适配器不在本构建，未挂载生产组件。",
+          "genericText": "SettingsAbout / settings / online → default / 状态机状态 online · PreviewPanel 态 default · 映射 default / 真实状态面：web/src/weights/settings/about.machine.ts 声明 loading/online/offline/unknown-online/no- / host/build-missing/error；该域的生产 Weight 预览适配器不在本构建，未挂载生产组件。"
+        }
+      },
+      "after": {
+        "prefix": "after",
+        "errs": [],
+        "clicked": "loading → loading",
+        "initial": {
+          "variantPicker": "online → default",
+          "statePicker": "default",
+          "bayText": "SettingsAbout / settings / online → default / 状态机状态 online · PreviewPanel 态 default · 映射 default / 真实状态面：web/src/weights/settings/about.machine.ts 声明 loading/online/offline/unknown-online/no- / host/build-missing/error；该域的生产 Weight 预览适配器不在本构建，未挂载生产组件。",
+          "genericText": "SettingsAbout / settings / online → default / 状态机状态 online · PreviewPanel 态 default · 映射 default / 真实状态面：web/src/weights/settings/about.machine.ts 声明 loading/online/offline/unknown-online/no- / host/build-missing/error；该域的生产 Weight 预览适配器不在本构建，未挂载生产组件。"
+        },
+        "after": {
+          "variantPicker": "loading → loading",
+          "statePicker": "default",
+          "bayText": "SettingsAbout / settings / loading → loading / 状态机状态 loading · PreviewPanel 态 loading · 映射 loading / 真实状态面：web/src/weights/settings/about.machine.ts 声明 loading/online/offline/unknown-online/no- / host/build-missing/error；该域的生产 Weight 预览适配器不在本构建，未挂载生产组件。",
+          "genericText": "SettingsAbout / settings / loading → loading / 状态机状态 loading · PreviewPanel 态 loading · 映射 loading / 真实状态面：web/src/weights/settings/about.machine.ts 声明 loading/online/offline/unknown-online/no- / host/build-missing/error；该域的生产 Weight 预览适配器不在本构建，未挂载生产组件。"
+        }
+      }
+    },
+    "submit": {
+      "before": {
+        "prefix": "before",
+        "errs": [],
+        "clicked": "submitting → loading",
+        "initial": {
+          "variantPicker": "ready → default",
+          "statePicker": "default",
+          "bayText": "StatusCard / example.status-card: ready / 就绪 / 就绪 / 提交 / 禁用",
+          "genericText": null
+        },
+        "after": {
+          "variantPicker": "submitting → loading",
+          "statePicker": "default",
+          "bayText": "StatusCard / example.status-card: ready / 就绪 / 就绪 / 提交 / 禁用",
+          "genericText": null
+        }
+      },
+      "after": {
+        "prefix": "after",
+        "errs": [],
+        "clicked": "submitting → loading",
+        "initial": {
+          "variantPicker": "ready → default",
+          "statePicker": "default",
+          "bayText": "StatusCard / example.status-card: ready / 就绪 / 就绪 / 提交 / 禁用",
+          "genericText": null
+        },
+        "after": {
+          "variantPicker": "submitting → loading",
+          "statePicker": "default",
+          "bayText": "StatusCard / example.status-card: submitting / 提交中 / 提交中",
+          "genericText": null
+        }
+      }
+    },
+    "failed": {
+      "before": {
+        "prefix": "before",
+        "errs": [],
+        "clicked": "failed → error",
+        "initial": {
+          "variantPicker": "ready → default",
+          "statePicker": "default",
+          "bayText": "StatusCard / example.status-card: ready / 就绪 / 就绪 / 提交 / 禁用",
+          "genericText": null
+        },
+        "after": {
+          "variantPicker": "failed → error",
+          "statePicker": "default",
+          "bayText": "StatusCard / example.status-card: ready / 就绪 / 就绪 / 提交 / 禁用",
+          "genericText": null
+        }
+      },
+      "after": {
+        "prefix": "after",
+        "errs": [],
+        "clicked": "failed → error",
+        "initial": {
+          "variantPicker": "ready → default",
+          "statePicker": "default",
+          "bayText": "StatusCard / example.status-card: ready / 就绪 / 就绪 / 提交 / 禁用",
+          "genericText": null
+        },
+        "after": {
+          "variantPicker": "failed → error",
+          "statePicker": "default",
+          "bayText": "StatusCard / example.status-card: failed / 失败 / 失败 / 失败 / 上次提交失败；草稿已保留。 / 重试 / 重置",
+          "genericText": null
+        }
+      }
+    },
+    "stateWin": {
+      "before": {
+        "variantPicker": "failed → error",
+        "statePicker": "loading",
+        "bayText": "StatusCard / example.status-card: submitting / 提交中 / 提交中",
+        "genericText": null
+      },
+      "after": {
+        "variantPicker": "failed → error",
+        "statePicker": "loading",
+        "bayText": "StatusCard / example.status-card: submitting / 提交中 / 提交中",
+        "genericText": null
+      }
+    },
+    "deep": {
+      "before": {
+        "variantPicker": "submitting → loading",
+        "statePicker": "loading",
+        "bayText": "StatusCard / example.status-card: submitting / 提交中 / 提交中",
+        "genericText": null
+      },
+      "after": {
+        "variantPicker": "submitting → loading",
+        "statePicker": "loading",
+        "bayText": "StatusCard / example.status-card: submitting / 提交中 / 提交中",
+        "genericText": null
+      }
+    },
+    "canvas": {
+      "before": {
+        "prefix": "before",
+        "errs": [],
+        "initial": {
+          "transform": {
+            "tx": 24,
+            "ty": 24,
+            "scale": 0.75
+          },
+          "active": {
+            "tid": "board-page",
+            "tag": "DIV"
+          },
+          "status": "浏览 · 90 个组件 · 8 组 · 拖拽画布、搜索或按组浏览",
+          "pct": [
+            "75%",
+            "75%",
+            "75%"
+          ]
+        },
+        "afterPlus": {
+          "transform": {
+            "tx": 24,
+            "ty": 24,
+            "scale": 0.75
+          },
+          "active": {
+            "tid": "board-page",
+            "tag": "DIV"
+          },
+          "status": "浏览 · 90 个组件 · 8 组 · 拖拽画布、搜索或按组浏览",
+          "pct": [
+            "75%",
+            "75%",
+            "75%"
+          ]
+        },
+        "afterRight": {
+          "transform": {
+            "tx": 24,
+            "ty": 24,
+            "scale": 0.75
+          },
+          "active": {
+            "tid": "board-page",
+            "tag": "DIV"
+          },
+          "status": "浏览 · 90 个组件 · 8 组 · 拖拽画布、搜索或按组浏览",
+          "pct": [
+            "75%",
+            "75%",
+            "75%"
+          ]
+        },
+        "afterDown": {
+          "transform": {
+            "tx": 24,
+            "ty": 24,
+            "scale": 0.75
+          },
+          "active": {
+            "tid": "board-page",
+            "tag": "DIV"
+          },
+          "status": "浏览 · 90 个组件 · 8 组 · 拖拽画布、搜索或按组浏览",
+          "pct": [
+            "75%",
+            "75%",
+            "75%"
+          ]
+        },
+        "afterClick": {
+          "transform": {
+            "tx": 24,
+            "ty": 24,
+            "scale": 0.75
+          },
+          "active": {
+            "tid": "board-page",
+            "tag": "DIV"
+          },
+          "status": "浏览 · 90 个组件 · 8 组 · 拖拽画布、搜索或按组浏览",
+          "pct": [
+            "75%",
+            "75%",
+            "75%"
+          ]
+        },
+        "afterClickPlus": {
+          "transform": {
+            "tx": 24,
+            "ty": 24,
+            "scale": 0.75
+          },
+          "active": {
+            "tid": "board-page",
+            "tag": "DIV"
+          },
+          "status": "浏览 · 90 个组件 · 8 组 · 拖拽画布、搜索或按组浏览",
+          "pct": [
+            "75%",
+            "75%",
+            "75%"
+          ]
+        },
+        "afterType": {
+          "transform": {
+            "tx": 24,
+            "ty": 55,
+            "scale": 0.75
+          },
+          "active": {
+            "tid": null,
+            "tag": "INPUT"
+          },
+          "status": "搜索 “=” · 0 个匹配",
+          "pct": [
+            "75%",
+            "75%",
+            "75%"
+          ]
+        },
+        "searchValue": "="
+      },
+      "after": {
+        "prefix": "after",
+        "errs": [],
+        "initial": {
+          "transform": {
+            "tx": 24,
+            "ty": 24,
+            "scale": 0.75
+          },
+          "active": {
+            "tid": "canvas-camera-surface",
+            "tag": "DIV"
+          },
+          "status": "浏览 · 90 个组件 · 8 组 · 拖拽画布、搜索或按组浏览 · 键盘已聚焦背景",
+          "pct": [
+            "75%",
+            "75%",
+            "75%"
+          ]
+        },
+        "afterPlus": {
+          "transform": {
+            "tx": -71,
+            "ty": -18,
+            "scale": 0.9
+          },
+          "active": {
+            "tid": "canvas-camera-surface",
+            "tag": "DIV"
+          },
+          "status": "浏览 · 90 个组件 · 8 组 · 拖拽画布、搜索或按组浏览 · 键盘已聚焦背景",
+          "pct": [
+            "90%",
+            "90%",
+            "90%"
+          ]
+        },
+        "afterRight": {
+          "transform": {
+            "tx": -119,
+            "ty": -18,
+            "scale": 0.9
+          },
+          "active": {
+            "tid": "canvas-camera-surface",
+            "tag": "DIV"
+          },
+          "status": "浏览 · 90 个组件 · 8 组 · 拖拽画布、搜索或按组浏览 · 键盘已聚焦背景",
+          "pct": [
+            "90%",
+            "90%",
+            "90%"
+          ]
+        },
+        "afterDown": {
+          "transform": {
+            "tx": -119,
+            "ty": -66,
+            "scale": 0.9
+          },
+          "active": {
+            "tid": "canvas-camera-surface",
+            "tag": "DIV"
+          },
+          "status": "浏览 · 90 个组件 · 8 组 · 拖拽画布、搜索或按组浏览 · 键盘已聚焦背景",
+          "pct": [
+            "90%",
+            "90%",
+            "90%"
+          ]
+        },
+        "afterClick": {
+          "transform": {
+            "tx": 24,
+            "ty": 24,
+            "scale": 0.75
+          },
+          "active": {
+            "tid": "canvas-camera-surface",
+            "tag": "DIV"
+          },
+          "status": "浏览 · 90 个组件 · 8 组 · 拖拽画布、搜索或按组浏览 · 键盘已聚焦背景",
+          "pct": [
+            "75%",
+            "75%",
+            "75%"
+          ]
+        },
+        "afterClickPlus": {
+          "transform": {
+            "tx": -71,
+            "ty": -18,
+            "scale": 0.9
+          },
+          "active": {
+            "tid": "canvas-camera-surface",
+            "tag": "DIV"
+          },
+          "status": "浏览 · 90 个组件 · 8 组 · 拖拽画布、搜索或按组浏览 · 键盘已聚焦背景",
+          "pct": [
+            "90%",
+            "90%",
+            "90%"
+          ]
+        },
+        "afterType": {
+          "transform": {
+            "tx": -71,
+            "ty": 13,
+            "scale": 0.9
+          },
+          "active": {
+            "tid": null,
+            "tag": "INPUT"
+          },
+          "status": "搜索 “=” · 0 个匹配",
+          "pct": [
+            "90%",
+            "90%",
+            "90%"
+          ]
+        },
+        "searchValue": "="
+      }
+    },
+    "mobile": {
+      "before": {
+        "prefix": "before",
+        "errs": [],
+        "rects": {
+          "host": {
+            "top": 141,
+            "bottom": 668,
+            "h": 527,
+            "left": 8,
+            "right": 382,
+            "w": 374
+          },
+          "bay": {
+            "top": 443,
+            "bottom": 863,
+            "h": 420,
+            "left": 26,
+            "right": 364,
+            "w": 338
+          },
+          "anchor": {
+            "top": 668,
+            "bottom": 836,
+            "h": 168,
+            "left": 8,
+            "right": 382,
+            "w": 374
+          },
+          "card": {
+            "top": 722,
+            "bottom": 828,
+            "h": 106,
+            "left": 24,
+            "right": 366,
+            "w": 342
+          },
+          "docW": 390,
+          "winW": 390
+        },
+        "anchorTopAfterScroll": {
+          "top": 668,
+          "bottom": 836
+        }
+      },
+      "after": {
+        "prefix": "after",
+        "errs": [],
+        "rects": {
+          "host": {
+            "top": 141,
+            "bottom": 836,
+            "h": 695,
+            "left": 8,
+            "right": 382,
+            "w": 374
+          },
+          "bay": {
+            "top": 443,
+            "bottom": 863,
+            "h": 420,
+            "left": 26,
+            "right": 364,
+            "w": 338
+          },
+          "anchor": {
+            "top": 1280,
+            "bottom": 1506,
+            "h": 226,
+            "left": 8,
+            "right": 382,
+            "w": 374
+          },
+          "card": {
+            "top": 1334,
+            "bottom": 1440,
+            "h": 106,
+            "left": 24,
+            "right": 366,
+            "w": 342
+          },
+          "docW": 390,
+          "winW": 390
+        },
+        "anchorTopAfterScroll": {
+          "top": 606,
+          "bottom": 832
+        }
+      }
+    },
+    "modal": {
+      "before": {
+        "prefix": "before",
+        "errs": [],
+        "initial": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 1
+        },
+        "afterPlus": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 1
+        },
+        "afterEscapeOpen": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 1
+        },
+        "afterDown": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 1
+        },
+        "afterClose": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 0
+        },
+        "rearmedPlus": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 0
+        },
+        "rearmedZero": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 0
+        },
+        "rearmedEscape": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 0
+        }
+      },
+      "after": {
+        "prefix": "after",
+        "errs": [],
+        "initial": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 1
+        },
+        "afterPlus": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 1
+        },
+        "afterEscapeOpen": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 1
+        },
+        "afterDown": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 1
+        },
+        "afterClose": {
+          "transform": {
+            "tx": -80,
+            "ty": -9979,
+            "scale": 1
+          },
+          "pct": "100%",
+          "dialogs": 0
+        },
+        "rearmedPlus": {
+          "transform": {
+            "tx": -196,
+            "ty": -12021,
+            "scale": 1.2
+          },
+          "pct": "120%",
+          "dialogs": 0
+        },
+        "rearmedZero": {
+          "transform": {
+            "tx": 24,
+            "ty": 24,
+            "scale": 0.75
+          },
+          "pct": "75%",
+          "dialogs": 0
+        },
+        "rearmedEscape": {
+          "transform": {
+            "tx": 472,
+            "ty": 20,
+            "scale": 0.035
+          },
+          "pct": "3%",
+          "dialogs": 0
+        }
+      }
+    }
+  },
+  "screenshots": [
+    "after-p1-5-example-state-loading-tab-wins.png",
+    "after-p1-5-example-variant-failed.png",
+    "after-p1-5-example-variant-submitting.png",
+    "after-p1-5-settings.about-variant-loading.png",
+    "after-p1-5-url-deeplink.png",
+    "after-p1-6-canvas-after-keys.png",
+    "after-p1-6-canvas-initial.png",
+    "after-p2-1-modal-closed.png",
+    "after-p2-1-modal-open.png",
+    "after-p2-10-mobile390-scrolled.png",
+    "after-p2-10-mobile390.png",
+    "before-p1-5-example-state-loading-tab-wins.png",
+    "before-p1-5-example-variant-failed.png",
+    "before-p1-5-example-variant-submitting.png",
+    "before-p1-5-settings.about-variant-loading.png",
+    "before-p1-5-url-deeplink.png",
+    "before-p1-6-canvas-after-keys.png",
+    "before-p1-6-canvas-initial.png",
+    "before-p2-1-modal-closed.png",
+    "before-p2-1-modal-open.png",
+    "before-p2-10-mobile390-scrolled.png",
+    "before-p2-10-mobile390.png"
+  ]
+}

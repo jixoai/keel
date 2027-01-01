@@ -109,20 +109,38 @@ function Choice(props: { label: string; value: string; values: string[]; onChang
 /** The visible anchor card for the selected entry (the sg PreviewPanel owns
  * the rail, pickers, bay and metadata; the host keeps one compact card for the
  * selected entry so a reviewer can read its source/states/variants at a glance
- * and the shell's in-card dock clearance stays measurable above the ramp). */
-function SelectedEntryAnchor(props: { entries: readonly PreviewCatalogEntry[]; selectedId: string }) {
+ * and the shell's in-card dock clearance stays measurable above the ramp).
+ * `inline` is the narrow-viewport form (#738 P2-10): the anchor rides inside
+ * the panel's own scroll after the panel so the first 390px screen belongs to
+ * the preview stage instead of a fixed 168px anchor strip. */
+function SelectedEntryAnchor(props: { entries: readonly PreviewCatalogEntry[]; selectedId: string; inline?: boolean }) {
   const selected = () => props.entries.find((entry) => entry.id === props.selectedId) ?? props.entries[0];
+  const content = (
+    <>
+      <Text testID="preview-review-count" style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
+        {`${props.entries.length} 项 · Keel-Weights 每个状态机状态可在面板上方 Variant/State 切换`}
+      </Text>
+      <View testID={`preview-entry-card-${selected().id}`} style={{ padding: space.md, gap: space.xs, borderWidth: 1, borderColor: color.border, borderRadius: radius.md, backgroundColor: color.card }}>
+        <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>{`${selected().name} · ${selected().tags?.[0] ?? "page"} · ${selected().category}`}</Text>
+        <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{`${selected().summary ?? ""}`}</Text>
+        <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{`states: ${selected().states.join(",") || "—"} · variants: ${selected().variants.map((variant) => variant.id).join(",")}`}</Text>
+      </View>
+    </>
+  );
+  const contentStyle = { padding: space.xl, gap: space.md, paddingBottom: space.xl + DOCK_HEIGHT + DOCK_RAMP_HEIGHT };
+  if (props.inline) {
+    // A plain block inside the panel scroll: no nested scroll, and the stage
+    // keeps the whole first screen above it.
+    return (
+      <View testID="preview-review-anchor" style={{ flexShrink: 0, ...contentStyle }}>
+        {content}
+      </View>
+    );
+  }
   return (
     <View style={{ flexShrink: 0, minHeight: 0 }}>
-      <Scroll testID="preview-review-scroll" style={{ flexShrink: 0, maxHeight: 168 }} contentStyle={{ padding: space.xl, gap: space.md, paddingBottom: space.xl + DOCK_HEIGHT + DOCK_RAMP_HEIGHT }}>
-        <Text testID="preview-review-count" style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>
-          {`${props.entries.length} 项 · Keel-Weights 每个状态机状态可在面板上方 Variant/State 切换`}
-        </Text>
-        <View testID={`preview-entry-card-${selected().id}`} style={{ padding: space.md, gap: space.xs, borderWidth: 1, borderColor: color.border, borderRadius: radius.md, backgroundColor: color.card }}>
-          <Text style={{ fontSize: typeScale.sm, fontWeight: weight.semibold, color: color.foreground }}>{`${selected().name} · ${selected().tags?.[0] ?? "page"} · ${selected().category}`}</Text>
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{`${selected().summary ?? ""}`}</Text>
-          <Text style={{ fontSize: typeScale.xs, color: color.mutedForeground }}>{`states: ${selected().states.join(",") || "—"} · variants: ${selected().variants.map((variant) => variant.id).join(",")}`}</Text>
-        </View>
+      <Scroll testID="preview-review-scroll" style={{ flexShrink: 0, maxHeight: 168 }} contentStyle={contentStyle}>
+        {content}
       </Scroll>
     </View>
   );
@@ -194,6 +212,10 @@ function DefaultReview(props: { previewRegistry?: Record<string, unknown>; previ
   // ids included) so the card and bay agree on first paint.
   const initial = entries().find((entry) => entry.id === deepLinkedEntry)?.["id"] ?? entries()[0]?.id ?? "";
   const selectedId = signal(initial);
+  // Below the compact phone band (<520, the sg PreviewPanel's own `compact`
+  // picker breakpoint) the anchor rides inside the panel scroll instead of
+  // pinning a 168px strip over the stage (#738 P2-10, 390×844).
+  const narrowViewport = () => windowSize().width < 520;
   let lastSection = sectionFilter();
   effect(() => {
     const section = sectionFilter();
@@ -223,7 +245,11 @@ function DefaultReview(props: { previewRegistry?: Record<string, unknown>; previ
       <View style={{ flex: 1, minHeight: 0, flexDirection: "column" }}>
         {/* The panel's bay + metadata can exceed a short viewport (tall pages,
             390px, 800px windows). It owns one vertical Scroll inside the card so
-            its content never paints over the anchor strip above the dock. */}
+            its content never paints over the anchor strip above the dock.
+            On a narrow viewport (#738 P2-10, 390px) the anchor flies inline
+            inside this same scroll after the panel instead of pinning a fixed
+            168px strip over the first screen, so the stage gets the whole
+            first screen and the anchor stays reachable by scrolling. */}
         <Scroll testID="preview-panel-scroll" style={{ flex: 1, minHeight: 0 }} contentStyle={{ paddingBottom: space.sm }}>
           <PreviewPanel
             entries={entries()}
@@ -234,8 +260,13 @@ function DefaultReview(props: { previewRegistry?: Record<string, unknown>; previ
             style={{ width: "100%" }}
             onEntryIntent={(id) => selectedId.set(id)}
           />
+          <If when={narrowViewport()}>
+            <SelectedEntryAnchor entries={entries()} selectedId={selectedId()} inline />
+          </If>
         </Scroll>
-        <SelectedEntryAnchor entries={entries()} selectedId={selectedId()} />
+        <If when={!narrowViewport()}>
+          <SelectedEntryAnchor entries={entries()} selectedId={selectedId()} />
+        </If>
       </View>
     </View>
   );

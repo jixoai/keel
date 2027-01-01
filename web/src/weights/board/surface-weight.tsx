@@ -111,6 +111,12 @@ export type BoardSurfaceView = BoardView;
 export interface BoardSurfaceProps {
   view: BoardSurfaceView;
   taskId: string | null;
+  /** Whether mounting the surface takes the keyboard focus for its root
+   * (#738 P1-6): the app route and the embed default to true; a canvas preview
+   * card sets false so a grid of every page does not steal focus from the
+   * canvas camera surface on load. The root still becomes the focus scope when
+   * a reader actually focuses it. */
+  focusOnMount?: boolean;
 }
 
 const NEW_TASK_SHEET_WIDTH = 480;
@@ -1292,6 +1298,7 @@ function BoardSurfaceImpl(props: BoardSurfaceProps & { state: () => BoardPageSta
     if (focused && lastRouteKey === routeKey) return;
     focused = true;
     lastRouteKey = routeKey;
+    if (props.focusOnMount === false) return;
     boardSurfaceFocused.set(true);
     self?.focus();
     dropSelfFocusKeys();
@@ -1437,7 +1444,7 @@ export function BoardSurface(props: BoardSurfaceProps & { facts?: BoardPageFacts
     () => boardPageStateOf(props.facts ?? facts()),
     port,
   );
-  return <BoardSurfaceImpl view={props.view} taskId={props.taskId} state={() => controller.state()} dispatch={(event) => controller.dispatch(event)} />;
+  return <BoardSurfaceImpl view={props.view} taskId={props.taskId} focusOnMount={props.focusOnMount} state={() => controller.state()} dispatch={(event) => controller.dispatch(event)} />;
 }
 
 function BoardPhaseGate(props: BoardSurfaceProps & { state: () => BoardPageState; dispatch: (event: BoardPageEvent) => unknown }) {

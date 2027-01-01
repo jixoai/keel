@@ -12,6 +12,7 @@ import { identityAccess } from "../../../src/data/identity-access";
 import { botAccess } from "../../../src/data/bots";
 import { appFixtureClient, applyFixturePermissions, APP_PREVIEW_RUN_ID, APP_PREVIEW_SESSION_ID, APP_PREVIEW_TEAM_ID, bootAppFixture, resetAppPreview, scriptedIdentityClient, setAppFixtureFailure } from "./app-fixture";
 import { PreviewGate, usePreviewReady } from "./state-ready";
+import { holdPreviewLayerWhile } from "../preview-layer";
 import { paletteOpen, setPaletteQuery, CommandPalette as ProdCommandPalette } from "../../../src/screens/command-palette";
 import { SessionModelPicker as ProdSessionModelPicker, pickerOpen } from "../../../src/screens/model-picker";
 import { openBotShare, openSessionShare, shares } from "../../../src/data/shares";
@@ -52,6 +53,9 @@ const frame = (): ViewStyle => ({ width: "100%", flex: 1, minHeight: 0, overflow
 function useCanvasModal(props: { previewStage?: string }): { closed: () => boolean; open: () => void } {
   const open = signal(false);
   const closed = () => props.previewStage === "canvas" && !open();
+  // While the real dialog is open on the canvas stage it is a top layer
+  // (#738 P2-1): canvas camera shortcuts stay off until it closes.
+  holdPreviewLayerWhile(() => props.previewStage === "canvas" && open());
   return { closed, open: () => open.set(true) };
 }
 
@@ -120,12 +124,16 @@ const boardFixture = (state: string) => {
 
 /** BoardPage: the real board route adapter + BoardSurface at queue/task/sync/
  * automation, over a real BoardApi whose failure faces are scripted (the same
- * shapes a live server answers). */
-export function BoardPage(props: { state?: string; boardView?: string; boardTask?: string }) {
+ * shapes a live server answers). On the canvas stage the surface does not take
+ * keyboard focus on mount (#738 P1-6): a grid of every page must leave the
+ * canvas camera surface's keys intact; the panel stage keeps the app's own
+ * auto-focus. */
+export function BoardPage(props: { state?: string; boardView?: string; boardTask?: string; previewStage?: string }) {
   bootAppFixture();
   const state = () => props.state ?? "default";
   const view = () => (props.boardView ?? "queue") as "queue" | "task" | "sync" | "automation";
   const task = () => props.boardTask ?? null;
+  const focusOnMount = () => props.previewStage !== "canvas";
   usePreviewState(state, async (current) => {
     const fixture = boardFixture(current);
     store.setBoardTransport(fixture as never);
@@ -138,7 +146,7 @@ export function BoardPage(props: { state?: string; boardView?: string; boardTask
   });
   return (
     <View testID="preview-page-board" accessibilityLabel={`BoardPage 页面预览 · ${view()} · ${state()}`} style={{ flex: 1, minHeight: 0, backgroundColor: color.background }}>
-      <ProdBoardPage />
+      <ProdBoardPage focusOnMount={focusOnMount()} />
     </View>
   );
 }

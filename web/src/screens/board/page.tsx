@@ -74,7 +74,7 @@ export function GonePage() {
 
 // ---- the route adapter ----------------------------------------------------
 
-export function BoardPage() {
+export function BoardPage(props: { focusOnMount?: boolean } = {}) {
   // The app's explicit runtime: full chrome and route-backed navigation. The
   // shared surface reads every option/navigation through this seam; cleared on
   // unmount when this mount still owns it (chat-view.tsx pattern).
@@ -186,5 +186,5 @@ export function BoardPage() {
     boardStore.setProjectFilter("ready", projectBoardActorIds(actors, botIds));
   });
 
-  return <BoardSurface view={store.routeBoardView()} taskId={store.routeObjectId()} />;
+  return <BoardSurface view={store.routeBoardView()} taskId={store.routeObjectId()} focusOnMount={props.focusOnMount} />;
 }

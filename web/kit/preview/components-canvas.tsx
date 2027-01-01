@@ -1,4 +1,4 @@
-import { Clipboard, ErrorBoundary, Scroll, Text, UrlScheme, View, cleanup, effect, setColorScheme, signal, windowSize, type JSX, type ViewRef } from "nsh";
+import { Clipboard, ErrorBoundary, Scroll, Text, UrlScheme, View, cleanup, effect, keymap, setColorScheme, signal, windowSize, type JSX, type ViewRef } from "nsh";
 import { Button } from "../../src/ui/kit/components/button";
 import { Input } from "../../src/ui/kit/components/input";
 import { Select } from "../../src/ui/kit/components/select";
@@ -22,6 +22,7 @@ import {
   type PreviewOverlayName,
   type PreviewOverlayState,
 } from "./overlay-control";
+import { holdPreviewLayerWhile, previewLayerOpen, watchPreviewLayersEffect } from "./preview-layer";
 
 export { CANVAS_CARD_STEP_KEYS, cardStepIndex } from "./canvas-card-step";
 
@@ -262,6 +263,10 @@ function PreviewWindowOverlay(props: { entryId: string; kind: "Dialog" | "AlertD
   const isOpen = () => forced() ?? open();
   const setLocal = (value: boolean) => { if (forced() === undefined) open.set(value); };
   const close = () => setLocal(false);
+  // A window-layer dialog covers the window; the contained (`layer=container`)
+  // modal is still a top layer over the canvas card — either way the camera
+  // shortcuts must not fire while it is open (#738 P2-1).
+  holdPreviewLayerWhile(isOpen);
   // Explicit window-layer mode: the legacy route (a caller-supplied
   // windowPopupRequest) keeps its trigger-only forward; otherwise the real
   // component mounts with the sg default layer and opens on the window layer.
@@ -632,6 +637,12 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
     void Clipboard.writeText(overlayUrlText()).then((result) => overlayCopied.set(result !== "failed"), () => overlayCopied.set(false));
   };
   const overlayOpenFor = (entryId: string) => overlayControlOpen(overlayControl(), entryId);
+  // (#738 P2-1) Preview-owned layers: a forced overlay (Dialog/AlertDialog/
+  // Sheet open, or an anchored popup bay) and any contained modal card report
+  // their open state so the camera keys drop while they are up.
+  const forcedModalOpen = () => MODAL_OVERLAY_NAMES.some((name) => overlayControlState(overlayControl(), name) === "open");
+  holdPreviewLayerWhile(forcedModalOpen);
+  holdPreviewLayerWhile(() => anchoredBayEntry() !== null);
   const camera = signal<Camera>({ scale: 0.65, panX: 32, panY: 32 });
   const viewport = signal({ width: 800, height: 600 });
   const world = signal<{ width: number; height: number }>({ width: CANVAS_WORLD_BOUNDS.width, height: CANVAS_WORLD_BOUNDS.height });
@@ -655,6 +666,10 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
     cards: Partial<Record<string, LayoutFrame>>;
   } = { groups: {}, rows: {}, cards: {} };
   let surface: ViewRef | null = null;
+  // The camera-key arm function (#738 P1-6); assigned by the keymap effect
+  // below and re-invoked by a section switch so page cards that mount with the
+  // new section cannot stay newer than the canvas camera bindings.
+  let armCameraKeys: (() => void) | null = null;
   // onLayout 是未变换的父级坐标；逐层相加，包含 viewport 内 padding，不能重复扣除。
   const centerOnCard = (id = COMPONENTS_MANIFEST[0].id, view = viewport(), modal = false) => {
     const entry = COMPONENTS_MANIFEST.find((candidate) => candidate.id === id);
@@ -770,6 +785,7 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
     if (scope === lastSection) return;
     lastSection = scope;
     fit();
+    setTimeout(() => armCameraKeys?.(), 0);
   });
   // Escape 的 keydown 在 web host 会被已挂载浮层预览的 overlay 取消绑定抢先消费；keyup 不受 keymap 影响，故背景面在释放时回总览。
   const capture = signal<GestureCapture | null>(null);
@@ -780,20 +796,103 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
   const moveCamera = (dx: number, dy: number) => { manual(); clearModalTimers(); camera.set(clampCamera({ ...camera(), panX: camera().panX + dx, panY: camera().panY + dy }, world(), viewport(), cameraOrigin())); };
   const setScale = (next: number, anchor = { x: viewport().width / 2, y: viewport().height / 2 }) => { manual(); clearModalTimers(); camera.set(clampCamera(zoomAt(camera(), next, anchor, cameraOrigin(), zoomFloor(world(), viewport())), world(), viewport(), cameraOrigin())); };
   // KeyEvent/WheelEvent 没有 target；相机监听只挂在不含任何真实控件的兄弟背景面上，键盘/滚轮从控件冒泡到的是其内容祖先，不会进入相机链。
-  const onCameraKey = (event: { key: string }) => {
-    if (event.key === "+" || event.key === "=") setScale(camera().scale * 1.2);
-    else if (event.key === "-") setScale(camera().scale / 1.2);
-    else if (event.key === "0") reset();
-    else if (event.key === "f" || event.key === "F") fit();
-    else if (event.key === "ArrowLeft") moveCamera(48, 0);
-    else if (event.key === "ArrowRight") moveCamera(-48, 0);
-    else if (event.key === "ArrowUp") moveCamera(0, 48);
-    else if (event.key === "ArrowDown") moveCamera(0, -48);
-    else if (event.key === "Home") reset();
-    else if (event.key === "End" || event.key === "Escape") fit();
-    else if (event.key === CANVAS_CARD_STEP_KEYS.next) stepCard(1);
-    else if (event.key === CANVAS_CARD_STEP_KEYS.previous) stepCard(-1);
+  const handleCameraKey = (key: string) => {
+    if (key === "+" || key === "=") setScale(camera().scale * 1.2);
+    else if (key === "-") setScale(camera().scale / 1.2);
+    else if (key === "0") reset();
+    else if (key === "f" || key === "F") fit();
+    else if (key === "ArrowLeft") moveCamera(48, 0);
+    else if (key === "ArrowRight") moveCamera(-48, 0);
+    else if (key === "ArrowUp") moveCamera(0, 48);
+    else if (key === "ArrowDown") moveCamera(0, -48);
+    else if (key === "Home") reset();
+    else if (key === "End" || key === "Escape") fit();
+    else if (key === CANVAS_CARD_STEP_KEYS.next) stepCard(1);
+    else if (key === CANVAS_CARD_STEP_KEYS.previous) stepCard(-1);
   };
+  const onCameraKey = (event: { key: string }) => {
+    if (previewLayerOpen()) return;
+    handleCameraKey(event.key);
+  };
+  // Escape's fit is the key-up path (the web host's overlay cancels the keydown
+  // binding while a dialog is up, keyup is not a keymap binding); it must be
+  // gated on the same layer flag so Escape under a forced Dialog cannot fit
+  // the camera and drop the focused card (#738 P2-1).
+  const onCameraKeyUp = (event: { key: string }) => {
+    if (event.key !== "Escape" || previewLayerOpen()) return;
+    fit();
+  };
+  // Camera keymap (#738 P1-6): the canvas is a tool surface whose camera keys
+  // must work as soon as it loads and after a click on any non-focusable card
+  // content. Raw `onKeyDown` on the focused camera surface only runs after the
+  // app's global shortcuts, and mounted page cards (RecordsChapter) register
+  // `notEditing` arrow keys while they render — so the camera keys are bound
+  // app-level while the canvas is mounted, newest: text inputs keep their keys
+  // (`notEditing`), a focused component's own bindings (an open Select listbox,
+  // a board card's own keys) win because they bind without `overFocused`, and
+  // any key a focused control owns (Return/Space press) is decided first.
+  // Page cards mount asynchronously after the canvas, so the binding is
+  // re-asserted a few bounded times to stay the newest binding, the same
+  // bounded-retry pattern as the modal recenter timers above. Escape stays on
+  // the surface's raw `onKeyUp` so an open dialog's own Escape is never
+  // swallowed.
+  // (#738 P2-1) The bindings DROP while any modal/sheet/popup layer is open
+  // (`previewLayerOpen()`): a forced `overlay=Dialog:open` or a real window
+  // dialog must not see `=`/arrows pan the camera behind it; closing the layer
+  // re-arms them. The raw surface `onKeyDown` also checks the same flag, since
+  // the focused surface keeps focus under a contained dialog layer.
+  watchPreviewLayersEffect();
+  effect(() => {
+    // Reading `previewLayerOpen()` in the effect body subscribes to both the
+    // preview-held layer count and the web-host DOM flag: a layer opening drops
+    // the bindings; closing re-arms them.
+    if (previewLayerOpen()) {
+      armCameraKeys = null;
+      return;
+    }
+    let unbind: Array<() => void> = [];
+    const drop = () => {
+      for (const remove of unbind) remove();
+      unbind = [];
+    };
+    const arm = () => {
+      drop();
+      if (previewLayerOpen()) return;
+      const bindings: Array<[string, () => void]> = [
+        ["plus", () => handleCameraKey("+")],
+        ["minus", () => handleCameraKey("-")],
+        ["0", () => handleCameraKey("0")],
+        ["f", () => handleCameraKey("f")],
+        ["left", () => handleCameraKey("ArrowLeft")],
+        ["right", () => handleCameraKey("ArrowRight")],
+        ["up", () => handleCameraKey("ArrowUp")],
+        ["down", () => handleCameraKey("ArrowDown")],
+        ["home", () => handleCameraKey("Home")],
+        ["end", () => handleCameraKey("End")],
+        ["[", () => handleCameraKey(CANVAS_CARD_STEP_KEYS.previous)],
+        ["]", () => handleCameraKey(CANVAS_CARD_STEP_KEYS.next)],
+      ];
+      for (const [stroke, handler] of bindings) {
+        try {
+          unbind.push(keymap.bind(stroke, handler, { when: "notEditing", repeat: true }));
+        } catch {
+          // A reserved or invalid keystroke leaves that one on the raw surface path.
+        }
+      }
+    };
+    armCameraKeys = arm;
+    arm();
+    // Re-assert after async page-card mounts (same bounded pattern as the modal
+    // recenter timers); each tick re-reads the layer flag and skips while blocked.
+    const timers = [250, 700, 1500].map((delay) => setTimeout(() => {
+      if (!previewLayerOpen()) arm();
+    }, delay));
+    return () => {
+      for (const pending of timers) clearTimeout(pending);
+      armCameraKeys = null;
+      drop();
+    };
+  });
   const onWheel = (event: { delta: { x: number; y: number }; deltaMode: "points" | "lines"; position: { x: number; y: number }; modifiers: { control: boolean; platform: boolean } }) => {
     if (capture() !== null) return;
     const multiplier = event.deltaMode === "lines" ? 16 : 1;
@@ -956,7 +1055,7 @@ export function ComponentsCanvas(props: { previewRegistry?: Record<string, unkno
       if (fitMode()) { camera.set(fitCamera(world(), size, origin)); return; }
       camera.set(resizeCamera(camera(), previous, size, world(), origin).camera);
     }}>
-      <View testID="canvas-camera-surface" ref={(node) => { surface = node; }} focusable accessibilityLabel="components canvas 背景 · 滚轮平移/缩放，双指捏合缩放，拖拽平移，键盘 + - 0 F Home End Escape" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 0 }} focusStyle={{ borderWidth: 1, borderColor: color.primary }} onKeyDown={onCameraKey} onKeyUp={(event) => { if (event.key === "Escape") fit(); }} onPress={() => surface?.focus()} onFocus={() => surfaceFocused.set(true)} onBlur={() => surfaceFocused.set(false)} />
+      <View testID="canvas-camera-surface" ref={(node) => { surface = node; }} focusable accessibilityLabel="components canvas 背景 · 滚轮平移/缩放，双指捏合缩放，拖拽平移，键盘 + - 0 F Home End Escape" style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 0 }} focusStyle={{ borderWidth: 1, borderColor: color.primary }} onKeyDown={onCameraKey} onKeyUp={onCameraKeyUp} onPress={() => surface?.focus()} onFocus={() => surfaceFocused.set(true)} onBlur={() => surfaceFocused.set(false)} />
       <View onLayout={(event) => { frames.camera = event.bounds; }} style={{ position: "absolute", top: space.lg, left: space.lg, zIndex: 1, pointerEvents: "box-none", transformOrigin: "top left", transform: [{ translateX: camera().panX }, { translateY: camera().panY }, { scale: camera().scale }] }}>
         <View testID="canvas-world" style={{ width: CANVAS_WORLD_BOUNDS.width, padding: space["2xl"], gap: space["2xl"], pointerEvents: "box-none" }} onLayout={(event) => { frames.world = event.bounds; world.set({ width: event.bounds.size.width, height: event.bounds.size.height }); worldMeasured.set(true); maybeFocusForcedModal(); }}>
           {visibleGroups().map((group) => <View onLayout={(event) => { frames.groups[group.id] = event.bounds; }} style={{ gap: space.lg, pointerEvents: "box-none" }}>

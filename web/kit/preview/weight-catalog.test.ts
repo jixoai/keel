@@ -14,6 +14,7 @@ import {
   WEIGHT_CATEGORY_PREFIX,
   buildPreviewCatalog,
   resolveWeightMachineState,
+  resolveWeightSelection,
   weightCategoryId,
 } from "./weight-catalog";
 import { weightRegistry, weightRegistryByDomain } from "../../src/weights/registry";
@@ -165,4 +166,35 @@ test("weight catalog: kit/page manifest entries are adapted onto the seven tabs 
   // Every manifest entry has a renderer keyed by its id: the panel never
   // renders a blank bay for a catalog row.
   for (const entry of catalog.entries) expect(`${entry.id}:${typeof catalog.renderers[entry.id]}`).toBe(`${entry.id}:function`);
+});
+
+test("weight selection: a Variant-only pick renders that machine state, a State pick keeps tab priority", () => {
+  // #738 P1-5: sg's PreviewPanel Variant picker moves only `variantId`; the
+  // renderer diffs consecutive (variant, state) pairs so the newest choice
+  // wins without weakening the State-tab-priority rule.
+  const meta = weightRegistry().find((candidate) => candidate.id === "settings.about");
+  expect(Boolean(meta)).toBe(true);
+  if (!meta) return;
+  // First paint: tab-priority resolution (catalog orders the default-mapped
+  // state first, so the picker and the face agree).
+  const first = resolveWeightSelection(meta!, null, { variantId: "online", state: "default" });
+  expect(first.machineState).toBe("online");
+  expect(first.panelState).toBe("default");
+  // Variant-only pick: loading → loading while the State tab stays default.
+  const variantPick = resolveWeightSelection(meta!, { variantId: "online", state: "default" }, { variantId: "loading", state: "default" });
+  expect(variantPick.machineState).toBe("loading");
+  expect(variantPick.panelState).toBe("loading");
+  // State-only pick with a stale variant: the tab still wins (loading tab
+  // resolves to the first machine state that maps to loading).
+  const statePick = resolveWeightSelection(meta!, { variantId: "offline", state: "default" }, { variantId: "offline", state: "loading" });
+  expect(statePick.machineState).toBe("loading");
+  expect(statePick.panelState).toBe("loading");
+  // A deep link / entry switch changes both axes: tab priority stands.
+  const both = resolveWeightSelection(meta!, { variantId: "online", state: "default" }, { variantId: "offline", state: "error" });
+  expect(both.machineState).toBe("error");
+  expect(both.panelState).toBe("error");
+  // A variant that is not a machine state falls back to the tab resolution.
+  const unknown = resolveWeightSelection(meta!, { variantId: "online", state: "default" }, { variantId: "no-variants", state: "default" });
+  expect(unknown.machineState).toBe("online");
+  expect(unknown.panelState).toBe("default");
 });

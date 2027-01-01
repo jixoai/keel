@@ -75,7 +75,6 @@ for (const width of [1440, 1280, 1024, 768, 390]) {
   await app.waitFor("id:sg-shell-canvas");
   const card = app.layout("id:sg-shell-canvas")!;
   const controls = app.layout("id:preview-review-controls")!;
-  const scroll = app.layout("id:preview-review-scroll")!;
   const dock = app.layout("id:sg-shell-dock")!;
   const ramp = app.layout("id:sg-shell-dock-ramp")!;
   expect(`${width}:card:${!!card && card.width > 0}`).toBe(`${width}:card:true`);
@@ -91,17 +90,49 @@ for (const width of [1440, 1280, 1024, 768, 390]) {
   const fill = app.layout("id:sg-shell-fill")!;
   expect(`${width}:fillInCard:${fill.x === card.x && fill.width === card.width}`).toBe(`${width}:fillInCard:true`);
   expect(`${width}:controlsInCard:${controls.x === card.x && controls.width === card.width}`).toBe(`${width}:controlsInCard:true`);
-  expect(`${width}:scrollInCard:${scroll.x === card.x && scroll.width === card.width}`).toBe(`${width}:scrollInCard:true`);
   expect(`${width}:dockInCard:${dock.x === card.x && dock.width === card.width && dock.y + dock.height === card.y + card.height}`).toBe(`${width}:dockInCard:true`);
   expect(`${width}:rampInCard:${ramp.x === card.x && ramp.width === card.width && ramp.y + ramp.height === dock.y}`).toBe(`${width}:rampInCard:true`);
-  const content = scrollContent(app, "preview-review-scroll")!;
-  const last = content.children![content.children!.length - 1]!;
-  const contentBottom = content.frame!.y + content.frame!.height;
-  const lastBottom = last.frame!.y + last.frame!.height;
-  const reserved = contentBottom - lastBottom;
-  expect(`${width}:reserved:${reserved >= 34 + 16}`).toBe(`${width}:reserved:true`);
-  expect(`${width}:lastAboveRamp:${lastBottom <= ramp.y}`).toBe(`${width}:lastAboveRamp:true`);
-  expect(`${width}:scrollMeetsDock:${scroll.y + scroll.height === card.y + card.height && dock.y >= scroll.y}`).toBe(`${width}:scrollMeetsDock:true`);
+  if (width < 520) {
+    // #738 P2-10: below the compact picker breakpoint the anchor rides inside
+    // the panel scroll after the panel instead of pinning a fixed 168px strip
+    // over the first screen. The first screen belongs to the stage: the panel
+    // scroll meets the dock, no separate `preview-review-scroll` strip exists
+    // in first paint, and the inline anchor is wholly below the bay/card.
+    const host = app.layout("id:preview-panel-scroll")!;
+    expect(`${width}:hostMeetsDock:${host.y + host.height === card.y + card.height && dock.y >= host.y}`).toBe(`${width}:hostMeetsDock:true`);
+    expect(`${width}:noFixedAnchor:${app.layout("id:preview-review-scroll") === null}`).toBe(`${width}:noFixedAnchor:true`);
+    const bay = app.layout("id:preview-panel-bay")!;
+    const panelBody = app.layout("id:preview-panel")!;
+    const anchor = app.layout("id:preview-review-anchor")!;
+    expect(`${width}:anchorExists:${!!anchor}`).toBe(`${width}:anchorExists:true`);
+    // Disjoint bounding boxes: the anchor starts at/after the bay and panel
+    // body bottoms (zero overlap), and it is not on the first screen.
+    expect(`${width}:anchorBelowBay:${anchor.y >= bay.y + bay.height}`).toBe(`${width}:anchorBelowBay:true`);
+    expect(`${width}:anchorBelowPanel:${anchor.y >= panelBody.y + panelBody.height}`).toBe(`${width}:anchorBelowPanel:true`);
+    expect(`${width}:anchorOffFirstScreen:${anchor.y >= host.y + host.height}`).toBe(`${width}:anchorOffFirstScreen:true`);
+    // The inline content keeps the dock clearance: the entry card ends at
+    // least the dock + ramp height above the anchor's own bottom edge.
+    const anchorNode = findNode(app.layoutTree() as unknown as Node[], "preview-review-anchor")!;
+    const cardNode = findNode(anchorNode.children, "preview-entry-card-Button")!;
+    const reserved = (anchorNode.frame!.y + anchorNode.frame!.height) - (cardNode.frame!.y + cardNode.frame!.height);
+    expect(`${width}:anchorReserved:${reserved >= 34 + 16}`).toBe(`${width}:anchorReserved:true`);
+    // Scroll the panel host to its end: the inline anchor's card lands above
+    // the ramp and stays inside the card viewport.
+    await app.scroll("id:preview-panel-scroll", 4000);
+    const cardAfter = app.layout("id:preview-entry-card-Button")!;
+    expect(`${width}:scrolledCardAboveRamp:${cardAfter.y >= host.y && cardAfter.y + cardAfter.height <= ramp.y}`).toBe(`${width}:scrolledCardAboveRamp:true`);
+  } else {
+    const scroll = app.layout("id:preview-review-scroll")!;
+    expect(`${width}:scrollInCard:${scroll.x === card.x && scroll.width === card.width}`).toBe(`${width}:scrollInCard:true`);
+    const content = scrollContent(app, "preview-review-scroll")!;
+    const last = content.children![content.children!.length - 1]!;
+    const contentBottom = content.frame!.y + content.frame!.height;
+    const lastBottom = last.frame!.y + last.frame!.height;
+    const reserved = contentBottom - lastBottom;
+    expect(`${width}:reserved:${reserved >= 34 + 16}`).toBe(`${width}:reserved:true`);
+    expect(`${width}:lastAboveRamp:${lastBottom <= ramp.y}`).toBe(`${width}:lastAboveRamp:true`);
+    expect(`${width}:scrollMeetsDock:${scroll.y + scroll.height === card.y + card.height && dock.y >= scroll.y}`).toBe(`${width}:scrollMeetsDock:true`);
+  }
   }, 120_000);
 }
 

@@ -1,0 +1,32 @@
+# Tasks: keel-preview-738-residual (#738 vision recheck residual)
+
+- [x] 1. P1-5 Variant→state sync (Keel-side renderer diffing)
+  - [x] 1.1 `weight-catalog.tsx`: `WeightPanelSelection`, `isVariantOnlyChange`, `resolveWeightSelection(meta, previous, current)`; `weightRendererFor` remembers the last (variant, state) pair per Weight renderer.
+  - [x] 1.2 Variant-only pick renders that variant's machine state and passes its mapped PreviewPanel state as the effective face state; State picks, URL deep links and entry switches keep tab priority; first paint keeps tab priority (default-mapped-first catalog ordering).
+  - [x] 1.3 No existing state-picker test assertion weakened; `resolveWeightMachineState` unchanged.
+  - [x] 1.4 Upstream issue `jixoai/nsh-solid-glass#215` filed for the PreviewPanel Variant picker not syncing `stateId`; sg pin not bumped, submodule untouched.
+- [x] 2. P1-6 Canvas keyboard from load (no background click)
+  - [x] 2.1 `BoardSurfaceProps.focusOnMount?: boolean` (default true); app route/embed keep auto-focus; canvas preview wrapper passes `false` (`previewStage === "canvas"`).
+  - [x] 2.2 `components-canvas.tsx`: app-level `notEditing` camera keymap (newest, bounded re-arm 0/250/700/1500 ms + section switch), raw surface `onKeyDown` fallback kept, Escape on raw `onKeyUp`, focused inputs/controls keep their keys.
+- [x] 3. P2-10 390 first-screen anchor no longer covers the stage
+  - [x] 3.1 `SelectedEntryAnchor` inline block variant (`preview-review-anchor`) below 520px inside `preview-panel-scroll` after the panel; fixed `preview-review-scroll` strip unchanged at ≥520.
+  - [x] 3.2 Inline anchor keeps dock clearance (`paddingBottom: padding + DOCK_HEIGHT + DOCK_RAMP_HEIGHT`) and no max-height cap.
+- [x] 4. Tests (real TUI/headless)
+  - [x] 4.1 `preview/weight-catalog.test.ts`: pure `resolveWeightSelection` (variant-only, state-only, both, unknown variant).
+  - [x] 4.2 `WeightPreview.test.tsx`: generic face `settings.about` variant-only loading → loading then offline; real adapter `example.status-card` variant-only submitting/failed; URL `?variant=submitting&state=loading` harness.
+  - [x] 4.3 `ComponentsPreviewShell.test.tsx`: 390 narrow branch (host meets dock, no fixed anchor, anchor box disjoint from bay/panel, anchor reserved dock clearance, scrolled card above ramp); existing ≥520 assertions unchanged.
+  - [x] 4.4 `preview/preview-canvas-keyboard.test.tsx`: initial focus survives async page-card mount, `+`/arrows work with no click, card focus + `0` Reset, focused input keeps `=`.
+  - [x] 4.5 `preview/preview-canvas-overlay-keys.test.tsx`: forced `Dialog:open` holds `=`/`ArrowDown` at 100%, closing re-arms `=` (120%) and `0` (75%); layer holds count nested releases.
+  - [x] 4.6 `WeightPreview.test.tsx`: entry-switch reset assertion (switch entries resets the remembered variant/state pair).
+- [x] 5. Review round (independent reviewer NO-MERGE on `2a5996c26`)
+  - [x] 5.1 P1 CI flake triage: root cause = `preview-canvas-full` `layoutTree()` over ~5.5k overview nodes at nsh's 30 s step timeout on a loaded runner; base `308ad37c6` fails identically under CPU load (58.8 s), base idle 23–33 s, branch layoutTree 5.9 s vs base 6.0 s; CI attempt 2 green 32.1 s; test now walks the Composites section (415 nodes) with all assertions kept: 5.1–5.3 s idle, 11.0 s under 10 burners.
+  - [x] 5.2 P2-1 `preview/preview-layer.ts` + holds in `components-canvas.tsx`, `app-pages-preview.tsx`; keymap checks `previewLayerOpen()`, re-arms on close; DOM fallback for host dialogs/popups; verified by TUI test, headless probe and Playwright evidence (round-1 head zoomed 120% under forced overlay).
+  - [x] 5.3 P2-2 evidence binding: `report.json` records `codeCommit` (`60f41b518…` at that round), `beforeCommit` (`308ad37c6…` at that round), bundle names; 22 PNGs, 21/21 checks; README/proposal/tasks aligned. Superseded in 5.6 by the rebound evidence at `92abd792c` / `0707e65c7` (23/23 checks).
+  - [x] 5.4 P3: `weight-catalog.tsx` documents the Variant-only re-select limit (upstream #215); entry-switch reset assertion added.
+  - [x] 5.5 Delta review on `948cb7cec` (NO-MERGE, one P2): Escape→fit `onKeyUp` bypassed `previewLayerOpen()` (forced Dialog + Esc fit 100% → 4%, dropped focus); `onCameraKeyUp` now gates on the layer flag, `preview-canvas-overlay-keys.test.tsx` gains a fail-able key-up case (fails `expected "4%" to be "100%"` on the ungated code, passes 100% / 120% / 75% / fit after close on the fixed code, skips on headless phone engine).
+  - [x] 5.6 Rebase onto `origin/main` `0707e65c7` (sg-v2.14.0 pin bump; no conflicts), submodule updated to `b28e166`, packaging/before-after evidence re-captured on the new base and head `92abd792c`.
+- [x] 6. Evidence + gates
+  - [x] 6.1 `evidence/capture.mjs` + `evidence/report.json` + 22 PNGs: before (clean origin/main `0707e65c7` package, bundle `app.817a57ba10.js`) vs after (PR #776 code commit `92abd792c` package, bundle `app.4cc9e6e8cc.js`) on Chromium 1259; 23/23 checks (16 round-1 + 5 modal + 2 Escape-fit). Local packaged before/after on Chromium 1259 only; no alpha deploy.
+  - [x] 6.2 Gates: `cd web && nsh check`; `cd web/kit && nsh check`; `gen-weight-registry.mjs --check`; `gen-weight-renderers.mjs --check`; `web/kit/gen-registry.mjs --check`; `preview-boundary.mjs`; `i18n-lint.mjs`; `site/scripts/check-citations.mjs`; targeted TUI suites; `web-tests-shards --check`.
+  - [x] 6.3 Change validates `openspec validate keel-preview-738-residual --strict` (WARNINGs fatal).
+  - [x] 6.4 Process cleanup: loopback serve nodes + Playwright Chromium closed; `pgrep` leftover evidence recorded.
