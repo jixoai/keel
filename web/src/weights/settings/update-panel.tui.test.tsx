@@ -56,6 +56,13 @@ const openUpdateHarness = async (scenario2: "manage" | "readonly") => {
   });
 };
 
+/** The harness's recorded save/check calls (see `update-panel-calls`). */
+const callsOf = (app: OpenApp): string[] => {
+  const line = app.texts().find((text) => text.startsWith("calls=")) ?? "";
+  const body = line.slice("calls=".length);
+  return body === "" ? [] : body.split("|");
+};
+
 test("TUI: 关于→更新——首屏可见当前通道与 Stable/Alpha 切换（不展开折叠区）", async () => {
   const app = await openShellAt("about", 1280);
   await app.waitFor("id:settings-about");
@@ -138,6 +145,28 @@ test("TUI: 关于→更新——update.manage 持有者拿到可切换的通道�
   expect(app.shows("id:settings-update-channel-alpha")).toBe(true);
   expect(app.shows("id:settings-update-channel-readonly")).toBe(false);
   expect(app.accessibility("id:settings-update-channel-stable")?.checked).toBe("true");
+}, 60_000);
+
+test("TUI: 关于→更新——切到 Alpha 走 save-settings 端口（PUT channel + 立即重新检查）", async () => {
+  // The badge reads the draft, so the earlier switch case would stay green if
+  // `props.onSave()` were deleted. This case pins the port: the harness spy
+  // records the PUT and the re-check, and the fixture's remembered channel
+  // proves the write landed (a second harness mount would answer alpha).
+  const app = await openUpdateHarness("manage");
+  await app.waitFor("id:update-panel-harness");
+  await app.waitFor("id:weight-settings-update-state-idle");
+  await app.waitFor("id:settings-update-channel");
+  expect(callsOf(app)).toEqual([]);
+  await app.press("label:Alpha 预发布");
+  await app.waitFor("text:/calls=save:alpha\|check:alpha/");
+  expect(callsOf(app)).toEqual(["save:alpha", "check:alpha"]);
+  expect(app.texts().join("\n")).toContain("当前通道：Alpha 预发布");
+  expect(app.accessibility("id:settings-update-channel-alpha")?.checked).toBe("true");
+  // Switching back to stable is one more save + re-check pair, not a silent
+  // draft edit.
+  await app.press("label:Stable 稳定版");
+  await app.waitFor("text:/calls=save:alpha\|check:alpha\|save:stable\|check:stable/");
+  expect(callsOf(app)).toEqual(["save:alpha", "check:alpha", "save:stable", "check:stable"]);
 }, 60_000);
 
 test("TUI: 静态审计——通道控件不在 settings-update-advanced 折叠块内", async () => {
