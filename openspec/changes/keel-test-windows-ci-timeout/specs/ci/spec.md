@@ -12,9 +12,12 @@ unchanged, and a genuinely hung job still cancels.
 
 #### Scenario: slow runner keeps headroom
 
-- **WHEN** the hosted Windows runner takes 24–26 minutes for the full suite
-- **THEN** the job is not cancelled at the 30-minute boundary and reports its
-  real pass/fail result
+- **WHEN** the hosted Windows runner's job wall time reaches 31 minutes (a
+  ~28-minute `go test` suite plus job setup)
+- **THEN** the job is still running under the 45-minute `timeout-minutes` and
+  reports its real pass/fail result instead of being cancelled at a 30-minute
+  boundary
+- **AND** the `test-windows` job declares `timeout-minutes: 45`
 
 #### Scenario: a hung job still cancels
 

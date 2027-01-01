@@ -6,9 +6,10 @@
 
 ## Why
 
-2027-01-01 起 hosted Windows runner 明显变慢：实测 `test-windows` 全量
-`go test -p 1 ./...` 耗时 25m28s（run `53127315992`，05af1cc4b）与 24m25s（run
-`53147338079`，718dc3771），紧贴 `ci.yml` 的 `timeout-minutes: 30`。此前连续多次
+2027-01-01 起 hosted Windows runner 明显变慢：实测 `test-windows` job 墙钟耗时
+26m09s（`go test -p 1 ./...` step 23m23s，run `53127315992`，05af1cc4b）与 24m25s
+（`go test` step 21m24s，run `53147338079`，718dc3771），紧贴 `ci.yml` 的
+`timeout-minutes: 30`。此前连续多次
 run 在 30 分钟边界被取消（#780 attempts 1–3、main `ba78ce154` attempts 1–2 等，
 日志结尾 `exit status 0xc000013a` / `The operation was canceled.`），其余 9 项 job
 全绿——这不是测试失败，而是 job 预算没有余量（issue #292 观测评论 8278702653）。

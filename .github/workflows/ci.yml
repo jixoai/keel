@@ -1023,11 +1023,12 @@ jobs:
     # platform only cancels it after 24 hours).
     runs-on: ${{ fromJSON(vars.WIN_POOL || '["windows-latest"]') }}
     # Issue #292: the hosted Windows runner slowed down at the start of 2027;
-    # measured 25m28s (2027-01-01, run 53127315992) and 24m25s (run
-    # 53147338079) for the full `go test -p 1 ./...`, so the old 30-minute cap
-    # left no headroom and consecutive main/PR runs were cancelled at the
-    # boundary instead of failing on a test. Keep 45 minutes of wall time for
-    # the same suite; a real hang still cancels.
+    # measured job wall time 26m09s (`go test` 23m23s, 2027-01-01 run
+    # 53127315992) and 24m25s (`go test` 21m24s, run 53147338079) for the
+    # test-windows job, so the old 30-minute cap left almost no headroom and
+    # consecutive main/PR runs were cancelled at the boundary instead of
+    # failing on a test. Keep 45 minutes of wall time for the same suite; a
+    # real hang still cancels.
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7.0.1
