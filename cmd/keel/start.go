@@ -258,11 +258,9 @@ func runStartCmd(args []string, stdout, stderr io.Writer) int {
 	if client != nil {
 		go func() {
 			defer exit.LaunchFinished()
-			native := launchNativeWhenReady(serveCtx, *addr, *client, stderr)
-			if native == nil {
-				return
+			if native := launchNativeWithBrowserFallback(serveCtx, *addr, *client, stderr); native != nil {
+				exit.AttachNative(native)
 			}
-			exit.AttachNative(native)
 		}()
 	} else {
 		// No client means no launch goroutine to join. Recording the launch as
@@ -536,6 +534,21 @@ func launchNativeWhenReady(ctx context.Context, addr string, client nativeClient
 		return nil
 	}
 	return launched
+}
+
+// launchNativeWithBrowserFallback launches the native window and, when that
+// launch fails (a spawn error or no client returned), opens the web client the
+// binary already embeds in the system browser, as the browser-fallback start
+// does. Issue #774: after the Web-Wasm fallback was removed, a native launch
+// failure left no window at all. The fallback is the embedded web payload the
+// server already serves; it adds no wasm runtime to the native client.
+func launchNativeWithBrowserFallback(ctx context.Context, addr string, client nativeClientLaunch, stderr io.Writer) *desktopNative {
+	native := launchNativeWhenReady(ctx, addr, client, stderr)
+	if native == nil && ctx.Err() == nil {
+		fmt.Fprintf(stderr, "keel start: the native window did not open; opening the web client in the browser\n")
+		openWhenReady(ctx, addr, stderr)
+	}
+	return native
 }
 
 func openWhenReady(ctx context.Context, addr string, stderr io.Writer) {

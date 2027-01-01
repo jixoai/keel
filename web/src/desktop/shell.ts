@@ -5,8 +5,8 @@
 // The shell never navigates by itself: it parses a link and hands a valid
 // KeelLink to the app's handler. An invalid link is reported, not followed.
 
-import { UrlScheme } from "nsh";
-import { Application, GlobalShortcut, isAvailable, Tray, windows } from "nsh/desktop";
+import { effect, UrlScheme } from "nsh";
+import { Application, GlobalShortcut, isAvailable, Tray, windows, type WindowRef } from "nsh/desktop";
 import trayStar from "../../assets/tray-star.svg";
 import { installDesktopExit } from "./exit";
 import { type KeelLink, parseKeelLink } from "./links";
@@ -18,11 +18,38 @@ export interface DesktopShellHandlers {
 
 const WAKE_SHORTCUT = "mod+shift+k";
 
+/** The window handles the shell has wired for close-to-hide. Identity (not id)
+ * so a window that is closed and reopened with the same id is wired again. */
+const wiredWindows = new Set<WindowRef>();
+
+/** The main window the shell wakes and hides: the implicit first window
+ * (`"main"`), else the first open window when it exists. `windows()` is a
+ * tracked read, so a caller inside an effect re-runs when the list changes
+ * (the window closed or reopened). On the Windows platform a plain root's
+ * implicit window is an app window of its own, and a close button with
+ * `closeOnPress: true` destroys it instead of hiding it. */
+const mainWindow = () => {
+  const list = windows();
+  return list.find((win) => win.main) ?? list[0];
+};
+
+/** Shows and focuses the current main window, if it is open. */
 const focusMain = () => {
-  const win = windows()[0];
+  const win = mainWindow();
   if (!win) return;
   win.show();
   win.focus();
+};
+
+/** Wires one window for close-to-hide: the close button hides it so the tray,
+ * the second instance and the wake shortcut can show the same window again.
+ * Wiring is idempotent per window handle and runs again when the window list
+ * changes, so a window that reopened after a real close gets the same policy. */
+const wireMainWindow = (win: WindowRef) => {
+  if (wiredWindows.has(win)) return;
+  wiredWindows.add(win);
+  win.set({ closeOnPress: false });
+  win.on("closePress", () => win.hide());
 };
 
 /** Installs the desktop-only listeners; returns a cleanup for a host that
@@ -66,12 +93,16 @@ export function installDesktopShell(handlers: DesktopShellHandlers): () => void 
 
   // A tray app's close button hides the main window; destroying it would
   // leave the tray and the single-instance wake-up with nothing to show.
-  let offClosePress = () => {};
-  const mainWindow = windows()[0];
-  if (mainWindow) {
-    mainWindow.set({ closeOnPress: false });
-    offClosePress = mainWindow.on("closePress", () => mainWindow.hide());
-  }
+  // installDesktopShell runs before `mount(App)` (the implicit first window
+  // is created by that mount), so the policy is wired from a root effect:
+  // `windows()` tracks the window list, and wiring runs as soon as the window
+  // opens and again if it ever reopens. A plain top-level read would have
+  // found no window, leaving the default `closeOnPress: true`: closing the
+  // window then destroyed it and the tray / second launch had nothing to show.
+  effect(() => {
+    const win = mainWindow();
+    if (win) wireMainWindow(win);
+  });
 
   void GlobalShortcut.register(WAKE_SHORTCUT, focusMain).catch(() => {
     /* another app may hold it; the tray and the window still work */
@@ -87,9 +118,9 @@ export function installDesktopShell(handlers: DesktopShellHandlers): () => void 
     offReopen();
     offSecond();
     offLink();
-    offClosePress();
     offExit();
     GlobalShortcut.unregisterAll();
     Tray.set(null);
+    wiredWindows.clear();
   };
 }

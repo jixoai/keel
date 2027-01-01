@@ -43,9 +43,10 @@ const (
 
 // instanceInfo is what /v1/health says about the process behind an address.
 type instanceInfo struct {
-	PID     int
-	HomeID  string
-	Version string
+	PID      int
+	HomeID   string
+	Version  string
+	Draining bool
 }
 
 // Test seams. Production uses the real probes and effects; tests drive the
@@ -68,6 +69,10 @@ var (
 	confirmUpgradeFunc = confirmUpgrade
 	notifyFailureFunc  = notifyFailure
 	installRuntimeFunc = ensureRuntime
+	// desktopLaunchFunc resolves the native window for the reuse path. A test
+	// substitutes a client so the launch-failure fallback is deterministic on
+	// hosts without a packaged native payload.
+	desktopLaunchFunc = desktopLaunchFor
 )
 
 // upgradeReporter writes each state once, in the same words a terminal reader
@@ -151,15 +156,16 @@ func probeInstance(addr string) (instanceInfo, bool) {
 		return instanceInfo{}, false
 	}
 	var body struct {
-		OK      bool   `json:"ok"`
-		PID     int    `json:"pid"`
-		HomeID  string `json:"homeId"`
-		Version string `json:"version"`
+		OK       bool   `json:"ok"`
+		PID      int    `json:"pid"`
+		HomeID   string `json:"homeId"`
+		Version  string `json:"version"`
+		Draining bool   `json:"draining"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&body); err != nil || !body.OK {
 		return instanceInfo{}, false
 	}
-	info := instanceInfo{PID: body.PID, HomeID: normalizeHomeID(body.HomeID), Version: strings.TrimSpace(body.Version)}
+	info := instanceInfo{PID: body.PID, HomeID: normalizeHomeID(body.HomeID), Version: strings.TrimSpace(body.Version), Draining: body.Draining}
 	return info, true
 }
 
@@ -430,6 +436,24 @@ func handleRunningInstance(addr string, assumeYes, noOpen bool, stdout, stderr i
 		reporter.failed(fmt.Errorf("the Keel at %s serves a different KEEL_HOME (%s); stop it there (tray 退出 Keel) or choose another address with `--addr`", addr, info.HomeID))
 		return 1, true
 	}
+	// A host in its teardown drain is not reusable: its client is quitting and
+	// its window is gone. Reusing it launched a new client that forwarded into
+	// the dying instance and exited, so a relaunch right after 退出 Keel showed
+	// nothing (issue #774). Wait for the drain to finish, then continue the
+	// normal first start on the freed port.
+	if info.Draining {
+		// The host's ordered teardown has its own budget (desktopStopGrace);
+		// wait for its full bound so a drain with an in-flight run or a
+		// background job is not reported as a timeout just because the
+		// generic 30s upgrade wait is shorter.
+		fmt.Fprintf(stderr, "keel start: the Keel at %s is shutting down; waiting for it to exit before starting\n", addr)
+		if err := waitInstanceExitFunc(addr, info, desktopStopGrace); err != nil {
+			notifyFailureFunc(reporter.failed(err))
+			return 1, true
+		}
+		fmt.Fprintf(stderr, "keel start: the shutting-down Keel exited; starting a fresh instance\n")
+		return 0, false
+	}
 	if runtimeReadyForPayload() {
 		fmt.Fprintf(stderr, "keel start: the runtime for Keel %s is already installed and in use; nothing to install\n", version)
 		if !noOpen {
@@ -480,13 +504,18 @@ func handleRunningInstance(addr string, assumeYes, noOpen bool, stdout, stderr i
 // openExistingInstance opens the already-running product (native client first,
 // browser fallback) without starting a second server.
 func openExistingInstance(addr string, stderr io.Writer) {
-	if client := desktopLaunchFor(runtimeRoot(), addr); client != nil {
+	if client := desktopLaunchFunc(runtimeRoot(), addr); client != nil {
 		// The reuse path opens a window on the instance that is already serving;
 		// it starts no second server, so the launched child is not supervised
 		// here (the instance it points at owns its own teardown).
 		launched, err := launchNativeClientFunc(*client)
 		if err != nil {
+			// No window opened: fall back to the browser the embedded web
+			// client serves, instead of leaving the reuse path silent.
 			fmt.Fprintf(stderr, "keel start: launch native client %s: %v\n", client.Path, err)
+			if err := openBrowserFunc(browserURL(addr)); err != nil {
+				fmt.Fprintf(stderr, "keel start: open %s: %v\n", browserURL(addr), err)
+			}
 		} else if launched != nil {
 			// Nothing supervises this child in this process: the running
 			// instance keeps owning the product, so its exit is not a host
@@ -498,6 +527,16 @@ func openExistingInstance(addr string, stderr io.Writer) {
 			if launched.exited != nil {
 				select {
 				case <-launched.exited:
+					// The child left at once with an error: it opened no window
+					// (a broken client payload, a launch that failed before the
+					// window). Fall back to the browser the embedded web client
+					// serves rather than leaving the reuse path silent (#774).
+					if launched.err != nil {
+						fmt.Fprintf(stderr, "keel start: native client exited early: %v\n", launched.err)
+						if err := openBrowserFunc(browserURL(addr)); err != nil {
+							fmt.Fprintf(stderr, "keel start: open %s: %v\n", browserURL(addr), err)
+						}
+					}
 				case <-time.After(50 * time.Millisecond):
 					// Still running: that is the normal case (a window the reader
 					// keeps open). The launcher's goroutine reaps it when it ends.

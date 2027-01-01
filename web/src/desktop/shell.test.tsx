@@ -1,0 +1,41 @@
+// The desktop shell's close-to-hide and wake policy — issue #774.
+//
+// On Windows a plain root's implicit main window is an app window of its own
+// (NSH window model v2). The shell used to read `windows()[0]` at module
+// evaluation time, before `mount(App)` created that window, so the close
+// policy was never wired: `closeOnPress` stayed true, the close button
+// destroyed the window, and the tray's 显示 Keel / a second launch (reopen)
+// had nothing to show. These tests pin the fixed order: after the root opens,
+// the main window hides on close and is shown and focused again by reopen.
+import { expect, open, test } from "nsh/test";
+
+for (const platform of ["windows", "macos"] as const) {
+  test(`${platform}: closing the main window hides it and reopen shows it again`, async () => {
+    const app = await open("./shell.harness.tsx", { platform });
+    expect(app.windowIds()).toEqual(["main"]);
+    expect(app.quit()).toBe(false);
+
+    await app.window("main").pressClose();
+    // The close button hid the window instead of destroying it: it is still
+    // open (windows() lists it), simply not visible.
+    expect(app.windowIds()).toEqual(["main"]);
+    expect(app.window("main").state()?.visible).toBe(false);
+    expect(app.quit()).toBe(false);
+
+    // A later launch (second instance) and the tray's 显示 Keel both ask the
+    // app to show itself; the same window comes back, not a new one.
+    await app.reopen();
+    expect(app.windowIds()).toEqual(["main"]);
+    expect(app.window("main").state()?.visible).toBe(true);
+    expect(app.window("main").state()?.focused).toBe(true);
+    expect(app.quit()).toBe(false);
+
+    // A second close/reopen cycle keeps the same policy wired.
+    await app.window("main").pressClose();
+    expect(app.windowIds()).toEqual(["main"]);
+    expect(app.window("main").state()?.visible).toBe(false);
+    await app.reopen();
+    expect(app.window("main").state()?.visible).toBe(true);
+    expect(app.quit()).toBe(false);
+  });
+}

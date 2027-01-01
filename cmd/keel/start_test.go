@@ -3,11 +3,13 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -395,5 +397,61 @@ func TestWaitForReadyStopsOnCancelWhileWaiting(t *testing.T) {
 
 	if waitForReadyWithRetry(ctx, addr, readyWindows{primary: 50 * time.Millisecond, retry: 10 * time.Second}, io.Discard, "manual") {
 		t.Fatal("waitForReadyWithRetry = true after cancellation")
+	}
+}
+
+// TestLaunchNativeFailureOpensBrowserFallback is issue #774's start-path
+// fallback: when the native client cannot start (spawn error), the embedded
+// web client is opened in the browser so the launch still shows a window.
+func TestLaunchNativeFailureOpensBrowserFallback(t *testing.T) {
+	addr := statusReadinessServer(t, http.StatusOK)
+	oldLaunch, oldOpen, oldWindows := launchNativeClientFunc, openBrowserFunc, readyWindowsForLaunch
+	t.Cleanup(func() {
+		launchNativeClientFunc, openBrowserFunc, readyWindowsForLaunch = oldLaunch, oldOpen, oldWindows
+	})
+	readyWindowsForLaunch = func() readyWindows { return readyWindows{primary: time.Second, retry: time.Second} }
+	launchNativeClientFunc = func(nativeClientLaunch) (*desktopNative, error) {
+		return nil, errors.New("spawn Keel.exe: not found")
+	}
+	opened := false
+	openBrowserFunc = func(string) error { opened = true; return nil }
+
+	var stderr bytes.Buffer
+	native := launchNativeWithBrowserFallback(context.Background(), addr, nativeClientLaunch{Path: "/missing/Keel.exe"}, &stderr)
+	if native != nil {
+		t.Fatalf("launch failure returned a native observation: %+v", native)
+	}
+	if !opened {
+		t.Fatalf("native launch failure did not open the browser fallback; log:\n%s", stderr.String())
+	}
+	for _, want := range []string{"did not open", "in the browser"} {
+		if !strings.Contains(stderr.String(), want) {
+			t.Fatalf("fallback log missing %q:\n%s", want, stderr.String())
+		}
+	}
+}
+
+// TestLaunchNativeSuccessNoBrowser is the positive control: a launched native
+// client never opens a browser.
+func TestLaunchNativeSuccessNoBrowser(t *testing.T) {
+	addr := statusReadinessServer(t, http.StatusOK)
+	oldLaunch, oldOpen, oldWindows := launchNativeClientFunc, openBrowserFunc, readyWindowsForLaunch
+	t.Cleanup(func() {
+		launchNativeClientFunc, openBrowserFunc, readyWindowsForLaunch = oldLaunch, oldOpen, oldWindows
+	})
+	readyWindowsForLaunch = func() readyWindows { return readyWindows{primary: time.Second, retry: time.Second} }
+	launchNativeClientFunc = func(nativeClientLaunch) (*desktopNative, error) {
+		return &desktopNative{cmd: &exec.Cmd{}, exited: make(chan struct{})}, nil
+	}
+	opened := false
+	openBrowserFunc = func(string) error { opened = true; return nil }
+
+	var stderr bytes.Buffer
+	native := launchNativeWithBrowserFallback(context.Background(), addr, nativeClientLaunch{Path: "/fake/Keel"}, &stderr)
+	if native == nil {
+		t.Fatal("a successful native launch returned nil")
+	}
+	if opened {
+		t.Fatalf("a native window launch also opened the browser; log:\n%s", stderr.String())
 	}
 }
