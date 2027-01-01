@@ -2994,7 +2994,9 @@ export class FixtureClient implements SettingsApi, BoardApi {
   }
 
   async saveUpdateSettings(settings: { mirrorUrl?: string; manifestUrl?: string; channel?: UpdateChannel }): Promise<UpdateStatus> {
-    // Omitted fields keep the stored value, the server's PUT semantics.
+    // Only the channel is remembered (omitted keeps the stored lane, the
+    // server's PUT semantics); the baseline fixture ignores mirror/manifest
+    // (they stay "" on the status, a browser demo has no release host).
     if (settings.channel === "stable" || settings.channel === "alpha") this.updateChannel = settings.channel;
     return this.fixtureUpdateStatus();
   }

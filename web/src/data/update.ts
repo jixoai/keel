@@ -182,6 +182,12 @@ export const updateBusy = signal(false);
 export const updateError = signal<string | null>(null);
 export const updateMirrorDraft = signal("");
 export const updateManifestDraft = signal("");
+/** The selected lane for the card. Session-scoped only: the NSH native
+ * updater has no persistence API for a channel, so a native reload starts
+ * back on `stable` even after a native session switched to `alpha` (the Keel
+ * API path persists `channel` on the server in `update.json`). Keel has no
+ * native `updater` block in `web/nsh.json` today, so the Keel API is the only
+ * live path; see the README's known limitations. */
 export const updateChannelDraft = signal<UpdateChannel>("stable");
 
 /** Record a status answer and its editable mirror/manifest values. */
@@ -232,11 +238,25 @@ export function checkForUpdates(api: UpdateApi): Promise<UpdateStatus> {
   return runOperation(api, () => api.checkUpdate());
 }
 
+/** The native adapter's sentinel `manifestUrl` (the updater reads the signed
+ * `updater` block of nsh.json, there is no URL to edit). It is not a manifest
+ * address and the Keel API's `ValidateManifestURL` rejects it (only absolute
+ * URLs or empty pass, 400), so a save treats it as empty instead of sending
+ * it. */
+const NATIVE_MANIFEST_SENTINEL = "nsh";
+
+/** The manifest draft to send in a PUT: trimmed; the native sentinel counts
+ * as "no manifest" (empty string = default release page). */
+export function manifestDraftForSave(raw: string): string {
+  const trimmed = raw.trim();
+  return trimmed === NATIVE_MANIFEST_SENTINEL ? "" : trimmed;
+}
+
 /** Save the two address fields and the channel as one settings write. Omitted
  * fields keep the server's current value. */
 export function saveUpdateSettings(api: UpdateApi): Promise<UpdateStatus> {
   const mirror = updateMirrorDraft().trim();
-  const manifest = updateManifestDraft().trim();
+  const manifest = manifestDraftForSave(updateManifestDraft());
   const channel = updateChannelDraft();
   return runOperation(api, () =>
     api.saveUpdateSettings({

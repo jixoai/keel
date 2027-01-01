@@ -50,6 +50,10 @@ export async function loadUpdateCard(native: UpdateNativeFlag): Promise<void> {
         setUpdateStatus(nativeStatus);
         return;
       }
+      // `nshUpdateStatus` answered null (the native check failed or the host
+      // stopped declaring an updater): the native flag must not stay on, or
+      // the later check/save would keep taking the dead native path.
+      native.set(false);
     }
     await loadUpdateStatus(store.updateApi());
   } catch (error) {

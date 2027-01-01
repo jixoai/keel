@@ -286,6 +286,11 @@ export function UpdatePanel(props: {
                     </If>
                   </View>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
+                    {/* Optimistic UI: the badge and the selected segment read the
+                        draft so a press shows the chosen lane at once; the save +
+                        re-check then confirms it (setUpdateStatus syncs the draft
+                        from the answered channel) and a failed save restores the
+                        draft from the last status (`restoreChannelDraft`). */}
                     <Badge
                       testID="settings-update-channel-current"
                       variant={updateChannelDraft() === "alpha" ? "warning" : "secondary"}
