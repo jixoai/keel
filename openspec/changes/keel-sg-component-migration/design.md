@@ -4311,7 +4311,10 @@ current-pin text, `openspec/specs/app-shell/spec.md` (1 line),
 
 **Known boundaries / residuals:** `#760` header evidence (title x/width,
 sidebar brand row coordinates) was captured on `sg-v2.13.1` and is invalid on
-`sg-v2.14.0` — not recaptured in this bump; the PR body and #770/#760 note it.
+`sg-v2.14.0` — not recaptured in this bump: 1280 long-title title `x/w` moved from `202/864` to
+`407/455` and the evidence's `capture.mjs` `titleSpan.w >= 550` assertion (`:517`) no longer holds;
+the evidence README is annotated, and the staleness is recorded in
+jixoai/keel#770 (待重采) and jixoai/keel#760 (posted with the follow-up commit).
 No real macOS/Windows host run or screenshot was captured in this bump
 (headless macOS/Windows-sim only; NOT-RUN for real host screenshots). The
 Owner's remaining sg#214 items — brand in the main toolbar rather than the

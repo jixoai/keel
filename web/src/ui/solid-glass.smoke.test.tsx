@@ -603,9 +603,11 @@ test("TUI: the Solid Glass barrel forwards the upstream public export surface", 
   // `brandMode` except the deliberate `brandMode="logo"` on the product
   // NativeShell (Owner 2027-01-01: brand in the top bar as the logo only);
   // nowhere calls `liquidTint`/`liquid*` controls, `edgeFade` stays the default
-  // false, and no Keel code renders `native-sidebar-brand` /
-  // `native-toolbar-brand` selectors (only `windows-nav` asserts the toolbar
-  // brand's absence in `full` mode).
+  // false; no Keel source renders `native-sidebar-brand` / `native-toolbar-brand`
+  // selectors — only tests do: `header-layout` asserts the sidebar-bar brand
+  // (not the body) at 1280/768 and the toolbar brand mark-only at 390, and
+  // `windows-nav` asserts the full-mode sidebar-bar brand (no toolbar brand),
+  // the collapse → toolbar-brand handoff, and the drawer/phone toolbar brand.
   expect(typeof solidGlass.nativeToolbarBrandShown).toBe("function");
   expect(solidGlass.nativeToolbarBrandShown("full", false, false)).toBe(false);
   expect(solidGlass.nativeToolbarBrandShown("full", true, true)).toBe(false);

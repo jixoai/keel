@@ -87,8 +87,13 @@ the brand in the sidebar body and the Owner 2027-01-01 feedback on Windows
   `design.md` §9.9.22, `tasks.md` X.32,
   `openspec/changes/keel-native-header-actions/design.md` (current pin).
 - **Known boundaries:** #760 header evidence (title x/width, sidebar brand
-  coordinates) was captured on `sg-v2.13.1` and is invalid on `sg-v2.14.0` —
-  not recaptured in this bump. No real macOS/Windows host run or screenshot in
+  coordinates) was captured on `sg-v2.13.1` and is invalid on `sg-v2.14.0`
+  (1280 long-title title `x/w` `202/864` → `407/455`, the evidence's
+  `capture.mjs` `titleSpan.w >= 550` assertion no longer holds) — not
+  recaptured in this bump; the evidence README is annotated, and the
+  staleness is recorded in jixoai/keel#770 (待重采; #760 has no comment
+  posted yet at this writing — it is posted with the follow-up commit).
+  No real macOS/Windows host run or screenshot in
   this bump (headless macOS/Windows-sim only). The Owner's remaining sg#214
   items (brand in the main toolbar, Windows left gap, capsule radius) are
   SG-side and wait for a later tag (sg-v2.14.1); Keel does not work around them

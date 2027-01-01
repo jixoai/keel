@@ -135,10 +135,12 @@ if (windowsHonored) {
     await phone.waitFor("id:native-mobile-nav", { timeout: 30_000 });
     expect(phone.shows("id:native-sidebar")).toBe(false);
     expect(phone.shows("id:native-nav-strip")).toBe(false);
-    // sg-v2.14.0: the phone toolbar carries the brand block (mark only with
-    // brandMode="logo"; the chat-view harness passes no brandMode, so its
-    // default full on a phone narrow bar still shrinks to the mark).
+    // sg-v2.14.0: the phone toolbar carries the brand block. This opens the
+    // product App.tsx with brandMode="logo", so the brand draws the mark only
+    // — the `Keel` brand-name text is absent from the phone header tree.
     expect(phone.shows("id:native-toolbar-brand")).toBe(true);
+    expect(phone.shows("id:native-toolbar-brand >> text:Keel")).toBe(false);
+    expect(phone.shows("text:Keel")).toBe(false);
   }, 60_000);
 } else {
   // Honest skip: the platform option is not honoured on this target host.

@@ -75,4 +75,7 @@
       `site/scripts/check-citations.mjs`, `i18n-lint.mjs --web web`,
       `web-tests-shards.mjs --check`, `git diff --check`.
 - [ ] 5.4 `#760` header evidence recapture on `sg-v2.14.0`; real macOS/Windows
-      host smoke — NOT-RUN in this bump (documented in PR body and #770/#760).
+      host smoke — NOT-RUN in this bump. The evidence README is annotated
+      (sg-v2.13.1 / commit 4140a3185; 1280 title x/w 202/864 → 407/455;
+      `capture.mjs` `titleSpan.w >= 550` no longer holds); the staleness is
+      recorded in jixoai/keel#770 and #760.

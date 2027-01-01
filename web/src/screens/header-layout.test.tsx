@@ -128,7 +128,10 @@ pixelTest("HEADLESS: 390 header hides the capsule, keeps the minimal actions and
   expect(app.shows("id:books-top")).toBe(false);
   expect(title!.width).toBeGreaterThanOrEqual(80);
   // sg-v2.14.0 phone layout carries the brand mark in the toolbar; brandMode
-  // "logo" draws the mark only (no `Keel` text).
+  // "logo" draws the mark only. Note: at 390 the compact bar shrinks even
+  // brandMode="full" to the mark, so the no-`Keel`-text assertion here is not
+  // brandMode-sensitive; the mutations that catch a dropped brandMode="logo"
+  // are the 1280/768 `text:Keel` assertions above and `windows-nav`'s 1280 one.
   expect(app.shows("id:native-toolbar-brand")).toBe(true);
   expect(app.shows("id:native-toolbar-brand >> text:Keel")).toBe(false);
   expect(headerActions!.x + headerActions!.width).toBeLessThanOrEqual(390 + 1);
