@@ -418,11 +418,17 @@ func (m *modelsService) resolveActive(raw json.RawMessage) (modelcfg.ActiveModel
 			// model half). Another model keeps its own default.
 			selection.ReasoningLevel = m.selection.ReasoningLevel
 		}
-		if selection.NativeWebSearch == nil {
+		if selection.NativeWebSearch == nil && m.isTenantModel(fact) {
 			// The tenant document's default selection switch is part of the
 			// tenant's model policy, not a per-model capability: a fact that
-			// names a model but no switch keeps it (a per-fact true/false still
-			// wins).
+			// names the tenant's own model but no switch keeps it (a per-fact
+			// true/false still wins). A fact naming another model does NOT
+			// inherit it (issue #777): the tenant switch was chosen for the
+			// default model, and forcing e.g. nativeWebSearch:true onto a
+			// gateway model without native search support fails closed for a
+			// reason the caller never asked for. Another model keeps its own
+			// capability (the tenant agent.nativeWebSearch switch below still
+			// narrows every selection).
 			selection.NativeWebSearch = m.selection.NativeWebSearch
 		}
 	case fact.ProviderID != "":

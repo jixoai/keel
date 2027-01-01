@@ -27,6 +27,80 @@ func testNativeSearchLLM() LLMOptions {
 	}, "")
 }
 
+// nativeSearchModelsDocumentWithTenantSwitch is nativeSearchModelsDocument with
+// the tenant default selection opting into native web search (a switch chosen
+// for the tenant's default anthropic/claude-sonnet-4-5 model).
+func nativeSearchModelsDocumentWithTenantSwitch(switchValue string) string {
+	return `{
+  "providers": [
+    {"id": "anthropic", "api": {"type": "anthropic-messages", "baseUrl": "https://api.anthropic.com"}, "access": {"type": "api-key", "env": "ANTHROPIC_API_KEY"}, "modelIds": ["claude-sonnet-4-5"]},
+    {"id": "openai", "api": {"type": "openai-responses", "baseUrl": "https://api.openai.com/v1"}, "access": {"type": "api-key", "env": "OPENAI_API_KEY"}, "modelIds": ["gpt-5"]},
+    {"id": "mygw", "api": {"type": "openai-chat-completions", "baseUrl": "https://gw.example/v1"}, "access": {"type": "api-key", "env": "GW_KEY"}, "modelIds": ["deepseek-v4.1-flash"]}
+  ],
+  "selection": {"providerId": "anthropic", "modelId": "claude-sonnet-4-5", "reasoningLevel": "off", "nativeWebSearch": ` + switchValue + `}
+}`
+}
+
+// TestModelServiceNativeWebSearchInheritedOnlyOnTenantModel pins the issue #777
+// selection inheritance guard: the tenant default selection's nativeWebSearch
+// switch belongs to the tenant's own model and is NOT inherited by a fact that
+// names another model (owner-bot default switched to a gateway DeepSeek without
+// native search support). The fact's own explicit true still fails closed, and
+// a fact naming the tenant's model still inherits the switch.
+func TestModelServiceNativeWebSearchInheritedOnlyOnTenantModel(t *testing.T) {
+	tenant := host.TenantConfig{Models: json.RawMessage(nativeSearchModelsDocumentWithTenantSwitch("true"))}
+	service := newTestModels(t, tenant, testNativeSearchLLM())
+
+	// a) Switching the owner bot to a gateway DeepSeek model without a per-fact
+	// switch resolves: the tenant's nativeWebSearch:true is not forced onto a
+	// model that cannot support it.
+	active, err := service.Resolve(context.Background(), kernel.Scope{}, json.RawMessage(`{"providerId":"mygw","modelId":"deepseek-v4.1-flash"}`))
+	if err != nil {
+		t.Fatalf("Resolve gateway model: %v", err)
+	}
+	if active.NativeWebSearch {
+		t.Fatal("gateway model inherited the tenant default model's nativeWebSearch:true")
+	}
+
+	// b) The caller itself asking for native search on an unsupported model
+	// still fails closed.
+	if _, err := service.Resolve(context.Background(), kernel.Scope{}, json.RawMessage(`{"providerId":"mygw","modelId":"deepseek-v4.1-flash","nativeWebSearch":true}`)); err == nil {
+		t.Fatal("explicit nativeWebSearch=true on an unsupported model resolved; want a fail-closed error")
+	} else if !strings.Contains(err.Error(), "native web search") {
+		t.Fatalf("error = %q, want it to name native web search", err)
+	}
+
+	// c) A fact naming the tenant's own model still inherits the tenant switch.
+	inherited, err := service.Resolve(context.Background(), kernel.Scope{}, json.RawMessage(`{"providerId":"anthropic","modelId":"claude-sonnet-4-5"}`))
+	if err != nil {
+		t.Fatalf("Resolve tenant model: %v", err)
+	}
+	if !inherited.NativeWebSearch {
+		t.Fatal("tenant model did not inherit the tenant default nativeWebSearch:true")
+	}
+
+	// d) Regression: a tenant switch of false (or absent) leaves another model
+	// unaffected — the other model keeps its own capability (the first-party
+	// gpt-5 defaults on, the unsupported gateway model stays off).
+	for _, value := range []string{"false", "null"} {
+		other := newTestModels(t, host.TenantConfig{Models: json.RawMessage(nativeSearchModelsDocumentWithTenantSwitch(value))}, testNativeSearchLLM())
+		offModel, err := other.Resolve(context.Background(), kernel.Scope{}, json.RawMessage(`{"providerId":"mygw","modelId":"deepseek-v4.1-flash"}`))
+		if err != nil {
+			t.Fatalf("Resolve gateway model (tenant switch %s): %v", value, err)
+		}
+		if offModel.NativeWebSearch {
+			t.Fatalf("gateway model enabled native search with tenant switch %s", value)
+		}
+		supported, err := other.Resolve(context.Background(), kernel.Scope{}, json.RawMessage(`{"providerId":"openai","modelId":"gpt-5"}`))
+		if err != nil {
+			t.Fatalf("Resolve supported model (tenant switch %s): %v", value, err)
+		}
+		if !supported.NativeWebSearch {
+			t.Fatalf("first-party gpt-5 native search = false with tenant switch %s; want its own default on", value)
+		}
+	}
+}
+
 // TestModelServiceNativeWebSearchDefaultOnAndSelectionOff pins the servicehost
 // switch (issue #761): a supported model enables native search by default, a
 // per-selection false disables it, and an explicit true on an unsupported
