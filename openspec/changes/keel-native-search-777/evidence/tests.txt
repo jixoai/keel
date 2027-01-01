@@ -85,3 +85,28 @@ FAIL	github.com/jixoai/keel/internal/servicehost
 FAIL	github.com/jixoai/keel/internal/servicehost
 ```
 All three mutations reverted; the committed tree has the guard and the `|| searchRequests != 0` clause.
+
+## 8. CI gates fix — site citations path:line lock
+$ node site/scripts/check-citations.mjs   (before fix)
+citations checked: 1664
+STALE internal/servicehost/models.go:622 — target line changed since the lock ("value  string"); move the source fact or refresh the citation
+CITATIONS FAILED
+
+# Fix: resolveActive comment shifted the cited line origin:622 -> head:628
+# (`sed -n '628p' internal/servicehost/models.go` == origin 622 content
+#  "// credentialDecision resolves one access declaration:").
+# Re-pointed both docs only:
+#   site/docs/harness/plugins/permissions.md:55  models.go:622 -> :628
+#   site/docs/zh/harness/plugins/permissions.md:44 models.go:622 -> :628
+$ node site/scripts/check-citations.mjs --update
+citation lock built: 1664 citations, 618 targets, 71 documents
+CITATION LOCK UPDATED (1664)
+$ node site/scripts/check-citations.mjs
+citations checked: 1664
+CITATIONS OK (1664)
+
+$ git diff site/citations.lock.json (summary)
+- targets["internal/servicehost/models.go"]["622"] hash 7f829e... -> ["628"] same hash
+- documents["docs/harness/plugins/permissions.md"]: "internal/servicehost/models.go:622" -> ":628"
+- documents["docs/zh/harness/plugins/permissions.md"]: "internal/servicehost/models.go:622" -> ":628"
+(only these 3 lines changed; hash value 7f829e... unchanged)
