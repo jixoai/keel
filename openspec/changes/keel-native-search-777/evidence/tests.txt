@@ -1,5 +1,5 @@
-# Evidence: keel-native-search-777 (#777)
-# Date: 2027-01-01T16:34:14Z
+# Evidence: keel-native-search-777 (#777) — review round 2 follow-up (P2-1/P2-2/P3-1/P3-2)
+# Date: 2027-01-01T17:15:35Z
 # Base: origin/main @ 718dc3771
 
 ## 1. gofmt -l internal/provider internal/servicehost
@@ -40,6 +40,8 @@ Change 'keel-native-search-777' is valid
 === RUN   TestAnthropicDecoderNativeWebSearchFallbackBlockShapes/no_search_blocks_stays_zero
 === RUN   TestAnthropicDecoderNativeWebSearchFallbackBlockShapes/server_tool_use_with_another_name_is_not_a_search
 --- PASS: TestAnthropicDecoderNativeWebSearchFallbackBlockShapes (0.00s)
+=== RUN   TestAnthropicDecoderNativeWebSearchFallbackUsageWhenTokensZero
+--- PASS: TestAnthropicDecoderNativeWebSearchFallbackUsageWhenTokensZero (0.00s)
 PASS
 ok  	github.com/jixoai/keel/internal/provider	0.152s
 === RUN   TestModelServiceNativeWebSearchInheritedOnlyOnTenantModel
@@ -51,13 +53,35 @@ ok  	github.com/jixoai/keel/internal/provider	0.152s
 === RUN   TestModelServiceNativeWebSearchGatewayDefaultOff
 --- PASS: TestModelServiceNativeWebSearchGatewayDefaultOff (0.00s)
 PASS
-ok  	github.com/jixoai/keel/internal/servicehost	0.208s
+ok  	github.com/jixoai/keel/internal/servicehost	0.213s
 ```
 
-## 6. Package tests
+## 6. Package tests (literal tasks.md gate command)
 ```
-$ go test ./internal/provider/... -count=1
-ok  	github.com/jixoai/keel/internal/provider	0.226s
-$ go test ./internal/servicehost/... -count=1
-ok  	github.com/jixoai/keel/internal/servicehost	4.202s
+$ go test ./internal/provider/... ./internal/servicehost/... -count=1
+ok  	github.com/jixoai/keel/internal/provider	0.211s
+ok  	github.com/jixoai/keel/internal/servicehost	4.099s
 ```
+
+## 7. Mutation self-check (temporary mutation, reverted before commit; no mutation committed)
+### P2-1: remove `|| searchRequests != 0` from partial() usage condition
+```
+(mutated: if d.inputTokens != 0 || d.outputTokens != 0 || d.cacheReadTokens != 0 || d.cacheWriteTokens != 0)
+Result:
+--- FAIL: TestAnthropicDecoderNativeWebSearchFallbackUsageWhenTokensZero
+    nativesearch_test.go:397: Usage = nil; the fallback search count alone must materialize the usage report
+FAIL	github.com/jixoai/keel/internal/provider
+```
+### P2-2: disable inheritance entirely (`&& false && m.isTenantModel(fact)`)
+```
+--- FAIL: TestModelServiceNativeWebSearchInheritedOnlyOnTenantModel
+    nativesearch_test.go:87: tenant model did not inherit the tenant default nativeWebSearch:true (gateway default is off)
+FAIL	github.com/jixoai/keel/internal/servicehost
+```
+### P2-2: remove the guard (`selection.NativeWebSearch == nil` only)
+```
+--- FAIL: TestModelServiceNativeWebSearchInheritedOnlyOnTenantModel
+    nativesearch_test.go:65: Resolve gateway model: modelcfg: mygw/deepseek-v4.1-flash is not executable: nativeWebSearch: model does not support provider-native web search
+FAIL	github.com/jixoai/keel/internal/servicehost
+```
+All three mutations reverted; the committed tree has the guard and the `|| searchRequests != 0` clause.

@@ -31,11 +31,12 @@
   `nativeWebSearch`；fact 显式给出的 `nativeWebSearch` 仍按原样生效并 fail closed）。
 - OpenSpec delta：`openspec/changes/keel-native-search-777/`（proposal + tasks +
   `agent-execution` spec delta；requirement ≤500 字符）。
-- 测试：`internal/provider/anthropic_test` 新增网关缺 usage 字段时按 `server_tool_use` 块
-  计数回退 + 有 usage 字段时不双计 + 无任何搜索块时不回退；`internal/servicehost`
+- 测试：`internal/provider/nativesearch_test.go` 新增网关缺 usage 字段时按
+  `server_tool_use` 块计数回退 + 有 usage 字段时不双计 + 无任何搜索块时不回退 +
+  usage 计数器全 0 时回退计数仍物化 `Usage`；`internal/servicehost/nativesearch_test.go`
   新增「租户 selection `nativeWebSearch:true` + owner bot 命名另一模型（网关 DeepSeek）
   不再因继承 true 失败（回退能力推断/false）」「fact 显式 `nativeWebSearch:true` 仍 fail
-  closed」「命名租户默认模型时仍继承 true」用例。
+  closed」「命名租户默认模型（网关端点）时仍继承 true」用例。
 - 文档/证据：`openspec/changes/keel-native-search-777/evidence/tests.txt` 记录实际命令输出。
 - 前端 `webSearch`/citations 渲染属于 UI lane，单独跟踪；本 change 仅覆盖 Go 侧两处缺陷。
 
