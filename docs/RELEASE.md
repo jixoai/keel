@@ -51,8 +51,15 @@ tag before any build):
   client manifest stays at the base because `web/nsh.json` is not bumped). A
   wrong base, a wrong stamp or an off-main tag fails in seconds.
 - **Publish**: GitHub Release marked `--prerelease`, title
-  `keel <version> (alpha)`, notes generated from the real commit list since the
-  previous release (`scripts/release-alpha-notes.sh`). Because it is a
+  `keel <version> (alpha)`, notes generated from the real commit list by
+  `scripts/release-alpha-notes.sh`. The baseline is the newest published
+  release tag that points at a **different commit**: candidates are probed
+  newest-first and skipped when `compare/<candidate>...<tag>` reports
+  `ahead_by` 0 — a stable tag of the same commit (`v0.41.0` right before
+  `v0.41.0-alpha.1`) is `identical`, a newer tag is `behind`, and this tag
+  itself is never a candidate (issue #771). When no candidate has commits the
+  script fails closed and prints no body, so the release job fails instead of
+  shipping a placeholder. Because it is a
   prerelease it never becomes `releases/latest`: the one-line installers and
   the stable `keel update` channel ignore it. `keel update --channel alpha`
   compares the full version, so installing `alpha.1` reports up-to-date until

@@ -28,10 +28,9 @@ MUST build and publish exactly darwin/arm64 and windows/amd64 plus
 ### Requirement: The alpha release is a prerelease
 
 An alpha release MUST be published as a GitHub prerelease titled
-`keel <version> (alpha)` with real notes (the commit list since the previous
-release, never a placeholder). Alpha MUST NOT require
-`docs/releases/<tag>.md`, MUST NOT bump the version constant and MUST NOT
-need a release-prep PR.
+`keel <version> (alpha)` with real notes, never a placeholder. Alpha MUST NOT
+require `docs/releases/<tag>.md`, MUST NOT bump the version constant and MUST
+NOT need a release-prep PR.
 
 #### Scenario: alpha release is skipped by stable discovery
 
@@ -39,7 +38,31 @@ need a release-prep PR.
 - **THEN** `releases/latest` still names the latest stable `vX.Y.Z` release
 - **AND** the GitHub Release carries the prerelease flag and the title
   `keel <version> (alpha)`
-- **AND** its body lists the commits since the previous release
+- **AND** its body lists the commits since the previous release tag that
+  points at a different commit
+
+### Requirement: Alpha notes baseline
+
+The notes body MUST list the commits since the newest published release tag
+that points at a different commit, chosen by `compare` `ahead_by > 0`;
+same-commit and newer tags MUST be skipped. With no such baseline the notes
+script MUST fail closed without printing a body.
+
+#### Scenario: same-commit stable tag is skipped as baseline
+
+- **WHEN** `v0.41.0` (at the same commit) is the newest published release and
+  `v0.41.0-alpha.1` is being published
+- **THEN** the baseline is the newest earlier release with at least one commit
+  ahead of the tag (for example `v0.40.0`)
+- **AND** the body heading is `## Commits since v0.40.0` and lists those
+  commits, never `## Commits since v0.41.0` with an empty list
+
+#### Scenario: no baseline with commits fails closed
+
+- **WHEN** every published candidate compares with zero commits ahead
+  (`identical` or `behind`)
+- **THEN** the notes script exits non-zero with the missing baseline named
+- **AND** prints no release body, so no placeholder release is published
 
 ### Requirement: The alpha version gate
 

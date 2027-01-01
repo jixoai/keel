@@ -287,6 +287,11 @@ jobs:
       # alpha matrix so a misclassification fails at review, not at tag time.
       - name: release plan fixture
         run: bash scripts/release-plan.test.sh
+      # Issue #771: alpha release notes pick the newest published release tag
+      # on a different commit (a same-commit stable tag compares identical) and
+      # fail closed when no baseline has commits (fake gh, no network).
+      - name: release alpha notes fixture
+        run: bash scripts/release-alpha-notes.test.sh
       - name: binary size gate
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}

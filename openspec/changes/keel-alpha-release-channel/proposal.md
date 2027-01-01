@@ -34,8 +34,10 @@ review, or a version bump.
   full `version`; the release publishes only the two platform archives plus
   `SHA256SUMS.txt` (no standalone `keel-web` zip for alpha), marks the GitHub
   Release `--prerelease` with title `keel <version> (alpha)`, and generates
-  real notes from the commit list since the previous release
-  (`scripts/release-alpha-notes.sh`, fail-closed — never a placeholder).
+  real notes from the commit list since the previous release tag that points
+  at a different commit (`scripts/release-alpha-notes.sh`, fail-closed — never
+  a placeholder; #771 skips same-commit stable tags and newer tags and fails
+  closed when no baseline has commits).
 - **Alpha version gate**: the tag commit must be main's HEAD or an ancestor of
   main (GitHub compare status `identical`/`behind`), the source constant must
   equal the base `X.Y.Z`, and the build stamped with the full
