@@ -18,12 +18,17 @@ does not flash the wide layout on the first frame.
 - **THEN** the context block, percent and access control are visible, inside
   the composer, and do not overlap, and the narrow row stays within its height
   budget
+- **AND** under a 300 px composer the access trigger shows the compact visible
+  label (`Full`) while its accessible name and the menu rows keep
+  `Full access`
 
 #### Scenario: English mid boundary fits
 
-- **WHEN** the composer is 380–395 px wide with English labels
-- **THEN** the first row (model + access mode) does not overflow the controls
-  or the composer width
+- **WHEN** the composer is 380–399 px wide with English labels (the old mid
+  band) or 400 px (the first mid composer after the fix)
+- **THEN** no tier overflows: 380–399 stay on the narrow one-row tier and
+  400 opens the mid two-row tier with the first row (model + access mode)
+  inside the controls and the composer width
 
 #### Scenario: first frame does not flash wide
 
