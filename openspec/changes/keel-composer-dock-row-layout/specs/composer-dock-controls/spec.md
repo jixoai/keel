@@ -5,12 +5,12 @@
 ### Requirement: Composer dock controls adapt to the composer width
 
 The composer dock controls MUST choose their layout from the composer's
-measured width in three tiers: narrow (<= 379 px) one touch row with the
-model icon only and the context block filling the middle; mid (380–639 px)
-two rows with the model and access mode first and the context block as one
-inline usage line second; wide (>= 640 px) one balanced row. No tier MAY keep
-an unconditional `flex: 1` spacer between the model control and the context
-block.
+measured width in three tiers: narrow (<= 399 px, #781; was 379) one touch
+row with the model icon only and the context filling the middle; mid
+(400–639 px) two rows with model and access first and the context as one
+inline usage line second; wide (>= 640 px) one balanced row. Before
+measurement (width 0) the dock MUST take the narrow tier. No tier MAY keep
+an unconditional `flex: 1` spacer before the context.
 
 #### Scenario: 390 and 768 fit
 

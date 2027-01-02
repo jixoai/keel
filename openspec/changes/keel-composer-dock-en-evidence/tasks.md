@@ -24,17 +24,28 @@
 - [x] 2.3 `width = 0` (pre-measure) takes the narrow tier so narrow devices do
       not flash the wide layout; trade-off documented in the file comment.
 - [x] 2.4 Tests: `composer-dock-layout-geometry.test.tsx` en locale cases
-      (320/390 Full access, mid 380/384/395/400) + updated
-      `composer-dock-layout.test.ts` boundaries, compact threshold and width=0;
-      `weights.tui.test.tsx` pre-measure narrow first frame; negative control
-      proved on the old layout (320 + 380/384 fail, 3/5 en cases).
+      (320/390 Full access, mid 380/384/395/400 in both en and zh-CN, overlong
+      model name at mid 400 with `flexShrink` + clipped/left-aligned chip) +
+      updated `composer-dock-layout.test.ts` boundaries, compact threshold and
+      width=0; `weights.tui.test.tsx` pre-measure narrow first frame asserts the
+      structural narrow face (no row-top, icon-only model, stacked meter and
+      remaining strictly below the value line); `composer-dock-layout` 0→wide
+      revert fails that TUI case. Negative control run on the old layout +
+      controls code (`eabaec896`): 3 of the 6 new en cases fail — en 320 first
+      on `expected "Full access" to be "Full"`, en 380/384 on
+      `expected 401 <= 396/400`; en 390/395/400 pass on the old layout too.
+- [x] 2.5 OpenSpec conflict fixed: the still-active
+      `keel-composer-dock-row-layout` delta/spec/proposal/tasks now state the
+      #781 numbers (narrow <= 399, mid 400–639, width 0 takes narrow) so the
+      two changes agree; the new change's `MODIFIED`-style supersede wording and
+      the old delta validate under `openspec validate --strict`.
 
 ## 3. Evidence and gates
 
 - [x] 3.1 Script-generated before/after evidence committed under
       `openspec/changes/keel-composer-dock-en-evidence/evidence/` (11 widths +
-      en/zh, boundary widths, geometry JSON + PNGs, README bound to code head,
-      servers/Chrome reclaimed).
+      en/zh plus en/zh-CN mid-boundary 436/440/451/456, geometry JSON + PNGs,
+      README bound to code head, servers/Chrome reclaimed).
 - [x] 3.2 Gates: `cd web && nsh check`; targeted `nsh test files`; i18n fresh
       0; `check-test-practice`; `web-tests-shards --check`; ui-doctrine 0 new;
-      `kit-imports`; openspec strict; `git diff --check`.
+      `kit-imports`; openspec strict (both changes); `git diff --check`.

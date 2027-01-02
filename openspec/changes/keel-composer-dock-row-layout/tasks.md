@@ -1,5 +1,9 @@
 # Tasks: keel-composer-dock-row-layout (#775)
 
+> #781 amendment: `DOCK_NARROW_MAX_PX` moved 379 → 399 and pre-measure
+> `width = 0` now takes narrow (was wide); see `keel-composer-dock-en-evidence`.
+> The historical task records below keep the #775 values.
+
 ## 1. 复现与根因
 
 - [x] 1.1 打包 web 构建 + Playwright 11 档宽度（320..1440）before 截图与 DOM 几何
@@ -15,8 +19,8 @@
 ## 2. 实现
 
 - [x] 2.1 `web/src/weights/workspace-chat/composer-dock-layout.ts`：纯函数 `composerDockLayout(width)`
-      与 `DOCK_NARROW_MAX_PX=379` / `DOCK_WIDE_MIN_PX=640` 常量；tier、modelIconOnly、contextLayout、
-      contextWidth。
+      与 `DOCK_NARROW_MAX_PX=379`（#781 改为 399）/ `DOCK_WIDE_MIN_PX=640` 常量；tier、modelIconOnly、
+      contextLayout、contextWidth。
 - [x] 2.2 `composer-dock-controls-weight.tsx`：`ComposerContextReadout` 支持 `layout`/`width`，
       布局盒移到 `Tooltip` 外层；`ComposerDockControls` 三档渲染（narrow 单行 + stacked 填充；
       mid 两行 + row-top；wide 单行三区 + inline 填充），三档共用 `composer-dock-row*` testID。

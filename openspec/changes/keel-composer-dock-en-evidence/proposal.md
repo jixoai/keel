@@ -39,10 +39,19 @@ PR #780 的 `keel-composer-dock-row-layout` 复核（VERDICT MERGE 的残余 P2/
     模型 237 + gap 8 + Full access 115 = 360 px；composer 380/384 的 controls 只有
     354/358 px（溢出 6/2 px），386 是零余量边界，400 的 controls 374 px 有 14 px
     余量。因此 mid 从 400 开始（旧 380–399 归 narrow 单行，实测 380/384/395 的
-    context 137..206 px 且无重叠）。zh-CN 380–399 也走 narrow，实测无回归。
+    context 137..206 px 且无重叠）。zh-CN 380–399 也走 narrow，实测无回归：App 壳
+    headless 在窗口 436/440/451/456（composer 380/384/395/400）下 380/384/395
+    保持 narrow 单行、「完全访问」在 controls 内，400 进 mid 两行；打包 Chrome
+    evidence 同样捕获 zh-CN 436/440/451/456。
   - **defensive mid row**：`row-top` 里模型控件包一层 `flexShrink: 1, minWidth: 0`，
-    access 控件保持 `flexShrink: 0` 且最后渲染：未来更长的模型名先让位，而不是
-    把 access 按钮顶出控件行（不影响现有 480/1024 几何：模型仍 237/217 px）。
+    access 控件保持 `flexShrink: 0` 且最后渲染：长模型名先让位，而不是把 access
+    按钮顶出控件行。实测 composer 400（controls 374）+ 长模型名
+    `DeepSeek V4.1 Flash Preview Experimental 2027 · High`（358 px headless）：
+    wrapper 缩到 251 px（zh 299 px），但 Button 的居中内容会把 label 画到按钮外
+    （en label x -45..313，access 从 267 开始），所以 `ComposerModelControl` 的
+    非 iconOnly Button 加 `justifyContent: "flex-start", overflow: "hidden"`：icon
+    与 label 起点留在按钮内，label 在按钮右缘裁切。不影响现有 480/1024 几何（模型
+    仍 237/217 px，内容本来就左起）。
   - **width = 0 首帧**：`composerDockLayout(0)` 改为 **narrow**（理由：390/768 窄设备
     首帧不能闪宽版；桌面首帧只短暂显示窄版一帧，测量后下一帧即进入真实档；
     用 `windowSize()` 推定会引入第二个宽度源并让 768 两栏 composer 289 px 误判）。
@@ -51,16 +60,26 @@ PR #780 的 `keel-composer-dock-row-layout` 复核（VERDICT MERGE 的残余 P2/
   access、390 + Full access、composer 380/384/395/400 的 row1 断言，含 399→400
   档位切换），保留 zh-CN 现有 5 例全绿；`composer-dock-layout.test.ts` 更新
   `width=0` 新语义、narrow 边界（380/384/395/399）与 compact 标签阈值；
-  `weights.tui.test.tsx` 新增 `composer-dock` pre-measure（width 0）窄首帧用例。
-  负向证明：新增 en 几何用例在当前 main 的旧布局上实跑 3/5 失败（320
-  `expected 179 <= 161`；380/384 `expected 401 <= 396/400`），修复后 11/11 通过。
+  `weights.tui.test.tsx` 新增 `composer-dock` pre-measure（width 0）窄首帧用例，
+  断言无 row-top、无模型可见 label（icon-only）、meter/remaining 严格在 value 行
+  之下（宽/中档 inline 同带会失败）；`weights.harness.tsx` 增加 `mid-long-model`
+  （composerWidth 400 + 长模型名 + Full access）供 composer 400 长模型名几何用例；
+  `composer-dock-layout-geometry.test.tsx` 同步覆盖 zh-CN 380/384/395/400 边界。
+  负向证明（在 eabaec896 旧布局 + 旧 controls 代码上实跑同一套 6 个 en 用例）：
+  3/6 失败——en 320 在 compact label 断言 `expected "Full access" to be "Full"`
+  先失败；en 380/384 在 row1 溢出 `expected 401 <= 396/400` 失败；en 390（composer
+  334，完整标签可容纳）与 en 395/400 在旧布局也通过；修复后 17/17 通过。
 - **证据入库**：`openspec/changes/keel-composer-dock-en-evidence/evidence/` 放
   `capture.mjs` + before/after 截图与几何 JSON（11 档窗口
-  320/390/480/640/768/900/1024/1100/1200/1280/1440 × en/zh-CN，dark；另 en
-  mid 边界 436/440/451/456）+ README（命令、head 绑定、实测数字、进程回收）；
-  before 用 eabaec896 干净树构建，after 用本分支代码 head 干净树重打包。
+  320/390/480/640/768/900/1024/1100/1200/1280/1440 × en/zh-CN，dark；另
+  en/zh-CN 均捕获 mid 边界 436/440/451/456 → composer 380/384/395/400）+
+  README（命令、head 绑定、实测数字、进程回收、限制）；before 用 eabaec896 干净树
+  构建，after 用本分支代码 head 干净树重打包。
 - **OpenSpec**：`keel-composer-dock-en-evidence` change（proposal + tasks +
-  `composer-dock-controls` delta：en 宽度 + 首帧不闪宽版）。
+  `composer-dock-controls` delta：en 宽度 + 首帧不闪宽版）；同时修订仍活跃的
+  `keel-composer-dock-row-layout` delta（narrow ≤399 / mid 400–639 / width 0 走
+  narrow，替代旧 ≤379 / 380–639 / width 0 走 wide）及其 proposal/tasks 注记，
+  避免两个 change 归档后在同一 capability 留互相矛盾的 MUST。
 
 ## Non-goals
 

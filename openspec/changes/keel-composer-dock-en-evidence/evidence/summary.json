@@ -1,10 +1,10 @@
 {
   "issue": 781,
   "change": "keel-composer-dock-en-evidence",
-  "generatedAt": "2027-01-02T05:43:36.552Z",
-  "codeHead": "ac0cf9626f9d5257cb36c19022c8a11952b422fd",
+  "generatedAt": "2027-01-02T08:38:18.072Z",
+  "codeHead": "c1986f8b8f2f04306b86542166b18c83a24894a9",
   "beforeCodeHead": "eabaec8964639522ff10569e11f379d2f5ecd93b",
-  "afterCodeHead": "ac0cf9626f9d5257cb36c19022c8a11952b422fd",
+  "afterCodeHead": "c1986f8b8f2f04306b86542166b18c83a24894a9",
   "packages": {
     "before": {
       "path": "/private/tmp/keel-781-before-pkg/Keel",
@@ -17,21 +17,21 @@
     "after": {
       "path": "/private/tmp/keel-781-after/Keel",
       "files": 283,
-      "indexSha256": "b5333623d5640eebe5c79463da01a66908738ce951cb0cb811f725046cf7577a",
-      "packageSha256": "d446cd26ede7ea42c5df98e5ddd03d3e183ed0e4257c6492f99f73ab7f4ec622",
-      "appBundle": "app.4e39ed3ce5.js",
-      "codeHead": "ac0cf9626f9d5257cb36c19022c8a11952b422fd"
+      "indexSha256": "2b939538ac71890b96dd5c4aa77e02ad9b1e664b1e92ad24a99498918e78d446",
+      "packageSha256": "210fae6f6a3c150f2420439351d8f67df7c14d9d01ec2567eda5f55278e52925",
+      "appBundle": "app.a83e6add40.js",
+      "codeHead": "c1986f8b8f2f04306b86542166b18c83a24894a9"
     }
   },
   "provenance": {
     "headCommand": "git -C ROOT rev-parse HEAD at capture time",
-    "headAtCapture": "ac0cf9626f9d5257cb36c19022c8a11952b422fd",
-    "codeHead": "ac0cf9626f9d5257cb36c19022c8a11952b422fd",
+    "headAtCapture": "c1986f8b8f2f04306b86542166b18c83a24894a9",
+    "codeHead": "c1986f8b8f2f04306b86542166b18c83a24894a9",
     "codeHeadIsAncestorOfHead": true,
     "beforeCodeHead": "eabaec8964639522ff10569e11f379d2f5ecd93b",
-    "afterCodeHead": "ac0cf9626f9d5257cb36c19022c8a11952b422fd",
+    "afterCodeHead": "c1986f8b8f2f04306b86542166b18c83a24894a9",
     "webTreeCleanAtCapture": true,
-    "afterPackageBuiltFrom": "ac0cf9626f9d5257cb36c19022c8a11952b422fd (clean worktree, cd web && nsh package --target web -o /private/tmp/keel-781-after)",
+    "afterPackageBuiltFrom": "c1986f8b8f2f04306b86542166b18c83a24894a9 (clean worktree, cd web && nsh package --target web -o /private/tmp/keel-781-after)",
     "beforePackageBuiltFrom": "eabaec8964639522ff10569e11f379d2f5ecd93b (detached worktree /private/tmp/keel-781-before, cd web && nsh package --target web -o /private/tmp/keel-781-before-pkg)"
   },
   "chrome": {
@@ -42,7 +42,7 @@
     "before": {
       "base": "http://127.0.0.1:13715",
       "fixtureUrl": "http://127.0.0.1:13715/?fixture=1",
-      "pid": 67195,
+      "pid": 54766,
       "httpStatus": 200,
       "codeHead": "eabaec8964639522ff10569e11f379d2f5ecd93b",
       "indexSha256": "d310c3bfd180ddb7d441079170f334fe957f087e088b0405cf290706291d29bc",
@@ -52,10 +52,10 @@
     "after": {
       "base": "http://127.0.0.1:13716",
       "fixtureUrl": "http://127.0.0.1:13716/?fixture=1",
-      "pid": 67195,
+      "pid": 54766,
       "httpStatus": 200,
-      "codeHead": "ac0cf9626f9d5257cb36c19022c8a11952b422fd",
-      "indexSha256": "b5333623d5640eebe5c79463da01a66908738ce951cb0cb811f725046cf7577a",
+      "codeHead": "c1986f8b8f2f04306b86542166b18c83a24894a9",
+      "indexSha256": "2b939538ac71890b96dd5c4aa77e02ad9b1e664b1e92ad24a99498918e78d446",
       "stopped": true,
       "portFreeAfter": true
     }
@@ -6050,6 +6050,966 @@
       "accessLabelText": "完全访问"
     },
     {
+      "package": "before",
+      "locale": "zh-CN",
+      "width": 436,
+      "height": 844,
+      "screenshot": "shots/before/zh-CN-436-full-composer.png",
+      "before": {
+        "boxes": {
+          "composer-surface": {
+            "x": 28,
+            "y": 575,
+            "width": 380,
+            "height": 191,
+            "right": 408,
+            "bottom": 766,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问2.2k / 128k2%剩余 126k​说说你想完成什么…"
+          },
+          "composer-dock-controls": {
+            "x": 41,
+            "y": 588,
+            "width": 354,
+            "height": 63,
+            "right": 395,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row": {
+            "x": 41,
+            "y": 588,
+            "width": 354,
+            "height": 63,
+            "right": 395,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row-top": {
+            "x": 41,
+            "y": 588,
+            "width": 354,
+            "height": 44,
+            "right": 395,
+            "bottom": 632,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问"
+          },
+          "composer-model-chip": {
+            "x": 41,
+            "y": 596,
+            "width": 206,
+            "height": 28,
+            "right": 247,
+            "bottom": 624,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高"
+          },
+          "composer-context": {
+            "x": 41,
+            "y": 636,
+            "width": 354,
+            "height": 15,
+            "right": 395,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k"
+          },
+          "composer-context-value": {
+            "x": 41,
+            "y": 636,
+            "width": 65,
+            "height": 15,
+            "right": 106,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k"
+          },
+          "composer-context-percent": {
+            "x": 320,
+            "y": 637,
+            "width": 18,
+            "height": 13,
+            "right": 338,
+            "bottom": 650,
+            "hidden": false,
+            "text": "2%"
+          },
+          "composer-context-meter": {
+            "x": 110,
+            "y": 640,
+            "width": 206,
+            "height": 8,
+            "right": 316,
+            "bottom": 648,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context-remaining": {
+            "x": 342,
+            "y": 637,
+            "width": 53,
+            "height": 13,
+            "right": 395,
+            "bottom": 650,
+            "hidden": false,
+            "text": "剩余 126k"
+          },
+          "composer-access-mode": {
+            "x": 331,
+            "y": 588,
+            "width": 64,
+            "height": 44,
+            "right": 395,
+            "bottom": 632,
+            "hidden": false,
+            "text": "询问"
+          }
+        },
+        "pageWidth": 436,
+        "bodyScrollWidth": 436
+      },
+      "full": {
+        "boxes": {
+          "composer-surface": {
+            "x": 28,
+            "y": 575,
+            "width": 380,
+            "height": 191,
+            "right": 408,
+            "bottom": 766,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k​说说你想完成什么…"
+          },
+          "composer-dock-controls": {
+            "x": 41,
+            "y": 588,
+            "width": 354,
+            "height": 63,
+            "right": 395,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row": {
+            "x": 41,
+            "y": 588,
+            "width": 354,
+            "height": 63,
+            "right": 395,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row-top": {
+            "x": 41,
+            "y": 588,
+            "width": 354,
+            "height": 44,
+            "right": 395,
+            "bottom": 632,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问"
+          },
+          "composer-model-chip": {
+            "x": 41,
+            "y": 596,
+            "width": 206,
+            "height": 28,
+            "right": 247,
+            "bottom": 624,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高"
+          },
+          "composer-context": {
+            "x": 41,
+            "y": 636,
+            "width": 354,
+            "height": 15,
+            "right": 395,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k"
+          },
+          "composer-context-value": {
+            "x": 41,
+            "y": 636,
+            "width": 65,
+            "height": 15,
+            "right": 106,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k"
+          },
+          "composer-context-percent": {
+            "x": 320,
+            "y": 637,
+            "width": 18,
+            "height": 13,
+            "right": 338,
+            "bottom": 650,
+            "hidden": false,
+            "text": "2%"
+          },
+          "composer-context-meter": {
+            "x": 110,
+            "y": 640,
+            "width": 206,
+            "height": 8,
+            "right": 316,
+            "bottom": 648,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context-remaining": {
+            "x": 342,
+            "y": 637,
+            "width": 53,
+            "height": 13,
+            "right": 395,
+            "bottom": 650,
+            "hidden": false,
+            "text": "剩余 126k"
+          },
+          "composer-access-mode": {
+            "x": 306,
+            "y": 588,
+            "width": 89,
+            "height": 44,
+            "right": 395,
+            "bottom": 632,
+            "hidden": false,
+            "text": "完全访问"
+          }
+        },
+        "pageWidth": 436,
+        "bodyScrollWidth": 436
+      },
+      "accessLabelText": "完全访问"
+    },
+    {
+      "package": "before",
+      "locale": "zh-CN",
+      "width": 440,
+      "height": 844,
+      "screenshot": "shots/before/zh-CN-440-full-composer.png",
+      "before": {
+        "boxes": {
+          "composer-surface": {
+            "x": 28,
+            "y": 575,
+            "width": 384,
+            "height": 191,
+            "right": 412,
+            "bottom": 766,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问2.2k / 128k2%剩余 126k​说说你想完成什么…"
+          },
+          "composer-dock-controls": {
+            "x": 41,
+            "y": 588,
+            "width": 358,
+            "height": 63,
+            "right": 399,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row": {
+            "x": 41,
+            "y": 588,
+            "width": 358,
+            "height": 63,
+            "right": 399,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row-top": {
+            "x": 41,
+            "y": 588,
+            "width": 358,
+            "height": 44,
+            "right": 399,
+            "bottom": 632,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问"
+          },
+          "composer-model-chip": {
+            "x": 41,
+            "y": 596,
+            "width": 206,
+            "height": 28,
+            "right": 247,
+            "bottom": 624,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高"
+          },
+          "composer-context": {
+            "x": 41,
+            "y": 636,
+            "width": 358,
+            "height": 15,
+            "right": 399,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k"
+          },
+          "composer-context-value": {
+            "x": 41,
+            "y": 636,
+            "width": 65,
+            "height": 15,
+            "right": 106,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k"
+          },
+          "composer-context-percent": {
+            "x": 324,
+            "y": 637,
+            "width": 18,
+            "height": 13,
+            "right": 342,
+            "bottom": 650,
+            "hidden": false,
+            "text": "2%"
+          },
+          "composer-context-meter": {
+            "x": 110,
+            "y": 640,
+            "width": 210,
+            "height": 8,
+            "right": 320,
+            "bottom": 648,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context-remaining": {
+            "x": 346,
+            "y": 637,
+            "width": 53,
+            "height": 13,
+            "right": 399,
+            "bottom": 650,
+            "hidden": false,
+            "text": "剩余 126k"
+          },
+          "composer-access-mode": {
+            "x": 335,
+            "y": 588,
+            "width": 64,
+            "height": 44,
+            "right": 399,
+            "bottom": 632,
+            "hidden": false,
+            "text": "询问"
+          }
+        },
+        "pageWidth": 440,
+        "bodyScrollWidth": 440
+      },
+      "full": {
+        "boxes": {
+          "composer-surface": {
+            "x": 28,
+            "y": 575,
+            "width": 384,
+            "height": 191,
+            "right": 412,
+            "bottom": 766,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k​说说你想完成什么…"
+          },
+          "composer-dock-controls": {
+            "x": 41,
+            "y": 588,
+            "width": 358,
+            "height": 63,
+            "right": 399,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row": {
+            "x": 41,
+            "y": 588,
+            "width": 358,
+            "height": 63,
+            "right": 399,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row-top": {
+            "x": 41,
+            "y": 588,
+            "width": 358,
+            "height": 44,
+            "right": 399,
+            "bottom": 632,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问"
+          },
+          "composer-model-chip": {
+            "x": 41,
+            "y": 596,
+            "width": 206,
+            "height": 28,
+            "right": 247,
+            "bottom": 624,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高"
+          },
+          "composer-context": {
+            "x": 41,
+            "y": 636,
+            "width": 358,
+            "height": 15,
+            "right": 399,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k"
+          },
+          "composer-context-value": {
+            "x": 41,
+            "y": 636,
+            "width": 65,
+            "height": 15,
+            "right": 106,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k"
+          },
+          "composer-context-percent": {
+            "x": 324,
+            "y": 637,
+            "width": 18,
+            "height": 13,
+            "right": 342,
+            "bottom": 650,
+            "hidden": false,
+            "text": "2%"
+          },
+          "composer-context-meter": {
+            "x": 110,
+            "y": 640,
+            "width": 210,
+            "height": 8,
+            "right": 320,
+            "bottom": 648,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context-remaining": {
+            "x": 346,
+            "y": 637,
+            "width": 53,
+            "height": 13,
+            "right": 399,
+            "bottom": 650,
+            "hidden": false,
+            "text": "剩余 126k"
+          },
+          "composer-access-mode": {
+            "x": 310,
+            "y": 588,
+            "width": 89,
+            "height": 44,
+            "right": 399,
+            "bottom": 632,
+            "hidden": false,
+            "text": "完全访问"
+          }
+        },
+        "pageWidth": 440,
+        "bodyScrollWidth": 440
+      },
+      "accessLabelText": "完全访问"
+    },
+    {
+      "package": "before",
+      "locale": "zh-CN",
+      "width": 451,
+      "height": 844,
+      "screenshot": "shots/before/zh-CN-451-full-composer.png",
+      "before": {
+        "boxes": {
+          "composer-surface": {
+            "x": 28,
+            "y": 575,
+            "width": 395,
+            "height": 191,
+            "right": 423,
+            "bottom": 766,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问2.2k / 128k2%剩余 126k​说说你想完成什么…"
+          },
+          "composer-dock-controls": {
+            "x": 41,
+            "y": 588,
+            "width": 369,
+            "height": 63,
+            "right": 410,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row": {
+            "x": 41,
+            "y": 588,
+            "width": 369,
+            "height": 63,
+            "right": 410,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row-top": {
+            "x": 41,
+            "y": 588,
+            "width": 369,
+            "height": 44,
+            "right": 410,
+            "bottom": 632,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问"
+          },
+          "composer-model-chip": {
+            "x": 41,
+            "y": 596,
+            "width": 206,
+            "height": 28,
+            "right": 247,
+            "bottom": 624,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高"
+          },
+          "composer-context": {
+            "x": 41,
+            "y": 636,
+            "width": 369,
+            "height": 15,
+            "right": 410,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k"
+          },
+          "composer-context-value": {
+            "x": 41,
+            "y": 636,
+            "width": 65,
+            "height": 15,
+            "right": 106,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k"
+          },
+          "composer-context-percent": {
+            "x": 335,
+            "y": 637,
+            "width": 18,
+            "height": 13,
+            "right": 353,
+            "bottom": 650,
+            "hidden": false,
+            "text": "2%"
+          },
+          "composer-context-meter": {
+            "x": 110,
+            "y": 640,
+            "width": 221,
+            "height": 8,
+            "right": 331,
+            "bottom": 648,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context-remaining": {
+            "x": 357,
+            "y": 637,
+            "width": 53,
+            "height": 13,
+            "right": 410,
+            "bottom": 650,
+            "hidden": false,
+            "text": "剩余 126k"
+          },
+          "composer-access-mode": {
+            "x": 346,
+            "y": 588,
+            "width": 64,
+            "height": 44,
+            "right": 410,
+            "bottom": 632,
+            "hidden": false,
+            "text": "询问"
+          }
+        },
+        "pageWidth": 451,
+        "bodyScrollWidth": 451
+      },
+      "full": {
+        "boxes": {
+          "composer-surface": {
+            "x": 28,
+            "y": 575,
+            "width": 395,
+            "height": 191,
+            "right": 423,
+            "bottom": 766,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k​说说你想完成什么…"
+          },
+          "composer-dock-controls": {
+            "x": 41,
+            "y": 588,
+            "width": 369,
+            "height": 63,
+            "right": 410,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row": {
+            "x": 41,
+            "y": 588,
+            "width": 369,
+            "height": 63,
+            "right": 410,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row-top": {
+            "x": 41,
+            "y": 588,
+            "width": 369,
+            "height": 44,
+            "right": 410,
+            "bottom": 632,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问"
+          },
+          "composer-model-chip": {
+            "x": 41,
+            "y": 596,
+            "width": 206,
+            "height": 28,
+            "right": 247,
+            "bottom": 624,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高"
+          },
+          "composer-context": {
+            "x": 41,
+            "y": 636,
+            "width": 369,
+            "height": 15,
+            "right": 410,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k"
+          },
+          "composer-context-value": {
+            "x": 41,
+            "y": 636,
+            "width": 65,
+            "height": 15,
+            "right": 106,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k"
+          },
+          "composer-context-percent": {
+            "x": 335,
+            "y": 637,
+            "width": 18,
+            "height": 13,
+            "right": 353,
+            "bottom": 650,
+            "hidden": false,
+            "text": "2%"
+          },
+          "composer-context-meter": {
+            "x": 110,
+            "y": 640,
+            "width": 221,
+            "height": 8,
+            "right": 331,
+            "bottom": 648,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context-remaining": {
+            "x": 357,
+            "y": 637,
+            "width": 53,
+            "height": 13,
+            "right": 410,
+            "bottom": 650,
+            "hidden": false,
+            "text": "剩余 126k"
+          },
+          "composer-access-mode": {
+            "x": 321,
+            "y": 588,
+            "width": 89,
+            "height": 44,
+            "right": 410,
+            "bottom": 632,
+            "hidden": false,
+            "text": "完全访问"
+          }
+        },
+        "pageWidth": 451,
+        "bodyScrollWidth": 451
+      },
+      "accessLabelText": "完全访问"
+    },
+    {
+      "package": "before",
+      "locale": "zh-CN",
+      "width": 456,
+      "height": 844,
+      "screenshot": "shots/before/zh-CN-456-full-composer.png",
+      "before": {
+        "boxes": {
+          "composer-surface": {
+            "x": 28,
+            "y": 575,
+            "width": 400,
+            "height": 191,
+            "right": 428,
+            "bottom": 766,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问2.2k / 128k2%剩余 126k​说说你想完成什么…"
+          },
+          "composer-dock-controls": {
+            "x": 41,
+            "y": 588,
+            "width": 374,
+            "height": 63,
+            "right": 415,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row": {
+            "x": 41,
+            "y": 588,
+            "width": 374,
+            "height": 63,
+            "right": 415,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row-top": {
+            "x": 41,
+            "y": 588,
+            "width": 374,
+            "height": 44,
+            "right": 415,
+            "bottom": 632,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问"
+          },
+          "composer-model-chip": {
+            "x": 41,
+            "y": 596,
+            "width": 206,
+            "height": 28,
+            "right": 247,
+            "bottom": 624,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高"
+          },
+          "composer-context": {
+            "x": 41,
+            "y": 636,
+            "width": 374,
+            "height": 15,
+            "right": 415,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k"
+          },
+          "composer-context-value": {
+            "x": 41,
+            "y": 636,
+            "width": 65,
+            "height": 15,
+            "right": 106,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k"
+          },
+          "composer-context-percent": {
+            "x": 340,
+            "y": 637,
+            "width": 18,
+            "height": 13,
+            "right": 358,
+            "bottom": 650,
+            "hidden": false,
+            "text": "2%"
+          },
+          "composer-context-meter": {
+            "x": 110,
+            "y": 640,
+            "width": 226,
+            "height": 8,
+            "right": 336,
+            "bottom": 648,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context-remaining": {
+            "x": 362,
+            "y": 637,
+            "width": 53,
+            "height": 13,
+            "right": 415,
+            "bottom": 650,
+            "hidden": false,
+            "text": "剩余 126k"
+          },
+          "composer-access-mode": {
+            "x": 351,
+            "y": 588,
+            "width": 64,
+            "height": 44,
+            "right": 415,
+            "bottom": 632,
+            "hidden": false,
+            "text": "询问"
+          }
+        },
+        "pageWidth": 456,
+        "bodyScrollWidth": 456
+      },
+      "full": {
+        "boxes": {
+          "composer-surface": {
+            "x": 28,
+            "y": 575,
+            "width": 400,
+            "height": 191,
+            "right": 428,
+            "bottom": 766,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k​说说你想完成什么…"
+          },
+          "composer-dock-controls": {
+            "x": 41,
+            "y": 588,
+            "width": 374,
+            "height": 63,
+            "right": 415,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row": {
+            "x": 41,
+            "y": 588,
+            "width": 374,
+            "height": 63,
+            "right": 415,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row-top": {
+            "x": 41,
+            "y": 588,
+            "width": 374,
+            "height": 44,
+            "right": 415,
+            "bottom": 632,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问"
+          },
+          "composer-model-chip": {
+            "x": 41,
+            "y": 596,
+            "width": 206,
+            "height": 28,
+            "right": 247,
+            "bottom": 624,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高"
+          },
+          "composer-context": {
+            "x": 41,
+            "y": 636,
+            "width": 374,
+            "height": 15,
+            "right": 415,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k"
+          },
+          "composer-context-value": {
+            "x": 41,
+            "y": 636,
+            "width": 65,
+            "height": 15,
+            "right": 106,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k"
+          },
+          "composer-context-percent": {
+            "x": 340,
+            "y": 637,
+            "width": 18,
+            "height": 13,
+            "right": 358,
+            "bottom": 650,
+            "hidden": false,
+            "text": "2%"
+          },
+          "composer-context-meter": {
+            "x": 110,
+            "y": 640,
+            "width": 226,
+            "height": 8,
+            "right": 336,
+            "bottom": 648,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context-remaining": {
+            "x": 362,
+            "y": 637,
+            "width": 53,
+            "height": 13,
+            "right": 415,
+            "bottom": 650,
+            "hidden": false,
+            "text": "剩余 126k"
+          },
+          "composer-access-mode": {
+            "x": 326,
+            "y": 588,
+            "width": 89,
+            "height": 44,
+            "right": 415,
+            "bottom": 632,
+            "hidden": false,
+            "text": "完全访问"
+          }
+        },
+        "pageWidth": 456,
+        "bodyScrollWidth": 456
+      },
+      "accessLabelText": "完全访问"
+    },
+    {
       "package": "after",
       "locale": "en",
       "width": 320,
@@ -11982,6 +12942,912 @@
         "bodyScrollWidth": 1440
       },
       "accessLabelText": "完全访问"
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "height": 844,
+      "screenshot": "shots/after/zh-CN-436-full-composer.png",
+      "before": {
+        "boxes": {
+          "composer-surface": {
+            "x": 28,
+            "y": 594,
+            "width": 380,
+            "height": 172,
+            "right": 408,
+            "bottom": 766,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k询问​说说你想完成什么…"
+          },
+          "composer-dock-controls": {
+            "x": 41,
+            "y": 607,
+            "width": 354,
+            "height": 44,
+            "right": 395,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k询问"
+          },
+          "composer-dock-row": {
+            "x": 41,
+            "y": 607,
+            "width": 354,
+            "height": 44,
+            "right": 395,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k询问"
+          },
+          "composer-dock-row-top": null,
+          "composer-model-chip": {
+            "x": 41,
+            "y": 607,
+            "width": 44,
+            "height": 44,
+            "right": 85,
+            "bottom": 651,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context": {
+            "x": 89,
+            "y": 613,
+            "width": 238,
+            "height": 32,
+            "right": 327,
+            "bottom": 645,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k"
+          },
+          "composer-context-value": {
+            "x": 89,
+            "y": 613,
+            "width": 65,
+            "height": 15,
+            "right": 154,
+            "bottom": 628,
+            "hidden": false,
+            "text": "2.2k / 128k"
+          },
+          "composer-context-percent": {
+            "x": 309,
+            "y": 614,
+            "width": 18,
+            "height": 13,
+            "right": 327,
+            "bottom": 627,
+            "hidden": false,
+            "text": "2%"
+          },
+          "composer-context-meter": {
+            "x": 89,
+            "y": 635,
+            "width": 181,
+            "height": 8,
+            "right": 270,
+            "bottom": 643,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context-remaining": {
+            "x": 274,
+            "y": 632,
+            "width": 53,
+            "height": 13,
+            "right": 327,
+            "bottom": 645,
+            "hidden": false,
+            "text": "剩余 126k"
+          },
+          "composer-access-mode": {
+            "x": 331,
+            "y": 607,
+            "width": 64,
+            "height": 44,
+            "right": 395,
+            "bottom": 651,
+            "hidden": false,
+            "text": "询问"
+          }
+        },
+        "pageWidth": 436,
+        "bodyScrollWidth": 436
+      },
+      "full": {
+        "boxes": {
+          "composer-surface": {
+            "x": 28,
+            "y": 594,
+            "width": 380,
+            "height": 172,
+            "right": 408,
+            "bottom": 766,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k完全访问​说说你想完成什么…"
+          },
+          "composer-dock-controls": {
+            "x": 41,
+            "y": 607,
+            "width": 354,
+            "height": 44,
+            "right": 395,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k完全访问"
+          },
+          "composer-dock-row": {
+            "x": 41,
+            "y": 607,
+            "width": 354,
+            "height": 44,
+            "right": 395,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k完全访问"
+          },
+          "composer-dock-row-top": null,
+          "composer-model-chip": {
+            "x": 41,
+            "y": 607,
+            "width": 44,
+            "height": 44,
+            "right": 85,
+            "bottom": 651,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context": {
+            "x": 89,
+            "y": 613,
+            "width": 213,
+            "height": 32,
+            "right": 302,
+            "bottom": 645,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k"
+          },
+          "composer-context-value": {
+            "x": 89,
+            "y": 613,
+            "width": 65,
+            "height": 15,
+            "right": 154,
+            "bottom": 628,
+            "hidden": false,
+            "text": "2.2k / 128k"
+          },
+          "composer-context-percent": {
+            "x": 284,
+            "y": 614,
+            "width": 18,
+            "height": 13,
+            "right": 302,
+            "bottom": 627,
+            "hidden": false,
+            "text": "2%"
+          },
+          "composer-context-meter": {
+            "x": 89,
+            "y": 635,
+            "width": 156,
+            "height": 8,
+            "right": 245,
+            "bottom": 643,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context-remaining": {
+            "x": 249,
+            "y": 632,
+            "width": 53,
+            "height": 13,
+            "right": 302,
+            "bottom": 645,
+            "hidden": false,
+            "text": "剩余 126k"
+          },
+          "composer-access-mode": {
+            "x": 306,
+            "y": 607,
+            "width": 89,
+            "height": 44,
+            "right": 395,
+            "bottom": 651,
+            "hidden": false,
+            "text": "完全访问"
+          }
+        },
+        "pageWidth": 436,
+        "bodyScrollWidth": 436
+      },
+      "accessLabelText": "完全访问"
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "height": 844,
+      "screenshot": "shots/after/zh-CN-440-full-composer.png",
+      "before": {
+        "boxes": {
+          "composer-surface": {
+            "x": 28,
+            "y": 594,
+            "width": 384,
+            "height": 172,
+            "right": 412,
+            "bottom": 766,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k询问​说说你想完成什么…"
+          },
+          "composer-dock-controls": {
+            "x": 41,
+            "y": 607,
+            "width": 358,
+            "height": 44,
+            "right": 399,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k询问"
+          },
+          "composer-dock-row": {
+            "x": 41,
+            "y": 607,
+            "width": 358,
+            "height": 44,
+            "right": 399,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k询问"
+          },
+          "composer-dock-row-top": null,
+          "composer-model-chip": {
+            "x": 41,
+            "y": 607,
+            "width": 44,
+            "height": 44,
+            "right": 85,
+            "bottom": 651,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context": {
+            "x": 89,
+            "y": 613,
+            "width": 242,
+            "height": 32,
+            "right": 331,
+            "bottom": 645,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k"
+          },
+          "composer-context-value": {
+            "x": 89,
+            "y": 613,
+            "width": 65,
+            "height": 15,
+            "right": 154,
+            "bottom": 628,
+            "hidden": false,
+            "text": "2.2k / 128k"
+          },
+          "composer-context-percent": {
+            "x": 313,
+            "y": 614,
+            "width": 18,
+            "height": 13,
+            "right": 331,
+            "bottom": 627,
+            "hidden": false,
+            "text": "2%"
+          },
+          "composer-context-meter": {
+            "x": 89,
+            "y": 635,
+            "width": 185,
+            "height": 8,
+            "right": 274,
+            "bottom": 643,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context-remaining": {
+            "x": 278,
+            "y": 632,
+            "width": 53,
+            "height": 13,
+            "right": 331,
+            "bottom": 645,
+            "hidden": false,
+            "text": "剩余 126k"
+          },
+          "composer-access-mode": {
+            "x": 335,
+            "y": 607,
+            "width": 64,
+            "height": 44,
+            "right": 399,
+            "bottom": 651,
+            "hidden": false,
+            "text": "询问"
+          }
+        },
+        "pageWidth": 440,
+        "bodyScrollWidth": 440
+      },
+      "full": {
+        "boxes": {
+          "composer-surface": {
+            "x": 28,
+            "y": 594,
+            "width": 384,
+            "height": 172,
+            "right": 412,
+            "bottom": 766,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k完全访问​说说你想完成什么…"
+          },
+          "composer-dock-controls": {
+            "x": 41,
+            "y": 607,
+            "width": 358,
+            "height": 44,
+            "right": 399,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k完全访问"
+          },
+          "composer-dock-row": {
+            "x": 41,
+            "y": 607,
+            "width": 358,
+            "height": 44,
+            "right": 399,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k完全访问"
+          },
+          "composer-dock-row-top": null,
+          "composer-model-chip": {
+            "x": 41,
+            "y": 607,
+            "width": 44,
+            "height": 44,
+            "right": 85,
+            "bottom": 651,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context": {
+            "x": 89,
+            "y": 613,
+            "width": 217,
+            "height": 32,
+            "right": 306,
+            "bottom": 645,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k"
+          },
+          "composer-context-value": {
+            "x": 89,
+            "y": 613,
+            "width": 65,
+            "height": 15,
+            "right": 154,
+            "bottom": 628,
+            "hidden": false,
+            "text": "2.2k / 128k"
+          },
+          "composer-context-percent": {
+            "x": 288,
+            "y": 614,
+            "width": 18,
+            "height": 13,
+            "right": 306,
+            "bottom": 627,
+            "hidden": false,
+            "text": "2%"
+          },
+          "composer-context-meter": {
+            "x": 89,
+            "y": 635,
+            "width": 160,
+            "height": 8,
+            "right": 249,
+            "bottom": 643,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context-remaining": {
+            "x": 253,
+            "y": 632,
+            "width": 53,
+            "height": 13,
+            "right": 306,
+            "bottom": 645,
+            "hidden": false,
+            "text": "剩余 126k"
+          },
+          "composer-access-mode": {
+            "x": 310,
+            "y": 607,
+            "width": 89,
+            "height": 44,
+            "right": 399,
+            "bottom": 651,
+            "hidden": false,
+            "text": "完全访问"
+          }
+        },
+        "pageWidth": 440,
+        "bodyScrollWidth": 440
+      },
+      "accessLabelText": "完全访问"
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "height": 844,
+      "screenshot": "shots/after/zh-CN-451-full-composer.png",
+      "before": {
+        "boxes": {
+          "composer-surface": {
+            "x": 28,
+            "y": 594,
+            "width": 395,
+            "height": 172,
+            "right": 423,
+            "bottom": 766,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k询问​说说你想完成什么…"
+          },
+          "composer-dock-controls": {
+            "x": 41,
+            "y": 607,
+            "width": 369,
+            "height": 44,
+            "right": 410,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k询问"
+          },
+          "composer-dock-row": {
+            "x": 41,
+            "y": 607,
+            "width": 369,
+            "height": 44,
+            "right": 410,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k询问"
+          },
+          "composer-dock-row-top": null,
+          "composer-model-chip": {
+            "x": 41,
+            "y": 607,
+            "width": 44,
+            "height": 44,
+            "right": 85,
+            "bottom": 651,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context": {
+            "x": 89,
+            "y": 613,
+            "width": 253,
+            "height": 32,
+            "right": 342,
+            "bottom": 645,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k"
+          },
+          "composer-context-value": {
+            "x": 89,
+            "y": 613,
+            "width": 65,
+            "height": 15,
+            "right": 154,
+            "bottom": 628,
+            "hidden": false,
+            "text": "2.2k / 128k"
+          },
+          "composer-context-percent": {
+            "x": 324,
+            "y": 614,
+            "width": 18,
+            "height": 13,
+            "right": 342,
+            "bottom": 627,
+            "hidden": false,
+            "text": "2%"
+          },
+          "composer-context-meter": {
+            "x": 89,
+            "y": 635,
+            "width": 196,
+            "height": 8,
+            "right": 285,
+            "bottom": 643,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context-remaining": {
+            "x": 289,
+            "y": 632,
+            "width": 53,
+            "height": 13,
+            "right": 342,
+            "bottom": 645,
+            "hidden": false,
+            "text": "剩余 126k"
+          },
+          "composer-access-mode": {
+            "x": 346,
+            "y": 607,
+            "width": 64,
+            "height": 44,
+            "right": 410,
+            "bottom": 651,
+            "hidden": false,
+            "text": "询问"
+          }
+        },
+        "pageWidth": 451,
+        "bodyScrollWidth": 451
+      },
+      "full": {
+        "boxes": {
+          "composer-surface": {
+            "x": 28,
+            "y": 594,
+            "width": 395,
+            "height": 172,
+            "right": 423,
+            "bottom": 766,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k完全访问​说说你想完成什么…"
+          },
+          "composer-dock-controls": {
+            "x": 41,
+            "y": 607,
+            "width": 369,
+            "height": 44,
+            "right": 410,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k完全访问"
+          },
+          "composer-dock-row": {
+            "x": 41,
+            "y": 607,
+            "width": 369,
+            "height": 44,
+            "right": 410,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k完全访问"
+          },
+          "composer-dock-row-top": null,
+          "composer-model-chip": {
+            "x": 41,
+            "y": 607,
+            "width": 44,
+            "height": 44,
+            "right": 85,
+            "bottom": 651,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context": {
+            "x": 89,
+            "y": 613,
+            "width": 228,
+            "height": 32,
+            "right": 317,
+            "bottom": 645,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k"
+          },
+          "composer-context-value": {
+            "x": 89,
+            "y": 613,
+            "width": 65,
+            "height": 15,
+            "right": 154,
+            "bottom": 628,
+            "hidden": false,
+            "text": "2.2k / 128k"
+          },
+          "composer-context-percent": {
+            "x": 299,
+            "y": 614,
+            "width": 18,
+            "height": 13,
+            "right": 317,
+            "bottom": 627,
+            "hidden": false,
+            "text": "2%"
+          },
+          "composer-context-meter": {
+            "x": 89,
+            "y": 635,
+            "width": 171,
+            "height": 8,
+            "right": 260,
+            "bottom": 643,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context-remaining": {
+            "x": 264,
+            "y": 632,
+            "width": 53,
+            "height": 13,
+            "right": 317,
+            "bottom": 645,
+            "hidden": false,
+            "text": "剩余 126k"
+          },
+          "composer-access-mode": {
+            "x": 321,
+            "y": 607,
+            "width": 89,
+            "height": 44,
+            "right": 410,
+            "bottom": 651,
+            "hidden": false,
+            "text": "完全访问"
+          }
+        },
+        "pageWidth": 451,
+        "bodyScrollWidth": 451
+      },
+      "accessLabelText": "完全访问"
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "height": 844,
+      "screenshot": "shots/after/zh-CN-456-full-composer.png",
+      "before": {
+        "boxes": {
+          "composer-surface": {
+            "x": 28,
+            "y": 575,
+            "width": 400,
+            "height": 191,
+            "right": 428,
+            "bottom": 766,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问2.2k / 128k2%剩余 126k​说说你想完成什么…"
+          },
+          "composer-dock-controls": {
+            "x": 41,
+            "y": 588,
+            "width": 374,
+            "height": 63,
+            "right": 415,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row": {
+            "x": 41,
+            "y": 588,
+            "width": 374,
+            "height": 63,
+            "right": 415,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row-top": {
+            "x": 41,
+            "y": 588,
+            "width": 374,
+            "height": 44,
+            "right": 415,
+            "bottom": 632,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高询问"
+          },
+          "composer-model-chip": {
+            "x": 41,
+            "y": 596,
+            "width": 206,
+            "height": 28,
+            "right": 247,
+            "bottom": 624,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高"
+          },
+          "composer-context": {
+            "x": 41,
+            "y": 636,
+            "width": 374,
+            "height": 15,
+            "right": 415,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k"
+          },
+          "composer-context-value": {
+            "x": 41,
+            "y": 636,
+            "width": 65,
+            "height": 15,
+            "right": 106,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k"
+          },
+          "composer-context-percent": {
+            "x": 340,
+            "y": 637,
+            "width": 18,
+            "height": 13,
+            "right": 358,
+            "bottom": 650,
+            "hidden": false,
+            "text": "2%"
+          },
+          "composer-context-meter": {
+            "x": 110,
+            "y": 640,
+            "width": 226,
+            "height": 8,
+            "right": 336,
+            "bottom": 648,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context-remaining": {
+            "x": 362,
+            "y": 637,
+            "width": 53,
+            "height": 13,
+            "right": 415,
+            "bottom": 650,
+            "hidden": false,
+            "text": "剩余 126k"
+          },
+          "composer-access-mode": {
+            "x": 351,
+            "y": 588,
+            "width": 64,
+            "height": 44,
+            "right": 415,
+            "bottom": 632,
+            "hidden": false,
+            "text": "询问"
+          }
+        },
+        "pageWidth": 456,
+        "bodyScrollWidth": 456
+      },
+      "full": {
+        "boxes": {
+          "composer-surface": {
+            "x": 28,
+            "y": 575,
+            "width": 400,
+            "height": 191,
+            "right": 428,
+            "bottom": 766,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k​说说你想完成什么…"
+          },
+          "composer-dock-controls": {
+            "x": 41,
+            "y": 588,
+            "width": 374,
+            "height": 63,
+            "right": 415,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row": {
+            "x": 41,
+            "y": 588,
+            "width": 374,
+            "height": 63,
+            "right": 415,
+            "bottom": 651,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k"
+          },
+          "composer-dock-row-top": {
+            "x": 41,
+            "y": 588,
+            "width": 374,
+            "height": 44,
+            "right": 415,
+            "bottom": 632,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高完全访问"
+          },
+          "composer-model-chip": {
+            "x": 41,
+            "y": 596,
+            "width": 206,
+            "height": 28,
+            "right": 247,
+            "bottom": 624,
+            "hidden": false,
+            "text": "DeepSeek V4.1 Flash · 高"
+          },
+          "composer-context": {
+            "x": 41,
+            "y": 636,
+            "width": 374,
+            "height": 15,
+            "right": 415,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k2%剩余 126k"
+          },
+          "composer-context-value": {
+            "x": 41,
+            "y": 636,
+            "width": 65,
+            "height": 15,
+            "right": 106,
+            "bottom": 651,
+            "hidden": false,
+            "text": "2.2k / 128k"
+          },
+          "composer-context-percent": {
+            "x": 340,
+            "y": 637,
+            "width": 18,
+            "height": 13,
+            "right": 358,
+            "bottom": 650,
+            "hidden": false,
+            "text": "2%"
+          },
+          "composer-context-meter": {
+            "x": 110,
+            "y": 640,
+            "width": 226,
+            "height": 8,
+            "right": 336,
+            "bottom": 648,
+            "hidden": false,
+            "text": ""
+          },
+          "composer-context-remaining": {
+            "x": 362,
+            "y": 637,
+            "width": 53,
+            "height": 13,
+            "right": 415,
+            "bottom": 650,
+            "hidden": false,
+            "text": "剩余 126k"
+          },
+          "composer-access-mode": {
+            "x": 326,
+            "y": 588,
+            "width": 89,
+            "height": 44,
+            "right": 415,
+            "bottom": 632,
+            "hidden": false,
+            "text": "完全访问"
+          }
+        },
+        "pageWidth": 456,
+        "bodyScrollWidth": 456
+      },
+      "accessLabelText": "完全访问"
     }
   ],
   "checks": [
@@ -12047,9 +13913,9 @@
       "detail": {
         "url": "http://127.0.0.1:13716/?fixture=1",
         "httpStatus": 200,
-        "servedIndexSha256": "b5333623d5640eebe5c79463da01a66908738ce951cb0cb811f725046cf7577a",
-        "packageIndexSha256": "b5333623d5640eebe5c79463da01a66908738ce951cb0cb811f725046cf7577a",
-        "codeHead": "ac0cf9626f9d5257cb36c19022c8a11952b422fd"
+        "servedIndexSha256": "2b939538ac71890b96dd5c4aa77e02ad9b1e664b1e92ad24a99498918e78d446",
+        "packageIndexSha256": "2b939538ac71890b96dd5c4aa77e02ad9b1e664b1e92ad24a99498918e78d446",
+        "codeHead": "c1986f8b8f2f04306b86542166b18c83a24894a9"
       }
     },
     {
@@ -27157,6 +29023,2392 @@
       "name": "no console errors",
       "ok": true,
       "detail": []
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "page has no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "pageWidth": 436,
+        "bodyScrollWidth": 436
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "model is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 41,
+          "y": 607,
+          "width": 44,
+          "height": 44,
+          "right": 85,
+          "bottom": 651,
+          "hidden": false,
+          "text": ""
+        },
+        "composer": {
+          "x": 28,
+          "y": 594,
+          "width": 380,
+          "height": 172,
+          "right": 408,
+          "bottom": 766,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "model stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 41,
+          "y": 607,
+          "width": 44,
+          "height": 44,
+          "right": 85,
+          "bottom": 651,
+          "hidden": false,
+          "text": ""
+        },
+        "controls": {
+          "x": 41,
+          "y": 607,
+          "width": 354,
+          "height": 44,
+          "right": 395,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "context is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 89,
+          "y": 613,
+          "width": 213,
+          "height": 32,
+          "right": 302,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        },
+        "composer": {
+          "x": 28,
+          "y": 594,
+          "width": 380,
+          "height": 172,
+          "right": 408,
+          "bottom": 766,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "context stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 89,
+          "y": 613,
+          "width": 213,
+          "height": 32,
+          "right": 302,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        },
+        "controls": {
+          "x": 41,
+          "y": 607,
+          "width": 354,
+          "height": 44,
+          "right": 395,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "percent is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 284,
+          "y": 614,
+          "width": 18,
+          "height": 13,
+          "right": 302,
+          "bottom": 627,
+          "hidden": false,
+          "text": "2%"
+        },
+        "composer": {
+          "x": 28,
+          "y": 594,
+          "width": 380,
+          "height": 172,
+          "right": 408,
+          "bottom": 766,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "percent stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 284,
+          "y": 614,
+          "width": 18,
+          "height": 13,
+          "right": 302,
+          "bottom": 627,
+          "hidden": false,
+          "text": "2%"
+        },
+        "controls": {
+          "x": 41,
+          "y": 607,
+          "width": 354,
+          "height": 44,
+          "right": 395,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "remaining is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 249,
+          "y": 632,
+          "width": 53,
+          "height": 13,
+          "right": 302,
+          "bottom": 645,
+          "hidden": false,
+          "text": "剩余 126k"
+        },
+        "composer": {
+          "x": 28,
+          "y": 594,
+          "width": 380,
+          "height": 172,
+          "right": 408,
+          "bottom": 766,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "remaining stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 249,
+          "y": 632,
+          "width": 53,
+          "height": 13,
+          "right": 302,
+          "bottom": 645,
+          "hidden": false,
+          "text": "剩余 126k"
+        },
+        "controls": {
+          "x": 41,
+          "y": 607,
+          "width": 354,
+          "height": 44,
+          "right": 395,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "access is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 306,
+          "y": 607,
+          "width": 89,
+          "height": 44,
+          "right": 395,
+          "bottom": 651,
+          "hidden": false,
+          "text": "完全访问"
+        },
+        "composer": {
+          "x": 28,
+          "y": 594,
+          "width": 380,
+          "height": 172,
+          "right": 408,
+          "bottom": 766,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "access stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 306,
+          "y": 607,
+          "width": 89,
+          "height": 44,
+          "right": 395,
+          "bottom": 651,
+          "hidden": false,
+          "text": "完全访问"
+        },
+        "controls": {
+          "x": 41,
+          "y": 607,
+          "width": 354,
+          "height": 44,
+          "right": 395,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "model and context do not overlap",
+      "ok": true,
+      "detail": {
+        "model": {
+          "x": 41,
+          "y": 607,
+          "width": 44,
+          "height": 44,
+          "right": 85,
+          "bottom": 651,
+          "hidden": false,
+          "text": ""
+        },
+        "context": {
+          "x": 89,
+          "y": 613,
+          "width": 213,
+          "height": 32,
+          "right": 302,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "context and access do not overlap",
+      "ok": true,
+      "detail": {
+        "context": {
+          "x": 89,
+          "y": 613,
+          "width": 213,
+          "height": 32,
+          "right": 302,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        },
+        "access": {
+          "x": 306,
+          "y": 607,
+          "width": 89,
+          "height": 44,
+          "right": 395,
+          "bottom": 651,
+          "hidden": false,
+          "text": "完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "value and percent share the first context line (percent after value)",
+      "ok": true,
+      "detail": {
+        "value": {
+          "x": 89,
+          "y": 613,
+          "width": 65,
+          "height": 15,
+          "right": 154,
+          "bottom": 628,
+          "hidden": false,
+          "text": "2.2k / 128k"
+        },
+        "percent": {
+          "x": 284,
+          "y": 614,
+          "width": 18,
+          "height": 13,
+          "right": 302,
+          "bottom": 627,
+          "hidden": false,
+          "text": "2%"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "percent is inside the context block",
+      "ok": true,
+      "detail": {
+        "percent": {
+          "x": 284,
+          "y": 614,
+          "width": 18,
+          "height": 13,
+          "right": 302,
+          "bottom": 627,
+          "hidden": false,
+          "text": "2%"
+        },
+        "context": {
+          "x": 89,
+          "y": 613,
+          "width": 213,
+          "height": 32,
+          "right": 302,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "remaining is inside the context block",
+      "ok": true,
+      "detail": {
+        "remaining": {
+          "x": 249,
+          "y": 632,
+          "width": 53,
+          "height": 13,
+          "right": 302,
+          "bottom": 645,
+          "hidden": false,
+          "text": "剩余 126k"
+        },
+        "context": {
+          "x": 89,
+          "y": 613,
+          "width": 213,
+          "height": 32,
+          "right": 302,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "narrow row stays one 44 px dock row",
+      "ok": true,
+      "detail": {
+        "controls": {
+          "x": 41,
+          "y": 607,
+          "width": 354,
+          "height": 44,
+          "right": 395,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问"
+        },
+        "rowTop": null
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "narrow model is the icon-only 44 px control",
+      "ok": true,
+      "detail": {
+        "model": {
+          "x": 41,
+          "y": 607,
+          "width": 44,
+          "height": 44,
+          "right": 85,
+          "bottom": 651,
+          "hidden": false,
+          "text": ""
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "narrow access control clears the 44 px touch floor",
+      "ok": true,
+      "detail": {
+        "access": {
+          "x": 306,
+          "y": 607,
+          "width": 89,
+          "height": 44,
+          "right": 395,
+          "bottom": 651,
+          "hidden": false,
+          "text": "完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "narrow context fills between model and access",
+      "ok": true,
+      "detail": {
+        "model": {
+          "x": 41,
+          "y": 607,
+          "width": 44,
+          "height": 44,
+          "right": 85,
+          "bottom": 651,
+          "hidden": false,
+          "text": ""
+        },
+        "context": {
+          "x": 89,
+          "y": 613,
+          "width": 213,
+          "height": 32,
+          "right": 302,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        },
+        "access": {
+          "x": 306,
+          "y": 607,
+          "width": 89,
+          "height": 44,
+          "right": 395,
+          "bottom": 651,
+          "hidden": false,
+          "text": "完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "stacked meter stays wide enough to read",
+      "ok": true,
+      "detail": {
+        "meter": {
+          "x": 89,
+          "y": 635,
+          "width": 156,
+          "height": 8,
+          "right": 245,
+          "bottom": 643,
+          "hidden": false,
+          "text": ""
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "zh-CN 436 access trigger shows the full mode label",
+      "ok": true,
+      "detail": {
+        "accessText": "完全访问",
+        "expectFull": "完全访问"
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "zh-CN composer 380/384/395 stays on the narrow one-row tier",
+      "ok": true,
+      "detail": {
+        "tier": "narrow"
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 436,
+      "name": "no console errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "page has no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "pageWidth": 440,
+        "bodyScrollWidth": 440
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "model is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 41,
+          "y": 607,
+          "width": 44,
+          "height": 44,
+          "right": 85,
+          "bottom": 651,
+          "hidden": false,
+          "text": ""
+        },
+        "composer": {
+          "x": 28,
+          "y": 594,
+          "width": 384,
+          "height": 172,
+          "right": 412,
+          "bottom": 766,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "model stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 41,
+          "y": 607,
+          "width": 44,
+          "height": 44,
+          "right": 85,
+          "bottom": 651,
+          "hidden": false,
+          "text": ""
+        },
+        "controls": {
+          "x": 41,
+          "y": 607,
+          "width": 358,
+          "height": 44,
+          "right": 399,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "context is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 89,
+          "y": 613,
+          "width": 217,
+          "height": 32,
+          "right": 306,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        },
+        "composer": {
+          "x": 28,
+          "y": 594,
+          "width": 384,
+          "height": 172,
+          "right": 412,
+          "bottom": 766,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "context stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 89,
+          "y": 613,
+          "width": 217,
+          "height": 32,
+          "right": 306,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        },
+        "controls": {
+          "x": 41,
+          "y": 607,
+          "width": 358,
+          "height": 44,
+          "right": 399,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "percent is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 288,
+          "y": 614,
+          "width": 18,
+          "height": 13,
+          "right": 306,
+          "bottom": 627,
+          "hidden": false,
+          "text": "2%"
+        },
+        "composer": {
+          "x": 28,
+          "y": 594,
+          "width": 384,
+          "height": 172,
+          "right": 412,
+          "bottom": 766,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "percent stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 288,
+          "y": 614,
+          "width": 18,
+          "height": 13,
+          "right": 306,
+          "bottom": 627,
+          "hidden": false,
+          "text": "2%"
+        },
+        "controls": {
+          "x": 41,
+          "y": 607,
+          "width": 358,
+          "height": 44,
+          "right": 399,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "remaining is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 253,
+          "y": 632,
+          "width": 53,
+          "height": 13,
+          "right": 306,
+          "bottom": 645,
+          "hidden": false,
+          "text": "剩余 126k"
+        },
+        "composer": {
+          "x": 28,
+          "y": 594,
+          "width": 384,
+          "height": 172,
+          "right": 412,
+          "bottom": 766,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "remaining stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 253,
+          "y": 632,
+          "width": 53,
+          "height": 13,
+          "right": 306,
+          "bottom": 645,
+          "hidden": false,
+          "text": "剩余 126k"
+        },
+        "controls": {
+          "x": 41,
+          "y": 607,
+          "width": 358,
+          "height": 44,
+          "right": 399,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "access is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 310,
+          "y": 607,
+          "width": 89,
+          "height": 44,
+          "right": 399,
+          "bottom": 651,
+          "hidden": false,
+          "text": "完全访问"
+        },
+        "composer": {
+          "x": 28,
+          "y": 594,
+          "width": 384,
+          "height": 172,
+          "right": 412,
+          "bottom": 766,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "access stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 310,
+          "y": 607,
+          "width": 89,
+          "height": 44,
+          "right": 399,
+          "bottom": 651,
+          "hidden": false,
+          "text": "完全访问"
+        },
+        "controls": {
+          "x": 41,
+          "y": 607,
+          "width": 358,
+          "height": 44,
+          "right": 399,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "model and context do not overlap",
+      "ok": true,
+      "detail": {
+        "model": {
+          "x": 41,
+          "y": 607,
+          "width": 44,
+          "height": 44,
+          "right": 85,
+          "bottom": 651,
+          "hidden": false,
+          "text": ""
+        },
+        "context": {
+          "x": 89,
+          "y": 613,
+          "width": 217,
+          "height": 32,
+          "right": 306,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "context and access do not overlap",
+      "ok": true,
+      "detail": {
+        "context": {
+          "x": 89,
+          "y": 613,
+          "width": 217,
+          "height": 32,
+          "right": 306,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        },
+        "access": {
+          "x": 310,
+          "y": 607,
+          "width": 89,
+          "height": 44,
+          "right": 399,
+          "bottom": 651,
+          "hidden": false,
+          "text": "完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "value and percent share the first context line (percent after value)",
+      "ok": true,
+      "detail": {
+        "value": {
+          "x": 89,
+          "y": 613,
+          "width": 65,
+          "height": 15,
+          "right": 154,
+          "bottom": 628,
+          "hidden": false,
+          "text": "2.2k / 128k"
+        },
+        "percent": {
+          "x": 288,
+          "y": 614,
+          "width": 18,
+          "height": 13,
+          "right": 306,
+          "bottom": 627,
+          "hidden": false,
+          "text": "2%"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "percent is inside the context block",
+      "ok": true,
+      "detail": {
+        "percent": {
+          "x": 288,
+          "y": 614,
+          "width": 18,
+          "height": 13,
+          "right": 306,
+          "bottom": 627,
+          "hidden": false,
+          "text": "2%"
+        },
+        "context": {
+          "x": 89,
+          "y": 613,
+          "width": 217,
+          "height": 32,
+          "right": 306,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "remaining is inside the context block",
+      "ok": true,
+      "detail": {
+        "remaining": {
+          "x": 253,
+          "y": 632,
+          "width": 53,
+          "height": 13,
+          "right": 306,
+          "bottom": 645,
+          "hidden": false,
+          "text": "剩余 126k"
+        },
+        "context": {
+          "x": 89,
+          "y": 613,
+          "width": 217,
+          "height": 32,
+          "right": 306,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "narrow row stays one 44 px dock row",
+      "ok": true,
+      "detail": {
+        "controls": {
+          "x": 41,
+          "y": 607,
+          "width": 358,
+          "height": 44,
+          "right": 399,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问"
+        },
+        "rowTop": null
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "narrow model is the icon-only 44 px control",
+      "ok": true,
+      "detail": {
+        "model": {
+          "x": 41,
+          "y": 607,
+          "width": 44,
+          "height": 44,
+          "right": 85,
+          "bottom": 651,
+          "hidden": false,
+          "text": ""
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "narrow access control clears the 44 px touch floor",
+      "ok": true,
+      "detail": {
+        "access": {
+          "x": 310,
+          "y": 607,
+          "width": 89,
+          "height": 44,
+          "right": 399,
+          "bottom": 651,
+          "hidden": false,
+          "text": "完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "narrow context fills between model and access",
+      "ok": true,
+      "detail": {
+        "model": {
+          "x": 41,
+          "y": 607,
+          "width": 44,
+          "height": 44,
+          "right": 85,
+          "bottom": 651,
+          "hidden": false,
+          "text": ""
+        },
+        "context": {
+          "x": 89,
+          "y": 613,
+          "width": 217,
+          "height": 32,
+          "right": 306,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        },
+        "access": {
+          "x": 310,
+          "y": 607,
+          "width": 89,
+          "height": 44,
+          "right": 399,
+          "bottom": 651,
+          "hidden": false,
+          "text": "完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "stacked meter stays wide enough to read",
+      "ok": true,
+      "detail": {
+        "meter": {
+          "x": 89,
+          "y": 635,
+          "width": 160,
+          "height": 8,
+          "right": 249,
+          "bottom": 643,
+          "hidden": false,
+          "text": ""
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "zh-CN 440 access trigger shows the full mode label",
+      "ok": true,
+      "detail": {
+        "accessText": "完全访问",
+        "expectFull": "完全访问"
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "zh-CN composer 380/384/395 stays on the narrow one-row tier",
+      "ok": true,
+      "detail": {
+        "tier": "narrow"
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 440,
+      "name": "no console errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "page has no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "pageWidth": 451,
+        "bodyScrollWidth": 451
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "model is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 41,
+          "y": 607,
+          "width": 44,
+          "height": 44,
+          "right": 85,
+          "bottom": 651,
+          "hidden": false,
+          "text": ""
+        },
+        "composer": {
+          "x": 28,
+          "y": 594,
+          "width": 395,
+          "height": 172,
+          "right": 423,
+          "bottom": 766,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "model stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 41,
+          "y": 607,
+          "width": 44,
+          "height": 44,
+          "right": 85,
+          "bottom": 651,
+          "hidden": false,
+          "text": ""
+        },
+        "controls": {
+          "x": 41,
+          "y": 607,
+          "width": 369,
+          "height": 44,
+          "right": 410,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "context is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 89,
+          "y": 613,
+          "width": 228,
+          "height": 32,
+          "right": 317,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        },
+        "composer": {
+          "x": 28,
+          "y": 594,
+          "width": 395,
+          "height": 172,
+          "right": 423,
+          "bottom": 766,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "context stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 89,
+          "y": 613,
+          "width": 228,
+          "height": 32,
+          "right": 317,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        },
+        "controls": {
+          "x": 41,
+          "y": 607,
+          "width": 369,
+          "height": 44,
+          "right": 410,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "percent is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 299,
+          "y": 614,
+          "width": 18,
+          "height": 13,
+          "right": 317,
+          "bottom": 627,
+          "hidden": false,
+          "text": "2%"
+        },
+        "composer": {
+          "x": 28,
+          "y": 594,
+          "width": 395,
+          "height": 172,
+          "right": 423,
+          "bottom": 766,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "percent stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 299,
+          "y": 614,
+          "width": 18,
+          "height": 13,
+          "right": 317,
+          "bottom": 627,
+          "hidden": false,
+          "text": "2%"
+        },
+        "controls": {
+          "x": 41,
+          "y": 607,
+          "width": 369,
+          "height": 44,
+          "right": 410,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "remaining is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 264,
+          "y": 632,
+          "width": 53,
+          "height": 13,
+          "right": 317,
+          "bottom": 645,
+          "hidden": false,
+          "text": "剩余 126k"
+        },
+        "composer": {
+          "x": 28,
+          "y": 594,
+          "width": 395,
+          "height": 172,
+          "right": 423,
+          "bottom": 766,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "remaining stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 264,
+          "y": 632,
+          "width": 53,
+          "height": 13,
+          "right": 317,
+          "bottom": 645,
+          "hidden": false,
+          "text": "剩余 126k"
+        },
+        "controls": {
+          "x": 41,
+          "y": 607,
+          "width": 369,
+          "height": 44,
+          "right": 410,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "access is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 321,
+          "y": 607,
+          "width": 89,
+          "height": 44,
+          "right": 410,
+          "bottom": 651,
+          "hidden": false,
+          "text": "完全访问"
+        },
+        "composer": {
+          "x": 28,
+          "y": 594,
+          "width": 395,
+          "height": 172,
+          "right": 423,
+          "bottom": 766,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "access stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 321,
+          "y": 607,
+          "width": 89,
+          "height": 44,
+          "right": 410,
+          "bottom": 651,
+          "hidden": false,
+          "text": "完全访问"
+        },
+        "controls": {
+          "x": 41,
+          "y": 607,
+          "width": 369,
+          "height": 44,
+          "right": 410,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "model and context do not overlap",
+      "ok": true,
+      "detail": {
+        "model": {
+          "x": 41,
+          "y": 607,
+          "width": 44,
+          "height": 44,
+          "right": 85,
+          "bottom": 651,
+          "hidden": false,
+          "text": ""
+        },
+        "context": {
+          "x": 89,
+          "y": 613,
+          "width": 228,
+          "height": 32,
+          "right": 317,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "context and access do not overlap",
+      "ok": true,
+      "detail": {
+        "context": {
+          "x": 89,
+          "y": 613,
+          "width": 228,
+          "height": 32,
+          "right": 317,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        },
+        "access": {
+          "x": 321,
+          "y": 607,
+          "width": 89,
+          "height": 44,
+          "right": 410,
+          "bottom": 651,
+          "hidden": false,
+          "text": "完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "value and percent share the first context line (percent after value)",
+      "ok": true,
+      "detail": {
+        "value": {
+          "x": 89,
+          "y": 613,
+          "width": 65,
+          "height": 15,
+          "right": 154,
+          "bottom": 628,
+          "hidden": false,
+          "text": "2.2k / 128k"
+        },
+        "percent": {
+          "x": 299,
+          "y": 614,
+          "width": 18,
+          "height": 13,
+          "right": 317,
+          "bottom": 627,
+          "hidden": false,
+          "text": "2%"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "percent is inside the context block",
+      "ok": true,
+      "detail": {
+        "percent": {
+          "x": 299,
+          "y": 614,
+          "width": 18,
+          "height": 13,
+          "right": 317,
+          "bottom": 627,
+          "hidden": false,
+          "text": "2%"
+        },
+        "context": {
+          "x": 89,
+          "y": 613,
+          "width": 228,
+          "height": 32,
+          "right": 317,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "remaining is inside the context block",
+      "ok": true,
+      "detail": {
+        "remaining": {
+          "x": 264,
+          "y": 632,
+          "width": 53,
+          "height": 13,
+          "right": 317,
+          "bottom": 645,
+          "hidden": false,
+          "text": "剩余 126k"
+        },
+        "context": {
+          "x": 89,
+          "y": 613,
+          "width": 228,
+          "height": 32,
+          "right": 317,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "narrow row stays one 44 px dock row",
+      "ok": true,
+      "detail": {
+        "controls": {
+          "x": 41,
+          "y": 607,
+          "width": 369,
+          "height": 44,
+          "right": 410,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k完全访问"
+        },
+        "rowTop": null
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "narrow model is the icon-only 44 px control",
+      "ok": true,
+      "detail": {
+        "model": {
+          "x": 41,
+          "y": 607,
+          "width": 44,
+          "height": 44,
+          "right": 85,
+          "bottom": 651,
+          "hidden": false,
+          "text": ""
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "narrow access control clears the 44 px touch floor",
+      "ok": true,
+      "detail": {
+        "access": {
+          "x": 321,
+          "y": 607,
+          "width": 89,
+          "height": 44,
+          "right": 410,
+          "bottom": 651,
+          "hidden": false,
+          "text": "完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "narrow context fills between model and access",
+      "ok": true,
+      "detail": {
+        "model": {
+          "x": 41,
+          "y": 607,
+          "width": 44,
+          "height": 44,
+          "right": 85,
+          "bottom": 651,
+          "hidden": false,
+          "text": ""
+        },
+        "context": {
+          "x": 89,
+          "y": 613,
+          "width": 228,
+          "height": 32,
+          "right": 317,
+          "bottom": 645,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        },
+        "access": {
+          "x": 321,
+          "y": 607,
+          "width": 89,
+          "height": 44,
+          "right": 410,
+          "bottom": 651,
+          "hidden": false,
+          "text": "完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "stacked meter stays wide enough to read",
+      "ok": true,
+      "detail": {
+        "meter": {
+          "x": 89,
+          "y": 635,
+          "width": 171,
+          "height": 8,
+          "right": 260,
+          "bottom": 643,
+          "hidden": false,
+          "text": ""
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "zh-CN 451 access trigger shows the full mode label",
+      "ok": true,
+      "detail": {
+        "accessText": "完全访问",
+        "expectFull": "完全访问"
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "zh-CN composer 380/384/395 stays on the narrow one-row tier",
+      "ok": true,
+      "detail": {
+        "tier": "narrow"
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 451,
+      "name": "no console errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "page has no horizontal overflow",
+      "ok": true,
+      "detail": {
+        "pageWidth": 456,
+        "bodyScrollWidth": 456
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "model is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 41,
+          "y": 596,
+          "width": 206,
+          "height": 28,
+          "right": 247,
+          "bottom": 624,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高"
+        },
+        "composer": {
+          "x": 28,
+          "y": 575,
+          "width": 400,
+          "height": 191,
+          "right": 428,
+          "bottom": 766,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "model stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 41,
+          "y": 596,
+          "width": 206,
+          "height": 28,
+          "right": 247,
+          "bottom": 624,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高"
+        },
+        "controls": {
+          "x": 41,
+          "y": 588,
+          "width": 374,
+          "height": 63,
+          "right": 415,
+          "bottom": 651,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "context is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 41,
+          "y": 636,
+          "width": 374,
+          "height": 15,
+          "right": 415,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        },
+        "composer": {
+          "x": 28,
+          "y": 575,
+          "width": 400,
+          "height": 191,
+          "right": 428,
+          "bottom": 766,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "context stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 41,
+          "y": 636,
+          "width": 374,
+          "height": 15,
+          "right": 415,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        },
+        "controls": {
+          "x": 41,
+          "y": 588,
+          "width": 374,
+          "height": 63,
+          "right": 415,
+          "bottom": 651,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "percent is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 340,
+          "y": 637,
+          "width": 18,
+          "height": 13,
+          "right": 358,
+          "bottom": 650,
+          "hidden": false,
+          "text": "2%"
+        },
+        "composer": {
+          "x": 28,
+          "y": 575,
+          "width": 400,
+          "height": 191,
+          "right": 428,
+          "bottom": 766,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "percent stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 340,
+          "y": 637,
+          "width": 18,
+          "height": 13,
+          "right": 358,
+          "bottom": 650,
+          "hidden": false,
+          "text": "2%"
+        },
+        "controls": {
+          "x": 41,
+          "y": 588,
+          "width": 374,
+          "height": 63,
+          "right": 415,
+          "bottom": 651,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "remaining is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 362,
+          "y": 637,
+          "width": 53,
+          "height": 13,
+          "right": 415,
+          "bottom": 650,
+          "hidden": false,
+          "text": "剩余 126k"
+        },
+        "composer": {
+          "x": 28,
+          "y": 575,
+          "width": 400,
+          "height": 191,
+          "right": 428,
+          "bottom": 766,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "remaining stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 362,
+          "y": 637,
+          "width": 53,
+          "height": 13,
+          "right": 415,
+          "bottom": 650,
+          "hidden": false,
+          "text": "剩余 126k"
+        },
+        "controls": {
+          "x": 41,
+          "y": 588,
+          "width": 374,
+          "height": 63,
+          "right": 415,
+          "bottom": 651,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "access is visible, inside the composer and unconcealed",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 326,
+          "y": 588,
+          "width": 89,
+          "height": 44,
+          "right": 415,
+          "bottom": 632,
+          "hidden": false,
+          "text": "完全访问"
+        },
+        "composer": {
+          "x": 28,
+          "y": 575,
+          "width": 400,
+          "height": 191,
+          "right": 428,
+          "bottom": 766,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k​说说你想完成什么…"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "access stays inside the dock controls",
+      "ok": true,
+      "detail": {
+        "box": {
+          "x": 326,
+          "y": 588,
+          "width": 89,
+          "height": 44,
+          "right": 415,
+          "bottom": 632,
+          "hidden": false,
+          "text": "完全访问"
+        },
+        "controls": {
+          "x": 41,
+          "y": 588,
+          "width": 374,
+          "height": 63,
+          "right": 415,
+          "bottom": 651,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高完全访问2.2k / 128k2%剩余 126k"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "model and context do not overlap",
+      "ok": true,
+      "detail": {
+        "model": {
+          "x": 41,
+          "y": 596,
+          "width": 206,
+          "height": 28,
+          "right": 247,
+          "bottom": 624,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高"
+        },
+        "context": {
+          "x": 41,
+          "y": 636,
+          "width": 374,
+          "height": 15,
+          "right": 415,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "context and access do not overlap",
+      "ok": true,
+      "detail": {
+        "context": {
+          "x": 41,
+          "y": 636,
+          "width": 374,
+          "height": 15,
+          "right": 415,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        },
+        "access": {
+          "x": 326,
+          "y": 588,
+          "width": 89,
+          "height": 44,
+          "right": 415,
+          "bottom": 632,
+          "hidden": false,
+          "text": "完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "value and percent share the first context line (percent after value)",
+      "ok": true,
+      "detail": {
+        "value": {
+          "x": 41,
+          "y": 636,
+          "width": 65,
+          "height": 15,
+          "right": 106,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k"
+        },
+        "percent": {
+          "x": 340,
+          "y": 637,
+          "width": 18,
+          "height": 13,
+          "right": 358,
+          "bottom": 650,
+          "hidden": false,
+          "text": "2%"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "percent is inside the context block",
+      "ok": true,
+      "detail": {
+        "percent": {
+          "x": 340,
+          "y": 637,
+          "width": 18,
+          "height": 13,
+          "right": 358,
+          "bottom": 650,
+          "hidden": false,
+          "text": "2%"
+        },
+        "context": {
+          "x": 41,
+          "y": 636,
+          "width": 374,
+          "height": 15,
+          "right": 415,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "remaining is inside the context block",
+      "ok": true,
+      "detail": {
+        "remaining": {
+          "x": 362,
+          "y": 637,
+          "width": 53,
+          "height": 13,
+          "right": 415,
+          "bottom": 650,
+          "hidden": false,
+          "text": "剩余 126k"
+        },
+        "context": {
+          "x": 41,
+          "y": 636,
+          "width": 374,
+          "height": 15,
+          "right": 415,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "mid row 1 holds model and access on one band",
+      "ok": true,
+      "detail": {
+        "model": {
+          "x": 41,
+          "y": 596,
+          "width": 206,
+          "height": 28,
+          "right": 247,
+          "bottom": 624,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高"
+        },
+        "access": {
+          "x": 326,
+          "y": 588,
+          "width": 89,
+          "height": 44,
+          "right": 415,
+          "bottom": 632,
+          "hidden": false,
+          "text": "完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "mid row 1 keeps a real gap between model and access",
+      "ok": true,
+      "detail": {
+        "model": {
+          "x": 41,
+          "y": 596,
+          "width": 206,
+          "height": 28,
+          "right": 247,
+          "bottom": 624,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高"
+        },
+        "access": {
+          "x": 326,
+          "y": 588,
+          "width": 89,
+          "height": 44,
+          "right": 415,
+          "bottom": 632,
+          "hidden": false,
+          "text": "完全访问"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "mid context is the second row below row-top",
+      "ok": true,
+      "detail": {
+        "rowTop": {
+          "x": 41,
+          "y": 588,
+          "width": 374,
+          "height": 44,
+          "right": 415,
+          "bottom": 632,
+          "hidden": false,
+          "text": "DeepSeek V4.1 Flash · 高完全访问"
+        },
+        "context": {
+          "x": 41,
+          "y": 636,
+          "width": 374,
+          "height": 15,
+          "right": 415,
+          "bottom": 651,
+          "hidden": false,
+          "text": "2.2k / 128k2%剩余 126k"
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "mid inline meter stays wide enough to read",
+      "ok": true,
+      "detail": {
+        "meter": {
+          "x": 110,
+          "y": 640,
+          "width": 226,
+          "height": 8,
+          "right": 336,
+          "bottom": 648,
+          "hidden": false,
+          "text": ""
+        }
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "zh-CN 456 access trigger shows the full mode label",
+      "ok": true,
+      "detail": {
+        "accessText": "完全访问",
+        "expectFull": "完全访问"
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "zh-CN composer 400 opens the mid two-row tier",
+      "ok": true,
+      "detail": {
+        "tier": "mid"
+      }
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "package": "after",
+      "locale": "zh-CN",
+      "width": 456,
+      "name": "no console errors",
+      "ok": true,
+      "detail": []
     }
   ],
   "failures": [],
@@ -27164,7 +31416,7 @@
   "limitations": [
     "The development fixture transport is in-memory; the app renders the fixture tenant (`?fixture=1`), so these runs prove the shipped control geometry and copy, not a live server.",
     "Screenshots are the composer clip (composer-surface + 8 px) at deviceScaleFactor 2, dark appearance; the full rectangles of every measured node are in the geometry JSON and summary runs.",
-    "Before is origin/main eabaec896 (detached worktree build); after is the code head ac0cf9626 (clean worktree build). Later commits on this change touch only openspec evidence/docs, never web/.",
+    "Before is origin/main eabaec896 (detached worktree build); after is the code head c1986f8b8 (clean worktree build). Later commits on this change touch only openspec evidence/docs, never web/.",
     "Headless `layout()` text metrics differ slightly from Chrome (e.g. en Full access 115 px headless vs 106 px in Chrome); the headless geometry test uses its own numbers and this browser run records the shipped numbers."
   ]
 }

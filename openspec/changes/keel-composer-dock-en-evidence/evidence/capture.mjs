@@ -29,9 +29,9 @@
 //     the access control, and the compact visible label is `Full`;
 //   · 390 + Full access in en: the full `Full access` label stays visible and
 //     no overlap/overflow;
-//   · composer 380/384/395/400 (en, window 436/440/451/456): row 1 model and
-//     access stay inside the controls; 380/384/395 are narrow (one row, icon
-//     model), 400 is mid (row-top exists) with the full access label;
+//   · composer 380/384/395/400 (window 436/440/451/456, BOTH locales): row 1
+//     model and access stay inside the controls; 380/384/395 are narrow (one
+//     row, icon model), 400 is mid (row-top exists) with the full access label;
 //   · 768: the 289 px two-pane composer stays a narrow one-row dock.
 // The script exits non-zero when an "after" check fails or the before build
 // does not reproduce the recorded en defects.
@@ -63,7 +63,7 @@ const PACKAGES = {
   before: resolve(arg("before", "/private/tmp/keel-781-before-pkg/Keel")),
   after: resolve(arg("after", "/private/tmp/keel-781-after/Keel")),
 };
-const EXPECTED_AFTER_HEAD = "ac0cf9626f9d5257cb36c19022c8a11952b422fd";
+const EXPECTED_AFTER_HEAD = "c1986f8b8f2f04306b86542166b18c83a24894a9";
 const BEFORE_HEAD = "eabaec8964639522ff10569e11f379d2f5ecd93b";
 const currentHead = execFileSync("git", ["-C", ROOT, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const AFTER_HEAD = arg("after-head", EXPECTED_AFTER_HEAD);
@@ -375,7 +375,7 @@ try {
     );
 
     for (const locale of LOCALES) {
-      const widths = locale === "en" ? [...WIDTHS, ...BOUNDARY_WIDTHS] : WIDTHS;
+      const widths = [...WIDTHS, ...BOUNDARY_WIDTHS];
       for (const width of widths) {
         const height = width <= 480 ? 844 : 900;
         const combo = { package: variant, locale, width, height };
@@ -450,11 +450,11 @@ try {
             } else {
               addCheck(combo, `${locale} ${width} access trigger shows the full mode label`, accessText.includes(expectFull), { accessText, expectFull });
             }
-            if (locale === "en" && (width === 436 || width === 440 || width === 451)) {
-              addCheck(combo, "en composer 380/384/395 stays on the narrow one-row tier", facts.tier === "narrow", { tier: facts.tier });
+            if (width === 436 || width === 440 || width === 451) {
+              addCheck(combo, `${locale} composer 380/384/395 stays on the narrow one-row tier`, facts.tier === "narrow", { tier: facts.tier });
             }
-            if (locale === "en" && width === 456) {
-              addCheck(combo, "en composer 400 opens the mid two-row tier", facts.tier === "mid", { tier: facts.tier });
+            if (width === 456) {
+              addCheck(combo, `${locale} composer 400 opens the mid two-row tier`, facts.tier === "mid", { tier: facts.tier });
             }
             if (width === 768) {
               addCheck(combo, "768 two-pane composer (289 px) stays a narrow one-row dock", facts.tier === "narrow" && full.boxes["composer-surface"].width <= 320, { tier: facts.tier, composer: full.boxes["composer-surface"] });
@@ -540,7 +540,7 @@ const summary = {
   limitations: [
     "The development fixture transport is in-memory; the app renders the fixture tenant (`?fixture=1`), so these runs prove the shipped control geometry and copy, not a live server.",
     "Screenshots are the composer clip (composer-surface + 8 px) at deviceScaleFactor 2, dark appearance; the full rectangles of every measured node are in the geometry JSON and summary runs.",
-    "Before is origin/main eabaec896 (detached worktree build); after is the code head ac0cf9626 (clean worktree build). Later commits on this change touch only openspec evidence/docs, never web/.",
+    `Before is origin/main eabaec896 (detached worktree build); after is the code head ${AFTER_HEAD.slice(0, 9)} (clean worktree build). Later commits on this change touch only openspec evidence/docs, never web/.`,
     "Headless `layout()` text metrics differ slightly from Chrome (e.g. en Full access 115 px headless vs 106 px in Chrome); the headless geometry test uses its own numbers and this browser run records the shipped numbers.",
   ],
 };

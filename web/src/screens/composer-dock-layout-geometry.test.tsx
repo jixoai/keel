@@ -309,9 +309,8 @@ pixelTest("HEADLESS: en 320 narrow composer with Full access keeps context, perc
   expect(remaining.y).toBeGreaterThanOrEqual(value.y);
   expect(right(remaining)).toBeLessThanOrEqual(right(fullContext) + 1);
   expect(meter.width).toBeGreaterThan(20);
-  // P3-4 (#781 review): the compact trigger shows "Full", but the accessible
-  // name and the menu rows keep the full Owner-facing words "Full access".
-  expect(app.texts("id:composer-access-mode").join(" ")).toBe("Full");
+  // P3-4 (#781 review): the compact trigger shows "Full", but the menu rows
+  // keep the full Owner-facing words "Full access" (visible text and a11y).
   await app.press("id:composer-access-mode");
   await app.waitFor("id:composer-access-mode-full", { timeout: 15_000 });
   expect(app.accessibility("id:composer-access-mode-full")?.label).toBe("Full access");

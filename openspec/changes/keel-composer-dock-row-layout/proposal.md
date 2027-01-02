@@ -28,15 +28,22 @@ Owner 截图（1050×242，实际中等宽度）显示 composer 顶行：
    1024 下 999 > 983（溢出 16 px）。旧布局只在 `iconOnly` 与 132/150 两档硬扛，未覆盖最宽标签。
 5. **零宽度 meter**：`Progress` 在 `flex:1` 内若父级无固定/伸缩宽度可塌到 0（首版复现 1280 下 meter w=0）。
 
+## Amendments
+
+> #781（`keel-composer-dock-en-evidence`）：en locale 行 1 实测（model 237 + gap 8 +
+> `Full access` 115 = 360 px）后，narrow/mid 边界由 379 改为 **399**（narrow ≤399、
+> mid 400–639、wide ≥640），未测量 width=0 由 wide 改走 **narrow**；本 proposal、
+> tasks 与 `composer-dock-controls` delta spec 的数字/语义已同步。
+
 ## What changes
 
 - **纯布局函数 `composer-dock-layout.ts`**：按 **composer 测量宽度**（不是窗口宽度：768 两栏下
   composer 只有 289 px，右栏打开时 1280 下为 479 px）分三档：
-  - **narrow**（≤379 px：320 的 264、390 的 334、768 的 289）：单行 44 px 触控带——仅图标模型、
+  - **narrow**（≤399 px，#781 前为 379：320 的 264、390 的 334、768 的 289；#781 后含 380–399）：单行 44 px 触控带——仅图标模型、
     stacked 两行上下文块（`flex:1` 填满中间）、访问模式；行内用显式 `space.sm` 间距而非
     `space-between`，无空白带；上下文块从 150/132 固定宽改为填充（实测 390 下 192、768 下 147），
     「完全访问」89 px 在 320/390/768 均可容纳不溢出。
-  - **mid**（380–639 px：480 的 424、900 的 363、1024 的 479）：**两行**——第 1 行模型 + 访问模式
+  - **mid**（400–639 px，#781 前为 380–639：480 的 424、900 的 363、1024 的 479）：**两行**——第 1 行模型 + 访问模式
     （space-between），第 2 行上下文 **inline 单行**（`2.2k / 128k`、`flex:1` Progress、`2%`、`剩余 126k`
     相邻），meter 吸收自由宽度（480 下 250、1024 下 305），没有横向模型→上下文空档。
   - **wide**（≥640 px：1200 的 655、1280 的 735、1440 的 688）：单行三区——模型左、inline 上下文
@@ -51,8 +58,8 @@ Owner 截图（1050×242，实际中等宽度）显示 composer 顶行：
 
 ## Tests
 
-- `web/src/weights/workspace-chat/composer-dock-layout.test.ts`：三档边界纯函数断言（0 预测量走 wide、
-  narrow/mid/wide 的 tier/modelIconOnly/contextLayout/contextWidth，覆盖边界值 379/380/639/640）。
+- `web/src/weights/workspace-chat/composer-dock-layout.test.ts`：三档边界纯函数断言（#775 时 0 预测量走
+  wide、边界值 379/380/639/640；#781 改为 0→narrow、边界 399/400，见 `keel-composer-dock-en-evidence`）。
 - `web/src/screens/composer-dock-layout-geometry.test.tsx`（headless 像素几何，TUI `test.skip`）：
   390 / 768（289 两栏）/ 480 / 1024 / 1280 五个真实 App 壳用例，逐项断言：
   控件都在 `composer-surface` 内不裁切、同带控件不重叠、390 单行 ≤44 且 44 触控、390 完全访问不溢出、
