@@ -31,7 +31,10 @@ import type {
   DecisionOptionView,
   DecisionQuestionView,
   Delivery,
+  TextCitationView,
   TurnOrigin,
+  WebSearchResultView,
+  WebSearchView,
   WireEvent,
 } from "./types";
 
@@ -184,6 +187,14 @@ export interface ParsedAssistantMessage {
   thinking: string;
   thinkingBlocks: string[];
   toolCalls: ParsedToolCall[];
+  /** Provider-native web searches carried by `webSearch` content blocks (or
+   * the flat `webSearch`/`webSearches` convenience shapes). Additive optional:
+   * absent when the message carries none, so a turn without search keeps its
+   * previous shape byte for byte. `replay` is never parsed into the view. */
+  webSearches?: WebSearchView[];
+  /** Inline web citations attached to the message's `text` blocks. Additive
+   * optional: absent when none. */
+  citations?: TextCitationView[];
   inputSeqs: number[];
   turnId?: string;
   origin?: TurnOrigin;
@@ -207,6 +218,97 @@ function toolCallFromBlock(rec: Record<string, unknown>): ParsedToolCall | undef
   return { toolCallId, name, args };
 }
 
+/** A web citation as one `TextCitation` (`internal/agentcore/content.go`).
+ * Malformed entries (no url) are skipped, never thrown. The provider's
+ * `encryptedIndex` replay token is not a display fact and is dropped. */
+function textCitationOf(value: unknown): TextCitationView | undefined {
+  const rec = asRecord(value);
+  const url = str(rec.url)?.trim();
+  if (!url) return undefined;
+  const type = str(rec.type);
+  const title = str(rec.title);
+  const citedText = str(rec.citedText) ?? str(rec.cited_text);
+  const startIndex = num(rec.startIndex) ?? num(rec.start_index);
+  const endIndex = num(rec.endIndex) ?? num(rec.end_index);
+  return {
+    ...(type ? { type } : {}),
+    url,
+    ...(title ? { title } : {}),
+    ...(citedText ? { citedText } : {}),
+    ...(startIndex !== undefined ? { startIndex } : {}),
+    ...(endIndex !== undefined ? { endIndex } : {}),
+  };
+}
+
+function parseTextCitations(value: unknown): TextCitationView[] {
+  const citations: TextCitationView[] = [];
+  for (const raw of asArray(value)) {
+    const citation = textCitationOf(raw);
+    if (citation) citations.push(citation);
+  }
+  return citations;
+}
+
+/** One result of a `webSearch` block (`WebSearchResult`). Requires a url;
+ * `encryptedContent` is replay data and never enters the view. */
+function webSearchResultOf(value: unknown): WebSearchResultView | undefined {
+  const rec = asRecord(value);
+  const url = str(rec.url)?.trim();
+  if (!url) return undefined;
+  const title = str(rec.title)?.trim();
+  const pageAge = (str(rec.pageAge) ?? str(rec.page_age))?.trim();
+  const content = str(rec.content)?.trim();
+  return {
+    url,
+    ...(title ? { title } : {}),
+    ...(pageAge ? { pageAge } : {}),
+    ...(content ? { content } : {}),
+  };
+}
+
+/** Error strings arrive as a code (`max_uses_exceeded`); tolerate an object
+ * shape carrying a message/code for future providers. */
+function webSearchErrorOf(value: unknown): string | undefined {
+  const text = str(value)?.trim();
+  if (text) return text;
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const rec = value as Record<string, unknown>;
+    const nested = str(rec.message) ?? str(rec.code) ?? str(rec.errorCode) ?? str(rec.error_code);
+    return nested?.trim() || undefined;
+  }
+  return undefined;
+}
+
+/** A durable `webSearch` block (or its flat shape): provider, queries, display
+ * results and error. A block with nothing displayable (no query, result or
+ * error) is dropped; `replay` is never read. */
+function webSearchOf(value: unknown): WebSearchView | undefined {
+  const rec = asRecord(value);
+  const queries: string[] = [];
+  for (const raw of asArray(rec.queries)) {
+    const query = str(raw)?.trim();
+    if (query) queries.push(query);
+  }
+  const singleQuery = str(rec.query)?.trim();
+  if (queries.length === 0 && singleQuery) queries.push(singleQuery);
+  const results: WebSearchResultView[] = [];
+  for (const raw of asArray(rec.results)) {
+    const result = webSearchResultOf(raw);
+    if (result) results.push(result);
+  }
+  const provider = str(rec.provider)?.trim();
+  const error = webSearchErrorOf(rec.error);
+  if (queries.length === 0 && results.length === 0 && error === undefined) return undefined;
+  return {
+    ...(provider ? { provider } : {}),
+    queries,
+    results,
+    ...(error ? { error } : {}),
+  };
+}
+
+const WEB_SEARCH_BLOCK_TYPES = new Set(["webSearch", "web_search", "web-search"]);
+
 export function parseAssistantMessage(payload: unknown): ParsedAssistantMessage {
   const p = asRecord(payload);
   const content = p.content;
@@ -214,6 +316,8 @@ export function parseAssistantMessage(payload: unknown): ParsedAssistantMessage 
   const textBlocks: string[] = [];
   const thinkingBlocks: string[] = [];
   const toolCalls: ParsedToolCall[] = [];
+  const webSearches: WebSearchView[] = [];
+  const citations: TextCitationView[] = [];
 
   if (typeof content === "string") {
     textBlocks.push(content);
@@ -224,12 +328,16 @@ export function parseAssistantMessage(payload: unknown): ParsedAssistantMessage 
       if (type === "text") {
         const text = str(rec.text);
         if (text !== undefined && text !== "") textBlocks.push(text);
+        for (const citation of parseTextCitations(rec.citations)) citations.push(citation);
       } else if (type === "thinking" || type === "reasoning") {
         const thinking = str(rec.thinking) ?? str(rec.text) ?? str(rec.reasoning);
         if (thinking !== undefined && thinking !== "") thinkingBlocks.push(thinking);
       } else if (type === "toolCall" || type === "tool_use" || type === "tool_call") {
         const call = toolCallFromBlock(rec);
         if (call) toolCalls.push(call);
+      } else if (type !== undefined && WEB_SEARCH_BLOCK_TYPES.has(type)) {
+        const search = webSearchOf(rec);
+        if (search) webSearches.push(search);
       }
     }
   }
@@ -242,6 +350,16 @@ export function parseAssistantMessage(payload: unknown): ParsedAssistantMessage 
   for (const raw of asArray(p.toolCalls)) {
     const call = toolCallFromBlock(asRecord(raw));
     if (call && !toolCalls.some((c) => c.toolCallId === call.toolCallId)) toolCalls.push(call);
+  }
+  for (const citation of parseTextCitations(p.citations)) citations.push(citation);
+  const flatSearch = p.webSearch;
+  if (flatSearch && typeof flatSearch === "object" && !Array.isArray(flatSearch)) {
+    const search = webSearchOf(flatSearch);
+    if (search) webSearches.push(search);
+  }
+  for (const raw of asArray(p.webSearches)) {
+    const search = webSearchOf(raw);
+    if (search) webSearches.push(search);
   }
 
   const inputSeqs: number[] = [];
@@ -278,6 +396,8 @@ export function parseAssistantMessage(payload: unknown): ParsedAssistantMessage 
     timestamp: plausibleTimestamp(p.timestamp),
     tokensIn,
     tokensOut,
+    ...(webSearches.length > 0 ? { webSearches } : {}),
+    ...(citations.length > 0 ? { citations } : {}),
     ...(contextTokens !== undefined ? { contextTokens } : {}),
   };
 }

@@ -68,6 +68,17 @@ export interface WorkSegment {
   /** 该段最后一条已完成 assistant 回答自带的上下文大小（usage：输入+输出+
   * cache 读+写），作为 runSummary.contextTokens 缺失时的诚实回退；未知时省略。 */
   contextTokens?: number;
+  /** Provider-native web searches recorded in this segment (additive
+  * optional; absent when the segment did no search). `replay` and provider
+  * encrypted tokens are never projected — they are replay data, not display
+  * facts. Multiple distinct searches stay in ledger order; an identical
+  * search is listed once. */
+  webSearches?: WebSearchView[];
+  /** Inline web citations attached to this segment's text blocks (additive
+   * optional; absent when none). Same-url citations are kept distinct only
+   * when their title/citedText differ; renderers union them with results by
+   * url. */
+  citations?: TextCitationView[];
 }
 
 export interface ToolCallView {
@@ -78,6 +89,36 @@ export interface ToolCallView {
   error?: string;
   startedAt?: number;
   finishedAt?: number;
+}
+
+/** One web result of a provider-native search (`webSearch` content block's
+ * `results[]`). Display facts only: the provider's encrypted content is a
+ * replay token and is not part of the view. */
+export interface WebSearchResultView {
+  url: string;
+  title?: string;
+  pageAge?: string;
+  content?: string;
+}
+
+/** One provider-native web search of an assistant turn (`webSearch` content
+ * block). Queries were issued; results or `error` came back. `replay` is
+ * deliberately absent from the contract: it is never shown. */
+export interface WebSearchView {
+  provider?: string;
+  queries: string[];
+  results: WebSearchResultView[];
+  error?: string;
+}
+
+/** One inline web citation attached to a `text` content block. */
+export interface TextCitationView {
+  type?: string;
+  url: string;
+  title?: string;
+  citedText?: string;
+  startIndex?: number;
+  endIndex?: number;
 }
 
 export type TurnOrigin =

@@ -14,11 +14,13 @@ import type {
   InputView,
   PendingInputView,
   QueueItemView,
+  TextCitationView,
   UnknownAttachmentView,
   ToolCallView,
   TurnOrigin,
   TurnStatus,
   TurnView,
+  WebSearchView,
   WireEvent,
   WorkSegment,
 } from "./types";
@@ -995,6 +997,17 @@ export class ConversationProjection {
     }
     this.touchSegment(segment, parsed.timestamp);
     if (parsed.contextTokens !== undefined) segment.contextTokens = parsed.contextTokens;
+    // Provider-native web search activity and citations are additive display
+    // facts of the segment (issue #777 point 3). A turn without them leaves
+    // both fields absent, so its projected shape stays byte-identical.
+    if (parsed.webSearches && parsed.webSearches.length > 0) {
+      segment.webSearches ??= [];
+      appendWebSearches(segment.webSearches, parsed.webSearches);
+    }
+    if (parsed.citations && parsed.citations.length > 0) {
+      segment.citations ??= [];
+      appendCitations(segment.citations, parsed.citations);
+    }
     if (parsed.errorMessage !== undefined) turn.error = parsed.errorMessage;
     turn.assistantOutput = recomputeAssistantOutput(turn);
 
@@ -1905,4 +1918,50 @@ function recomputeAssistantOutput(turn: TurnView): string | undefined {
     output = output ? `${output}\n\n${segment.assistantText}` : segment.assistantText;
   }
   return output;
+}
+
+/** Two web searches are the same listed fact when their provider, query list,
+ * result urls/titles and error agree. Replayed snapshots and repeated steps
+ * carrying the same search therefore list it once (projection is idempotent
+ * beyond the seq watermark), while a genuinely new query/search appends. */
+function sameWebSearch(a: WebSearchView, b: WebSearchView): boolean {
+  if ((a.provider ?? "") !== (b.provider ?? "")) return false;
+  if ((a.error ?? "") !== (b.error ?? "")) return false;
+  if (a.queries.length !== b.queries.length) return false;
+  for (let i = 0; i < a.queries.length; i += 1) {
+    if (a.queries[i] !== b.queries[i]) return false;
+  }
+  if (a.results.length !== b.results.length) return false;
+  for (let i = 0; i < a.results.length; i += 1) {
+    const left = a.results[i]!;
+    const right = b.results[i]!;
+    if (left.url !== right.url || (left.title ?? "") !== (right.title ?? "")) return false;
+  }
+  return true;
+}
+
+function appendWebSearches(target: WebSearchView[], incoming: WebSearchView[]): void {
+  for (const search of incoming) {
+    if (target.some((existing) => sameWebSearch(existing, search))) continue;
+    target.push(search);
+  }
+}
+
+/** Two citations are the same listed fact when their display fields agree. */
+function sameCitation(a: TextCitationView, b: TextCitationView): boolean {
+  return (
+    a.url === b.url &&
+    (a.type ?? "") === (b.type ?? "") &&
+    (a.title ?? "") === (b.title ?? "") &&
+    (a.citedText ?? "") === (b.citedText ?? "") &&
+    a.startIndex === b.startIndex &&
+    a.endIndex === b.endIndex
+  );
+}
+
+function appendCitations(target: TextCitationView[], incoming: TextCitationView[]): void {
+  for (const citation of incoming) {
+    if (target.some((existing) => sameCitation(existing, citation))) continue;
+    target.push(citation);
+  }
 }
