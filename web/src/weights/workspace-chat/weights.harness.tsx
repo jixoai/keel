@@ -287,21 +287,27 @@ function Body(props: { weight: string; state: string }) {
     return <ComposerAccessModeControl />;
   }
   if (weight() === "composer-dock") {
-    // Issue #781: the dock before its composer is measured (composerWidth = 0).
-    // The real Composer sets composerWidth through onLayout; this harness mounts
-    // the controls directly, so width stays 0 and the first-frame face is the
-    // production one. Facts match the `composer-context` known state and an
-    // editable access mode.
+    // Issue #781: two states of the same production dock.
+    //   · pre-measure (composerWidth = 0): the face before the composer has
+    //     been measured through onLayout, so the narrow first frame is the
+    //     production one;
+    //   · mid-long-model (composerWidth = 400): a mid-tier composer whose model
+    //     name is far wider than the row can hold, with Full access chosen, so
+    //     the model control must yield (and clip) before the access button is
+    //     pushed out of the dock. Facts match the `composer-context` known
+    //     state and an editable access mode.
+    const longModel = () => state() === "mid-long-model";
+    const modelId = () => (longModel() ? "deepseek-v4.1-flash-preview-experimental-2027" : "deepseek-v4.1-flash");
     store.registryLoaded.set(true);
     store.models.set([
       {
         providerId: "s2api",
-        modelId: "deepseek-v4.1-flash",
+        modelId: modelId(),
         properties: { contextWindow: 128000 },
         options: {},
       },
     ]);
-    store.sessionSelection.set({ providerId: "s2api", modelId: "deepseek-v4.1-flash", reasoningLevel: "high" });
+    store.sessionSelection.set({ providerId: "s2api", modelId: modelId(), reasoningLevel: "high" });
     store.connection.set({ status: "open", lastSeq: 1 });
     store.conversation.set(
       conversation({
@@ -319,13 +325,13 @@ function Body(props: { weight: string; state: string }) {
         ],
       }),
     );
-    store.sessionAccessMode.set("ask");
+    store.sessionAccessMode.set(longModel() ? "full" : "ask");
     store.sessionAccessModeLoaded.set(true);
     store.sessionAccessModeLoadError.set(null);
     store.sessionAccessModeSaving.set(false);
     composerAccessModeError.set(undefined);
     setEffectivePermissions({ "session.read": "team", "session.write": "team" }, false);
-    composerWidth.set(0);
+    composerWidth.set(longModel() ? 400 : 0);
     return <ComposerDockControls />;
   }
   if (weight() === "queue-preview") {

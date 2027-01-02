@@ -308,13 +308,20 @@ test("TUI: ComposerAccessModeControl — loading / editable / saving / error / u
 // Issue #781: before the composer is measured (composerWidth = 0) the dock
 // takes the narrow face — one compact row, icon-only model, stacked context
 // readout — so a narrow device (390/768) never flashes the wide one-row
-// layout on its first frame. This TUI case proves the structural narrow tier
-// on the rendered production weight (no row-top, controls <= 44, model chip
-// visible, stacked readout). The 44 px touch floor on the icon-only model
-// and access controls is NOT asserted here: the TUI layout engine reports the
-// icon button's content box (height 16), not the `minHeight: 44` style; that
-// pixel floor lives in the headless geometry test
-// (composer-dock-layout-geometry.test.tsx) and the packaged Chrome evidence.
+// layout on its first frame. This TUI case proves the STRUCTURAL narrow tier
+// on the rendered production weight and must fail if width=0 regresses to
+// wide:
+//   · no row-top (rules out mid) AND no visible model label (rules out wide
+//     and mid, which render the full `DeepSeek V4.1 Flash · High` chip — the
+//     narrow icon-only control renders no label text);
+//   · the stacked readout puts value + percent on the first line and the
+//     meter + remaining strictly BELOW it (inline/wide shares one band, so
+//     `meter.y > value.y` fails there).
+// The 44 px touch floor on the icon-only model and access controls is NOT
+// asserted here: the TUI layout engine reports the icon button's content box
+// (height 16), not the `minHeight: 44` style; that pixel floor lives in the
+// headless geometry test (composer-dock-layout-geometry.test.tsx) and the
+// packaged Chrome evidence.
 test("TUI: ComposerDockControls pre-measure (width 0) renders the narrow first frame", async () => {
   for (const locale of ["zh-CN", "en"] as const) {
     const app = await openWeight("composer-dock", "pre-measure", locale);
@@ -330,8 +337,12 @@ test("TUI: ComposerDockControls pre-measure (width 0) renders the narrow first f
     expect(app.shows("id:composer-model-chip")).toBe(true);
     expect(controls!.height).toBeLessThanOrEqual(44);
     expect(model!.height).toBeGreaterThan(0);
+    // Icon-only model: the narrow face renders no visible model label text
+    // (wide/mid render `DeepSeek V4.1 Flash · High` through the full chip).
+    expect(screenOf(app)).not.toContain("DeepSeek V4.1 Flash");
     // The narrow tier's stacked readout: value and percent share the first
-    // line, meter and remaining the second.
+    // line, meter and remaining the second — strictly below the value line,
+    // never the inline/wide one-band layout.
     const value = app.layout("id:composer-context-value");
     const percent = app.layout("id:composer-context-percent");
     const meter = app.layout("id:composer-context-meter");
@@ -341,7 +352,8 @@ test("TUI: ComposerDockControls pre-measure (width 0) renders the narrow first f
     expect(meter).toBeDefined();
     expect(remaining).toBeDefined();
     expect(value!.y < percent!.y + percent!.height && percent!.y < value!.y + value!.height).toBe(true);
-    expect(remaining!.y).toBeGreaterThanOrEqual(value!.y);
+    expect(meter!.y).toBeGreaterThan(value!.y);
+    expect(remaining!.y).toBeGreaterThan(value!.y);
   }
 }, 120_000);
 
