@@ -14,11 +14,13 @@ import type {
   InputView,
   PendingInputView,
   QueueItemView,
+  TextCitationView,
   UnknownAttachmentView,
   ToolCallView,
   TurnOrigin,
   TurnStatus,
   TurnView,
+  WebSearchView,
   WireEvent,
   WorkSegment,
 } from "./types";
@@ -995,6 +997,23 @@ export class ConversationProjection {
     }
     this.touchSegment(segment, parsed.timestamp);
     if (parsed.contextTokens !== undefined) segment.contextTokens = parsed.contextTokens;
+    // Provider-native web search activity and citations are additive display
+    // facts of the segment (issue #777 point 3). A turn without them leaves
+    // both fields absent, so its projected shape stays byte-identical.
+    // Content dedupe is scoped to ONE event (the provider sometimes emits the
+    // same block twice in one content list). Cross-event replay idempotence is
+    // the seq watermark's job: apply(), hydrate() and hydrateWindow() all skip
+    // an already-applied seq before applyOrdered(), so the same event applied
+    // twice lists once, while two DISTINCT events carrying the same search are
+    // two recorded steps and both list.
+    if (parsed.webSearches && parsed.webSearches.length > 0) {
+      segment.webSearches ??= [];
+      segment.webSearches.push(...dedupeWebSearches(parsed.webSearches));
+    }
+    if (parsed.citations && parsed.citations.length > 0) {
+      segment.citations ??= [];
+      segment.citations.push(...dedupeCitations(parsed.citations));
+    }
     if (parsed.errorMessage !== undefined) turn.error = parsed.errorMessage;
     turn.assistantOutput = recomputeAssistantOutput(turn);
 
@@ -1905,4 +1924,57 @@ function recomputeAssistantOutput(turn: TurnView): string | undefined {
     output = output ? `${output}\n\n${segment.assistantText}` : segment.assistantText;
   }
   return output;
+}
+
+/** Two web searches are the same listed fact when their provider, query list,
+ * result urls/titles and error agree. Used to collapse a duplicate block inside
+ * ONE assistant message only; distinct events (distinct seqs) are distinct
+ * recorded steps and separate entries stay, because seq replay idempotence is
+ * already guaranteed by the watermark in `apply()` / `hydrate()` /
+ * `hydrateWindow()`. */
+function sameWebSearch(a: WebSearchView, b: WebSearchView): boolean {
+  if ((a.provider ?? "") !== (b.provider ?? "")) return false;
+  if ((a.error ?? "") !== (b.error ?? "")) return false;
+  if (a.queries.length !== b.queries.length) return false;
+  for (let i = 0; i < a.queries.length; i += 1) {
+    if (a.queries[i] !== b.queries[i]) return false;
+  }
+  if (a.results.length !== b.results.length) return false;
+  for (let i = 0; i < a.results.length; i += 1) {
+    const left = a.results[i]!;
+    const right = b.results[i]!;
+    if (left.url !== right.url || (left.title ?? "") !== (right.title ?? "")) return false;
+  }
+  return true;
+}
+
+function dedupeWebSearches(incoming: WebSearchView[]): WebSearchView[] {
+  const out: WebSearchView[] = [];
+  for (const search of incoming) {
+    if (out.some((existing) => sameWebSearch(existing, search))) continue;
+    out.push(search);
+  }
+  return out;
+}
+
+/** Two citations are the same listed fact when their display fields agree.
+ * Per-event dedupe only (see `sameWebSearch`). */
+function sameCitation(a: TextCitationView, b: TextCitationView): boolean {
+  return (
+    a.url === b.url &&
+    (a.type ?? "") === (b.type ?? "") &&
+    (a.title ?? "") === (b.title ?? "") &&
+    (a.citedText ?? "") === (b.citedText ?? "") &&
+    a.startIndex === b.startIndex &&
+    a.endIndex === b.endIndex
+  );
+}
+
+function dedupeCitations(incoming: TextCitationView[]): TextCitationView[] {
+  const out: TextCitationView[] = [];
+  for (const citation of incoming) {
+    if (out.some((existing) => sameCitation(existing, citation))) continue;
+    out.push(citation);
+  }
+  return out;
 }

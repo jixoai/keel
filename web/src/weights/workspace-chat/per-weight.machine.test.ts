@@ -217,6 +217,34 @@ test("turn-row machine: synthetic/waiting/streaming/running/interrupted/failed/c
     { isLastRunning: true, waiting: false, partialText: "part" },
   );
   expect(mapped).toEqual({ status: "running", visibleInputCount: 1, maintenanceOnly: true, isLastRunning: true, waiting: false, hasPartial: true });
+  // Issue #777 point 3: a segment that only carries search activity or
+  // citations is real assistant work, never a synthetic maintenance turn.
+  const searchOnly = turnFactsOf(
+    {
+      turnId: "t",
+      ordinal: 1,
+      origin: "user_prompt",
+      status: "completed",
+      visibleInputs: [],
+      workSegments: [{ segmentId: "s0", toolCalls: [], webSearches: [{ queries: ["q"], results: [] }] }],
+      postTurnEvents: [],
+    },
+    { isLastRunning: false, waiting: false, partialText: undefined },
+  );
+  expect(searchOnly.maintenanceOnly).toBe(false);
+  const citationOnly = turnFactsOf(
+    {
+      turnId: "t",
+      ordinal: 1,
+      origin: "user_prompt",
+      status: "completed",
+      visibleInputs: [],
+      workSegments: [{ segmentId: "s0", toolCalls: [], citations: [{ url: "https://example.test/a" }] }],
+      postTurnEvents: [],
+    },
+    { isLastRunning: false, waiting: false, partialText: undefined },
+  );
+  expect(citationOnly.maintenanceOnly).toBe(false);
 });
 
 test("reasoning-block machine: streaming/settled x collapsed/expanded, toggle/open/running", () => {

@@ -14,9 +14,10 @@
 // Tool families are *derived* from the tool's own name (`./tool-families`):
 // `ToolCallView` is a frozen contract with no family field, so the words and
 // the counts the summary line says them with live in that pure module.
-import { Clipboard, cleanup, effect, type JSX, keymap, lifecycle, platform, reduceMotion, Text, untracked, View, windowSize } from "nsh";
+import { Clipboard, cleanup, effect, type JSX, keymap, lifecycle, openUrl, platform, reduceMotion, Text, type TextStyle, untracked, View, windowSize } from "nsh";
 import { TextView } from "nsh/base";
 import { t } from "nsh/i18n";
+import { tCount } from "../../ui/locale";
 import { isMobile } from "./responsive";
 import type {
   AttachmentRef,
@@ -44,6 +45,7 @@ import {
   Collapsible,
   IconButton,
   Input,
+  Link,
   Separator,
   Spinner,
   alpha,
@@ -110,6 +112,7 @@ import { currentPluginTarget } from "../../plugins/forms";
 import { PluginMessagePartSlot, PluginToolRendererEntry, PluginToolRendererSlot, hasPluginToolRenderer } from "../../plugins/slots";
 import { AttachmentRow, uniqueAttachments } from "./attachment-row-weight";
 import { MessageResponse } from "./message-markdown-weight";
+import { isOpenableSourceUrl, searchActivityOf, type SearchSourceView } from "./search-sources";
 import { formatElapsed, segmentDurationMs, thinkingDurationMs } from "./message-timing";
 import { oarAccess } from "../../data/oar";
 import { taskPanelAccess } from "../../data/tasks";
@@ -421,6 +424,309 @@ function AssistantText(props: { text: string; streaming: boolean }) {
           ? fitCells(props.text, termWidth * 2)
           : wrapCells(props.text, termWidth)}
       </Text>
+    </If>
+  );
+}
+
+/** Open a search source or citation link outside the app. Mirrors
+ * MessageResponse's link contract: only real http(s) targets leave the app,
+ * and a refusal or rejected open is surfaced through store.flash instead of
+ * vanishing. */
+function openSearchSource(url: string): void {
+  if (!isOpenableSourceUrl(url)) return;
+  void openUrl(url).then(
+    (result) => {
+      if (!result.opened) {
+        store.flash({ tone: "danger", text: t("conversation.webSearch.openFailed", { url }) });
+      }
+    },
+    (error: unknown) => {
+      store.flash({
+        tone: "danger",
+        text: t("conversation.webSearch.openError", {
+          message: error instanceof Error ? error.message : String(error),
+        }),
+      });
+    },
+  );
+}
+
+const searchSectionStyle = (): TextStyle => ({
+  fontSize: typeScale.xs,
+  fontWeight: weight.semibold,
+  color: color.mutedForeground,
+});
+const searchBodyStyle = (): TextStyle => ({
+  fontSize: typeScale.sm,
+  lineHeight: Math.round(typeScale.sm * lineHeight.normal),
+  color: color.foreground,
+});
+const searchMetaStyle = (): TextStyle => ({
+  fontSize: typeScale.xs,
+  lineHeight: Math.round(typeScale.xs * lineHeight.normal),
+  color: color.mutedForeground,
+});
+const searchTerminalStyle = (): TextStyle => ({
+  userSelect: "text",
+  fontSize: typeScale.sm,
+  lineHeight: Math.round(typeScale.sm * lineHeight.normal),
+  color: color.foreground,
+});
+
+/** A source's readable name: its title, or the localized untitled fallback
+ * (the host stays on the metadata line / in the terminal line's URL). */
+function searchSourceTitle(source: SearchSourceView): string {
+  return source.title?.trim() || t("conversation.webSearch.noTitle");
+}
+
+/** One source row (a web result or a citation): clickable title when the URL
+ * can leave the app (http/https only), the host and the provider's page age
+ * as secondary metadata. Kit `Link` opens via `onPress` (no href) so the
+ * failure path stays in `openSearchSource` and never double-opens. */
+function SearchSourceRow(props: { source: () => SearchSourceView; testID: string }) {
+  const title = () => searchSourceTitle(props.source());
+  const openable = () => isOpenableSourceUrl(props.source().url);
+  return (
+    <View testID={`${props.testID}-row`} style={{ gap: space.xxs, minWidth: 0 }}>
+      <If
+        when={openable()}
+        else={
+          <Text testID={props.testID} style={searchBodyStyle()}>
+            {title()}
+          </Text>
+        }
+      >
+        <Link
+          testID={props.testID}
+          label={title()}
+          accessibilityLabel={t("conversation.webSearch.open", { title: title() })}
+          onPress={() => openSearchSource(props.source().url)}
+          style={{ flexShrink: 1, minWidth: 0 }}
+        />
+      </If>
+      <If when={props.source().host !== "" || !!props.source().pageAge}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs, flexWrap: "wrap" }}>
+          <If when={props.source().host !== ""}>
+            <Text style={searchMetaStyle()}>{props.source().host}</Text>
+          </If>
+          <If when={!!props.source().pageAge}>
+            <Badge variant="secondary" icon="clock" label={props.source().pageAge ?? ""} />
+          </If>
+        </View>
+      </If>
+    </View>
+  );
+}
+
+/** The terminal's plain-text source/citation summary line: no pixel card. The
+ * line stays pressable when the URL can open (same `onPress` contract). */
+function SearchTerminalSourceRow(props: {
+  source: () => SearchSourceView;
+  testID: string;
+  citation?: boolean;
+  termWidth: number;
+}) {
+  const line = () => {
+    const source = props.source();
+    const title = searchSourceTitle(source);
+    if (props.citation === true) {
+      return t("conversation.webSearch.citationLine", { title, url: source.url });
+    }
+    return source.pageAge
+      ? t("conversation.webSearch.sourceLineAge", {
+          title,
+          url: source.url,
+          age: source.pageAge,
+        })
+      : t("conversation.webSearch.sourceLine", { title, url: source.url });
+  };
+  return (
+    <If
+      when={isOpenableSourceUrl(props.source().url)}
+      else={
+        <Text testID={props.testID} style={searchTerminalStyle()}>
+          {wrapCells(line(), props.termWidth)}
+        </Text>
+      }
+    >
+      <Link
+        testID={props.testID}
+        label={wrapCells(line(), props.termWidth)}
+        accessibilityLabel={t("conversation.webSearch.open", { title: searchSourceTitle(props.source()) })}
+        onPress={() => openSearchSource(props.source().url)}
+        style={{ flexShrink: 1, minWidth: 0 }}
+      />
+    </If>
+  );
+}
+
+/** Provider-native web search activity + citations for one segment (issue
+ * #777 point 3). The graphical branch is a kit Card: queries, results with
+ * clickable title/host/pageAge, citation-only sources, provider errors and
+ * the no-sources line. The terminal branch is plain-text summary lines. A
+ * segment with neither field renders nothing (ordinary answer unchanged);
+ * `replay` and encrypted provider tokens are not in the view at all. */
+function SearchSources(props: { segment: WorkSegment }) {
+  const segmentId = props.segment.segmentId;
+  const activity = () => searchActivityOf(props.segment);
+  const queries = () => activity()?.queries ?? [];
+  const resultSources = () => (activity()?.sources ?? []).filter((source) => source.fromResult);
+  const citationSources = () =>
+    (activity()?.sources ?? []).filter((source) => source.cited && !source.fromResult);
+  const errors = () => activity()?.errors ?? [];
+  const cardTitle = () =>
+    (activity()?.searchCount ?? 0) > 0
+      ? t("conversation.webSearch.title")
+      : t("conversation.webSearch.citations");
+  const sourceCount = () =>
+    tCount("conversation.webSearch.sourcesCount", "conversation.webSearch.sourcesOne", resultSources().length);
+  const termWidth = Math.max(20, Math.floor(windowSize().width / 8) - 6);
+  return (
+    <If when={!!activity()}>
+      <If
+        when={platform.idiom === "terminal"}
+        else={
+          <Card
+            testID={`web-search-${segmentId}`}
+            accessibilityLabel={t("conversation.webSearch.a11y")}
+          >
+            <CardHeader
+              leading={<Icon name="search" size={iconSize.sm} tint={color.mutedForeground} />}
+              title={cardTitle()}
+            />
+            <CardContent>
+              <View style={{ gap: space.md }}>
+                <If when={queries().length > 0}>
+                  <View testID={`web-search-queries-${segmentId}`} style={{ gap: space.xs }}>
+                    <Text style={searchSectionStyle()}>{t("conversation.webSearch.queries")}</Text>
+                    <Each of={queries()} key={(query) => query}>
+                      {(query, index) => (
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
+                          <Icon name="search" size={iconSize.xs} tint={color.mutedForeground} />
+                          <Text testID={`web-search-query-${segmentId}-${index()}`} style={searchBodyStyle()}>
+                            {query()}
+                          </Text>
+                        </View>
+                      )}
+                    </Each>
+                  </View>
+                </If>
+                <If when={resultSources().length > 0}>
+                  <View testID={`web-search-sources-${segmentId}`} style={{ gap: space.xs }}>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: space.xs,
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <Text style={searchSectionStyle()}>{t("conversation.webSearch.sources")}</Text>
+                      <Text testID={`web-search-count-${segmentId}`} style={searchMetaStyle()}>
+                        {sourceCount()}
+                      </Text>
+                    </View>
+                    <Each of={resultSources()} key={(source) => source.url}>
+                      {(source, index) => (
+                        <SearchSourceRow
+                          source={source}
+                          testID={`web-search-source-${segmentId}-${index()}`}
+                        />
+                      )}
+                    </Each>
+                  </View>
+                </If>
+                <If when={citationSources().length > 0}>
+                  <View testID={`web-search-citations-${segmentId}`} style={{ gap: space.xs }}>
+                    <If when={(activity()?.searchCount ?? 0) > 0}>
+                      <Text style={searchSectionStyle()}>{t("conversation.webSearch.citations")}</Text>
+                    </If>
+                    <Each of={citationSources()} key={(source) => source.url}>
+                      {(source, index) => (
+                        <SearchSourceRow
+                          source={source}
+                          testID={`web-search-citation-${segmentId}-${index()}`}
+                        />
+                      )}
+                    </Each>
+                  </View>
+                </If>
+                <If when={errors().length > 0}>
+                  <View testID={`web-search-errors-${segmentId}`} style={{ gap: space.xs }}>
+                    <Each of={errors()} key={(error) => error}>
+                      {(error, index) => (
+                        <View
+                          testID={`web-search-error-${segmentId}-${index()}`}
+                          style={{ flexDirection: "row", alignItems: "flex-start", gap: space.xs }}
+                        >
+                          <Icon name="alert" size={iconSize.sm} tint={color.danger} />
+                          <Text style={{ ...searchBodyStyle(), color: color.danger, flexShrink: 1 }}>
+                            {t("conversation.webSearch.error", { message: error() })}
+                          </Text>
+                        </View>
+                      )}
+                    </Each>
+                  </View>
+                </If>
+                <If when={activity()?.empty === true}>
+                  <Text testID={`web-search-empty-${segmentId}`} style={searchMetaStyle()}>
+                    {t("conversation.webSearch.empty")}
+                  </Text>
+                </If>
+              </View>
+            </CardContent>
+          </Card>
+        }
+      >
+        <View
+          testID={`web-search-${segmentId}`}
+          accessibilityLabel={t("conversation.webSearch.a11y")}
+          style={{ gap: space.xxs }}
+        >
+          <Text style={searchSectionStyle()}>{cardTitle()}</Text>
+          <Each of={queries()} key={(query) => query}>
+            {(query, index) => (
+              <Text testID={`web-search-query-${segmentId}-${index()}`} style={searchTerminalStyle()}>
+                {wrapCells(t("conversation.webSearch.queryLine", { query: query() }), termWidth)}
+              </Text>
+            )}
+          </Each>
+          <Each of={resultSources()} key={(source) => source.url}>
+            {(source, index) => (
+              <SearchTerminalSourceRow
+                source={source}
+                testID={`web-search-source-${segmentId}-${index()}`}
+                termWidth={termWidth}
+              />
+            )}
+          </Each>
+          <Each of={citationSources()} key={(source) => source.url}>
+            {(source, index) => (
+              <SearchTerminalSourceRow
+                source={source}
+                testID={`web-search-citation-${segmentId}-${index()}`}
+                citation
+                termWidth={termWidth}
+              />
+            )}
+          </Each>
+          <Each of={errors()} key={(error) => error}>
+            {(error, index) => (
+              <Text
+                testID={`web-search-error-${segmentId}-${index()}`}
+                style={{ ...searchTerminalStyle(), color: color.danger }}
+              >
+                {wrapCells(t("conversation.webSearch.error", { message: error() }), termWidth)}
+              </Text>
+            )}
+          </Each>
+          <If when={activity()?.empty === true}>
+            <Text testID={`web-search-empty-${segmentId}`} style={searchTerminalStyle()}>
+              {t("conversation.webSearch.empty")}
+            </Text>
+          </If>
+        </View>
+      </If>
     </If>
   );
 }
@@ -1393,6 +1699,9 @@ export function TurnRow(props: {
                             </View>
                           </WorkActivityRail>
                         </If>
+                        {/* Search activity and its sources sit above the
+                            answer the search informed; replay never renders. */}
+                        <SearchSources segment={segment} />
                         {/* A plugin may draw a part of the assistant segment
                             (a task card, a deliverable). It renders before the
                             host's own text and never replaces it. */}

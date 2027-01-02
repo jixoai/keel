@@ -74,7 +74,12 @@ export function turnFactsOf(
     status: turn.status,
     visibleInputCount: turn.visibleInputs.length,
     maintenanceOnly: turn.workSegments.every(
-      (segment) => !segment.assistantText && !segment.assistantThinking && segment.toolCalls.length === 0,
+      (segment) =>
+        !segment.assistantText &&
+        !segment.assistantThinking &&
+        segment.toolCalls.length === 0 &&
+        (segment.webSearches?.length ?? 0) === 0 &&
+        (segment.citations?.length ?? 0) === 0,
     ),
     isLastRunning: opts.isLastRunning,
     waiting: opts.waiting,

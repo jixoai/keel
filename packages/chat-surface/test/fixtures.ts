@@ -30,6 +30,11 @@ export interface AssistantFixtureOptions {
   text?: string;
   thinking?: string;
   toolCalls?: Array<{ toolCallId: string; name: string; args?: unknown }>;
+  /** Raw `webSearch` content blocks (durable shape; `replay` included when
+   * given so the parser/drop test can prove it never reaches the view). */
+  webSearches?: Array<Record<string, unknown>>;
+  /** Raw `citations` attached to the message's text block. */
+  citations?: Array<Record<string, unknown>>;
   inputSeqs?: number[];
   turnId?: string;
   origin?: TurnOrigin;
@@ -43,9 +48,18 @@ export interface AssistantFixtureOptions {
 export function assistantMessage(seq: number, opts: AssistantFixtureOptions = {}): WireEvent {
   const content: unknown[] = [];
   if (opts.thinking !== undefined) content.push({ type: "thinking", thinking: opts.thinking });
-  if (opts.text !== undefined) content.push({ type: "text", text: opts.text });
+  if (opts.text !== undefined) {
+    content.push({
+      type: "text",
+      text: opts.text,
+      ...(opts.citations !== undefined ? { citations: opts.citations } : {}),
+    });
+  }
   for (const call of opts.toolCalls ?? []) {
     content.push({ type: "toolCall", id: call.toolCallId, name: call.name, arguments: call.args ?? {} });
+  }
+  for (const search of opts.webSearches ?? []) {
+    content.push(search);
   }
   const payload: Record<string, unknown> = {
     role: "assistant",

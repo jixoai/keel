@@ -86,6 +86,7 @@
       "src/weights/settings/weights.tui.test.tsx",
       "src/weights/workspace-chat/manifest.test.ts",
       "src/weights/workspace-chat/per-weight.machine.test.ts",
+      "src/weights/workspace-chat/search-sources.test.ts",
       "src/weights/workspace-chat/weights.tui.test.tsx",
       "src/weights/workspace-nav/machines.test.ts",
       "src/weights/workspace-nav/weights.tui.test.tsx"
@@ -158,6 +159,8 @@
       "src/screens/settings-provider-logo.tui.test.tsx",
       "src/screens/settings-team-switch.test.tsx",
       "src/screens/settings-team.test.tsx",
+      "src/screens/web-search.evidence.test.tsx",
+      "src/screens/web-search.test.tsx",
       "src/surfaces/mcp-app/frame-load.test.ts",
       "src/surfaces/registry.test.ts",
       "src/surfaces/roots.tui.test.tsx",

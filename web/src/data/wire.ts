@@ -15,6 +15,18 @@ export interface ContentBlock {
   arguments?: unknown;
   data?: string;
   mimeType?: string;
+  /** `text` block inline web citations (`TextCitation`). Display fields only:
+   * `url`/`title`/`citedText`/`type` (+ optional character indexes). */
+  citations?: Array<{ type?: string; url?: string; title?: string; citedText?: string; startIndex?: number; endIndex?: number }>;
+  /** Durable `webSearch` block (`internal/agentcore.WebSearchContent`):
+   * provider-native search activity with display fields only — `replay` and
+   * `encryptedContent` are replay data, never rendered. */
+  provider?: string;
+  queries?: string[];
+  results?: Array<{ url?: string; title?: string; pageAge?: string; content?: string }>;
+  error?: unknown;
+  /** Replay payloads, carried by the wire and never displayed. */
+  replay?: unknown[];
 }
 
 export interface UserPayload {
