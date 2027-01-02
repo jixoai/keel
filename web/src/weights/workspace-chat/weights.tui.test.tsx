@@ -308,8 +308,13 @@ test("TUI: ComposerAccessModeControl — loading / editable / saving / error / u
 // Issue #781: before the composer is measured (composerWidth = 0) the dock
 // takes the narrow face — one compact row, icon-only model, stacked context
 // readout — so a narrow device (390/768) never flashes the wide one-row
-// layout on its first frame. The height budget and the icon-only model assert
-// the narrow tier directly on the rendered production weight.
+// layout on its first frame. This TUI case proves the structural narrow tier
+// on the rendered production weight (no row-top, controls <= 44, model chip
+// visible, stacked readout). The 44 px touch floor on the icon-only model
+// and access controls is NOT asserted here: the TUI layout engine reports the
+// icon button's content box (height 16), not the `minHeight: 44` style; that
+// pixel floor lives in the headless geometry test
+// (composer-dock-layout-geometry.test.tsx) and the packaged Chrome evidence.
 test("TUI: ComposerDockControls pre-measure (width 0) renders the narrow first frame", async () => {
   for (const locale of ["zh-CN", "en"] as const) {
     const app = await openWeight("composer-dock", "pre-measure", locale);
@@ -322,8 +327,9 @@ test("TUI: ComposerDockControls pre-measure (width 0) renders the narrow first f
     expect(row).toBeDefined();
     expect(rowTop).toBeNull();
     expect(model).toBeDefined();
+    expect(app.shows("id:composer-model-chip")).toBe(true);
     expect(controls!.height).toBeLessThanOrEqual(44);
-    expect(model!.height).toBeGreaterThanOrEqual(44);
+    expect(model!.height).toBeGreaterThan(0);
     // The narrow tier's stacked readout: value and percent share the first
     // line, meter and remaining the second.
     const value = app.layout("id:composer-context-value");
