@@ -78,7 +78,8 @@
       `web/src/screens/web-search.test.tsx`（9 tests）、
       `web/src/weights/workspace-chat/search-sources.test.ts`（6 tests）、
       `per-weight.machine.test.ts` 增搜索/citation 的 `maintenanceOnly` 用例、
-      `web/src/screens/web-search.evidence.test.tsx`（4 tests，证据/浏览器分支）。
+      `web/src/screens/web-search.evidence.test.tsx`（4 tests，证据/浏览器分支；
+      `writeShot` 对 `app.screenshot(path)` 写文件失败容忍，断言只读内存 dump）。
       实跑：headless 9/9（2.4s）、`--target tui` 9/9（7.3s）、`--target web`
       9/9（15.1s）、纯模型+machine 34/34（headless 与 tui）、相关既有套件
       （message-markdown / transcript-ai-elements / weights.tui / window）53/53。
@@ -97,4 +98,6 @@
       clean；`kit-size-lint` clean；`ui-composition-lint` 0 新增（基线 72）；
       `openspec validate --strict` valid；`git diff --check` clean；证据
       `evidence/README.md` 绑定 `2173d909a`（证据树 `8ae59b701`），tui/*.json+txt
-      与 web/*.png 均入库并有 sha256。
+      与 web/*.png 均入库并有 sha256。CI 修复后追加实跑：无 `/tmp` 产物目录时
+      `--target tui` 4/4、`--target web` 4/4 仍通过（断言读内存 dump），目录存在
+      时 4 个 JSON 落盘；负向探针（篡改断言）在该状态下失败。

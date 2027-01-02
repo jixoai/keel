@@ -4,9 +4,15 @@
 // Runs under `--target tui` (`nsh test --target tui src/screens/web-search.evidence.test.tsx`):
 // opens the production TurnRow + ConversationProjection harness for the search,
 // error, plain and English scenarios and writes the terminal cell dumps to
-// `/tmp/keel-search-citations-evidence/`. The capture script in the change's
-// evidence directory copies those dumps (plus readable `.txt` projections) into
-// `openspec/changes/keel-search-citations-render/evidence/tui/`.
+// `/tmp/keel-search-citations-evidence/` when that directory exists and is
+// writable (the evidence capture creates it first). The capture script in the
+// change's evidence directory copies those dumps (plus readable `.txt`
+// projections) into `openspec/changes/keel-search-citations-render/evidence/tui/`.
+//
+// The file write is best-effort (same contract as slice5-tui.evidence.test.tsx
+// `writeShot`): a missing/unwritable directory never fails the case, while the
+// capture script fails loudly on a missing file. Every assertion reads the
+// in-memory `app.screenshot()` dump, so it runs whether or not the file landed.
 //
 // Headless runs assert the same text (no file is written: a headless run draws
 // nothing). Assertions read the same dump the screenshot shows, so a capture
@@ -47,13 +53,27 @@ const openScenario = (scenario: string, locale: "zh-CN" | "en", width = 1200) =>
     host: { params: { scenario } },
   });
 
+/** Best-effort evidence file write (slice5-tui's `writeShot` contract): a
+ * missing or unwritable directory keeps the in-memory assertions running; the
+ * capture script checks for the files and fails loudly when one is absent. */
+async function writeShot(
+  app: Awaited<ReturnType<typeof open>>,
+  file: string,
+): Promise<void> {
+  try {
+    await app.screenshot(file);
+  } catch {
+    // A host without a writable /tmp still keeps the assertions below.
+  }
+}
+
 async function capture(
   app: Awaited<ReturnType<typeof open>>,
   name: string,
 ): Promise<string> {
   const text = await dumpText(app);
-  if (tui) await app.screenshot(`${OUT}/${name}.json`);
-  if (web) await app.screenshot(`${OUT}/${name}.png`);
+  if (tui) await writeShot(app, `${OUT}/${name}.json`);
+  if (web) await writeShot(app, `${OUT}/${name}.png`);
   return text;
 }
 

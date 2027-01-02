@@ -23,6 +23,10 @@
 ## 复现命令
 
 ```bash
+# 产物目录由 capture 侧创建；测试内的文件写是 best-effort（目录不存在/
+# 不可写时不使测试失败，CI 的 TUI shard 因此在无该目录时也全绿），断言始终
+# 读取内存里的 app.screenshot() dump。
+mkdir -p /tmp/keel-search-citations-evidence
 cd web
 
 # 1) TUI 单元格 dump（真实终端宿主，写入 /tmp/keel-search-citations-evidence/*.json）
@@ -108,19 +112,27 @@ TUI 单元格 dump 的 `.txt` 是 `.json` 的宽字符投影（宽字形占用 1
 
 ## 已知限制 / Not done
 
-1. **未做 `nsh package --target web` 的打包构建截图**：证据来自 `nsh test
+1. **截图文件写是 best-effort（CI 修复 `f27644d16` 后）**：
+   `web-search.evidence.test.tsx` 的 `writeShot` 捕获 `app.screenshot(path)`
+   失败（目录缺失/不可写，PR #788 CI `web-tests (b)` 的 Linux runner 即此
+   情况）；断言只读 `app.screenshot()` 的内存 dump，文件缺失由 capture 的
+   `mkdir -p` + 复制步骤显式失败暴露。已实测：`rm -rf
+   /tmp/keel-search-citations-evidence` 后 `--target tui` 与 `--target web`
+   均 4 passed；负向探针（篡改断言文本）在该状态下失败，证明断言仍在跑；
+   目录存在时四个 JSON 正常落盘。
+2. **未做 `nsh package --target web` 的打包构建截图**：证据来自 `nsh test
    --target web` 的浏览器宿主（同一生产 `TurnRow` + `Messages` 模块，1200×900
    深色，zh-CN/en）。打包站点的整页截图（含真实 App 外壳/导航）未做；本轮证据只
    覆盖会话行内的搜索来源块，不宣称覆盖整页外壳。
-2. **未跑 macOS native 目标**：没有 `--target macos` 构建；图形分支与 TUI 分支
+3. **未跑 macOS native 目标**：没有 `--target macos` 构建；图形分支与 TUI 分支
    之外的原生宿主由 `messages-weight.tsx` 的同一 `platform.idiom === "terminal"`
    分支决定，原生未实测。
-3. **`failOpenUrls` 仅 headless 可用**：`--target tui` / `--target web` 下该用例
+4. **`failOpenUrls` 仅 headless 可用**：`--target tui` / `--target web` 下该用例
    按 `ERR_NSH_TEST_UNSUPPORTED` 提前返回（不宣称覆盖）；`store.flash` 失败提示
    由 headless 用例实测（`web-search-notice` 读到 `没有应用能打开链接：...`）。
-4. **TUI 下来源行的可点样式**：继承了 kit `Link` 的默认下划线/字号（13.5px），
+5. **TUI 下来源行的可点样式**：继承了 kit `Link` 的默认下划线/字号（13.5px），
    但终端里没有像素 caret/图标；内容与可访问名由 `open` 断言覆盖。
-5. **未修改 `docs/CHAT-SURFACE.md`**（proposal 列为可选）；事件/契约的权威单源
+6. **未修改 `docs/CHAT-SURFACE.md`**（proposal 列为可选）；事件/契约的权威单源
    仍在 `packages/chat-surface/src/types.ts` 的注释与 OpenSpec delta。
 
 ## 常驻进程回收
