@@ -16,6 +16,7 @@ import { setEffectivePermissions } from "../../data/permissions";
 import {
   composerAccessModeError,
   composerDraft,
+  composerWidth,
   composerMode,
   composerSending,
   expandedThinking,
@@ -36,7 +37,7 @@ import {
   TurnRow,
 } from "./messages-weight";
 import { Composer, QueueCard } from "./composer-weight";
-import { ComposerAccessModeControl, ComposerContextReadout } from "./composer-dock-controls-weight";
+import { ComposerAccessModeControl, ComposerContextReadout, ComposerDockControls } from "./composer-dock-controls-weight";
 import { CommandForm, CommandMenu } from "./composer-commands-weight";
 import { CompletionMenu } from "./composer-completion-weight";
 import { SessionModelPicker } from "./model-picker-weight";
@@ -284,6 +285,48 @@ function Body(props: { weight: string; state: string }) {
     if (state() === "readonly") setEffectivePermissions({ "session.read": "team" }, false);
     else if (state() === "editable" || state() === "error" || state() === "saving") setEffectivePermissions({ "session.read": "team", "session.write": "team" }, false);
     return <ComposerAccessModeControl />;
+  }
+  if (weight() === "composer-dock") {
+    // Issue #781: the dock before its composer is measured (composerWidth = 0).
+    // The real Composer sets composerWidth through onLayout; this harness mounts
+    // the controls directly, so width stays 0 and the first-frame face is the
+    // production one. Facts match the `composer-context` known state and an
+    // editable access mode.
+    store.registryLoaded.set(true);
+    store.models.set([
+      {
+        providerId: "s2api",
+        modelId: "deepseek-v4.1-flash",
+        properties: { contextWindow: 128000 },
+        options: {},
+      },
+    ]);
+    store.sessionSelection.set({ providerId: "s2api", modelId: "deepseek-v4.1-flash", reasoningLevel: "high" });
+    store.connection.set({ status: "open", lastSeq: 1 });
+    store.conversation.set(
+      conversation({
+        turns: [
+          turnView("completed", {
+            runSummary: {
+              turns: 1,
+              tokensIn: 1640,
+              tokensOut: 220,
+              stopReason: "done",
+              durationMs: 3800,
+              contextTokens: 1640,
+            },
+          }),
+        ],
+      }),
+    );
+    store.sessionAccessMode.set("ask");
+    store.sessionAccessModeLoaded.set(true);
+    store.sessionAccessModeLoadError.set(null);
+    store.sessionAccessModeSaving.set(false);
+    composerAccessModeError.set(undefined);
+    setEffectivePermissions({ "session.read": "team", "session.write": "team" }, false);
+    composerWidth.set(0);
+    return <ComposerDockControls />;
   }
   if (weight() === "queue-preview") {
     const queue = state() === "hidden" ? [] : [{ requestId: "q1", text: "稍后发送这条", delivery: "queue" as const, frozen: state() === "frozen" }];

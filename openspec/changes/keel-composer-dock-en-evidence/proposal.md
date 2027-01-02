@@ -23,24 +23,42 @@ PR #780 的 `keel-composer-dock-row-layout` 复核（VERDICT MERGE 的残余 P2/
 
 ## What changes
 
-- **en 宽度适配**：
-  - `composer-dock-layout.ts`：按 en 最宽标签实测调整 tier 边界（例如
-    `DOCK_NARROW_MAX_PX` / `DOCK_WIDE_MIN_PX` 取 en 实测可容纳值；需先量 en
-    320/390/mid 边界 380/395 等实际宽度，不能凭猜），或让 access 控件在 mid 行按
-    可用宽度自适应（如 access label 在 mid 行溢出时缩略/截断，或在 `row-top`
-    用 `flexShrink` 允许模型让位）；以几何断言实测为准。
-  - `composer-dock-layout.ts`：`width = 0` 首次测量前走 **narrow**（不再走 wide），
-    窄设备首帧不闪宽版；桌面首帧短暂窄版可接受（由测量下一帧变 wide），或按
-    `windowSize()` 推定 —— 二选一并写明理由；对应测试更新。
-- **测试**：`composer-dock-layout-geometry.test.tsx` 增加 en locale 用例（320 +
-  Full access、390、en mid 边界 380–395），断言 context/percent/access 不重叠、
-  不溢出 controls/composer；`composer-dock-layout.test.ts` 更新边界断言（若阈值改）
-  与 `width=0` 新语义；保留 zh-CN 现有 5 例全绿；负向证明（旧阈值 / 旧 width=0
-  语义在 en 用例失败）。
+- **en 宽度适配（实测驱动）**：
+  - **320 + Full access（context 71 px 重叠）**：`ComposerAccessModeControl` 的新增
+    可见标签阈值。`composer-dock-layout.ts` 导出
+    `DOCK_COMPACT_ACCESS_MAX_PX = 299` 与纯函数 `composerDockAccessCompact(width)`；
+    composer ≤ 299 时 "Full access" 的可见标签换成新增 locale key
+    `composer.accessMode.fullShort`（en `Full`，zh-CN 与全称同为 `完全访问`）。
+    a11y 名称 / 菜单项仍为完整 `Full access`。实测（headless）：en 320 的
+    full access 按钮 115 px 缩为 `Full` 67 px，context 由 71 回到 119 px，
+    percent 195..208 在 context 89..208 内，与按钮 212..279 不再重叠；zh-CN
+    完全访问保持 67 px 不变。选 299 是因为整 11 档中只有 320（composer 264）
+    在 300 以下；390（334）仍显示完整 `Full access` 且实测不重叠。
+  - **en mid 380–395（row1 溢出 ~6 px）**：`DOCK_NARROW_MAX_PX` 由 379 调为
+    **399**，`DOCK_WIDE_MIN_PX` 保持 640。实测（headless）：en mid row1 需要
+    模型 237 + gap 8 + Full access 115 = 360 px；composer 380/384 的 controls 只有
+    354/358 px（溢出 6/2 px），386 是零余量边界，400 的 controls 374 px 有 14 px
+    余量。因此 mid 从 400 开始（旧 380–399 归 narrow 单行，实测 380/384/395 的
+    context 137..206 px 且无重叠）。zh-CN 380–399 也走 narrow，实测无回归。
+  - **defensive mid row**：`row-top` 里模型控件包一层 `flexShrink: 1, minWidth: 0`，
+    access 控件保持 `flexShrink: 0` 且最后渲染：未来更长的模型名先让位，而不是
+    把 access 按钮顶出控件行（不影响现有 480/1024 几何：模型仍 237/217 px）。
+  - **width = 0 首帧**：`composerDockLayout(0)` 改为 **narrow**（理由：390/768 窄设备
+    首帧不能闪宽版；桌面首帧只短暂显示窄版一帧，测量后下一帧即进入真实档；
+    用 `windowSize()` 推定会引入第二个宽度源并让 768 两栏 composer 289 px 误判）。
+    `composerDockAccessCompact(0)` 同步为 true，首帧即窄版 + 紧凑标签。
+- **测试**：`composer-dock-layout-geometry.test.tsx` 增加 en 用例（320 + Full
+  access、390 + Full access、composer 380/384/395/400 的 row1 断言，含 399→400
+  档位切换），保留 zh-CN 现有 5 例全绿；`composer-dock-layout.test.ts` 更新
+  `width=0` 新语义、narrow 边界（380/384/395/399）与 compact 标签阈值；
+  `weights.tui.test.tsx` 新增 `composer-dock` pre-measure（width 0）窄首帧用例。
+  负向证明：新增 en 几何用例在当前 main 的旧布局上实跑 3/5 失败（320
+  `expected 179 <= 161`；380/384 `expected 401 <= 396/400`），修复后 11/11 通过。
 - **证据入库**：`openspec/changes/keel-composer-dock-en-evidence/evidence/` 放
-  before/after 截图与几何 JSON（覆盖 320/390/480/640/768/900/1024/1100/1200/1280/1440
-  档 + en/zh 关键档；脚本生成，含 `capture.mjs` 或复用 `keel-comp-diagnose` 脚本），
-  README 写清命令、绑定 code head、数字（PR body 数字同步修正：不写 57/6/6）。
+  `capture.mjs` + before/after 截图与几何 JSON（11 档窗口
+  320/390/480/640/768/900/1024/1100/1200/1280/1440 × en/zh-CN，dark；另 en
+  mid 边界 436/440/451/456）+ README（命令、head 绑定、实测数字、进程回收）；
+  before 用 eabaec896 干净树构建，after 用本分支代码 head 干净树重打包。
 - **OpenSpec**：`keel-composer-dock-en-evidence` change（proposal + tasks +
   `composer-dock-controls` delta：en 宽度 + 首帧不闪宽版）。
 

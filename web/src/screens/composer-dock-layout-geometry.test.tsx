@@ -21,23 +21,47 @@ const right = (box: { x: number; width: number }) => box.x + box.width;
 const bottom = (box: { y: number; height: number }) => box.y + box.height;
 
 /** The fixture `发布准备周报` session through the real App shell at a window
- * width (the composer width is measured inside the shell: 390→334, 480→424,
- * 768→289 two-pane, 1024→479, 1280→735). */
-async function openFixtureComposer(width: number, height: number) {
+ * width (the composer width is measured inside the shell: 320→264, 390→334,
+ * 480→424, 768→289 two-pane, 1024→479, 1280→735). English keeps the fixture's
+ * session title and only localizes the a11y label of its row. */
+async function openFixtureComposer(width: number, height: number, locale: "zh-CN" | "en" = "zh-CN") {
+  const label = locale === "en" ? "Open session 发布准备周报" : "打开会话 发布准备周报";
   const app = await open("../../App.tsx", {
-    locale: "zh-CN",
-    localeSettings: { languages: ["zh-CN"] },
+    locale,
+    localeSettings: { languages: [locale] },
     width,
     height,
     host: { params: { fixture: true } },
   });
-  await app.waitFor("id:work-mode-sessions", { timeout: 90_000 });
-  await app.press("id:work-mode-sessions");
-  await app.waitFor("label:打开会话 发布准备周报", { timeout: 90_000 });
-  await app.press("label:打开会话 发布准备周报");
+  if (locale === "zh-CN") {
+    await app.waitFor("id:work-mode-sessions", { timeout: 90_000 });
+    await app.press("id:work-mode-sessions");
+  } else {
+    // The English work-mode tabs can be clipped in a narrow left column; the
+    // session list may already be open (a wide layout or a settled 768 pane),
+    // so only switch when the list is not showing.
+    try {
+      await app.waitFor(`label:${label}`, { timeout: 8_000 });
+    } catch {
+      await app.waitFor("id:work-mode-sessions", { timeout: 90_000 });
+      if (!app.shows("id:session-list")) await app.press("id:work-mode-sessions >> nth=0");
+    }
+  }
+  await app.waitFor(`label:${label}`, { timeout: 60_000 });
+  await app.press(`label:${label}`);
   await app.waitFor("id:composer-dock-controls", { timeout: 60_000 });
   await app.waitFor("id:composer-context-meter", { timeout: 30_000 });
   return app;
+}
+
+/** Choose Full access in the access-mode menu. `waitFor("label:…")` watches
+ * the trigger's accessible name, which stays the full mode label even when the
+ * narrow dock shows its compact visible label ("Full"). */
+async function chooseFullAccess(app: Awaited<ReturnType<typeof openFixtureComposer>>, locale: "zh-CN" | "en") {
+  await app.press("id:composer-access-mode");
+  await app.waitFor("id:composer-access-mode-full", { timeout: 15_000 });
+  await app.press("id:composer-access-mode-full");
+  await app.waitFor(locale === "en" ? "label:Access mode: Full access" : "label:访问模式：完全访问", { timeout: 15_000 });
 }
 
 /** Every dock control stays inside the composer shell, unclipped, and the
@@ -223,3 +247,161 @@ pixelTest("HEADLESS: 1280 wide composer is one balanced row — model left, inli
   expect(right(access)).toBeLessThanOrEqual(right(composer) + 1);
   expect(right(controls)).toBeLessThanOrEqual(right(composer) + 1);
 }, 120_000);
+
+// ---------------------------------------------------------------------------
+// English locale (issue #781, PR #780 follow-up)
+//
+// Before the fix the zh-CN-only geometry cases hid two en defects:
+//   · 320 + Full access: the en label is 115 px in headless (106 browser), so
+//     the stacked context block was only 71 px and "2%" (x 166..179) overlapped
+//     the access button (x 164..279);
+//   · the composer 380–384 mid boundary: row 1 needs model 237 + gap 8 +
+//     access 115 = 360 px while the controls are only 354 px (6 px overflow).
+// The after layout narrows to a compact Full label below a 300 px composer and
+// keeps the whole 380–399 band on the fit-proven narrow tier (mid opens at
+// 400 px with 14 px headroom). Each case below fails on the old layout.
+// ---------------------------------------------------------------------------
+
+pixelTest("HEADLESS: en 320 narrow composer with Full access keeps context, percent and access inside without overlap", async () => {
+  const app = await openFixtureComposer(320, 844, "en");
+  const composer = expectInsideComposer(app, 320);
+  const controls = app.layout("id:composer-dock-controls")!;
+  expect(controls.height).toBeLessThanOrEqual(44);
+  const model = app.layout("id:composer-model-chip")!;
+  const context = app.layout("id:composer-context")!;
+  const access = app.layout("id:composer-access-mode")!;
+  // Narrow touch row: icon-only model and the access control clear 44 px.
+  expect(model.height).toBeGreaterThanOrEqual(44);
+  expect(access.height).toBeGreaterThanOrEqual(44);
+  expect(model.width).toBeLessThanOrEqual(44);
+  expect(sameBand(model, context)).toBe(true);
+  expect(sameBand(context, access)).toBe(true);
+  expectNoOverlap(app, "composer-model-chip", "composer-context");
+  await chooseFullAccess(app, "en");
+  expect(app.accessibility("id:composer-access-mode")?.label).toContain("Full access");
+  // The context block fills between the model and the access control: no
+  // overlap and no overflow into the control or past the composer.
+  const fullAccess = app.layout("id:composer-access-mode")!;
+  const fullContext = app.layout("id:composer-context")!;
+  expectNoOverlap(app, "composer-model-chip", "composer-context");
+  expectNoOverlap(app, "composer-context", "composer-access-mode");
+  expect(fullContext.x - right(model)).toBeLessThanOrEqual(8);
+  expect(fullAccess.x - right(fullContext)).toBeLessThanOrEqual(8);
+  expect(right(fullAccess)).toBeLessThanOrEqual(right(controls) + 1);
+  expect(right(fullAccess)).toBeLessThanOrEqual(right(composer) + 1);
+  // The stacked facts stay together and inside the context block: value +
+  // percent on the first line, meter + remaining on the second.
+  const value = app.layout("id:composer-context-value")!;
+  const percent = app.layout("id:composer-context-percent")!;
+  const meter = app.layout("id:composer-context-meter")!;
+  const remaining = app.layout("id:composer-context-remaining")!;
+  expect(app.texts("id:composer-access-mode").join(" ")).toBe("Full");
+  expect(value.hidden).toBe(false);
+  expect(percent.hidden).toBe(false);
+  expect(percent.x).toBeGreaterThan(right(value) - 1);
+  expect(Math.abs(percent.y - value.y)).toBeLessThanOrEqual(4);
+  expect(right(percent)).toBeLessThanOrEqual(right(fullContext) + 1);
+  expect(percent.x).toBeGreaterThanOrEqual(fullContext.x - 1);
+  expect(remaining.y).toBeGreaterThanOrEqual(value.y);
+  expect(right(remaining)).toBeLessThanOrEqual(right(fullContext) + 1);
+  expect(meter.width).toBeGreaterThan(20);
+}, 120_000);
+
+pixelTest("HEADLESS: en 390 narrow composer with Full access keeps one 44px row and the usage readout intact", async () => {
+  const app = await openFixtureComposer(390, 844, "en");
+  const composer = expectInsideComposer(app, 390);
+  const controls = app.layout("id:composer-dock-controls")!;
+  expect(controls.height).toBeLessThanOrEqual(44);
+  const model = app.layout("id:composer-model-chip")!;
+  const context = app.layout("id:composer-context")!;
+  const access = app.layout("id:composer-access-mode")!;
+  expect(model.height).toBeGreaterThanOrEqual(44);
+  expect(access.height).toBeGreaterThanOrEqual(44);
+  expect(sameBand(model, context)).toBe(true);
+  expect(sameBand(context, access)).toBe(true);
+  expectNoOverlap(app, "composer-model-chip", "composer-context");
+  expectNoOverlap(app, "composer-context", "composer-access-mode");
+  expect(context.x - right(model)).toBeLessThanOrEqual(8);
+  expect(access.x - right(context)).toBeLessThanOrEqual(8);
+  await chooseFullAccess(app, "en");
+  expect(app.accessibility("id:composer-access-mode")?.label).toContain("Full access");
+  // 390 has room for the full label (composer 334 >= compact threshold 300);
+  // the visible trigger keeps the Owner-facing words.
+  expect(app.texts("id:composer-access-mode").join(" ")).toContain("Full access");
+  const fullAccess = app.layout("id:composer-access-mode")!;
+  const fullContext = app.layout("id:composer-context")!;
+  expectNoOverlap(app, "composer-context", "composer-access-mode");
+  expect(right(fullAccess)).toBeLessThanOrEqual(right(controls) + 1);
+  expect(right(fullAccess)).toBeLessThanOrEqual(right(composer) + 1);
+  const value = app.layout("id:composer-context-value")!;
+  const percent = app.layout("id:composer-context-percent")!;
+  const meter = app.layout("id:composer-context-meter")!;
+  const remaining = app.layout("id:composer-context-remaining")!;
+  expect(percent.x).toBeGreaterThan(right(value) - 1);
+  expect(Math.abs(percent.y - value.y)).toBeLessThanOrEqual(4);
+  expect(remaining.y).toBeGreaterThanOrEqual(value.y);
+  expect(right(remaining)).toBeLessThanOrEqual(right(fullContext) + 1);
+  expect(meter.width).toBeGreaterThan(20);
+}, 120_000);
+
+// Window widths whose composer lands on the en mid-boundary band (composer =
+// window - 56 below the 480 phone/desktop split): 436→380, 440→384, 451→395,
+// 456→400. 380–384 overflowed on the old 379 mid boundary; 400 is the first
+// mid composer after the fix and must hold row 1 with room to spare.
+for (const [windowWidth, composerWidth] of [
+  [436, 380],
+  [440, 384],
+  [451, 395],
+  [456, 400],
+] as const) {
+  pixelTest(`HEADLESS: en composer ${composerWidth}px (window ${windowWidth}) with Full access keeps model and access inside the controls`, async () => {
+    const app = await openFixtureComposer(windowWidth, 900, "en");
+    const composer = expectInsideComposer(app, windowWidth);
+    expect(composer.width).toBe(composerWidth);
+    const controls = app.layout("id:composer-dock-controls")!;
+    const model = app.layout("id:composer-model-chip")!;
+    const access = app.layout("id:composer-access-mode")!;
+    await chooseFullAccess(app, "en");
+    expect(app.accessibility("id:composer-access-mode")?.label).toContain("Full access");
+    const finalModel = app.layout("id:composer-model-chip")!;
+    const finalAccess = app.layout("id:composer-access-mode")!;
+    const context = app.layout("id:composer-context")!;
+    expect(right(finalModel)).toBeLessThanOrEqual(right(controls) + 1);
+    expect(right(finalAccess)).toBeLessThanOrEqual(right(controls) + 1);
+    expect(right(finalAccess)).toBeLessThanOrEqual(right(composer) + 1);
+    const rowTop = app.layout("id:composer-dock-row-top");
+    if (rowTop) {
+      // Mid tier: row 1 holds the model and the access mode with a real gap;
+      // row 2 is the inline usage line spanning the dock width.
+      expect(sameBand(finalModel, finalAccess)).toBe(true);
+      expect(finalAccess.x - right(finalModel)).toBeGreaterThanOrEqual(8);
+      expect(sameBand(model, access)).toBe(true);
+      expect(context.y).toBeGreaterThanOrEqual(bottom(rowTop) - 1);
+      expect(context.x).toBeLessThanOrEqual(composer.x + 20);
+      expect(right(context)).toBeGreaterThanOrEqual(right(composer) - 20);
+      const value = app.layout("id:composer-context-value")!;
+      const percent = app.layout("id:composer-context-percent")!;
+      const meter = app.layout("id:composer-context-meter")!;
+      const remaining = app.layout("id:composer-context-remaining")!;
+      expect(sameBand(value, remaining)).toBe(true);
+      expect(meter.width).toBeGreaterThan(60);
+      expect(percent.x).toBeLessThan(remaining.x);
+      expect(right(meter)).toBeLessThanOrEqual(percent.x + 1);
+    } else {
+      // Narrow tier below the 400 px mid opening: one compact row, the model
+      // icon-only, the context filling between and no control overflow.
+      expect(controls.height).toBeLessThanOrEqual(44);
+      expect(finalModel.width).toBeLessThanOrEqual(44);
+      expect(finalModel.height).toBeGreaterThanOrEqual(44);
+      expect(finalAccess.height).toBeGreaterThanOrEqual(44);
+      expect(sameBand(finalModel, context)).toBe(true);
+      expect(sameBand(context, finalAccess)).toBe(true);
+      expectNoOverlap(app, "composer-model-chip", "composer-context");
+      expectNoOverlap(app, "composer-context", "composer-access-mode");
+      expect(context.x - right(finalModel)).toBeLessThanOrEqual(8);
+      expect(finalAccess.x - right(context)).toBeLessThanOrEqual(8);
+      const percent = app.layout("id:composer-context-percent")!;
+      expect(right(percent)).toBeLessThanOrEqual(right(context) + 1);
+    }
+  }, 120_000);
+}

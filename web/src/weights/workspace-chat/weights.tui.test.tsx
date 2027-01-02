@@ -305,6 +305,40 @@ test("TUI: ComposerAccessModeControl — loading / editable / saving / error / u
   expect(readonly.enabled("id:composer-access-mode")).toBe(false);
 }, 120_000);
 
+// Issue #781: before the composer is measured (composerWidth = 0) the dock
+// takes the narrow face — one compact row, icon-only model, stacked context
+// readout — so a narrow device (390/768) never flashes the wide one-row
+// layout on its first frame. The height budget and the icon-only model assert
+// the narrow tier directly on the rendered production weight.
+test("TUI: ComposerDockControls pre-measure (width 0) renders the narrow first frame", async () => {
+  for (const locale of ["zh-CN", "en"] as const) {
+    const app = await openWeight("composer-dock", "pre-measure", locale);
+    await app.waitFor("id:composer-dock-controls");
+    const controls = app.layout("id:composer-dock-controls");
+    const row = app.layout("id:composer-dock-row");
+    const rowTop = app.layout("id:composer-dock-row-top");
+    const model = app.layout("id:composer-model-chip");
+    expect(controls).toBeDefined();
+    expect(row).toBeDefined();
+    expect(rowTop).toBeNull();
+    expect(model).toBeDefined();
+    expect(controls!.height).toBeLessThanOrEqual(44);
+    expect(model!.height).toBeGreaterThanOrEqual(44);
+    // The narrow tier's stacked readout: value and percent share the first
+    // line, meter and remaining the second.
+    const value = app.layout("id:composer-context-value");
+    const percent = app.layout("id:composer-context-percent");
+    const meter = app.layout("id:composer-context-meter");
+    const remaining = app.layout("id:composer-context-remaining");
+    expect(value).toBeDefined();
+    expect(percent).toBeDefined();
+    expect(meter).toBeDefined();
+    expect(remaining).toBeDefined();
+    expect(value!.y < percent!.y + percent!.height && percent!.y < value!.y + value!.height).toBe(true);
+    expect(remaining!.y).toBeGreaterThanOrEqual(value!.y);
+  }
+}, 120_000);
+
 test("TUI: QueueCard — queued vs frozen vs hidden", async () => {
   const queued = await openWeight("queue-preview", "queued");
   await queued.waitFor("id:composer-queue");
