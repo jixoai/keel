@@ -71,13 +71,13 @@ export interface WorkSegment {
   /** Provider-native web searches recorded in this segment (additive
   * optional; absent when the segment did no search). `replay` and provider
   * encrypted tokens are never projected — they are replay data, not display
-  * facts. Multiple distinct searches stay in ledger order; an identical
-  * search is listed once. */
+  * facts. Searches append in ledger order: two distinct assistant events
+  * carrying an identical search keep two entries, while a duplicate block
+  * inside one message's content list is listed once. */
   webSearches?: WebSearchView[];
   /** Inline web citations attached to this segment's text blocks (additive
-   * optional; absent when none). Same-url citations are kept distinct only
-   * when their title/citedText differ; renderers union them with results by
-   * url. */
+  * optional; absent when none). Appended per event, deduped within one
+  * message's citations only; renderers union them with results by url. */
   citations?: TextCitationView[];
 }
 

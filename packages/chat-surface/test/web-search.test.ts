@@ -239,10 +239,11 @@ describe("projection: webSearches + citations on WorkSegment", () => {
         text: "first",
         webSearches: [
           SEARCH_BLOCK,
-          // same provider/queries/results as SEARCH_BLOCK on the wire: listed once
+          // same provider/queries/results as SEARCH_BLOCK inside THIS message: listed once
           { ...SEARCH_BLOCK },
           { type: "webSearch", provider: "anthropic", queries: ["other query"], results: [{ url: "https://example.test/other", title: "Other" }] },
         ],
+        citations: [{ url: "https://example.test/keel", title: "Keel Runtime" }, { url: "https://example.test/keel", title: "Keel Runtime" }],
         inputSeqs: [1],
       }),
     );
@@ -250,8 +251,6 @@ describe("projection: webSearches + citations on WorkSegment", () => {
       assistantMessage(3, {
         text: "second step",
         webSearches: [
-          // A later message repeating the first search must not duplicate it.
-          SEARCH_BLOCK,
           { type: "webSearch", provider: "anthropic", queries: ["third query"], results: [], error: "max_uses_exceeded" },
         ],
         inputSeqs: [1],
@@ -264,7 +263,51 @@ describe("projection: webSearches + citations on WorkSegment", () => {
       ["third query"],
     ]);
     expect(segment.webSearches?.[2]?.error).toBe("max_uses_exceeded");
+    expect(segment.citations?.map((c) => c.url)).toEqual(["https://example.test/keel"]);
     expect(segment.assistantText).toBe("first\n\nsecond step");
+  });
+
+  test("distinct events carrying the same search/citations both list; same-event replay still lists once", () => {
+    // Two DISTINCT assistant messages (seq 2 and seq 4) each record the same
+    // provider-native search: they are two recorded steps of the turn, so both
+    // entries stay. Replay idempotence is the seq watermark's job, not content
+    // dedupe: applying the same events again changes nothing.
+    const p = new ConversationProjection({ sessionId: "s-1", now: () => 1_000 });
+    p.apply(userMessage(1, "search keel", { requestId: "r1" }));
+    p.apply(searchTurn(2));
+    p.apply(assistantMessage(3, { text: "between", inputSeqs: [1] }));
+    p.apply(searchTurn(4));
+    const segment = p.view().turns[0]!.workSegments[0]!;
+    expect(segment.webSearches).toHaveLength(2);
+    expect(segment.webSearches?.map((s) => s.queries)).toEqual([
+      ["keel runtime", "keel web search"],
+      ["keel runtime", "keel web search"],
+    ]);
+    expect(segment.citations).toHaveLength(4);
+    expect(segment.assistantText).toBe("Keel is stateless.\n\nbetween\n\nKeel is stateless.");
+
+    // Snapshot replay + live refeed of the same seqs stays 2 / 4.
+    p.hydrate([
+      userMessage(1, "search keel", { requestId: "r1" }),
+      searchTurn(2),
+      assistantMessage(3, { text: "between", inputSeqs: [1] }),
+      searchTurn(4),
+      runFinished(5, { stopReason: "done" }),
+    ]);
+    for (const event of [searchTurn(2), searchTurn(4)]) expect(p.apply(event)).toBe("duplicate");
+    const replayed = p.view().turns[0]!.workSegments[0]!;
+    expect(replayed.webSearches).toHaveLength(2);
+    expect(replayed.citations).toHaveLength(4);
+
+    // Same event applied twice on a fresh projection (the seq watermark's
+    // duplicate answer): still one search and its two citations, never 2/4.
+    const single = new ConversationProjection({ sessionId: "s-1", now: () => 1_000 });
+    single.apply(userMessage(1, "search keel", { requestId: "r1" }));
+    expect(single.apply(searchTurn(2))).toBe("applied");
+    expect(single.apply(searchTurn(2))).toBe("duplicate");
+    const once = single.view().turns[0]!.workSegments[0]!;
+    expect(once.webSearches).toHaveLength(1);
+    expect(once.citations).toHaveLength(2);
   });
 
   test("a second work segment keeps its own searches and citations", () => {

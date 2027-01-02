@@ -13,6 +13,14 @@
   `web/` 与 `packages/` 源码树与 `2173d909a` 完全一致）。以下所有产物在
   `8ae59b701` 的干净工作树上实跑生成；本 README/tasks/evidence 提交只改
   `openspec/` 下的文件。
+- 证据头 **`8da026274`**（`test(chat): tolerate a missing evidence dir in the
+  web-search evidence test`）只改了 `web/src/screens/web-search.evidence.test.tsx`
+  的文件写（`writeShot` 容忍缺失目录）与 evidence README/tasks 文档；
+  该头下重跑证据测试产出的 `tui/*.json` + `web/*.png` 与本目录入库文件逐字节
+  一致（复核实测；下文 sha256 不变）。
+- P2 复核修复（搜索/引用内容去重限定在单个事件内）不改变上述单事件夹具的
+  渲染结果：修复后的工作树上重跑 `--target tui` 证据测试，四个 `tui/*.json`
+  的 sha256 仍与下文一致（本地实测）。
 - 基线：`origin/main` @ `eabaec896`；OpenSpec 提案提交 `672f3dec9`。
 - 夹具：`web/src/screens/web-search.harness.tsx` 挂载生产 `TurnRow`，输入由生产
   `ConversationProjection` 从真实 wire 事件（`webSearch` 块 + text 块
@@ -45,7 +53,7 @@ const out="openspec/changes/keel-search-citations-render/evidence";
 for (const name of ["search-zh","error-zh","plain-zh","search-en"]) {
   const dump=JSON.parse(fs.readFileSync(path.join(src, `${name}.json`),"utf8"));
   const text=dump.rows.map(row=>{let l="";for(let i=0;i<row.length;i++){const s=row[i].symbol;l+=s;if(WIDE.test(s)&&row[i+1]?.symbol===" ")i++;}return l.replace(/\s+$/u,"");}).join("\n");
-  fs.writeFileSync(path.join(out,"tui",`${name}.txt`), text+"\n");
+  fs.writeFileSync(path.join(out,"tui",`${name}.txt`), text.replace(/\n+$/,"\n"));
   fs.copyFileSync(path.join(src, `${name}.json`), path.join(out,"tui",`${name}.json`));
   fs.copyFileSync(path.join(src, `${name}.png`), path.join(out,"web",`${name}.png`));
 }
@@ -61,7 +69,7 @@ git checkout -- web/nsh.lock web/kit/nsh.lock
 0 failed**（3.6s，1200 宽终端）。
 
 `nsh test --target web src/screens/web-search.evidence.test.tsx` → **4 passed,
-0 failed**（6.4s，1200×900 深色）。
+0 failed**（6.4s，1200×844 深色）。
 
 | 文件 | 场景 | 实测断言（测试与文本/截图同源） |
 |---|---|---|
@@ -105,10 +113,11 @@ TUI 单元格 dump 的 `.txt` 是 `.json` 的宽字符投影（宽字形占用 1
 - `web/src/weights/workspace-chat/search-sources.test.ts`（6 tests）+
   `per-weight.machine.test.ts`（28 tests）：headless 34 passed / 0 failed；
   `--target tui` 34 passed / 0 failed。
-- `packages/chat-surface`：`bun test` **143 pass / 0 fail**（1448 expect calls，
-  11 files），含新增 `test/web-search.test.ts`（12 tests：解析 / 宽容 / 丢弃
-  replay 与 encrypted / 投影 / 重放幂等 / 同搜索去重 / 多搜索按序合并 / 第二
-  segment 独立 / error-only / 普通回答不带字段 / AG-UI 忽略搜索块）。
+- `packages/chat-surface`：`bun test` **144 pass / 0 fail**（1461 expect calls，
+  11 files），含新增 `test/web-search.test.ts`（13 tests：解析 / 宽容 / 丢弃
+  replay 与 encrypted / 投影 / 重放幂等 / 同消息重复块去重 / 不同事件同搜索
+  保留两条 / 多搜索按序合并 / 第二 segment 独立 / error-only / 普通回答不带字段 /
+  AG-UI 忽略搜索块）。
 
 ## 已知限制 / Not done
 
@@ -121,7 +130,7 @@ TUI 单元格 dump 的 `.txt` 是 `.json` 的宽字符投影（宽字形占用 1
    均 4 passed；负向探针（篡改断言文本）在该状态下失败，证明断言仍在跑；
    目录存在时四个 JSON 正常落盘。
 2. **未做 `nsh package --target web` 的打包构建截图**：证据来自 `nsh test
-   --target web` 的浏览器宿主（同一生产 `TurnRow` + `Messages` 模块，1200×900
+   --target web` 的浏览器宿主（同一生产 `TurnRow` + `Messages` 模块，1200×844
    深色，zh-CN/en）。打包站点的整页截图（含真实 App 外壳/导航）未做；本轮证据只
    覆盖会话行内的搜索来源块，不宣称覆盖整页外壳。
 3. **未跑 macOS native 目标**：没有 `--target macos` 构建；图形分支与 TUI 分支

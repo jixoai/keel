@@ -1000,13 +1000,19 @@ export class ConversationProjection {
     // Provider-native web search activity and citations are additive display
     // facts of the segment (issue #777 point 3). A turn without them leaves
     // both fields absent, so its projected shape stays byte-identical.
+    // Content dedupe is scoped to ONE event (the provider sometimes emits the
+    // same block twice in one content list). Cross-event replay idempotence is
+    // the seq watermark's job: apply(), hydrate() and hydrateWindow() all skip
+    // an already-applied seq before applyOrdered(), so the same event applied
+    // twice lists once, while two DISTINCT events carrying the same search are
+    // two recorded steps and both list.
     if (parsed.webSearches && parsed.webSearches.length > 0) {
       segment.webSearches ??= [];
-      appendWebSearches(segment.webSearches, parsed.webSearches);
+      segment.webSearches.push(...dedupeWebSearches(parsed.webSearches));
     }
     if (parsed.citations && parsed.citations.length > 0) {
       segment.citations ??= [];
-      appendCitations(segment.citations, parsed.citations);
+      segment.citations.push(...dedupeCitations(parsed.citations));
     }
     if (parsed.errorMessage !== undefined) turn.error = parsed.errorMessage;
     turn.assistantOutput = recomputeAssistantOutput(turn);
@@ -1921,9 +1927,11 @@ function recomputeAssistantOutput(turn: TurnView): string | undefined {
 }
 
 /** Two web searches are the same listed fact when their provider, query list,
- * result urls/titles and error agree. Replayed snapshots and repeated steps
- * carrying the same search therefore list it once (projection is idempotent
- * beyond the seq watermark), while a genuinely new query/search appends. */
+ * result urls/titles and error agree. Used to collapse a duplicate block inside
+ * ONE assistant message only; distinct events (distinct seqs) are distinct
+ * recorded steps and separate entries stay, because seq replay idempotence is
+ * already guaranteed by the watermark in `apply()` / `hydrate()` /
+ * `hydrateWindow()`. */
 function sameWebSearch(a: WebSearchView, b: WebSearchView): boolean {
   if ((a.provider ?? "") !== (b.provider ?? "")) return false;
   if ((a.error ?? "") !== (b.error ?? "")) return false;
@@ -1940,14 +1948,17 @@ function sameWebSearch(a: WebSearchView, b: WebSearchView): boolean {
   return true;
 }
 
-function appendWebSearches(target: WebSearchView[], incoming: WebSearchView[]): void {
+function dedupeWebSearches(incoming: WebSearchView[]): WebSearchView[] {
+  const out: WebSearchView[] = [];
   for (const search of incoming) {
-    if (target.some((existing) => sameWebSearch(existing, search))) continue;
-    target.push(search);
+    if (out.some((existing) => sameWebSearch(existing, search))) continue;
+    out.push(search);
   }
+  return out;
 }
 
-/** Two citations are the same listed fact when their display fields agree. */
+/** Two citations are the same listed fact when their display fields agree.
+ * Per-event dedupe only (see `sameWebSearch`). */
 function sameCitation(a: TextCitationView, b: TextCitationView): boolean {
   return (
     a.url === b.url &&
@@ -1959,9 +1970,11 @@ function sameCitation(a: TextCitationView, b: TextCitationView): boolean {
   );
 }
 
-function appendCitations(target: TextCitationView[], incoming: TextCitationView[]): void {
+function dedupeCitations(incoming: TextCitationView[]): TextCitationView[] {
+  const out: TextCitationView[] = [];
   for (const citation of incoming) {
-    if (target.some((existing) => sameCitation(existing, citation))) continue;
-    target.push(citation);
+    if (out.some((existing) => sameCitation(existing, citation))) continue;
+    out.push(citation);
   }
+  return out;
 }

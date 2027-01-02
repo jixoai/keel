@@ -112,7 +112,7 @@ import { currentPluginTarget } from "../../plugins/forms";
 import { PluginMessagePartSlot, PluginToolRendererEntry, PluginToolRendererSlot, hasPluginToolRenderer } from "../../plugins/slots";
 import { AttachmentRow, uniqueAttachments } from "./attachment-row-weight";
 import { MessageResponse } from "./message-markdown-weight";
-import { isOpenableSourceUrl, searchActivityOf, type SearchActivityView, type SearchSourceView } from "./search-sources";
+import { isOpenableSourceUrl, searchActivityOf, type SearchSourceView } from "./search-sources";
 import { formatElapsed, segmentDurationMs, thinkingDurationMs } from "./message-timing";
 import { oarAccess } from "../../data/oar";
 import { taskPanelAccess } from "../../data/tasks";

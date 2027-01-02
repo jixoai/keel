@@ -68,9 +68,13 @@
 
 - [x] 4.1 `packages/chat-surface/test/`: parser + projection tests (parse,
       malformed tolerance, replay idempotence, no-search unchanged). — 新增
-      `test/web-search.test.ts`（12 tests）+ `test/fixtures.ts` 可选
-      `webSearches`/`citations`；`bun test` 143 pass / 0 fail（1448 expect，
-      11 files）。
+      `test/web-search.test.ts`（13 tests）+ `test/fixtures.ts` 可选
+      `webSearches`/`citations`；`bun test` 144 pass / 0 fail（1461 expect，
+      11 files）。P2 复核修复：内容去重限定在单个事件内（`dedupeWebSearches`/
+      `dedupeCitations`），跨事件重放幂等由 seq watermark（`apply`/`hydrate`/
+      `hydrateWindow` 均在 `applyOrdered` 前跳过已应用 seq）保证；新增用例
+      「不同事件（seq 2/4）同搜索保留 2 条、同事件重放仍 1 条」并实测在旧
+      cross-event 去重实现下失败。
 - [x] 4.2 Web/TUI tests: rendered source titles/links/query/error appear; no
       search block renders unchanged; negative control (drop results → fails).
       — 新增 `web/src/screens/web-search.harness.tsx`（生产
@@ -90,7 +94,7 @@
       `node scripts/web-tests-shards.mjs --check` (if new test files);
       `check-test-practice`; `openspec validate --strict`; `git diff --check`;
       screenshots/evidence under `openspec/changes/keel-search-citations-render/evidence/`
-      bound to the code head. — 全部实跑：`bun test` 143/0；`nsh check`
+      bound to the code head. — 全部实跑：`bun test` 144/0；`nsh check`
       `✓ No type errors in .`；`i18n-lint` keys 3340 / fresh 0（exit 0）；
       `web-tests-shards --generate` 后 `--check` 261 files（a=90,b=86,c=85，
       仅声明本轮 3 个新测试文件，main 新增的 3 个文件保持自动分配）；`check-test-practice`
