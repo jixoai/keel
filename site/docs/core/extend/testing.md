@@ -82,7 +82,7 @@ KEEL_INFLIGHT_BIN=/tmp/keel-runtime bash scripts/acceptance-inflight.sh
 bash scripts/acceptance-perf.sh 1000 60s
 bash scripts/acceptance-handoff-rss.sh
 go build -o /tmp/keel-chaos ./cmd/chaos && /tmp/keel-chaos -bin /tmp/keel-runtime \
-  -dsn 'sqlite:/tmp/keel_chaos_e2e/runtime.db' -port 13795 -sessions 8 -duration 10m \
+  -dsn 'sqlite:/tmp/keel_chaos_e2e/keel_chaos_e2e.db' -port 13795 -sessions 8 -duration 10m \
   -kill-every 20s -mode kill
 ```
 

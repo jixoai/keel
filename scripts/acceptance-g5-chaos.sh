@@ -10,16 +10,32 @@
 #
 # Usage:
 #   scripts/acceptance-g5-chaos.sh <evidence-dir>
+#   scripts/acceptance-g5-chaos.sh --print-config
+#
+# --print-config validates the environment interlock (dedicated database name,
+# duration and kill cadence) and prints the resolved database/control_file/dsn
+# without building, checking ports or starting anything; the tests use it to
+# prove the wrapper's DSN is accepted by cmd/chaos's resetDatabase guard.
 #
 # The runtime kernel binds only github.com/liustack/sqlite: the chaos database
-# is a fresh SQLite data directory (control runtime.db + runtime.db.tenants,
+# is a fresh SQLite data directory (control <db>.db + <db>.db.tenants,
 # default /tmp/keel-g5-chaos-data-<db>) removed on exit. Subscale dry runs
 # require KEEL_G5_ALLOW_SUBSCALE=1; the formal gate requires 600s / 30s.
+# The control file is named $DB.db (default keel_g5_chaos_e2e.db), matching the
+# <name>/<name>.db convention in scripts/acceptance-all.sh and cmd/chaos's
+# dedicated-name reset guard (the file base name must contain e2e/test/chaos/smoke).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 OUT_DIR="${1:-${KEEL_G5_CHAOS_OUT:-/tmp/keel-g5-chaos}}"
-mkdir -p "$OUT_DIR"
+PRINT_CONFIG=0
+if [ "${1:-}" = "--print-config" ]; then
+  PRINT_CONFIG=1
+  OUT_DIR="${KEEL_G5_CHAOS_OUT:-/tmp/keel-g5-chaos}"
+fi
+if [ "$PRINT_CONFIG" != "1" ]; then
+  mkdir -p "$OUT_DIR"
+fi
 
 SESSIONS="${KEEL_G5_CHAOS_SESSIONS:-16}"
 DURATION="${KEEL_G5_CHAOS_DURATION:-600s}"
@@ -29,7 +45,8 @@ PORT="${KEEL_G5_CHAOS_PORT:-13760}"
 ADMIN_KEY="${KEEL_G5_CHAOS_ADMIN_KEY:-g5-chaos-admin}"
 DB="${KEEL_G5_CHAOS_DB:-keel_g5_chaos_e2e}"
 DATA_DIR="${KEEL_G5_CHAOS_DATA_DIR:-/tmp/keel-g5-chaos-data-$DB}"
-CHAOS_DSN="sqlite:$DATA_DIR/runtime.db"
+DB_FILE="$DATA_DIR/$DB.db"
+CHAOS_DSN="sqlite:$DB_FILE"
 RUNTIME_BIN="/tmp/keel-g5-chaos-runtime"
 CHAOS_BIN="/tmp/keel-g5-chaos"
 CAS="/tmp/keel-g5-chaos-cas"
@@ -53,11 +70,28 @@ fi
 
 # Interlock: the script creates and removes this database directory. Refuse
 # names that do not look dedicated so a mistyped variable cannot wipe a shared
-# directory.
-case "$(printf %s "$DB" | tr '[:upper:]' '[:lower:]')" in
-  *test*|*chaos*|*accept*|*e2e*|*smoke*) ;;
-  *) fatal "refusing database \"$DB\": name must look dedicated (test/chaos/accept/e2e/smoke)" ;;
+# directory. DB is also the SQLite control file's base name ($DB.db), so the
+# same check keeps the DSN acceptable to cmd/chaos's resetDatabase guard.
+case "$DB" in
+  */*|*.*|*[[:space:]]*|'') fatal "refusing database \"$DB\": must be a plain dedicated name (e2e/test/chaos/smoke)" ;;
 esac
+case "$(printf %s "$DB" | tr '[:upper:]' '[:lower:]')" in
+  *test*|*chaos*|*e2e*|*smoke*) ;;
+  *) fatal "refusing database \"$DB\": name must look dedicated (e2e/test/chaos/smoke)" ;;
+esac
+
+if [ "$PRINT_CONFIG" = "1" ]; then
+  say "database=$DB"
+  say "data_dir=$DATA_DIR"
+  say "control_file=$DB_FILE"
+  say "dsn=$CHAOS_DSN"
+  say "sessions=$SESSIONS"
+  say "duration=$DURATION"
+  say "kill_every=$KILL_EVERY"
+  say "settle=$SETTLE"
+  say "port=$PORT"
+  exit 0
+fi
 
 for p in "$PORT" "$((PORT + 1))"; do
   if lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1; then
@@ -77,10 +111,16 @@ cleanup() {
   {
     echo "exit=$code"
     echo "orphans_killed=${ORPHANS:-none}"
+    # Remove the control file, its WAL/SHM sidecars and the tenant directory,
+    # then the whole dedicated data directory (belt and braces).
+    rm -f "$DB_FILE" "$DB_FILE-wal" "$DB_FILE-shm" 2>/dev/null || true
+    rm -rf "$DB_FILE.tenants" 2>/dev/null || true
     if rm -rf "$DATA_DIR" 2>/dev/null; then
       echo "database_removed=$DATA_DIR"
+      echo "database_file_removed=$DB_FILE"
     else
       echo "database_remove=FAILED:$DATA_DIR"
+      echo "database_file_remove=FAILED:$DB_FILE"
     fi
     for p in "$PORT" "$((PORT + 1))"; do
       if lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1; then
@@ -102,17 +142,17 @@ cleanup() {
 trap cleanup EXIT
 
 say "== G5 chaos: SIGKILL every $KILL_EVERY for $DURATION, $SESSIONS sessions =="
-say "   database=$DB ports=$PORT/$((PORT + 1)) settle=$SETTLE"
+say "   database=$DB control_file=$DB_FILE ports=$PORT/$((PORT + 1)) settle=$SETTLE"
 
 say "-- build runtime and harness"
 go build -o "$RUNTIME_BIN" ./cmd/runtime
 go build -o "$CHAOS_BIN" ./cmd/chaos
 
-say "-- fresh SQLite database $DATA_DIR/runtime.db"
+say "-- fresh SQLite database $DB_FILE"
 rm -rf "$DATA_DIR" || fatal "could not reset database directory $DATA_DIR"
 mkdir -p "$DATA_DIR" || fatal "could not create database directory $DATA_DIR"
-if [ -e "$DATA_DIR/runtime.db" ] || [ -d "$DATA_DIR/runtime.db.tenants" ]; then
-  fatal "database $DATA_DIR/runtime.db is not fresh"
+if [ -e "$DB_FILE" ] || [ -d "$DB_FILE.tenants" ]; then
+  fatal "database $DB_FILE is not fresh"
 fi
 
 say "-- run chaos (kill mode, faults unbounded within duration)"
