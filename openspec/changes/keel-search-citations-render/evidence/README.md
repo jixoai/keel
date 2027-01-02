@@ -98,7 +98,7 @@ TUI 单元格 dump 的 `.txt` 是 `.json` 的宽字符投影（宽字形占用 1
   `waitFor("id:web-search-source-t_1:s0-0")` 在 200ms 内超时抛出；真实结果场景
   同一断言通过 → 去掉 results 必失败。另有 headless `id:web-search-source-t_1:s0-0`
   为 false 且显示「没有返回来源」。
-- `web/src/weights/workspace-chat/search-sources.test.ts`（6 tests）+ 
+- `web/src/weights/workspace-chat/search-sources.test.ts`（6 tests）+
   `per-weight.machine.test.ts`（28 tests）：headless 34 passed / 0 failed；
   `--target tui` 34 passed / 0 failed。
 - `packages/chat-surface`：`bun test` **143 pass / 0 fail**（1448 expect calls，
