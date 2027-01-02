@@ -201,9 +201,9 @@ export function ComposerModelControl(props: { iconOnly?: boolean } = {}) {
         // #781) shrinks this button. Centered content then lets the label run
         // past both button edges and under the access control (measured at
         // composer 400 / controls 374, en: label x -45..313 while the access
-        // button starts at x 267; the packaged screenshot shows "Full access"
-        // over the model text). Left-aligning and clipping keeps the icon and
-        // the label's start inside the button.
+        // button starts at x 267; the nsh web-target screenshot shows
+        // "Full access" over the model text). Left-aligning and clipping keeps
+        // the icon and the label's start inside the button.
         style={{ justifyContent: "flex-start", overflow: "hidden" }}
         onPress={() => chipController.dispatch({ type: "press" })}
       />

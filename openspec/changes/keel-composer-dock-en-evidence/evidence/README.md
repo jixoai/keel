@@ -168,5 +168,5 @@ headless geometry cases pass.
 - The packaged capture covers the standard fixture model name only. The
   overlong-model-name mid branch (`flexShrink` + clipped/left-aligned chip) is
   verified in the headless geometry test (`mid composer 400 with an overlong
-  model name`, both locales, 17/17 total) and manually in the web-target
+  model name`, both locales, 17/17 total) and in an `nsh test --target web`
   screenshot probe during this review round, not in this Chrome matrix.
