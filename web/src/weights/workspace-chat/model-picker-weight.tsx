@@ -197,6 +197,14 @@ export function ComposerModelControl(props: { iconOnly?: boolean } = {}) {
         selected={!!session()}
         accessibilityLabel={t("modelPicker.chip.a11y", { name: label() })}
         tooltip={detail() || undefined}
+        // A dock row that runs out of width (mid under a long model name, issue
+        // #781) shrinks this button. Centered content then lets the label run
+        // past both button edges and under the access control (measured at
+        // composer 400 / controls 374, en: label x -45..313 while the access
+        // button starts at x 267; the nsh web-target screenshot shows
+        // "Full access" over the model text). Left-aligning and clipping keeps
+        // the icon and the label's start inside the button.
+        style={{ justifyContent: "flex-start", overflow: "hidden" }}
         onPress={() => chipController.dispatch({ type: "press" })}
       />
     </If>

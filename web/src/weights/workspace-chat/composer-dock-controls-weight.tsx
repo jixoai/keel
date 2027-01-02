@@ -54,7 +54,7 @@ import {
   createDerivedController,
 } from "./runtime";
 import { ComposerModelControl } from "./model-picker-weight";
-import { composerDockLayout } from "./composer-dock-layout";
+import { composerDockAccessCompact, composerDockLayout } from "./composer-dock-layout";
 
 const touch = () => isMobile();
 
@@ -237,6 +237,24 @@ const accessModeHintOf = (mode: SessionAccessMode): string => {
   }
 };
 
+/** The trigger's VISIBLE label: the full words on every tier except a narrow
+ * composer under the compact threshold, where "Full access" would squeeze the
+ * context readout out of the row (issue #781). zh-CN's short form is
+ * byte-identical to its full form (完全访问), so only the dense en label
+ * visibly shortens ("Full"). The accessible name (`accessModeLabelOf`) and the
+ * menu rows always carry the full words, so the short face never loses
+ * meaning. */
+const accessModeVisibleLabelOf = (mode: SessionAccessMode, compact: boolean): string => {
+  switch (mode) {
+    case "full":
+      return compact ? t("composer.accessMode.fullShort") : t("composer.accessMode.full");
+    case "auto":
+      return t("composer.accessMode.auto");
+    default:
+      return t("composer.accessMode.ask");
+  }
+};
+
 /** The access-mode control's honest facts (change #745): the server-persisted
  * mode read with the open session, the write in flight, the last refusal. */
 export function composerAccessModeFactsOf(): ComposerAccessModeFacts {
@@ -287,6 +305,11 @@ export function ComposerAccessModeControl() {
   const state = (): ComposerAccessModeState => controller.state();
   const mode = () => store.sessionAccessMode();
   const currentLabel = () => (mode() ? accessModeLabelOf(mode()!) : "");
+  // The composer's measured width decides the compact visible label, the same
+  // pure threshold the dock tier reads (composer-dock-layout.ts).
+  const compact = () => composerDockAccessCompact(composerWidth());
+  const visibleLabel = (): string => (mode() ? accessModeVisibleLabelOf(mode()!, compact()) : "");
+  const shownLabel = (): string => visibleLabel() || accessModeVisibleLabelOf("ask", compact());
   const choose = (next: SessionAccessMode) => {
     if (state() !== "editable" && state() !== "error") return;
     controller.dispatch({ type: "select", mode: next });
@@ -310,7 +333,7 @@ export function ComposerAccessModeControl() {
           testID="composer-access-mode"
           variant="ghost"
           size="sm"
-          label={state() === "saving" ? currentLabel() : t("composer.accessMode.loading")}
+          label={state() === "saving" ? shownLabel() : t("composer.accessMode.loading")}
           loading={state() === "saving"}
           disabled
           accessibilityLabel={t("composer.accessMode.loading")}
@@ -324,7 +347,7 @@ export function ComposerAccessModeControl() {
           testID="composer-access-mode"
           variant="ghost"
           size="sm"
-          label={currentLabel()}
+          label={shownLabel()}
           disabled
           accessibilityLabel={t("composer.accessMode.readOnlyA11y", { mode: currentLabel() })}
           tooltip={permissionHint("session.write")}
@@ -372,11 +395,11 @@ export function ComposerAccessModeControl() {
             testID="composer-access-mode"
             variant="ghost"
             size="sm"
-            label={currentLabel() || t("composer.accessMode.ask")}
+            label={shownLabel()}
             iconTrailing="chevron-down"
             selected={!!mode() && mode() !== "ask"}
             accessibilityLabel={t("composer.accessMode.triggerA11y", {
-              mode: currentLabel() || t("composer.accessMode.ask"),
+              mode: currentLabel() || accessModeLabelOf("ask"),
             })}
             tooltip={mode() ? accessModeHintOf(mode()!) : undefined}
             style={touchTargetStyle(touch())}
@@ -449,9 +472,12 @@ export function ComposerAccessModeControl() {
  * measured width in three tiers (composer-dock-layout.ts, issue #775):
  *
  *   · narrow: one compact row, icon-only model, the context block filling the
- *     middle as a stacked two-line readout, access mode at the end;
- *   · mid: two rows — model + access mode on the first (space-between), the
- *     inline usage line filling the second;
+ *     middle as a stacked two-line readout, access mode at the end; under a
+ *     300 px composer the access control shows its compact visible label
+ *     (`composer.accessMode.fullShort`: en "Full", zh-CN "完全访问"), keeping
+ *     the readout clear of the button;
+ *   · mid: two rows — model + access mode on the first (space-between; the
+ *     model yields width first), the inline usage line filling the second;
  *   · wide: one balanced row — model at the start, the inline usage line
  *     filling the middle (its meter absorbs the free width), access mode at
  *     the end.
@@ -508,7 +534,12 @@ export function ComposerDockControls() {
             testID="composer-dock-row-top"
             style={{ alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md, minHeight: rowHeight.compact }}
           >
-            <ComposerModelControl iconOnly={false} />
+            {/* The access control keeps its room (`flexShrink: 0`); the model
+                entry yields first on a tight mid row instead of pushing the
+                access button past the dock edge (issue #781). */}
+            <View style={{ flexShrink: 1, minWidth: 0 }}>
+              <ComposerModelControl iconOnly={false} />
+            </View>
             <View style={{ flexShrink: 0, alignItems: "flex-end" }}>
               <ComposerAccessModeControl />
             </View>

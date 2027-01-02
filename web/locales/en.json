@@ -1919,6 +1919,7 @@
   "composer.accessMode.loading": "Loading…",
   "composer.accessMode.loadingA11y": "Loading access mode",
   "composer.accessMode.full": "Full access",
+  "composer.accessMode.fullShort": "Full",
   "composer.accessMode.auto": "Auto",
   "composer.accessMode.ask": "Ask",
   "composer.accessMode.fullHint": "Tool confirmations and destructive actions run without asking; hard deny rules still apply.",

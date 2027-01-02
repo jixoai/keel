@@ -1919,6 +1919,7 @@
   "composer.accessMode.loading": "读取中…",
   "composer.accessMode.loadingA11y": "访问模式读取中",
   "composer.accessMode.full": "完全访问",
+  "composer.accessMode.fullShort": "完全访问",
   "composer.accessMode.auto": "自动",
   "composer.accessMode.ask": "询问",
   "composer.accessMode.fullHint": "工具确认与破坏性操作都自动放行，硬性拒绝规则仍然生效。",
