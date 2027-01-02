@@ -971,7 +971,7 @@ bash scripts/acceptance-perf.sh 1000 60s
 bash scripts/acceptance-handoff-rss.sh
 # 6) 10 分钟混沌（随机 SIGKILL / 接班即崩；每条输入必须被真正回答一次）
 go build -o /tmp/keel-chaos ./cmd/chaos && go build -o /tmp/keel-runtime ./cmd/runtime
-/tmp/keel-chaos -bin /tmp/keel-runtime -dsn 'sqlite:/tmp/keel_chaos_e2e/runtime.db' \
+/tmp/keel-chaos -bin /tmp/keel-runtime -dsn 'sqlite:/tmp/keel_chaos_e2e/keel_chaos_e2e.db' \
   -port 13795 -sessions 8 -duration 10m -kill-every 20s -mode kill
 # R1 基线二进制由固定 commit 构建（不是 main：合并后 main 会移动）
 bash scripts/build-r1-baseline.sh e7361f8 /tmp/keel-r1-base
